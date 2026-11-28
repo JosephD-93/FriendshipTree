@@ -1,0 +1,28 @@
+// Explicit allowlist: do not automatically export API credentials, PINs, diagnostics,
+// session tokens, device state, backup timestamps or other incidental storage keys.
+export const AUTO_KEYS=[
+  "ft_nodes","ft_links","ft_dimensions","ft_settings","ft_activities","ft_cal_events","ft_cal_recurring",
+  "ft_planner_notes","ft_food_diary","ft_health_data","ft_health_lists","ft_list_scores","ft_habit_categories",
+  "ft_habit_history_v2","ft_habit_today","ft_habit_today_v2","ft_habit_last_reset","ft_ideas","ft_flower_presets",
+  "ft_fallenLeaves","ft_feed_positions","ft_mole_pos","ft_calendar_layout","ft_planner_preference"
+];
+function stripPhotoData(value){
+  if(typeof value==="string"&&/^data:image\//i.test(value))return null;
+  if(Array.isArray(value))return value.map(stripPhotoData);
+  if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,stripPhotoData(v)]));
+  return value;
+}
+export function buildAutoPayload(storage,appVersion){
+  const localStorageData={};
+  for(const key of AUTO_KEYS){
+    const raw=storage.getItem(key);
+    if(raw==null)continue;
+    try{localStorageData[key]=JSON.stringify(stripPhotoData(JSON.parse(raw)));}
+    catch{if(!/^data:image\//i.test(raw))localStorageData[key]=raw;}
+  }
+  const nodes=JSON.parse(localStorageData.ft_nodes||"null");
+  const links=JSON.parse(localStorageData.ft_links||"null");
+  const dimensions=JSON.parse(localStorageData.ft_dimensions||"null");
+  if(!Array.isArray(nodes)||!Array.isArray(links)||!dimensions||typeof dimensions!=="object"||Array.isArray(dimensions))throw new Error("Local records are not ready for automatic backup");
+  return JSON.stringify({appVersion,localStorageData,nodes,links,dimensions});
+}
