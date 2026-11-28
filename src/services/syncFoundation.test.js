@@ -1,0 +1,15 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mergeRecords,planRecoveryPoints} from "./syncFoundation.js";
+const live=value=>({deleted:false,value});
+const dead={deleted:true};
+const point=(id,generation,verified=true)=>({id,generation,verified});
+test("independent record edits merge",()=>assert.deepEqual(mergeRecords({a:live(1),b:live(1)},{a:live(2)},{b:live(3)}),{records:{a:live(2),b:live(3)},conflicts:[],canPublish:true}));
+test("missing record does not imply deletion",()=>assert.deepEqual(mergeRecords({a:live(1)},{},{}).records,{a:live(1)}));
+test("explicit deletion survives unchanged other side",()=>assert.deepEqual(mergeRecords({a:live(1)},{a:dead},{a:live(1)}).records,{a:dead}));
+test("delete versus edit is a blocking conflict",()=>{const result=mergeRecords({a:live(1)},{a:dead},{a:live(2)});assert.equal(result.canPublish,false);assert.deepEqual(result.conflicts,[{id:"a",base:live(1),local:dead,remote:live(2)}]);});
+test("concurrent different additions conflict; identical edits do not",()=>{assert.equal(mergeRecords({},{a:live(1)},{a:live(2)}).canPublish,false);assert.equal(mergeRecords({},{a:live({x:1,y:2})},{a:live({y:2,x:1})}).canPublish,true);});
+test("prototype-like IDs remain ordinary records",()=>assert.deepEqual(Object.keys(mergeRecords({},JSON.parse('{"__proto__":{"deleted":false,"value":1}}'),{}).records),["__proto__"]));
+test("rejects malformed record envelopes",()=>assert.throws(()=>mergeRecords({a:{deleted:true,value:1}},{},{})));
+test("only two verified recovery generations retained",()=>assert.deepEqual(planRecoveryPoints([point("one",1),point("two",2)],point("three",3)),{keep:[point("three",3),point("two",2)],retireAfterCommit:["one"]}));
+test("unverified, stale or duplicate candidates cannot rotate backups",()=>{assert.throws(()=>planRecoveryPoints([point("one",1)],point("two",2,false)));assert.throws(()=>planRecoveryPoints([point("one",1)],point("two",1)));assert.throws(()=>planRecoveryPoints([point("one",1)],point("one",2)));});
