@@ -8,13 +8,14 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:appearance": "node --test src/design/appearance.test.js",
-    "prebuild": "npm run test:appearance && npm run test:balance && npm run test:drive && npm run test:drive-auto && npm run test:sync && npm run test:migration && npm run test:photo-inventory",
+    "prebuild": "npm run test:appearance && npm run test:balance && npm run test:drive && npm run test:drive-auto && npm run test:sync && npm run test:migration && npm run test:photo-inventory && npm run test:stack-transfer",
     "test:balance": "node --test src/design/balanceGeometry.test.js",
     "test:drive": "node --test src/services/driveDownload.test.js",
     "test:drive-auto": "node --test src/services/driveAutoPayload.test.js",
     "test:sync": "node --test src/services/syncFoundation.test.js",
     "test:migration": "node --test src/services/migrationPreview.test.js",
-    "test:photo-inventory": "node --test src/services/photoInventory.test.js"
+    "test:photo-inventory": "node --test src/services/photoInventory.test.js",
+    "test:stack-transfer": "node --test src/services/stackLayoutRestore.test.js"
   },
   "dependencies": {
     "@capacitor-community/contacts": "^7.2.0",
