@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {extractStackLayout,planStackRestore,commitStackRestore,undoStackRestore} from "./stackLayoutRestore.js";
+const nodes=[{id:"a"},{id:"b"},{id:"c"}],p=(row,col)=>({row,col}),key="social:a";
+const manifest={format:"FriendshipTreeBackupPackage",version:5,nodes,links:[],dimensions:{},localStorageData:{ft_feed_positions:JSON.stringify({[key]:p(1,2)}),ft_pin:"secret"},photoFiles:[],galleryFiles:[],counts:{profilePhotos:0,galleryPhotos:0}};
+const store=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
+test("extract only Stack positions from legacy backup",()=>{const s=extractStackLayout(manifest);assert.deepEqual(s.positions,{[key]:p(1,2)});assert.equal(JSON.stringify(s).includes("secret"),false);});
+test("extract modern completed snapshot",()=>{const s=extractStackLayout({...manifest,format:"FriendshipTreeDriveSnapshot",version:1,profilePhotoKeys:[],galleryPhotoKeys:[],selection:{appData:true},driveSnapshot:{complete:true,snapshotFolderId:"s",photosFolderId:"p"}},"s");assert.deepEqual(s.positions,{[key]:p(1,2)});});
+test("reject absent, malformed and orphaned layout",()=>{for(const value of [undefined,"[]",JSON.stringify({[key]:p(-1,0)}),JSON.stringify({"social:z":p(1,0)})])assert.throws(()=>extractStackLayout({...manifest,localStorageData:{ft_feed_positions:value}}));});
+test("preserve tablet-only positions and skip absent people",()=>{const s={positions:{[key]:p(1,2),"social:b":p(4,0)}};const result=planStackRestore({[key]:p(0,0),"social:c":p(3,1)},s,[nodes[0],nodes[2]]);assert.deepEqual(result.next,{[key]:p(1,2),"social:c":p(3,1)});assert.equal(result.skipped,1);assert.equal(result.canApply,true);});
+test("reject collisions with tablet-only cells",()=>assert.equal(planStackRestore({"social:c":p(1,2)},extractStackLayout(manifest),nodes).canApply,false));
+test("same position is a no-op",()=>assert.equal(planStackRestore({[key]:p(1,2)},extractStackLayout(manifest),nodes).canApply,false));
+test("commit and undo preserve unrelated storage",()=>{const storage=store(),current={[key]:p(0,0)};storage.setItem("ft_nodes","unchanged");const next=commitStackRestore(storage,current,planStackRestore(current,extractStackLayout(manifest),nodes));assert.equal(storage.getItem("ft_nodes"),"unchanged");assert.deepEqual(undoStackRestore(storage,next),current);});
+test("undo cannot overwrite more recent changes",()=>{const storage=store(),current={[key]:p(0,0)};commitStackRestore(storage,current,planStackRestore(current,extractStackLayout(manifest),nodes));assert.throws(()=>undoStackRestore(storage,{[key]:p(2,2)}));});
