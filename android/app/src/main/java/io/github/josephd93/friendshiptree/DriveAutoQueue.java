@@ -70,8 +70,8 @@ final class DriveAutoQueue {
     static void schedule(Context c){
         Constraints network=new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
         WorkManager wm=WorkManager.getInstance(c);
-        wm.enqueueUniqueWork(NOW,ExistingWorkPolicy.KEEP,new OneTimeWorkRequest.Builder(DriveAutoWorker.class).setConstraints(network).setInitialDelay(20,TimeUnit.SECONDS).setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS).build());
-        wm.enqueueUniquePeriodicWork(PERIODIC,ExistingPeriodicWorkPolicy.KEEP,new PeriodicWorkRequest.Builder(DriveAutoWorker.class,15,TimeUnit.MINUTES).setConstraints(network).build());
+        wm.enqueueUniqueWork(NOW,ExistingWorkPolicy.KEEP,new OneTimeWorkRequest.Builder(DriveAutoWorker.class).setConstraints(network).setInitialDelay(60,TimeUnit.SECONDS).setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS).build());
+        wm.enqueueUniquePeriodicWork(PERIODIC,ExistingPeriodicWorkPolicy.KEEP,new PeriodicWorkRequest.Builder(DriveAutoWorker.class,15,TimeUnit.MINUTES).setInitialDelay(15,TimeUnit.MINUTES).setConstraints(network).build());
     }
     static JSONObject status(Context c)throws Exception{
         synchronized(LOCK){
