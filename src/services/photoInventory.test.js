@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {webcrypto} from "node:crypto";
+import {fingerprintPhoto,inventoryPhotos} from "./photoInventory.js";
+const photo="data:image/jpeg;base64,YWJj";
+const other="data:image/jpeg;base64,YWJk";
+test("hashes decoded bytes with SHA-256",async()=>assert.deepEqual(await fingerprintPhoto(photo,webcrypto),{id:"sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",bytes:3,mime:"image/jpeg"}));
+test("equivalent base64 line breaks do not change content ID",async()=>assert.equal((await fingerprintPhoto("data:image/jpeg;base64,YW\nJj",webcrypto)).id,(await fingerprintPhoto(photo,webcrypto)).id));
+test("different bytes never intentionally share identity",async()=>assert.notEqual((await fingerprintPhoto(photo,webcrypto)).id,(await fingerprintPhoto(other,webcrypto)).id));
+test("identical photos retain separate profile and gallery references",async()=>{const r=await inventoryPhotos({entries:[{store:"photos",key:"a"},{store:"gallery",key:"b"}],read:async(store,key)=>({nodeId:key,key,dataUrl:photo}),crypto:webcrypto});assert.equal(r.unique,1);assert.equal(r.duplicates,1);assert.equal(r.references.length,2);assert.equal(r.originalBytes,6);assert.equal(r.uniqueBytes,3);assert.equal(r.complete,true);});
+test("invalid or missing data blocks a complete inventory",async()=>{const r=await inventoryPhotos({entries:[{store:"photos",key:"a"},{store:"photos",key:"b"}],read:async(store,key)=>key==="a"?{nodeId:key,dataUrl:"broken"}:null,crypto:webcrypto});assert.equal(r.complete,false);assert.equal(r.issues.length,2);});
+test("conflicting MIME metadata is surfaced rather than silently merged",async()=>{const r=await inventoryPhotos({entries:[{store:"photos",key:"a"},{store:"gallery",key:"b"}],read:async(store,key)=>({nodeId:key,key,dataUrl:key==="a"?photo:photo.replace("jpeg","png")}),crypto:webcrypto});assert.equal(r.complete,false);assert.equal(r.issues.length,1);});
+test("empty library is valid",async()=>{const r=await inventoryPhotos({entries:[],read:()=>{throw Error("Unexpected read")},crypto:webcrypto});assert.equal(r.complete,true);assert.equal(r.unique,0);});
+test("non-image and malformed base64 rejected",async()=>{await assert.rejects(fingerprintPhoto("data:text/plain;base64,YWJj",webcrypto));await assert.rejects(fingerprintPhoto("data:image/jpeg;base64,?",webcrypto));});
