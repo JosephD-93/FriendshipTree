@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {verifyDriveAccount,discoverMigrationBackups,summariseMigrationManifest,inspectMigrationBackup,compareNodeInventory} from "./migrationPreview.js";
+const legacy={format:"FriendshipTreeBackupPackage",version:5,appVersion:"4.3.12",localStorageData:{ft_pin:"secret"},nodes:[{id:"me"},{id:"a",type:"friend"}],links:[],dimensions:{},photoFiles:["photos/profile-00001-a.json"],galleryFiles:["photos/gallery-00001-a.json"],counts:{profilePhotos:1,galleryPhotos:1}};
+const modern={format:"FriendshipTreeDriveSnapshot",version:1,localStorageData:{},nodes:[{id:"a"}],links:[],dimensions:{},profilePhotoKeys:[],galleryPhotoKeys:[],selection:{appData:true},counts:{profilePhotos:0,galleryPhotos:0},driveSnapshot:{complete:true,snapshotFolderId:"s",photosFolderId:"p"}};
+const folder="application/vnd.google-apps.folder";
+test("legacy preview returns metadata only, no credentials or payload",()=>{const s=summariseMigrationManifest(legacy);assert.equal(s.people,2);assert.equal(s.profilePhotos,1);assert.equal(JSON.stringify(s).includes("secret"),false);});
+test("invalid legacy photo path or count rejected",()=>{assert.throws(()=>summariseMigrationManifest({...legacy,photoFiles:["../x"]}));assert.throws(()=>summariseMigrationManifest({...legacy,photoFiles:[]}));});
+test("modern preview validates folder ID",()=>{assert.equal(summariseMigrationManifest(modern,"s").kind,"Drive snapshot");assert.throws(()=>summariseMigrationManifest(modern,"other"));});
+test("missing or duplicate node identity rejected",()=>assert.throws(()=>summariseMigrationManifest({...legacy,nodes:[{id:"a"},{id:"a"}]})));
+test("comparison reports identity overlap, not equivalence",()=>assert.deepEqual(compareNodeInventory(["me","b"],summariseMigrationManifest(legacy)),{localOnly:1,backupOnly:1,shared:1}));
+test("photo-only snapshot cannot compare record inventory",()=>assert.equal(compareNodeInventory([],summariseMigrationManifest({...modern,selection:{appData:false}})),null));
+test("both root naming conventions discovered",async()=>{const r=await discoverMigrationBackups(async url=>{const q=new URL(url).searchParams.get("q");if(q.includes(" or "))return {files:[{id:"old",name:"FriendshipTree Backups"},{id:"new",name:"FriendshipTree Sync"}]};return {files:q.includes("'old'")?[{id:"a",name:"friendshiptree-auto-2026"}]:[{id:"b",name:"snapshot-2026"}]};});assert.equal(r.candidates.length,2);});
+test("account must have email and permission ID",async()=>{await assert.rejects(verifyDriveAccount(async()=>({user:{emailAddress:"a"}})));assert.deepEqual(await verifyDriveAccount(async()=>({user:{emailAddress:"a",permissionId:"p"}})),{email:"a",permissionId:"p"});});
+test("legacy photo names verified without reading any photo contents",async()=>{const request=async url=>{const u=new URL(url);if(u.searchParams.get("alt")==="media"){assert.ok(u.pathname.endsWith("/m"));return legacy;}const q=u.searchParams.get("q");return q.includes("'s'")?{files:[{id:"m",name:"manifest.json"},{id:"p",name:"photos",mimeType:folder}]}:{files:[{name:"profile-00001-a.json"},{name:"gallery-00001-a.json"}]};};assert.equal((await inspectMigrationBackup(request,{id:"s"})).listingChecked,true);});
+test("missing manifest is rejected",async()=>await assert.rejects(inspectMigrationBackup(async()=>({files:[]}),{id:"s"})));
