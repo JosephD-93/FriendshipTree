@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     public void onCreate(Bundle savedInstanceState) {
         Log.i(LIFECYCLE_TAG, "onCreate savedState=" + (savedInstanceState != null));
         registerPlugin(GoogleDriveAuthorizationPlugin.class);
+        registerPlugin(DriveAutoBackupPlugin.class);
         super.onCreate(savedInstanceState);
 
         // FriendshipTree can hold many decoded profile/gallery images. Android may otherwise
