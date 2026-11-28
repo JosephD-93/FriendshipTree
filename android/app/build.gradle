@@ -7,8 +7,8 @@ android {
         applicationId "io.github.josephd93.friendshiptree"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 42
-        versionName "4.3.38"
+        versionCode 43
+        versionName "4.3.39"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -38,6 +38,8 @@ dependencies {
     implementation project(':capacitor-android')
     implementation 'com.google.android.gms:play-services-auth:21.4.0'
     implementation 'androidx.work:work-runtime:2.10.1'
+    // WorkManager's Worker API references ListenableFuture; supply it on the app compile classpath.
+    implementation 'com.google.guava:guava:33.4.8-android'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
