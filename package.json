@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:appearance": "node --test src/design/appearance.test.js",
-    "prebuild": "npm run test:appearance && npm run test:balance && npm run test:drive && npm run test:drive-auto && npm run test:sync && npm run test:migration && npm run test:photo-inventory && npm run test:stack-transfer && npm run test:restore && npm run test:backup-labels && npm run test:stack-sync && npm run test:graph-add",
+    "prebuild": "npm run test:appearance && npm run test:balance && npm run test:drive && npm run test:drive-auto && npm run test:sync && npm run test:migration && npm run test:photo-inventory && npm run test:stack-transfer && npm run test:restore && npm run test:backup-labels && npm run test:stack-sync && npm run test:graph-add && npm run test:detail-sync",
     "test:balance": "node --test src/design/balanceGeometry.test.js",
     "test:drive": "node --test src/services/driveDownload.test.js",
     "test:drive-auto": "node --test src/services/driveAutoPayload.test.js",
@@ -19,7 +19,8 @@
     "test:restore": "node --test src/services/selectiveRestore.test.js",
     "test:backup-labels": "node --test src/services/backupLabels.test.js",
     "test:stack-sync": "node --test src/services/stackSyncCore.test.js src/services/stackDriveSync.test.js src/services/stackPositionRepair.test.js",
-    "test:graph-add": "node --test src/services/graphAddCore.test.js src/services/graphAddDrive.test.js"
+    "test:graph-add": "node --test src/services/graphAddCore.test.js src/services/graphAddDrive.test.js",
+    "test:detail-sync": "node --test src/services/detailSyncCore.test.js src/services/detailDriveSync.test.js"
   },
   "dependencies": {
     "@capacitor-community/contacts": "^7.2.0",
