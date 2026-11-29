@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {prepareStackRepair} from "./stackPositionRepair.js";
+import {makeSeed,readStackJournal,planStackExchange} from "./stackSyncCore.js";
+const a="social:a",b="social:b",c="social:c",d="social:d",p=(row,col)=>({row,col});
+const nodes=["a","b","c","d"].map(id=>({id,label:id.toUpperCase()}));
+test("persist already-rendered placement rather than move visible people",()=>{const raw={[a]:p(0,0),[b]:p(0,0),[c]:p(1,0)},visible={[a]:p(0,0),[b]:p(0,1),[c]:p(1,0)};const r=prepareStackRepair(raw,visible,nodes);assert.deepEqual(r.next,visible);assert.deepEqual(r.changes,[{key:b,name:"B",before:p(0,0),after:p(0,1),visible:true}]);const j=readStackJournal([{id:"seed",value:makeSeed(r.next,nodes.map(n=>n.id),"phone")}]);assert.equal(planStackExchange({journal:j,current:r.next,baseline:r.next,localNodes:nodes,joining:true}).conflicts.length,0);});
+test("hidden overlap preserves all visible and nonconflicting positions",()=>{const raw={[a]:p(0,0),[b]:p(0,0),[c]:p(0,1),[d]:p(1,0),"health:hlist:a":p(5,1)};const r=prepareStackRepair(raw,{[a]:p(0,0)},nodes);assert.deepEqual(r.next[a],raw[a]);assert.deepEqual(r.next[c],raw[c]);assert.deepEqual(r.next[d],raw[d]);assert.deepEqual(r.next["health:hlist:a"],raw["health:hlist:a"]);assert.equal(r.changes.length,1);assert.equal(r.changes[0].visible,false);assert.notDeepEqual(r.next[b],raw[a]);});
+test("already correct layout unchanged",()=>{const raw={[a]:p(0,0),[b]:p(1,0)};assert.equal(prepareStackRepair(raw,raw,nodes).changes.length,0);});
+test("requires actual rendered view and rejects invalid duplicate render",()=>{assert.throws(()=>prepareStackRepair({}, {},nodes));assert.throws(()=>prepareStackRepair({[a]:p(0,0)},{[a]:p(0,0),[b]:p(0,0)},nodes));});
