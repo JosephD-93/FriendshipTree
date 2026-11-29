@@ -35,12 +35,12 @@ async function readEntries(request,folderId,known=[]){
   }
   return entries;
 }
-async function reserve(request,value){
+export async function reserve(request,value){
   const r=await request(API+"/generateIds?count=1&space=drive&type=files");
   const id=r?.ids?.[0];if(typeof id!=="string"||!id)throw Error("Drive did not allocate a change ID");
   return {id,value};
 }
-async function publish(request,folderId,pending){
+export async function publish(request,folderId,pending,prefix="stack-change-"){
   const {id,value}=pending;
   const get=()=>request(API+"/"+encodeURIComponent(id)+"?alt=media");
   // A retry uses the same Drive-generated ID. Never overwrite a committed file.
@@ -51,7 +51,7 @@ async function publish(request,folderId,pending){
     return;
   }
   const boundary="ft_stack_"+crypto.randomUUID().replace(/-/g,"");
-  const metadata={id,name:"stack-change-"+id+".json",parents:[folderId],mimeType:"application/json"};
+  const metadata={id,name:prefix+id+".json",parents:[folderId],mimeType:"application/json"};
   const body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(value)+"\r\n--"+boundary+"--\r\n";
   let failure;
   try{await request("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body});}catch(e){failure=e;}
@@ -63,6 +63,15 @@ export function getStackSyncStatus(storage,account){
   if(!account)return null;
   const s=readState(storage,account);
   return s?{joined:!!s.seedId,pending:!!s.pending,lastSync:s.lastSync||null}:null;
+}
+export async function getLinkedStackJournal(request,storage,account){
+  const state=readState(storage,account);
+  if(!state?.seedId||state.pending)throw Error("Complete Stack linking or pending sync first");
+  const folderId=await folder(request);
+  if(folderId!==state.folderId)throw Error("Stack sync folder changed");
+  const journal=readStackJournal(await readEntries(request,folderId,state.knownIds));
+  if(journal.seedId!==state.seedId)throw Error("Shared Stack seed changed");
+  return {folderId,journal};
 }
 const running=new Set();
 export async function exchangeStack(args){
