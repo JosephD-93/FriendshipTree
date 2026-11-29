@@ -1,0 +1,118 @@
+import {summariseMigrationManifest} from "./migrationPreview.js";
+import {fingerprintPhoto} from "./photoInventory.js";
+export const RESTORE_GROUPS={
+  graph:{label:"People, groups, connections and Map/Stack positions",keys:["ft_nodes","ft_links","ft_dimensions","ft_feed_positions","ft_mole_pos","ft_fallenLeaves"]},
+  calendar:{label:"Calendar, activities and planner",keys:["ft_cal_events","ft_cal_recurring","ft_activities","ft_planner_notes"]},
+  health:{label:"Health, food and habits",keys:["ft_health_data","ft_health_lists","ft_food_diary","ft_list_scores","ft_habit_categories","ft_habit_history_v2","ft_habit_today","ft_habit_today_v2","ft_habit_last_reset"]},
+  appearance:{label:"Appearance and preferences",keys:["ft_settings","ft_flower_presets","ft_calendar_layout","ft_planner_preference"]},
+  other:{label:"Ideas",keys:["ft_ideas"]},
+  photos:{label:"Profile photos and galleries",keys:[]}
+};
+const arrays=new Set(["ft_nodes","ft_links","ft_fallenLeaves","ft_cal_events","ft_cal_recurring","ft_activities","ft_health_lists","ft_food_diary","ft_habit_categories","ft_flower_presets","ft_ideas"]);
+const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const json=v=>JSON.stringify(v);
+const parse=(k,raw)=>{
+  if(typeof raw!=="string")throw new Error("Invalid saved value: "+k);
+  if(k==="ft_habit_last_reset"){if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))throw new Error("Invalid habit reset date");return raw;}
+  const v=JSON.parse(raw);
+  if(arrays.has(k)?!Array.isArray(v):["ft_calendar_layout","ft_planner_preference"].includes(k)?typeof v!=="string":!obj(v))throw new Error("Invalid saved structure: "+k);
+  return v;
+};
+function validateGraph(nodes,links){
+  const ids=new Set(nodes.map(n=>n?.id));
+  if(ids.size!==nodes.length||nodes.some(n=>!obj(n)||typeof n.id!=="string"||!n.id)||!ids.has("me"))throw new Error("Invalid or incomplete people graph");
+  for(const l of links)if(!obj(l)||!ids.has(l.source)||!ids.has(l.target))throw new Error("Backup has a connection to a missing person/group");
+  return ids;
+}
+function cleanNodes(nodes){
+  // The live app restores full profile pictures from IndexedDB. Do not fill localStorage with base64.
+  return nodes.map(n=>{const {photos,activePhotoIdx,...rest}=n;if(typeof rest.img==="string"&&rest.img.startsWith("data:image"))delete rest.img;return rest;});
+}
+export function planRecordRestore(manifest,groups,storage){
+  const summary=summariseMigrationManifest(manifest);
+  const selected=new Set(groups);
+  for(const g of selected)if(!own(RESTORE_GROUPS,g))throw new Error("Unknown restore category");
+  const values={},changes=[],missing=[];
+  const localNodes=parse("ft_nodes",storage.getItem("ft_nodes")||"[]");
+  let graphIds=new Set(localNodes.map(n=>n.id));
+  if(selected.has("graph")&&summary.appData){
+    graphIds=validateGraph(manifest.nodes,manifest.links);
+    const absent=localNodes.filter(n=>!graphIds.has(n.id));
+    if(absent.length)throw new Error("Backup is missing "+absent.length+" existing device nodes. Graph restore blocked to avoid removing them; choose other categories or reconcile first.");
+  }
+  for(const group of selected){
+    if(group==="photos")continue;
+    if(!summary.appData)throw new Error("This backup contains no app records");
+    for(const key of RESTORE_GROUPS[group].keys){
+      let raw=manifest.localStorageData[key];
+      if(key==="ft_nodes")raw=json(cleanNodes(manifest.nodes));
+      if(key==="ft_links")raw=json(manifest.links);
+      if(key==="ft_dimensions")raw=json(manifest.dimensions);
+      if(raw===undefined){missing.push(key);continue;}
+      const value=parse(key,raw);
+      if(key==="ft_settings"){
+        // Only settings actually persisted by the current app; do not copy unknown fields.
+        const allowed=["theme","groupColors","archivedLinks","collapsedGroups","minimisedNodes","gridStyle","photoBorderMode","showMapKey","showVineBorders","darknessFilter","windowThemeKey","customWindowTheme","designAppearance","vineBorderParams","surroundFlowerSettings","activeTags","strandParams","groupBorderParams","groupPhotoLayout","visibleTools","assistantCharacter","simpleMode","mapStyle","feedDragMode","feedShowNames","feedShowBorderColors"];
+        const current=JSON.parse(storage.getItem(key)||"{}");
+        raw=json({...current,...Object.fromEntries(Object.entries(value).filter(([k])=>allowed.includes(k)))});
+      }
+      if(storage.getItem(key)!==raw){values[key]=raw;changes.push(key);}
+    }
+  }
+  return {values,changes,missing,graphIds:[...graphIds],summary};
+}
+const apiPath=(root,name)=>root+"/"+name;
+export async function listLocalRestorePackages(fs){
+  const results=[];
+  for(const root of ["FriendshipTree Downloads","FriendshipTree Backups"]){
+    let listing;
+    try{listing=await fs.readdir({directory:"DOCUMENTS",path:root});}catch{continue;}
+    for(const item of listing.files||[]){
+      const name=typeof item==="string"?item:item.name;
+      if(typeof name!=="string"||!name||!/^[A-Za-z0-9._-]+$/.test(name)||name==="."||name===".."||(typeof item==="object"&&item.type&&item.type!=="directory"))continue;
+      results.push({path:apiPath(root,name),name,root});
+    }
+  }
+  return results.sort((a,b)=>b.name.localeCompare(a.name));
+}
+async function readJson(fs,path){
+  const r=await fs.readFile({directory:"DOCUMENTS",path,encoding:"utf8"});
+  if(typeof r.data!=="string")throw new Error("Could not read "+path);
+  if(r.data.length>40*1024*1024)throw new Error("Backup file too large to safely restore");
+  return JSON.parse(r.data);
+}
+export async function readLocalManifest(fs,path){
+  const m=await readJson(fs,apiPath(path,"manifest.json"));
+  summariseMigrationManifest(m);
+  return m;
+}
+export async function readLocalPhotos(fs,path,m,ids,progress=()=>{}){
+  const s=summariseMigrationManifest(m);
+  if(s.profilePhotos+s.galleryPhotos===0)return [];
+  const legacy=s.kind==="Legacy package", allowed=new Set(ids), entries=[];
+  let totalBytes=0;
+  const listing=await fs.readdir({directory:"DOCUMENTS",path:apiPath(path,"photos")});
+  const names=(listing.files||[]).map(f=>typeof f==="string"?f:f.name);
+  const expected=legacy?new Set(s.paths.map(p=>p.slice(7))):null;
+  if(names.length!==s.profilePhotos+s.galleryPhotos||new Set(names).size!==names.length||expected&&names.some(n=>!expected.has(n)))throw new Error("Backup photo files are missing or duplicated");
+  const profiles=new Set(m.profilePhotoKeys||[]),gallery=new Set(m.galleryPhotoKeys||[]),seen=new Set();
+  for(const name of names){
+    const match=/^(profile|photos|gallery)-\d+-[A-Za-z0-9._-]*\.json$/.exec(name);
+    if(!match)throw new Error("Invalid photo filename");
+    const store=match[1]==="gallery"?"gallery":"photos";
+    const record=await readJson(fs,apiPath(path,"photos/"+name));
+    const key=store==="photos"?record?.nodeId:record?.key;
+    if(typeof key!=="string"||!key||seen.has(store+":"+key))throw new Error("Invalid or duplicate photo record");
+    seen.add(store+":"+key);
+    if(!legacy&&!(store==="photos"?profiles:gallery).delete(key))throw new Error("Photo record not listed in manifest");
+    const owner=store==="gallery"?record.nodeId:allowed.has(key)?key:key.replace(/_photo_\d+$/,"");
+    if(!allowed.has(owner))throw new Error("Photo belongs to a person not present on this device; restore people first");
+    await fingerprintPhoto(record.dataUrl);
+    totalBytes+=record.dataUrl.length;
+    if(totalBytes>80*1024*1024)throw new Error("Selected photos exceed this restore's safe memory limit; use smaller snapshots");
+    entries.push({store,key,record});progress(entries.length,names.length);
+  }
+  if(profiles.size||gallery.size)throw new Error("Incomplete photo records");
+  return entries;
+}
