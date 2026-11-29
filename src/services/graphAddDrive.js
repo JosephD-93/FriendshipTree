@@ -2,13 +2,13 @@ import {listDriveFiles} from "./driveDownload.js";
 import {verifyDriveAccount} from "./migrationPreview.js";
 import {getLinkedStackJournal,reserve,publish} from "./stackDriveSync.js";
 import {readGraphPackets,planGraphAdd} from "./graphAddCore.js";
+import {withSyncLock} from "./syncLock.js";
 const API="https://www.googleapis.com/drive/v3/files";
 const prefix="graph-add-";
 const keyFor=account=>"friendshiptree_graph_add_v1:"+account;
 const pendingFor=account=>"friendshiptree_graph_add_pending_v1:"+account;
 const read=(storage,key,fallback)=>JSON.parse(storage.getItem(key)||JSON.stringify(fallback));
 const quote=s=>"'"+String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'";
-const active=new Set();
 async function packets(request,folderId,known){
   const list=(await listDriveFiles(request,quote(folderId)+" in parents and trashed=false")).filter(f=>f.name?.startsWith(prefix));
   if(list.length>500)throw Error("Graph exchange has reached its pilot limit");
@@ -21,8 +21,7 @@ async function packets(request,folderId,known){
   return {values,ids:list.map(f=>f.id)};
 }
 export async function exchangeGraph(args){
-  if(active.has(args.account))throw Error("Graph exchange already running");
-  active.add(args.account);try{return await run(args);}finally{active.delete(args.account);}
+  return withSyncLock(args.account,()=>run(args));
 }
 async function run({request,account,storage,getCurrent,confirm,stage,progress=()=>{}}){
   const verify=async()=>{if((await verifyDriveAccount(request)).permissionId!==account)throw Error("Google account changed");};
