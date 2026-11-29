@@ -1,0 +1,62 @@
+import {useEffect,useRef,useState} from "react";
+import {exchangeStack,getStackSyncStatus} from "../services/stackDriveSync.js";
+import {exchangeDetails,getDetailSyncStatus} from "../services/detailDriveSync.js";
+const flag=id=>"friendshiptree_foreground_sync_v1:"+id;
+export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRun}){
+  const id=account?.permissionId;
+  const [revision,setRevision]=useState(0),[status,setStatus]=useState({kind:"idle",message:""}),[busy,setBusy]=useState(false);
+  const latest=useRef(null),running=useRef(false),paused=useRef(null);
+  let stack=null,details=null,enabled=false;
+  try{if(id){stack=getStackSyncStatus(localStorage,id);details=getDetailSyncStatus(localStorage,id);enabled=localStorage.getItem(flag(id))==="1";}}catch{}
+  const ready=!!stack?.joined&&!!details?.joined;
+  latest.current={id,enabled,ready,settingsOpen,makeArgs,canRun};
+  const run=async(mode="all",automatic=false)=>{
+    const l=latest.current;
+    if(!l?.id||running.current||!l.canRun(automatic))return;
+    if(automatic&&(!l.enabled||!l.ready||l.settingsOpen||document.hidden||navigator.onLine===false||paused.current===l.id))return;
+    const accountId=l.id;
+    if(!automatic)paused.current=null;
+    running.current=true;setBusy(true);setStatus({kind:"syncing",message:"Synchronising…"});
+    const update=message=>{if(latest.current.id===accountId)setStatus({kind:"syncing",message});};
+    try{
+      const args=l.makeArgs(automatic),base={request:args.request,account:accountId,storage:localStorage,progress:update};
+      let stackResult=null,detailResult=null;
+      if(mode==="all")stackResult=await exchangeStack({...base,mode:"sync",getCurrent:args.getCurrent,getNodes:args.getNodes,apply:args.applyStack});
+      if(mode==="initial"||latest.current.ready)detailResult=await exchangeDetails({...base,getNodes:args.getNodes,apply:args.applyDetails,automatic,
+        confirmInitial:async(plan,nodes)=>{
+          const rows=plan.patches.map(p=>{const [id,field]=p.key.split(":");return (nodes.find(n=>n.id===id)?.label||id)+" — "+field+": "+(p.previous??"(unset)")+" → "+p.value;});
+          // A deliberate review before adopting shared values, not silent initial overwrite.
+          if(rows.length>40)throw Error("More than 40 initial field differences. Keep both versions; initial linking paused for a dedicated review.");
+          return window.confirm("Initial details sync\nPublish "+plan.changes.length+" unshared fields; adopt "+plan.patches.length+" shared fields.\n"+rows.join("\n")+"\nConfirm to keep the shared values for the listed fields.");
+        }});
+      if(latest.current.id!==accountId)return;
+      if(detailResult?.cancelled)setStatus({kind:"idle",message:"Initial review cancelled; no details changed."});
+      else setStatus({kind:"synced",message:"Stack "+(stackResult?stackResult.sent+" sent, "+stackResult.received+" received":"unchanged")+"; details "+(detailResult?detailResult.sent+" sent, "+detailResult.received+" received":"not linked")+".",at:new Date().toISOString()});
+    }catch(e){
+      if(latest.current.id===accountId){
+        const message=e?.message||String(e);
+        // Local activity may interrupt the exchange; leave it retryable.
+        const retry=/local .*changed|another sync is running|retry when finished|offline|failed to fetch|network/i.test(message);
+        if(!retry)paused.current=accountId;
+        setStatus({kind:retry?"idle":"paused",message});
+      }
+    }finally{running.current=false;setBusy(false);setRevision(v=>v+1);}
+  };
+  const runRef=useRef(run);runRef.current=run;
+  useEffect(()=>{paused.current=null;setStatus({kind:"idle",message:""});},[id]);
+  useEffect(()=>{
+    if(!id||!enabled||!ready||settingsOpen)return;
+    const tick=()=>{void runRef.current("all",true);};
+    const first=setTimeout(tick,3000),interval=setInterval(tick,30000);
+    const resume=()=>{if(!document.hidden)tick();};
+    document.addEventListener("visibilitychange",resume);window.addEventListener("online",tick);
+    return()=>{clearTimeout(first);clearInterval(interval);document.removeEventListener("visibilitychange",resume);window.removeEventListener("online",tick);};
+  },[id,enabled,ready,settingsOpen]);
+  useEffect(()=>{if(!id||!enabled||!ready||settingsOpen)return;const timer=setTimeout(()=>void runRef.current("all",true),3000);return()=>clearTimeout(timer);},[id,enabled,ready,settingsOpen,changeKey]);
+  const toggle=()=>{
+    if(!id||!ready||busy)return;
+    if(!enabled&&!window.confirm("Enable foreground Stack and personal-detail sync on this device? Changes to shared fields can apply automatically. Missing people and connections still use manual exchange."))return;
+    localStorage.setItem(flag(id),enabled?"0":"1");paused.current=null;setStatus({kind:"idle",message:enabled?"Automatic sync disabled.":"Automatic sync enabled; close Settings to start."});setRevision(v=>v+1);
+  };
+  return {enabled,ready,busy,status,stackLinked:!!stack?.joined,detailLinked:!!details?.joined,lastSync:details?.lastSync||stack?.lastSync,run,toggle};
+}
