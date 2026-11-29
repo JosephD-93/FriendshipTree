@@ -1,3 +1,4 @@
+import {backupLabel} from "../services/backupLabels.js";
 import React,{useState,useRef} from "react";
 import {listDriveSnapshots} from "../services/driveDownload.js";
 import {extractStackLayout,planStackRestore} from "../services/stackLayoutRestore.js";
@@ -15,10 +16,10 @@ export default function StackLayoutTransfer({request,connected,localNodes,curren
     <label style={{display:"block",marginTop:8}}>Or select the downloaded manifest.json:
       <input type="file" accept=".json,application/json" disabled={busy} style={{display:"block",maxWidth:"100%",marginTop:5}} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)run(async()=>{setSource(null);if(file.size>32*1024*1024)throw new Error("Manifest too large");setSource(extractStackLayout(JSON.parse(await file.text())));});}}/>
     </label>
-    {items&&<div style={{maxHeight:150,overflowY:"auto"}}>{items.map(item=><div key={item.id} style={{overflowWrap:"anywhere",padding:"4px 0"}}>{item.name}<button style={button} disabled={busy} onClick={()=>run(async()=>{setSource(null);const manifest=await request("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(item.manifestId)+"?alt=media");setSource(extractStackLayout(manifest,item.id));})}>Preview layout</button></div>)}</div>}
+    {items&&<div style={{maxHeight:150,overflowY:"auto"}}>{items.map(item=><div key={item.id} style={{overflowWrap:"anywhere",padding:"4px 0"}}>{backupLabel(item)}<button style={button} disabled={busy} onClick={()=>run(async()=>{setSource(null);const manifest=await request("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(item.manifestId)+"?alt=media");setSource(extractStackLayout(manifest,item.id));})}>Preview layout</button></div>)}</div>}
     {planError&&<p>{planError}</p>}
     {source&&plan&&<div style={{border:"1px solid #64748b",padding:8,borderRadius:8,marginTop:8}}>
-      <p>Backup: {source.exportedAt||"Date unknown"} · v{source.appVersion}</p>
+      <p>Backup: {backupLabel(source)} · v{source.appVersion}</p>
       <p>{plan.matched} matching positions · {plan.changed} changes · {plan.skipped} missing on this device · {plan.retained} existing positions retained</p>
       {plan.collisions.length>0&&<p>{plan.collisions.length} overlapping cells: transfer blocked to avoid displacing existing people.</p>}
       <button style={button} disabled={busy||!plan.canApply} onClick={()=>run(async()=>{if(!window.confirm("Replace the matching Stack positions with this backup? Other app data will remain unchanged."))return;onApply(source);setSource(null);setMessage("Stack layout applied. Open Stack to check it.");})}>Apply Stack layout</button>
