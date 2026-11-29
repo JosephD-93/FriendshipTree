@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 
 import App from './App.jsx';
+import {applyPendingRestore} from './services/restoreJournal.js';
 import WellbeingStack from './wellbeing/WellbeingStack.jsx';
 import './index.css';
 
@@ -90,7 +91,7 @@ function FriendshipTreeRoot(){
   </>;
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(<FriendshipTreeRoot />);
+
 
 async function confirmAppReady() {
   try {
@@ -101,4 +102,17 @@ async function confirmAppReady() {
   }
 }
 
-confirmAppReady();
+async function boot(){
+  const root=document.getElementById('root');
+  try{
+    const message=await applyPendingRestore();
+    if(message)window.alert(message);
+    ReactDOM.createRoot(root).render(<FriendshipTreeRoot />);
+    confirmAppReady();
+  }catch(error){
+    root.textContent="";
+    const p=document.createElement("p");p.textContent="Restore recovery could not finish. Your recovery journal has been kept. Restart to retry. "+(error?.message||String(error));root.appendChild(p);
+    const button=document.createElement("button");button.textContent="Retry recovery";button.onclick=()=>window.location.reload();root.appendChild(button);
+  }
+}
+boot();
