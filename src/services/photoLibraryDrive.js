@@ -1,0 +1,131 @@
+import {listDriveFiles} from "./driveDownload.js";
+import {verifyDriveAccount} from "./migrationPreview.js";
+import {getLinkedStackJournal,reserve} from "./stackDriveSync.js";
+import {withSyncLock} from "./syncLock.js";
+import {scanLocal,makePhotoRef,validateRef,verifyBlob,allocatePhotoKey,recordFromRef,addLocalPhoto,readLocalPhoto} from "./photoLibraryCore.js";
+const API="https://www.googleapis.com/drive/v3/files",folderName="Photo Library v1",folderMime="application/vnd.google-apps.folder";
+const q=s=>"'"+String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'";
+const blobName=id=>"photo-blob-"+id+".json",refName=id=>"photo-ref-"+id+".json";
+const get=(request,id)=>request(API+"/"+encodeURIComponent(id)+"?alt=media");
+async function findFolder(request,parent,create=false){
+  const list=()=>listDriveFiles(request,q(parent)+" in parents and trashed=false and name='"+folderName+"' and mimeType='"+folderMime+"'");
+  let files=await list();
+  if(!files.length&&create){await request(API+"?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:folderName,mimeType:folderMime,parents:[parent]})});files=await list();}
+  if(files.length>1)throw Error("Multiple photo library folders found; no photos changed");
+  if(create&&!files.length)throw Error("Photo library folder not yet visible; retry");
+  return files[0]?.id||null;
+}
+async function remoteInventory(request,folder,progress){
+  const names=new Map(),refs=new Map();
+  if(!folder)return {names,refs};
+  const files=await listDriveFiles(request,q(folder)+" in parents and trashed=false");
+  if(files.length>20000)throw Error("Photo library exceeds pilot listing limit");
+  for(const f of files){if(!f.name?.startsWith("photo-"))continue;if(!names.has(f.name))names.set(f.name,[]);names.get(f.name).push(f.id);}
+  let i=0;const refFiles=[...names].filter(([name])=>name.startsWith("photo-ref-"));
+  for(const [name,ids] of refFiles){
+    for(const id of ids){const ref=await validateRef(await get(request,id));if(name!==refName(ref.refId))throw Error("Cloud photo reference filename mismatch");const prior=refs.get(ref.refId);if(prior&&(prior.mime!==ref.mime||prior.bytes!==ref.bytes||JSON.stringify(prior.meta)!==JSON.stringify(ref.meta)))throw Error("Conflicting cloud photo reference metadata; neither version changed");refs.set(ref.refId,ref);}
+    progress("Reading cloud photo index "+(++i)+"/"+refFiles.length);
+  }
+  return {names,refs};
+}
+async function readVerifiedBlob(request,remote,ref){
+  const ids=remote.names.get(blobName(ref.blobId))||[];
+  if(!ids.length)throw Error("Cloud image missing for "+ref.owner);
+  let error;
+  for(const id of ids){try{return await verifyBlob(await get(request,id),ref);}catch(e){error=e;}}
+  throw error||Error("Cloud image verification failed");
+}
+async function writeNamed({request,storage,account,folder,name,value,validate,remote,uploadNamed}){
+  const key="friendshiptree_photo_pending_v1:"+account+":"+folder+":"+name;
+  // The logical name is content-derived; a persisted reserved ID makes lost
+  // responses retryable. Concurrent devices can still create duplicate names.
+  let ids=remote.names.get(name)||[];
+  if(ids.length){for(const id of ids)await validate(await get(request,id));storage.removeItem(key);return false;}
+  let pending=storage.getItem(key);
+  if(!pending){pending=(await reserve(request,null)).id;storage.setItem(key,pending);}
+  let old;
+  try{old=await get(request,pending);}catch{}
+  if(old!==undefined&&old!==null)await validate(old);
+  else{
+    if(uploadNamed){
+      let failed;try{await uploadNamed(name,folder,value,pending);}catch(e){failed=e;}
+      await validate(await get(request,pending).catch(()=>{throw failed||Error("Upload could not be verified; retry");}));
+    }else{
+    const boundary="ft_photo_"+crypto.randomUUID().replace(/-/g,"");
+    const metadata={id:pending,name,parents:[folder],mimeType:"application/json"};
+    const body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(value)+"\r\n--"+boundary+"--\r\n";
+    let failed;try{await request("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body});}catch(e){failed=e;}
+    await validate(await get(request,pending).catch(()=>{throw failed||Error("Upload could not be verified; retry");}));
+    }
+  }
+  remote.names.set(name,[pending]);storage.removeItem(key);return true;
+}
+const selected=(ref,stores)=>stores.includes(ref.store);
+function describe(local,remote,owners,stores){
+  const remoteRefs=[...remote.refs.values()].filter(r=>selected(r,stores));
+  const upload=[...local.refs.values()].filter(({ref})=>!remote.refs.has(ref.refId)||!remote.names.has(blobName(ref.blobId)));
+  const download=remoteRefs.filter(r=>owners.has(r.owner)&&!local.refs.has(r.refId));
+  return {localRefs:local.refs.size,localUnique:new Set([...local.refs.values()].map(x=>x.ref.blobId)).size,cloudRefs:remoteRefs.length,cloudUnique:new Set(remoteRefs.map(r=>r.blobId)).size,upload,download,missingOwners:remoteRefs.filter(r=>!owners.has(r.owner)).length,issues:local.issues.length,uploadBytes:[...new Map(upload.filter(x=>!remote.names.has(blobName(x.ref.blobId))).map(x=>[x.ref.blobId,x.ref.bytes])).values()].reduce((a,b)=>a+b,0),downloadBytes:[...new Map(download.map(r=>[r.blobId,r.bytes])).values()].reduce((a,b)=>a+b,0)};
+}
+export async function exchangePhotos(args){return withSyncLock(args.account,()=>run(args));}
+async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=>false,assertSafe=()=>{},progress=()=>{},uploadNamed,onDownloaded=()=>{}}){
+  if(!["inspect","upload","download","both"].includes(mode)||!stores.length||stores.some(s=>!["photos","gallery"].includes(s)))throw Error("Choose photo categories");
+  const verify=async()=>{assertSafe();if((await verifyDriveAccount(request)).permissionId!==account)throw Error("Google account changed");assertSafe();};
+  await verify();
+  const {folderId}=await getLinkedStackJournal(request,storage,account);
+  const owners=new Set(getOwners());
+  let folder=await findFolder(request,folderId),remote=await remoteInventory(request,folder,progress);
+  const local=await scanLocal(db,owners,stores,progress);
+  const preview=describe(local,remote,owners,stores);
+  if(mode==="inspect")return {preview};
+  if(!await confirm(preview,mode))return {preview,cancelled:true};
+  await verify();
+  let uploaded=0,blobsUploaded=0,downloaded=0;
+  const verified=new Set();
+  if((mode==="upload"||mode==="both")&&preview.upload.length){
+    if(!folder){folder=await findFolder(request,folderId,true);remote=await remoteInventory(request,folder,progress);}
+    for(const [i,{ref,key}] of preview.upload.entries()){
+      assertSafe();if(!new Set(getOwners()).has(ref.owner))throw Error("Photo owner changed; retry");
+      const record=await readLocalPhoto(db,ref.store,key);
+      if(!record||(await makePhotoRef(ref.store,record,owners))?.refId!==ref.refId)throw Error("Local photo changed during exchange; retry");
+      progress("Uploading photo references "+(i+1)+"/"+preview.upload.length);
+      if(!remote.names.has(blobName(ref.blobId))){
+        if(await writeNamed({request,storage,account,folder,name:blobName(ref.blobId),value:{version:1,blobId:ref.blobId,dataUrl:record.dataUrl},validate:v=>verifyBlob(v,ref),remote,uploadNamed}))blobsUploaded++;
+      }else if(!verified.has(ref.blobId+"|"+ref.mime))await readVerifiedBlob(request,remote,ref);
+      verified.add(ref.blobId+"|"+ref.mime);
+      if(!remote.refs.has(ref.refId)){
+        await writeNamed({request,storage,account,folder,name:refName(ref.refId),value:ref,validate:async v=>{const checked=await validateRef(v);if(checked.refId!==ref.refId||checked.mime!==ref.mime||checked.bytes!==ref.bytes)throw Error("Shared reference differs");},remote,uploadNamed});
+        remote.refs.set(ref.refId,ref);uploaded++;
+      }
+    }
+  }
+  if(mode==="download"||mode==="both"){
+    // Only download references included in the confirmed preview. A later
+    // exchange can review newly published files.
+    let lastBlob=null,lastData=null;
+    const ordered=[...preview.download].sort((a,b)=>a.blobId.localeCompare(b.blobId)||a.mime.localeCompare(b.mime));
+    for(const [i,ref] of ordered.entries()){
+      assertSafe();if(!new Set(getOwners()).has(ref.owner))throw Error("Photo owner missing; exchange people first");
+      progress("Downloading and verifying "+(i+1)+"/"+preview.download.length);
+      const signature=ref.blobId+"|"+ref.mime;
+      if(lastBlob!==signature){lastData=await readVerifiedBlob(request,remote,ref);lastBlob=signature;}
+      const dataUrl=lastData;
+      await verify();
+      if(!new Set(getOwners()).has(ref.owner))throw Error("Photo owner changed; retry");
+      // Legacy direct-only profile photos must remain visible when the first
+      // indexed slot is added. Copy (never replace) that existing photo into
+      // slot zero before appending the incoming image.
+      if(ref.store==="photos"&&local.keys.photos.has(ref.owner)&&![...local.keys.photos].some(k=>typeof k==="string"&&k.startsWith(ref.owner+"_photo_")&&/^\d+$/.test(k.slice(ref.owner.length+7)))){
+        const direct=await readLocalPhoto(db,"photos",ref.owner);
+        if(!direct?.dataUrl)throw Error("Legacy profile photo changed; retry");
+        await addLocalPhoto(db,"photos",{nodeId:ref.owner+"_photo_0",dataUrl:direct.dataUrl});
+        local.keys.photos.add(ref.owner+"_photo_0");onDownloaded();
+      }
+      const key=allocatePhotoKey(ref,local.keys[ref.store]);
+      await addLocalPhoto(db,ref.store,recordFromRef(ref,key,dataUrl));
+      local.keys[ref.store].add(key);local.refs.set(ref.refId,{ref,key});downloaded++;onDownloaded();
+    }
+  }
+  const lastSync=new Date().toISOString();storage.setItem("friendshiptree_photo_last_v1:"+account,lastSync);
+  return {preview:describe(local,remote,owners,stores),uploaded,blobsUploaded,downloaded,lastSync};
+}
