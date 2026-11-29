@@ -1,5 +1,6 @@
 // Startup journal for selective restore. No live React state is changed.
 const DB="FriendshipTreeRestoreJournal";
+const MARKER="friendshiptree_restore_pending_v1";
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 const complete=t=>new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=()=>reject(t.error||new Error("Transaction aborted"));t.onerror=()=>reject(t.error||new Error("Transaction failed"));});
 async function open(name,version,upgrade){
@@ -43,11 +44,13 @@ async function rollback(db,pdb,p,storage,prefs){
   writeValues(storage,p.before.values);
   if(Object.hasOwn(p.before,"prefs"))await writePrefs(prefs,p.before.prefs);
   await finish(db,null);
+  storage.removeItem(MARKER);
 }
 export async function stageRestore(values,entries){
   const db=await journal();
   try{
     if(await get(db,"pending"))throw new Error("A restore is already pending; restart the app first");
+    localStorage.setItem(MARKER,"1");
     await put(db,"pending",{phase:"ready",values,photos:entries});
   }finally{db.close();}
 }
@@ -61,14 +64,16 @@ export async function stageRestoreUndo(storage=localStorage){
     pdb=await photos();
     const now=await readPhotos(pdb,recovery.applied.photos);
     if(JSON.stringify(now)!==JSON.stringify(recovery.applied.photos))throw new Error("Restored photos have changed; automatic undo is blocked");
+    storage.setItem(MARKER,"1");
     await put(db,"pending",{phase:"ready",values:recovery.before.values,photos:recovery.before.photos});
   }finally{pdb?.close();db.close();}
 }
 export async function applyPendingRestore(storage=localStorage,prefs=globalThis.window?.Capacitor?.Plugins?.Preferences){
+  if(storage.getItem(MARKER)!=="1")return null;
   const db=await journal();let pdb;
   try{
     const p=await get(db,"pending");
-    if(!p)return null;
+    if(!p){storage.removeItem(MARKER);return null;}
     pdb=await photos();
     if(p.phase==="applying"){
       await rollback(db,pdb,p,storage,prefs);
@@ -84,6 +89,7 @@ export async function applyPendingRestore(storage=localStorage,prefs=globalThis.
       writeValues(storage,p.values);
       if(Object.hasOwn(p.values,"ft_nodes"))await writePrefs(prefs,p.values.ft_nodes);
       await finish(db,{before,applied:{values:p.values,photos:p.photos},at:new Date().toISOString()});
+      storage.removeItem(MARKER);
       return "Selected backup data restored.";
     }catch(error){
       await rollback(db,pdb,applying,storage,prefs);
