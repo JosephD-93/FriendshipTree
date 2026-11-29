@@ -16,7 +16,7 @@ export function makeSeed(layout,nodeIds,device){
   if(!changes.length)throw Error("Open Stack first so there are saved positions to synchronise");
   return {version:1,kind:"seed",device,nodeIds:ids,changes};
 }
-export function readStackJournal(files){
+export function readStackJournal(files,additionalIds=[]){
   if(files.length>500)throw Error("Stack pilot journal reached its safety limit; no changes applied");
   const byId=new Map(),seeds=[];
   for(const {id,value:v} of files){
@@ -26,7 +26,8 @@ export function readStackJournal(files){
   if(seeds.length!==1)throw Error(seeds.length?"Multiple Stack seeds found; no changes applied":"No initial Stack layout found");
   const seed=seeds[0],ids=seed.value.nodeIds;
   if(!Array.isArray(ids)||!ids.length||ids.some(id=>typeof id!=="string"||!id||id.includes(":"))||new Set(ids).size!==ids.length)throw Error("Invalid seed node inventory");
-  const allowed=new Set(ids),byKey=new Map();
+  if(!Array.isArray(additionalIds)||additionalIds.some(id=>typeof id!=="string"||!id||id.includes(":")))throw Error("Invalid shared graph inventory");
+  const allowed=new Set([...ids,...additionalIds]),byKey=new Map();
   for(const [id,v] of byId){
     const keys=new Set();
     for(const c of v.changes){
@@ -57,7 +58,7 @@ export function readStackJournal(files){
     if(tips.some(id=>!equal(first,entries.get(id).position)))conflicts.push({key,versions:tips.map(id=>({id,device:byId.get(id).device,position:entries.get(id).position}))});
     else positions.push([key,first]);
   }
-  return {seedId:seed.id,nodeIds:ids,positions:Object.fromEntries(positions),heads:Object.fromEntries(heads),conflicts,knownIds:[...byId.keys()].sort()};
+  return {seedId:seed.id,nodeIds:[...allowed],positions:Object.fromEntries(positions),heads:Object.fromEntries(heads),conflicts,knownIds:[...byId.keys()].sort()};
 }
 export function planStackExchange({journal,baseline,current,localNodes,joining=false}){
   if(journal.conflicts.length)return {conflicts:journal.conflicts,changes:[],next:current};
