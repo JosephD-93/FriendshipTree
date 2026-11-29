@@ -54,10 +54,12 @@ public class DriveAutoWorker extends Worker {
     private void ensureActive(Context c,String permission)throws Exception{
         if(isStopped()||!DriveAutoQueue.active(c,permission))throw new IOException("Backup disabled or account changed");
     }
-    private String folder(Context c,String permission,String token,String name,String parent)throws Exception{
+    private String folder(Context c,String permission,String token,String name,String parent)throws Exception{return folder(c,permission,token,name,parent,null);}
+    private String folder(Context c,String permission,String token,String name,String parent,JSONObject properties)throws Exception{
         ensureActive(c,permission);String existing=find(token,name,parent,true);if(existing!=null)return existing;
         JSONObject meta=new JSONObject().put("name",name).put("mimeType",FOLDER);
         if(parent!=null)meta.put("parents",new JSONArray().put(parent));
+        if(properties!=null)meta.put("appProperties",properties);
         ensureActive(c,permission);
         return request(token,API+"/files?fields=id","POST","application/json; charset=UTF-8",meta.toString().getBytes(StandardCharsets.UTF_8)).getString("id");
     }
@@ -94,7 +96,8 @@ public class DriveAutoWorker extends Worker {
             String root=folder(c,permission,token,"FriendshipTree Sync",null);
             SimpleDateFormat fmt=new SimpleDateFormat("yyyy-MM-dd'T'HH-mm-ss-SSS'Z'",Locale.ROOT);fmt.setTimeZone(TimeZone.getTimeZone("UTC"));
             Date created=new Date(item.getLong("created"));String stamp=fmt.format(created);
-            String snapshot=folder(c,permission,token,"snapshot-auto-"+stamp+"-"+device+"-"+digest.substring(0,12),root);
+            String sourceDevice=GoogleDriveAuthorizationPlugin.backupDeviceName(c);
+            String snapshot=folder(c,permission,token,"snapshot-auto-"+stamp+"-"+device+"-"+digest.substring(0,12),root,new JSONObject().put("sourceDevice",sourceDevice));
             String photos=folder(c,permission,token,"photos",snapshot);
             SimpleDateFormat iso=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.ROOT);iso.setTimeZone(TimeZone.getTimeZone("UTC"));
             JSONObject manifest=item.getJSONObject("payload");
@@ -103,7 +106,7 @@ public class DriveAutoWorker extends Worker {
                 .put("selection",new JSONObject().put("appData",true).put("profilePhotos",false).put("galleryPhotos",false))
                 .put("counts",new JSONObject().put("profilePhotos",0).put("galleryPhotos",0))
                 .put("driveSnapshot",new JSONObject().put("version",1).put("snapshotFolderId",snapshot).put("photosFolderId",photos).put("complete",true))
-                .put("automatic",true);
+                .put("automatic",true).put("sourceDevice",sourceDevice);
             uploadManifest(c,permission,token,snapshot,manifest);
             return DriveAutoQueue.complete(c,permission,digest)?Result.retry():Result.success();
         }catch(Exception error){
