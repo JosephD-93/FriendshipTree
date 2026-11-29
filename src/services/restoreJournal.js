@@ -1,0 +1,93 @@
+// Startup journal for selective restore. No live React state is changed.
+const DB="FriendshipTreeRestoreJournal";
+const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+const complete=t=>new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=()=>reject(t.error||new Error("Transaction aborted"));t.onerror=()=>reject(t.error||new Error("Transaction failed"));});
+async function open(name,version,upgrade){
+  const r=indexedDB.open(name,version);
+  r.onupgradeneeded=()=>upgrade(r.result);
+  return req(r);
+}
+const journal=()=>open(DB,1,db=>db.createObjectStore("state"));
+const photos=()=>open("FriendTreePhotos",2,db=>{if(!db.objectStoreNames.contains("photos"))db.createObjectStore("photos",{keyPath:"nodeId"});if(!db.objectStoreNames.contains("gallery"))db.createObjectStore("gallery",{keyPath:"key"});});
+async function get(db,key){return req(db.transaction("state","readonly").objectStore("state").get(key));}
+async function put(db,key,value){const t=db.transaction("state","readwrite"),done=complete(t);t.objectStore("state").put(value,key);await done;}
+async function finish(db,recovery){
+  const t=db.transaction("state","readwrite"),done=complete(t),s=t.objectStore("state");
+  if(recovery)s.put(recovery,"recovery");s.delete("pending");await done;
+}
+async function readPhotos(db,entries){
+  const previous=[];
+  for(const {store,key} of entries){
+    if(!["photos","gallery"].includes(store)||typeof key!=="string"||!key)throw new Error("Invalid restore photo key");
+    const record=await req(db.transaction(store,"readonly").objectStore(store).get(key));
+    previous.push({store,key,record:record??null});
+  }
+  return previous;
+}
+async function writePhotos(db,entries){
+  if(!entries.length)return;
+  const t=db.transaction(["photos","gallery"],"readwrite"),done=complete(t);
+  try{for(const {store,key,record} of entries){
+    if(!["photos","gallery"].includes(store))throw new Error("Invalid photo store");
+    const s=t.objectStore(store);
+    if(record===null)s.delete(key);
+    else{if((store==="photos"?record.nodeId:record.key)!==key)throw new Error("Photo identity mismatch");s.put(record);}
+  }}catch(e){t.abort();await done.catch(()=>{});throw e;}
+  await done;
+}
+function writeValues(storage,values){for(const [key,value] of Object.entries(values)){if(value===null)storage.removeItem(key);else storage.setItem(key,value);}}
+async function writePrefs(prefs,value){if(!prefs)return;if(value===null)await prefs.remove({key:"ft_nodes_backup"});else await prefs.set({key:"ft_nodes_backup",value});}
+async function rollback(db,pdb,p,storage,prefs){
+  // Idempotent: retained pending journal permits retry if rollback itself fails.
+  await writePhotos(pdb,p.before.photos);
+  writeValues(storage,p.before.values);
+  if(Object.hasOwn(p.before,"prefs"))await writePrefs(prefs,p.before.prefs);
+  await finish(db,null);
+}
+export async function stageRestore(values,entries){
+  const db=await journal();
+  try{
+    if(await get(db,"pending"))throw new Error("A restore is already pending; restart the app first");
+    await put(db,"pending",{phase:"ready",values,photos:entries});
+  }finally{db.close();}
+}
+export async function stageRestoreUndo(storage=localStorage){
+  const db=await journal();let pdb;
+  try{
+    if(await get(db,"pending"))throw new Error("A restore is already pending");
+    const recovery=await get(db,"recovery");
+    if(!recovery)throw new Error("No recovery point available");
+    for(const [k,v] of Object.entries(recovery.applied.values))if(storage.getItem(k)!==v)throw new Error("Restored records have changed since the restore; automatic undo is blocked to protect newer changes");
+    pdb=await photos();
+    const now=await readPhotos(pdb,recovery.applied.photos);
+    if(JSON.stringify(now)!==JSON.stringify(recovery.applied.photos))throw new Error("Restored photos have changed; automatic undo is blocked");
+    await put(db,"pending",{phase:"ready",values:recovery.before.values,photos:recovery.before.photos});
+  }finally{pdb?.close();db.close();}
+}
+export async function applyPendingRestore(storage=localStorage,prefs=globalThis.window?.Capacitor?.Plugins?.Preferences){
+  const db=await journal();let pdb;
+  try{
+    const p=await get(db,"pending");
+    if(!p)return null;
+    pdb=await photos();
+    if(p.phase==="applying"){
+      await rollback(db,pdb,p,storage,prefs);
+      return "Interrupted restore rolled back. Your previous data was recovered.";
+    }
+    if(p.phase!=="ready")throw new Error("Unknown restore journal state");
+    const before={values:Object.fromEntries(Object.keys(p.values).map(k=>[k,storage.getItem(k)])),photos:await readPhotos(pdb,p.photos)};
+    if(Object.hasOwn(p.values,"ft_nodes")&&prefs)before.prefs=(await prefs.get({key:"ft_nodes_backup"}))?.value??null;
+    const applying={...p,phase:"applying",before};
+    await put(db,"pending",applying);
+    try{
+      await writePhotos(pdb,p.photos);
+      writeValues(storage,p.values);
+      if(Object.hasOwn(p.values,"ft_nodes"))await writePrefs(prefs,p.values.ft_nodes);
+      await finish(db,{before,applied:{values:p.values,photos:p.photos},at:new Date().toISOString()});
+      return "Selected backup data restored.";
+    }catch(error){
+      await rollback(db,pdb,applying,storage,prefs);
+      return "Restore failed and was rolled back: "+(error?.message||String(error));
+    }
+  }finally{pdb?.close();db.close();}
+}
