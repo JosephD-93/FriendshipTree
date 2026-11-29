@@ -1,3 +1,4 @@
+import {newestBackupFirst} from "./backupLabels.js";
 import {listDriveFiles,validateDriveManifest} from "./driveDownload.js";
 const API="https://www.googleapis.com/drive/v3/files";
 const FOLDER="application/vnd.google-apps.folder";
@@ -17,10 +18,10 @@ export async function discoverMigrationBackups(request){
     const folders=await listDriveFiles(request,child(root.id)+" and mimeType='"+FOLDER+"'");
     for(const f of folders){
       if(!f.name?.startsWith("snapshot-")&&!f.name?.startsWith("friendshiptree-auto-"))continue;
-      candidates.set(f.id,{id:f.id,name:f.name,root:root.name,createdTime:f.createdTime});
+      candidates.set(f.id,{id:f.id,name:f.name,root:root.name,createdTime:f.createdTime,appProperties:f.appProperties});
     }
   }
-  return {visibleRoots:roots.map(r=>r.name),candidates:[...candidates.values()].sort((a,b)=>String(b.name).localeCompare(String(a.name)))};
+  return {visibleRoots:roots.map(r=>r.name),candidates:[...candidates.values()].sort(newestBackupFirst)};
 }
 export function summariseMigrationManifest(m,folderId){
   if(!object(m)||!object(m.localStorageData)||!Array.isArray(m.nodes)||!Array.isArray(m.links)||!object(m.dimensions))throw new Error("Invalid backup record structure");
@@ -42,7 +43,7 @@ export function summariseMigrationManifest(m,folderId){
   }else throw new Error("Unsupported manifest format");
   const nodeIds=m.nodes.map(n=>n?.id);
   if(nodeIds.some(id=>typeof id!=="string"||!id)||new Set(nodeIds).size!==nodeIds.length)throw new Error("Missing or duplicate node IDs");
-  return {kind,appData,appVersion:typeof m.appVersion==="string"?m.appVersion:"Unknown",exportedAt:typeof m.exportedAt==="string"?m.exportedAt:null,nodes:m.nodes.length,people:m.nodes.filter(n=>n.type==="friend"||n.id==="me").length,links:m.links.length,profilePhotos:m.counts.profilePhotos,galleryPhotos:m.counts.galleryPhotos,nodeIds,paths};
+  return {kind,appData,appVersion:typeof m.appVersion==="string"?m.appVersion:"Unknown",exportedAt:typeof m.exportedAt==="string"?m.exportedAt:null,sourceDevice:m.sourceDevice,nodes:m.nodes.length,people:m.nodes.filter(n=>n.type==="friend"||n.id==="me").length,links:m.links.length,profilePhotos:m.counts.profilePhotos,galleryPhotos:m.counts.galleryPhotos,nodeIds,paths};
 }
 export async function inspectMigrationBackup(request,candidate){
   const files=await listDriveFiles(request,child(candidate.id));
