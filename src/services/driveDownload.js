@@ -1,3 +1,4 @@
+import {newestBackupFirst} from "./backupLabels.js";
 const API="https://www.googleapis.com/drive/v3/files";
 const FOLDER="application/vnd.google-apps.folder";
 const quote=s=>String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
@@ -5,7 +6,7 @@ const children=id=>"'"+quote(id)+"' in parents and trashed=false";
 export async function listDriveFiles(request,q){
   const files=[];const seen=new Set();let pageToken;
   do{
-    const params=new URLSearchParams({q,spaces:"drive",fields:"nextPageToken,files(id,name,mimeType,createdTime)",pageSize:"1000",...(pageToken?{pageToken}:{})});
+    const params=new URLSearchParams({q,spaces:"drive",fields:"nextPageToken,files(id,name,mimeType,createdTime,appProperties)",pageSize:"1000",...(pageToken?{pageToken}:{})});
     const page=await request(API+"?"+params);
     if(!Array.isArray(page?.files))throw new Error("Invalid Drive file listing");
     files.push(...page.files);
@@ -25,7 +26,7 @@ export async function listDriveSnapshots(request){
       if(manifests.length===1)snapshots.push({...f,manifestId:manifests[0].id});
     }
   }
-  return snapshots.sort((a,b)=>String(b.createdTime||b.name).localeCompare(String(a.createdTime||a.name)));
+  return snapshots.sort(newestBackupFirst);
 }
 const getJson=(request,id)=>request(API+"/"+encodeURIComponent(id)+"?alt=media");
 export function validateDriveManifest(m,folderId){

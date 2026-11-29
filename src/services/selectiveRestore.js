@@ -1,3 +1,4 @@
+import {newestBackupFirst} from "./backupLabels.js";
 import {summariseMigrationManifest} from "./migrationPreview.js";
 import {fingerprintPhoto} from "./photoInventory.js";
 export const RESTORE_GROUPS={
@@ -71,10 +72,13 @@ export async function listLocalRestorePackages(fs){
     for(const item of listing.files||[]){
       const name=typeof item==="string"?item:item.name;
       if(typeof name!=="string"||!name||!/^[A-Za-z0-9._-]+$/.test(name)||name==="."||name===".."||(typeof item==="object"&&item.type&&item.type!=="directory"))continue;
-      results.push({path:apiPath(root,name),name,root});
+      const path=apiPath(root,name);
+      let metadata={};
+      try{const m=await readLocalManifest(fs,path);metadata={exportedAt:m.exportedAt,sourceDevice:m.sourceDevice};}catch{/* keep unreadable entries visible for inspection */}
+      results.push({path,name,root,...metadata});
     }
   }
-  return results.sort((a,b)=>b.name.localeCompare(a.name));
+  return results.sort(newestBackupFirst);
 }
 async function readJson(fs,path){
   const r=await fs.readFile({directory:"DOCUMENTS",path,encoding:"utf8"});

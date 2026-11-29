@@ -1,3 +1,4 @@
+import {backupLabel} from "../services/backupLabels.js";
 import React,{useRef,useState} from "react";
 import {discoverMigrationBackups,inspectMigrationBackup,summariseMigrationManifest,compareNodeInventory} from "../services/migrationPreview.js";
 export default function MigrationPreview({request,localNodes,accountEmail}){
@@ -18,11 +19,11 @@ export default function MigrationPreview({request,localNodes,accountEmail}){
     {message&&<p role="status">{message}</p>}
     {result&&<div style={{maxHeight:180,overflowY:"auto",marginTop:8}}>
       <p>Visible roots: {result.visibleRoots.join(", ")||"None"}</p>
-      {result.candidates.map(item=><div key={item.id} style={{padding:"6px 0",borderTop:"1px solid #64748b",overflowWrap:"anywhere"}}>{item.name}<br/><span>{item.root}</span><br/><button style={button} disabled={busy} onClick={()=>run(async()=>setSummary(await inspectMigrationBackup(request,item)))}>Inspect backup</button></div>)}
+      {result.candidates.map(item=><div key={item.id} style={{padding:"6px 0",borderTop:"1px solid #64748b",overflowWrap:"anywhere"}}>{backupLabel(item)}<br/><span>{item.root}</span><br/><button style={button} disabled={busy} onClick={()=>run(async()=>setSummary(await inspectMigrationBackup(request,item)))}>Inspect backup</button></div>)}
     </div>}
     {summary&&<div style={{marginTop:8,padding:8,border:"1px solid #64748b",borderRadius:8,overflowWrap:"anywhere"}}>
       <strong>{summary.kind}</strong>
-      <p>{summary.exportedAt||"Date unavailable"} · v{summary.appVersion}</p>
+      <p>{backupLabel(summary)} · v{summary.appVersion}</p>
       <p>People: {summary.people} · Nodes: {summary.nodes} · Links: {summary.links}</p>
       <p>Profile photos: {summary.profilePhotos} · Gallery photos: {summary.galleryPhotos}</p>
       <p>{summary.listingChecked?"Manifest and file listing checked. Photo contents not verified.":"Manifest only; photo files not verified."}</p>

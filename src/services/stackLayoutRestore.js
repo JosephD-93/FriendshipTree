@@ -13,7 +13,7 @@ export function extractStackLayout(manifest,folderId){
   if(!isObject(positions))throw new Error("Invalid Stack positions");
   const ids=new Set(summary.nodeIds);
   for(const [k,p] of Object.entries(positions))if(!valid(k,p)||!ids.has(parseKey(k).id))throw new Error("Backup contains invalid or orphaned Stack positions");
-  return {positions:Object.fromEntries(Object.entries(positions).map(([k,p])=>[k,{row:p.row,col:p.col}])),exportedAt:summary.exportedAt,appVersion:summary.appVersion};
+  return {positions:Object.fromEntries(Object.entries(positions).map(([k,p])=>[k,{row:p.row,col:p.col}])),exportedAt:summary.exportedAt,sourceDevice:summary.sourceDevice,appVersion:summary.appVersion};
 }
 export function planStackRestore(current,source,localNodes){
   if(!isObject(current)||!isObject(source?.positions))throw new Error("Invalid layout");
