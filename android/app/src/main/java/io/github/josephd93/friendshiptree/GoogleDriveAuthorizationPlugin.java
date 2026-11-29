@@ -23,6 +23,26 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
     private static final String DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
     private PluginCall pendingCall;
 
+    public static String backupDeviceName(android.content.Context context) {
+        String name = null;
+        try { name = android.provider.Settings.Global.getString(context.getContentResolver(), "device_name"); } catch (Exception ignored) {}
+        if (name == null || name.trim().isEmpty()) name = android.os.Build.MODEL;
+        if ("SM-X820".equals(name) || "SM-X826B".equals(name)) name = "Galaxy Tab S10+";
+        if (name == null || name.trim().isEmpty()) return "Unknown device";
+        name = name.trim();
+        while (name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 80) {
+            name = name.substring(0, name.offsetByCodePoints(name.length(), -1));
+        }
+        return name;
+    }
+
+    @PluginMethod
+    public void getBackupDeviceName(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("name", backupDeviceName(getContext()));
+        call.resolve(result);
+    }
+
     @PluginMethod
     public void authorize(PluginCall call) {
         if (pendingCall != null) {
