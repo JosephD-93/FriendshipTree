@@ -17,3 +17,5 @@ test("occupied cells block exchange",()=>assert.equal(plan([seed,event("p",a,p(0
 test("missing predecessor, duplicate seed and malformed events block apply",()=>{assert.throws(()=>readStackJournal([seed,event("x",a,p(1,0),["absent"])]));assert.throws(()=>readStackJournal([seed,{...seed,id:"another"}]));assert.throws(()=>readStackJournal([seed,event("x",a,p(1,8))]));});
 test("health anchors and unknown nodes excluded",()=>assert.deepEqual(stackPositions({...layout,"health:hlist:a":p(1,0),"social:other":p(2,0)},ids),layout));
 test("layout equality ignores key order",()=>assert.ok(sameLayout(layout,{[b]:layout[b],[a]:layout[a]})));
+
+test("graph additions extend the Stack inventory without reseeding",()=>{const extra="social:new_person",extraNode={id:"new_person"};const j=readStackJournal([seed],["new_person"]);const r=planStackExchange({journal:j,baseline:layout,current:{...layout,[extra]:p(4,0)},localNodes:[...people,extraNode]});assert.deepEqual(r.changes,[{key:extra,position:p(4,0),parents:[]}]);const e=event("new",extra,p(4,0),[]);assert.equal(readStackJournal([seed,e],["new_person"]).positions[extra].row,4);assert.throws(()=>readStackJournal([seed,e]));});
