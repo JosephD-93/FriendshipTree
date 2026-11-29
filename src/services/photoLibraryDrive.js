@@ -68,7 +68,7 @@ function describe(local,remote,owners,stores){
   return {localRefs:local.refs.size,localUnique:new Set([...local.refs.values()].map(x=>x.ref.blobId)).size,cloudRefs:remoteRefs.length,cloudUnique:new Set(remoteRefs.map(r=>r.blobId)).size,upload,download,missingOwners:remoteRefs.filter(r=>!owners.has(r.owner)).length,issues:local.issues.length,uploadBytes:[...new Map(upload.filter(x=>!remote.names.has(blobName(x.ref.blobId))).map(x=>[x.ref.blobId,x.ref.bytes])).values()].reduce((a,b)=>a+b,0),downloadBytes:[...new Map(download.map(r=>[r.blobId,r.bytes])).values()].reduce((a,b)=>a+b,0)};
 }
 export async function exchangePhotos(args){return withSyncLock(args.account,()=>run(args));}
-async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=>false,assertSafe=()=>{},progress=()=>{},uploadNamed}){
+async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=>false,assertSafe=()=>{},progress=()=>{},uploadNamed,onDownloaded=()=>{}}){
   if(!["inspect","upload","download","both"].includes(mode)||!stores.length||stores.some(s=>!["photos","gallery"].includes(s)))throw Error("Choose photo categories");
   const verify=async()=>{assertSafe();if((await verifyDriveAccount(request)).permissionId!==account)throw Error("Google account changed");assertSafe();};
   await verify();
@@ -81,6 +81,7 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
   if(!await confirm(preview,mode))return {preview,cancelled:true};
   await verify();
   let uploaded=0,blobsUploaded=0,downloaded=0;
+  const verified=new Set();
   if((mode==="upload"||mode==="both")&&preview.upload.length){
     if(!folder){folder=await findFolder(request,folderId,true);remote=await remoteInventory(request,folder,progress);}
     for(const [i,{ref,key}] of preview.upload.entries()){
@@ -90,7 +91,8 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
       progress("Uploading photo references "+(i+1)+"/"+preview.upload.length);
       if(!remote.names.has(blobName(ref.blobId))){
         if(await writeNamed({request,storage,account,folder,name:blobName(ref.blobId),value:{version:1,blobId:ref.blobId,dataUrl:record.dataUrl},validate:v=>verifyBlob(v,ref),remote,uploadNamed}))blobsUploaded++;
-      }else await readVerifiedBlob(request,remote,ref);
+      }else if(!verified.has(ref.blobId+"|"+ref.mime))await readVerifiedBlob(request,remote,ref);
+      verified.add(ref.blobId+"|"+ref.mime);
       if(!remote.refs.has(ref.refId)){
         await writeNamed({request,storage,account,folder,name:refName(ref.refId),value:ref,validate:async v=>{const checked=await validateRef(v);if(checked.refId!==ref.refId||checked.mime!==ref.mime||checked.bytes!==ref.bytes)throw Error("Shared reference differs");},remote,uploadNamed});
         remote.refs.set(ref.refId,ref);uploaded++;
@@ -108,7 +110,7 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
       if(!new Set(getOwners()).has(ref.owner))throw Error("Photo owner changed; retry");
       const key=allocatePhotoKey(ref,local.keys[ref.store]);
       await addLocalPhoto(db,ref.store,recordFromRef(ref,key,dataUrl));
-      local.keys[ref.store].add(key);local.refs.set(ref.refId,{ref,key});downloaded++;
+      local.keys[ref.store].add(key);local.refs.set(ref.refId,{ref,key});downloaded++;onDownloaded();
     }
   }
   const lastSync=new Date().toISOString();storage.setItem("friendshiptree_photo_last_v1:"+account,lastSync);
