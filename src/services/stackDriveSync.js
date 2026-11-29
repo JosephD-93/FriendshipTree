@@ -1,5 +1,7 @@
 import {listDriveFiles} from "./driveDownload.js";
 import {verifyDriveAccount} from "./migrationPreview.js";
+import {readGraphPackets} from "./graphAddCore.js";
+import {withSyncLock} from "./syncLock.js";
 import {makeSeed,readStackJournal,planStackExchange,stackPositions,sameLayout} from "./stackSyncCore.js";
 const API="https://www.googleapis.com/drive/v3/files";
 const FOLDER="FriendshipTree Stack Sync v1";
@@ -33,6 +35,13 @@ async function readEntries(request,folderId,known=[]){
     const value=await request(API+"/"+encodeURIComponent(f.id)+"?alt=media");
     entries.push({id:f.id,value});
   }
+  const seed=entries.find(e=>e.value?.kind==="seed");
+  const graphFiles=files.filter(f=>f.name?.startsWith("graph-add-"));
+  if(graphFiles.length>500)throw Error("Shared graph inventory exceeds pilot limit");
+  const packets=[];
+  if(seed)for(const f of graphFiles){if(f.name!=="graph-add-"+f.id+".json")throw Error("Invalid graph change filename");packets.push(await request(API+"/"+encodeURIComponent(f.id)+"?alt=media"));}
+  const graph=seed?readGraphPackets(packets,seed.id):null;
+  entries.additionalIds=graph?[...graph.nodes.keys()].filter(id=>!graph.ambiguous.has(id)):[];
   return entries;
 }
 export async function reserve(request,value){
@@ -69,15 +78,12 @@ export async function getLinkedStackJournal(request,storage,account){
   if(!state?.seedId||state.pending)throw Error("Complete Stack linking or pending sync first");
   const folderId=await folder(request);
   if(folderId!==state.folderId)throw Error("Stack sync folder changed");
-  const journal=readStackJournal(await readEntries(request,folderId,state.knownIds));
+  const journal=decodeEntries(await readEntries(request,folderId,state.knownIds));
   if(journal.seedId!==state.seedId)throw Error("Shared Stack seed changed");
   return {folderId,journal};
 }
-const running=new Set();
-export async function exchangeStack(args){
-  if(running.has(args.account))throw Error("A Stack exchange is already running");
-  running.add(args.account);try{return await runExchange(args);}finally{running.delete(args.account);}
-}
+const decodeEntries=entries=>readStackJournal(entries,entries.additionalIds||[]);
+export async function exchangeStack(args){return withSyncLock(args.account,()=>runExchange(args));}
 async function runExchange({request,account,storage,mode,getCurrent,getNodes,apply,confirmJoin=()=>false,progress=()=>{}}){
   const verify=async()=>{const verified=await verifyDriveAccount(request);if(verified.permissionId!==account)throw Error("Google account changed. Nothing applied.");};
   await verify();
@@ -114,7 +120,7 @@ async function runExchange({request,account,storage,mode,getCurrent,getNodes,app
   }else if(mode==="seed"&&!state.seedId&&!state.pending&&entries.length&&!entries.some(e=>e.value.kind==="seed"&&e.value.device===myDevice)){
     throw Error("A shared Stack layout already exists. Use Link this device instead.");
   }
-  let journal=readStackJournal(entries);
+  let journal=decodeEntries(entries);
   if(state.seedId&&journal.seedId!==state.seedId)throw Error("Shared Stack seed changed; no layout applied");
   state={...state,knownIds:journal.knownIds};writeState(storage,account,state);
   const joining=!state.seedId;
@@ -129,7 +135,7 @@ async function runExchange({request,account,storage,mode,getCurrent,getNodes,app
     progress("Uploading "+sent+" changed position(s)…");
     await publish(request,folderId,pending);
     entries=await readEntries(request,folderId,[...journal.knownIds,pending.id]);
-    journal=readStackJournal(entries);
+    journal=decodeEntries(entries);
     state={...state,knownIds:journal.knownIds,pending:null};writeState(storage,account,state);
     plan=planStackExchange({journal,baseline:state.baseline,current:start,localNodes:nodes,joining:false});
     if(plan.conflicts.length)throw Error(conflictMessage(plan.conflicts));
