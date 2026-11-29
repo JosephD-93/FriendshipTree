@@ -1,3 +1,4 @@
+import {backupLabel} from "../services/backupLabels.js";
 import React,{useState,useRef} from "react";
 import {RESTORE_GROUPS,listLocalRestorePackages,readLocalManifest,readLocalPhotos,planRecordRestore} from "../services/selectiveRestore.js";
 import {stageRestore,stageRestoreUndo} from "../services/restoreJournal.js";
@@ -27,9 +28,9 @@ export default function SelectiveRestore({beforeStage}){
     <strong>Restore selected backup data</strong>
     <p>Download the desired Drive snapshot first, then choose its saved package below. Restoring replaces selected record collections; photos are added or updated by ID, not deleted. A local rollback journal protects the previous selected data.</p>
     <button style={btn} disabled={busy||!fs} onClick={()=>run(async()=>{setSource(null);setGroups([]);const list=await listLocalRestorePackages(fs);setItems(list);if(!list.length)setStatus("No downloaded packages found in Documents / FriendshipTree Downloads or FriendshipTree Backups.");})}>Find downloaded backups</button>
-    {items&&<div style={{maxHeight:180,overflowY:"auto"}}>{items.map(item=><div key={item.path} style={{overflowWrap:"anywhere",padding:"5px 0"}}>{item.root} / {item.name}<button style={btn} disabled={busy} onClick={()=>open(item)}>Select</button></div>)}</div>}
+    {items&&<div style={{maxHeight:180,overflowY:"auto"}}>{items.map(item=><div key={item.path} style={{overflowWrap:"anywhere",padding:"5px 0"}}>{backupLabel(item)}<button style={btn} disabled={busy} onClick={()=>open(item)}>Select</button></div>)}</div>}
     {source&&<div style={{marginTop:8,border:"1px solid #64748b",padding:8,borderRadius:8}}>
-      <p>{source.name} · {source.manifest.exportedAt||"Date unknown"} · v{source.manifest.appVersion||"?"}</p>
+      <p>{backupLabel({...source,...source.manifest})} · v{source.manifest.appVersion||"?"}</p>
       <p>Nodes: {source.manifest.nodes.length} · Links: {source.manifest.links.length} · Profile photos: {source.manifest.counts.profilePhotos} · Gallery: {source.manifest.counts.galleryPhotos}</p>
       <button style={btn} disabled={busy} onClick={()=>setGroups(Object.keys(RESTORE_GROUPS).filter(k=>source.manifest.selection?.appData!==false||k==="photos"))}>Select all available categories</button>
       {Object.entries(RESTORE_GROUPS).map(([key,g])=><label key={key} style={{display:"block",marginTop:6}}><input type="checkbox" disabled={busy||(key!=="photos"&&source.manifest.selection?.appData===false)} checked={groups.includes(key)} onChange={e=>setGroups(prev=>e.target.checked?[...prev,key]:prev.filter(x=>x!==key))}/> {g.label}</label>)}
