@@ -64,7 +64,12 @@ export function getStackSyncStatus(storage,account){
   const s=readState(storage,account);
   return s?{joined:!!s.seedId,pending:!!s.pending,lastSync:s.lastSync||null}:null;
 }
-export async function exchangeStack({request,account,storage,mode,getCurrent,getNodes,apply,confirmJoin=()=>false,progress=()=>{}}){
+const running=new Set();
+export async function exchangeStack(args){
+  if(running.has(args.account))throw Error("A Stack exchange is already running");
+  running.add(args.account);try{return await runExchange(args);}finally{running.delete(args.account);}
+}
+async function runExchange({request,account,storage,mode,getCurrent,getNodes,apply,confirmJoin=()=>false,progress=()=>{}}){
   const verify=async()=>{const verified=await verifyDriveAccount(request);if(verified.permissionId!==account)throw Error("Google account changed. Nothing applied.");};
   await verify();
   let state=readState(storage,account);
@@ -83,12 +88,14 @@ export async function exchangeStack({request,account,storage,mode,getCurrent,get
     entries=await readEntries(request,folderId,[...state.knownIds,state.pending.id]);
     state={...state,knownIds:[...new Set([...state.knownIds,state.pending.id])],pending:null};writeState(storage,account,state);
   }
+  let confirmedSeed=false;
   if(mode==="seed"&&!entries.length){
     const value=makeSeed(start,nodeIds,myDevice);
     const draft=readStackJournal([{id:"draft",value}]);
     const preview=planStackExchange({journal:draft,baseline:start,current:start,localNodes:nodes,joining:true});
     if(preview.conflicts.length)throw Error(conflictMessage(preview.conflicts));
     if(!confirmJoin({seed:true,matched:preview.matched,received:0,skipped:0}))return {cancelled:true};
+    confirmedSeed=true;
     const pending=await reserve(request,value);
     state={...state,pending};writeState(storage,account,state);
     progress("Publishing initial Stack layout…");
@@ -104,7 +111,7 @@ export async function exchangeStack({request,account,storage,mode,getCurrent,get
   const joining=!state.seedId;
   let plan=planStackExchange({journal,baseline:state.baseline,current:start,localNodes:nodes,joining});
   if(plan.conflicts.length)throw Error(conflictMessage(plan.conflicts));
-  if(joining&&mode!=="seed"&&!confirmJoin({seed:false,matched:plan.matched,received:plan.received,skipped:plan.skipped}))return {cancelled:true};
+  if(joining&&!confirmedSeed&&!confirmJoin({seed:false,matched:plan.matched,received:plan.received,skipped:plan.skipped}))return {cancelled:true};
   if(!sameLayout(start,getCurrent())||JSON.stringify(nodeIds)!==JSON.stringify(getNodes().map(n=>n.id)))throw Error("Local layout changed during sync. Retry when finished moving people.");
   const sent=plan.changes.length;
   if(sent){
