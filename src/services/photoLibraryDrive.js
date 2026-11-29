@@ -35,8 +35,8 @@ async function readVerifiedBlob(request,remote,ref){
   for(const id of ids){try{return await verifyBlob(await get(request,id),ref);}catch(e){error=e;}}
   throw error||Error("Cloud image verification failed");
 }
-async function writeNamed({request,storage,account,folder,name,value,validate,remote}){
-  const key="friendshiptree_photo_pending_v1:"+account+":"+name;
+async function writeNamed({request,storage,account,folder,name,value,validate,remote,uploadNamed}){
+  const key="friendshiptree_photo_pending_v1:"+account+":"+folder+":"+name;
   // The logical name is content-derived; a persisted reserved ID makes lost
   // responses retryable. Concurrent devices can still create duplicate names.
   let ids=remote.names.get(name)||[];
@@ -47,11 +47,16 @@ async function writeNamed({request,storage,account,folder,name,value,validate,re
   try{old=await get(request,pending);}catch{}
   if(old!==undefined&&old!==null)await validate(old);
   else{
+    if(uploadNamed){
+      let failed;try{await uploadNamed(name,folder,value,pending);}catch(e){failed=e;}
+      await validate(await get(request,pending).catch(()=>{throw failed||Error("Upload could not be verified; retry");}));
+    }else{
     const boundary="ft_photo_"+crypto.randomUUID().replace(/-/g,"");
     const metadata={id:pending,name,parents:[folder],mimeType:"application/json"};
     const body="--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(value)+"\r\n--"+boundary+"--\r\n";
     let failed;try{await request("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body});}catch(e){failed=e;}
     await validate(await get(request,pending).catch(()=>{throw failed||Error("Upload could not be verified; retry");}));
+    }
   }
   remote.names.set(name,[pending]);storage.removeItem(key);return true;
 }
@@ -63,7 +68,7 @@ function describe(local,remote,owners,stores){
   return {localRefs:local.refs.size,localUnique:new Set([...local.refs.values()].map(x=>x.ref.blobId)).size,cloudRefs:remoteRefs.length,cloudUnique:new Set(remoteRefs.map(r=>r.blobId)).size,upload,download,missingOwners:remoteRefs.filter(r=>!owners.has(r.owner)).length,issues:local.issues.length,uploadBytes:[...new Map(upload.filter(x=>!remote.names.has(blobName(x.ref.blobId))).map(x=>[x.ref.blobId,x.ref.bytes])).values()].reduce((a,b)=>a+b,0),downloadBytes:[...new Map(download.map(r=>[r.blobId,r.bytes])).values()].reduce((a,b)=>a+b,0)};
 }
 export async function exchangePhotos(args){return withSyncLock(args.account,()=>run(args));}
-async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=>false,assertSafe=()=>{},progress=()=>{}}){
+async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=>false,assertSafe=()=>{},progress=()=>{},uploadNamed}){
   if(!["inspect","upload","download","both"].includes(mode)||!stores.length||stores.some(s=>!["photos","gallery"].includes(s)))throw Error("Choose photo categories");
   const verify=async()=>{assertSafe();if((await verifyDriveAccount(request)).permissionId!==account)throw Error("Google account changed");assertSafe();};
   await verify();
@@ -84,10 +89,10 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
       if(!record||(await makePhotoRef(ref.store,record,owners))?.refId!==ref.refId)throw Error("Local photo changed during exchange; retry");
       progress("Uploading photo references "+(i+1)+"/"+preview.upload.length);
       if(!remote.names.has(blobName(ref.blobId))){
-        if(await writeNamed({request,storage,account,folder,name:blobName(ref.blobId),value:{version:1,blobId:ref.blobId,dataUrl:record.dataUrl},validate:v=>verifyBlob(v,ref),remote}))blobsUploaded++;
+        if(await writeNamed({request,storage,account,folder,name:blobName(ref.blobId),value:{version:1,blobId:ref.blobId,dataUrl:record.dataUrl},validate:v=>verifyBlob(v,ref),remote,uploadNamed}))blobsUploaded++;
       }else await readVerifiedBlob(request,remote,ref);
       if(!remote.refs.has(ref.refId)){
-        await writeNamed({request,storage,account,folder,name:refName(ref.refId),value:ref,validate:async v=>{const checked=await validateRef(v);if(checked.refId!==ref.refId||checked.mime!==ref.mime||checked.bytes!==ref.bytes)throw Error("Shared reference differs");},remote});
+        await writeNamed({request,storage,account,folder,name:refName(ref.refId),value:ref,validate:async v=>{const checked=await validateRef(v);if(checked.refId!==ref.refId||checked.mime!==ref.mime||checked.bytes!==ref.bytes)throw Error("Shared reference differs");},remote,uploadNamed});
         remote.refs.set(ref.refId,ref);uploaded++;
       }
     }
