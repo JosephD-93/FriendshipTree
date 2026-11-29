@@ -81,7 +81,7 @@ export async function exchangeStack({request,account,storage,mode,getCurrent,get
   if(state.pending){
     await publish(request,folderId,state.pending);
     entries=await readEntries(request,folderId,[...state.knownIds,state.pending.id]);
-    state={...state,pending:null};writeState(storage,account,state);
+    state={...state,knownIds:[...new Set([...state.knownIds,state.pending.id])],pending:null};writeState(storage,account,state);
   }
   if(mode==="seed"&&!entries.length){
     const value=makeSeed(start,nodeIds,myDevice);
@@ -94,12 +94,13 @@ export async function exchangeStack({request,account,storage,mode,getCurrent,get
     progress("Publishing initial Stack layout…");
     await publish(request,folderId,pending);
     entries=await readEntries(request,folderId,[pending.id]);
-    state={...state,pending:null};writeState(storage,account,state);
+    state={...state,knownIds:[...new Set([...state.knownIds,pending.id])],pending:null};writeState(storage,account,state);
   }else if(mode==="seed"&&!state.seedId&&!state.pending&&entries.length&&!entries.some(e=>e.value.kind==="seed"&&e.value.device===myDevice)){
     throw Error("A shared Stack layout already exists. Use Link this device instead.");
   }
   let journal=readStackJournal(entries);
   if(state.seedId&&journal.seedId!==state.seedId)throw Error("Shared Stack seed changed; no layout applied");
+  state={...state,knownIds:journal.knownIds};writeState(storage,account,state);
   const joining=!state.seedId;
   let plan=planStackExchange({journal,baseline:state.baseline,current:start,localNodes:nodes,joining});
   if(plan.conflicts.length)throw Error(conflictMessage(plan.conflicts));
@@ -113,7 +114,7 @@ export async function exchangeStack({request,account,storage,mode,getCurrent,get
     await publish(request,folderId,pending);
     entries=await readEntries(request,folderId,[...journal.knownIds,pending.id]);
     journal=readStackJournal(entries);
-    state={...state,pending:null};writeState(storage,account,state);
+    state={...state,knownIds:journal.knownIds,pending:null};writeState(storage,account,state);
     plan=planStackExchange({journal,baseline:state.baseline,current:start,localNodes:nodes,joining:false});
     if(plan.conflicts.length)throw Error(conflictMessage(plan.conflicts));
     if(plan.changes.length)throw Error("Shared layout changed during upload. Retry sync.");
