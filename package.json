@@ -18,7 +18,7 @@
     "test:stack-transfer": "node --test src/services/stackLayoutRestore.test.js",
     "test:restore": "node --test src/services/selectiveRestore.test.js",
     "test:backup-labels": "node --test src/services/backupLabels.test.js",
-    "test:stack-sync": "node --test src/services/stackSyncCore.test.js src/services/stackDriveSync.test.js"
+    "test:stack-sync": "node --test src/services/stackSyncCore.test.js src/services/stackDriveSync.test.js src/services/stackPositionRepair.test.js"
   },
   "dependencies": {
     "@capacitor-community/contacts": "^7.2.0",
