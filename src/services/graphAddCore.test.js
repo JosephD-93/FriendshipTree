@@ -1,0 +1,14 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {readGraphPackets,planGraphAdd,cleanPerson} from "./graphAddCore.js";
+const n=(id,notes="")=>({id,type:"friend",label:id,x:0,y:0,notes});
+const me={id:"me",label:"Me"},a=n("a","phone notes"),b=n("b","tablet notes"),c={...n("c"),type:"hub"};
+const link=(source,target)=>({source,target});
+const packet=(nodes,links=[])=>({version:1,kind:"graph-add",seedId:"s",nodes,links});
+const plan=(nodes,links,packets,extra={})=>planGraphAdd({nodes,links,remote:readGraphPackets(packets,"s"),...extra});
+test("add missing person, group, notes and connections while preserving local records",()=>{const r=plan([me,b],[link("me","b")],[packet([a,c],[link("me","a"),link("a","c")])]);assert.deepEqual(r.addNodes,[a,c]);assert.equal(r.addLinks.length,2);assert.deepEqual(r.uploadNodes,[b]);assert.equal(r.nextNodes[1],b);});
+test("same ID does not overwrite notes or coordinates",()=>{const local=n("a","local");const r=plan([me,local],[],[packet([a])]);assert.equal(r.nextNodes[1],local);assert.equal(r.addNodes.length,0);});
+test("avoid reintroducing previously seen or archived records",()=>{const r=plan([me,b],[],[packet([a,b],[link("me","b"),link("me","a")])],{seen:{nodes:["a"],links:[]},archived:[link("b","me")]});assert.equal(r.addNodes.length,0);assert.equal(r.addLinks.length,0);});
+test("no dangling links or ambiguous missing person",()=>{const r=plan([me],[],[packet([a],[link("a","missing")]),packet([n("a","different")])]);assert.equal(r.ambiguous,1);assert.equal(r.addNodes.length,0);assert.equal(r.addLinks.length,0);});
+test("new person adopts unoccupied shared Stack cell only",()=>{const r=plan([me,b],[],[packet([a,c])],{positions:{"social:b":{row:0,col:0}},stack:{positions:{"social:a":{row:0,col:0},"social:c":{row:0,col:1}}}});assert.equal(r.skippedPositions,1);assert.equal(r.addedPositions,1);assert.deepEqual(r.nextPositions["social:c"],{row:0,col:1});});
+test("no photo contents, device contact ID or credentials in exported person",()=>{const r=cleanPerson({...a,img:"data:image/png;base64,AA",photos:[{}],contactId:"local",token:"secret",partnerFlower:{photo:"data:image/png;base64,AA"}});assert.equal(r.img,undefined);assert.equal(r.contactId,undefined);assert.equal(r.token,undefined);assert.equal(r.partnerFlower.photo,null);});
+test("reject mismatched seed",()=>assert.throws(()=>readGraphPackets([packet([a])],"other")));
