@@ -102,12 +102,25 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
   if(mode==="download"||mode==="both"){
     // Only download references included in the confirmed preview. A later
     // exchange can review newly published files.
-    for(const [i,ref] of preview.download.entries()){
+    let lastBlob=null,lastData=null;
+    const ordered=[...preview.download].sort((a,b)=>a.blobId.localeCompare(b.blobId)||a.mime.localeCompare(b.mime));
+    for(const [i,ref] of ordered.entries()){
       assertSafe();if(!new Set(getOwners()).has(ref.owner))throw Error("Photo owner missing; exchange people first");
       progress("Downloading and verifying "+(i+1)+"/"+preview.download.length);
-      const dataUrl=await readVerifiedBlob(request,remote,ref);
+      const signature=ref.blobId+"|"+ref.mime;
+      if(lastBlob!==signature){lastData=await readVerifiedBlob(request,remote,ref);lastBlob=signature;}
+      const dataUrl=lastData;
       await verify();
       if(!new Set(getOwners()).has(ref.owner))throw Error("Photo owner changed; retry");
+      // Legacy direct-only profile photos must remain visible when the first
+      // indexed slot is added. Copy (never replace) that existing photo into
+      // slot zero before appending the incoming image.
+      if(ref.store==="photos"&&local.keys.photos.has(ref.owner)&&![...local.keys.photos].some(k=>typeof k==="string"&&k.startsWith(ref.owner+"_photo_")&&/^\d+$/.test(k.slice(ref.owner.length+7)))){
+        const direct=await readLocalPhoto(db,"photos",ref.owner);
+        if(!direct?.dataUrl)throw Error("Legacy profile photo changed; retry");
+        await addLocalPhoto(db,"photos",{nodeId:ref.owner+"_photo_0",dataUrl:direct.dataUrl});
+        local.keys.photos.add(ref.owner+"_photo_0");onDownloaded();
+      }
       const key=allocatePhotoKey(ref,local.keys[ref.store]);
       await addLocalPhoto(db,ref.store,recordFromRef(ref,key,dataUrl));
       local.keys[ref.store].add(key);local.refs.set(ref.refId,{ref,key});downloaded++;onDownloaded();
