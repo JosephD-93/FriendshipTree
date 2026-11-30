@@ -11,7 +11,7 @@ const estimate=(done,total,bytes,totalBytes,started)=>{
   const work=bytes+done*65536,remaining=Math.max(0,totalBytes-bytes)+(total-done)*65536;
   return remaining===0?0:work>0?Math.ceil((Date.now()-started)/1000*remaining/work):-1;
 };
-export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwners,getPeople=()=>[]}){
+export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwners,getPeople=()=>[],onDownloadProgress=()=>{}}){
   const [stores,setStores]=useState(["photos","gallery"]),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[preview,setPreview]=useState(null),[reload,setReload]=useState(false);
   const [transfer,setTransfer]=useState(null),[showIssues,setShowIssues]=useState(false);
   const lock=useRef(false),timing=useRef(null);
@@ -27,6 +27,7 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     return()=>{disposed=true;clearInterval(timer);document.removeEventListener("visibilitychange",poll);};
   },[native,account?.permissionId]);
   const reportTransfer=p=>{
+    if(p.downloadTotal>0)onDownloadProgress({kind:"download",status:"loading",done:p.downloadDone,total:p.downloadTotal});
     if(!timing.current)timing.current={upload:Date.now(),download:p.uploadTotal===0?Date.now():null};
     if(p.uploadDone===p.uploadTotal&&timing.current.download===null)timing.current.download=Date.now();
     setTransfer({...p,uploadEta:estimate(p.uploadDone,p.uploadTotal,p.uploadBytes,p.totalUploadBytes,timing.current.upload),downloadEta:timing.current.download===null?-1:estimate(p.downloadDone,p.downloadTotal,p.downloadBytes,p.totalDownloadBytes,timing.current.download)});
@@ -36,7 +37,7 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
   const run=async (mode,selectedStores=stores)=>{
     if(!account||!linked||lock.current||!selectedStores.length||nativeBlocked)return;
     if(navigator.onLine===false){setStatus("No internet connection. Connect to Wi-Fi and retry.");return;}
-    lock.current=true;setBusy(true);setStatus("Checking Google account…");setPreview(null);setTransfer(null);timing.current=null;setShowIssues(false);setStores([...selectedStores]);
+    lock.current=true;onDownloadProgress(null);setBusy(true);setStatus("Checking Google account…");setPreview(null);setTransfer(null);timing.current=null;setShowIssues(false);setStores([...selectedStores]);
     let didDownload=false;
     try{
       const args=makeArgs();
@@ -59,8 +60,8 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
       setPreview(result.preview);
       if(result.cancelled)setStatus("Cancelled; no photos transferred.");
       else if(mode==="inspect")setStatus("Library checked. Choose an exchange direction.");
-      else{setStatus("Exchange complete: "+result.uploaded+" associations uploaded, "+result.blobsUploaded+" new unique images uploaded, "+result.downloaded+" associations downloaded.");if(result.downloaded)setReload(true);}
-    }catch(e){setStatus((e?.message||String(e))+" Successfully saved photos remain intact. Reconnect and retry or resume any unfinished exchange.");if(didDownload)setReload(true);}
+      else{if(result.downloaded>0)onDownloadProgress({kind:"download",status:"complete",done:result.downloaded,total:result.downloaded});setStatus("Exchange complete: "+result.uploaded+" associations uploaded, "+result.blobsUploaded+" new unique images uploaded, "+result.downloaded+" associations downloaded.");if(result.downloaded)setReload(true);}
+    }catch(e){onDownloadProgress(null);setStatus((e?.message||String(e))+" Successfully saved photos remain intact. Reconnect and retry or resume any unfinished exchange.");if(didDownload)setReload(true);}
     finally{lock.current=false;setBusy(false);}
   };
   const choose=(store,checked)=>{setStores(prev=>checked?[...prev,store]:prev.filter(x=>x!==store));setPreview(null);};
