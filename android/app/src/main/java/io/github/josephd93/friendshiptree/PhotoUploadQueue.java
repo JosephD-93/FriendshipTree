@@ -27,7 +27,7 @@ final class PhotoUploadQueue {
     }
     static void save(Context c,String session,JSONObject m)throws Exception{write(manifest(c,session),m.toString().getBytes(StandardCharsets.UTF_8));}
     static String current(Context c){return prefs(c).getString("session","");}
-    static boolean active(Context c,String session){return session.equals(current(c))&&"queued".equals(prefs(c).getString("phase",""));}
+    static boolean active(Context c,String session){return !session.isEmpty()&&session.equals(current(c))&&"queued".equals(prefs(c).getString("phase",""));}
     static void requireActive(Context c,String session)throws IOException{if(!active(c,session))throw new IOException("Photo upload no longer active");}
     static void remove(File f){File[] children=f.listFiles();if(children!=null)for(File child:children)remove(child);f.delete();}
     static void cancel(Context c)throws Exception{
@@ -39,6 +39,7 @@ final class PhotoUploadQueue {
         }
     }
     static void bind(Context c,String permission,String email)throws Exception{
+        if(permission==null||permission.isEmpty()||email==null||email.isEmpty())throw new IOException("Missing Google Drive account");
         synchronized(LOCK){
             SharedPreferences p=prefs(c);String old=p.getString("permission","");
             if(!old.isEmpty()&&(!old.equals(permission)||!email.equalsIgnoreCase(p.getString("email",""))))cancel(c);
@@ -57,7 +58,7 @@ final class PhotoUploadQueue {
             if(!dir(c,session).mkdirs())throw new IOException("Could not create private staging folder");
             JSONObject m=new JSONObject().put("permission",permission).put("email",email).put("folder",folder).put("wifi",wifi).put("items",new JSONArray()).put("index",0).put("doneBytes",0L).put("totalBytes",0L);
             save(c,session,m);
-            if(!prefs(c).edit().putString("session",session).putString("phase","staging").putString("status","Preparing photo upload").commit())throw new IOException("Could not save photo queue");
+            if(!prefs(c).edit().putString("session",session).putString("phase","staging").putString("status","Preparing photo upload").putLong("eta",-1).commit())throw new IOException("Could not save photo queue");
             return session;
         }
     }
@@ -89,8 +90,9 @@ final class PhotoUploadQueue {
         if(!active(c,current(c)))return;
         NetworkType type=prefs(c).getBoolean("wifi",true)?NetworkType.UNMETERED:NetworkType.CONNECTED;
         WorkManager.getInstance(c).enqueueUniqueWork(WORK,ExistingWorkPolicy.KEEP,new OneTimeWorkRequest.Builder(PhotoUploadWorker.class)
+            .setInputData(new Data.Builder().putString("session",current(c)).build())
             .setConstraints(new Constraints.Builder().setRequiredNetworkType(type).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS).build());
+            .setBackoffCriteria(BackoffPolicy.LINEAR,15,TimeUnit.SECONDS).build());
     }
     static void message(Context c,String session,String status,long eta){
         synchronized(LOCK){if(active(c,session))prefs(c).edit().putString("status",status).putLong("eta",eta).commit();}
