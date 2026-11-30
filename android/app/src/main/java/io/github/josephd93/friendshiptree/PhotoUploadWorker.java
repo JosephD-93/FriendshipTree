@@ -101,11 +101,27 @@ public class PhotoUploadWorker extends Worker {
         }
     }
     private void upload(String token,String folder,String name,String id,File file)throws Exception{
-        String boundary="ft_photo_"+UUID.randomUUID().toString().replace("-","");
+        guard();
         JSONObject meta=new JSONObject().put("id",id).put("name",name).put("parents",new JSONArray().put(folder)).put("mimeType","application/json");
-        byte[] start=("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+meta+"\r\n--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n").getBytes(StandardCharsets.UTF_8);
-        byte[] end=("\r\n--"+boundary+"--\r\n").getBytes(StandardCharsets.UTF_8);
-        request(token,"https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id","POST","multipart/related; boundary="+boundary,start,file,end,1024*1024);
+        byte[] body=meta.toString().getBytes(StandardCharsets.UTF_8);
+        HttpURLConnection conn=(HttpURLConnection)new URL("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id").openConnection();
+        String location;
+        try{
+            conn.setConnectTimeout(20000);conn.setReadTimeout(45000);conn.setInstanceFollowRedirects(false);
+            conn.setRequestMethod("POST");conn.setRequestProperty("Authorization","Bearer "+token);
+            conn.setRequestProperty("Content-Type","application/json; charset=UTF-8");
+            conn.setRequestProperty("X-Upload-Content-Type","application/json");
+            conn.setRequestProperty("X-Upload-Content-Length",Long.toString(file.length()));
+            conn.setDoOutput(true);conn.setFixedLengthStreamingMode(body.length);
+            try(OutputStream out=conn.getOutputStream()){out.write(body);}
+            int code=conn.getResponseCode();if(code<200||code>=300)throw new HttpError(code);
+            location=conn.getHeaderField("Location");
+        }finally{conn.disconnect();}
+        if(location==null)throw new IOException("Drive did not return an upload session");
+        URL url=new URL(location);
+        if(!"https".equalsIgnoreCase(url.getProtocol())||!"www.googleapis.com".equalsIgnoreCase(url.getHost()))throw new Conflict("Unexpected Drive upload endpoint");
+        // A lost session retries the current file, never the completed queue.
+        request(token,location,"PUT","application/json",new byte[0],file,null,1024*1024);
     }
     private void transfer(Context c,String token,JSONObject m,int i)throws Exception{
         guard();JSONObject entry=m.getJSONArray("items").getJSONObject(i);String name=entry.getString("name"),folder=m.getString("folder");
@@ -133,7 +149,7 @@ public class PhotoUploadWorker extends Worker {
         verify(token,id,expected,blob);
     }
     @NonNull @Override public Result doWork(){
-        Context c=getApplicationContext();session=PhotoUploadQueue.current(c);
+        Context c=getApplicationContext();session=getInputData().getString("session");if(session==null)return Result.success();
         if(!PhotoUploadQueue.active(c,session))return Result.success();
         try{
             JSONObject m;synchronized(PhotoUploadQueue.LOCK){guard();m=PhotoUploadQueue.read(c,session);}
@@ -168,5 +184,5 @@ public class PhotoUploadWorker extends Worker {
         }
         catch(Exception e){PhotoUploadQueue.message(c,session,"Upload interrupted; will retry when possible",-1);return Result.retry();}
     }
-    @Override public void onStopped(){if(!session.isEmpty())PhotoUploadQueue.message(getApplicationContext(),session,"Waiting for network or Android background scheduling",-1);}
+    @Override public void onStopped(){if(session!=null&&!session.isEmpty())PhotoUploadQueue.message(getApplicationContext(),session,"Waiting for network or Android background scheduling",-1);}
 }
