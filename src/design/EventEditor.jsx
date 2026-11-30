@@ -1,13 +1,15 @@
 import React,{useState} from "react";
 import {onColour,resolvePalette} from "./appearance.js";
-import {eventPeople,eventError,eventColourChoices} from "./eventEditor.js";
+import {eventPeople,eventError,eventColourChoices,eventGroupIndex,eventGroupSections,groupRing} from "./eventEditor.js";
 import {X,Search,Check,CalendarDays,Clock,MapPin,Users} from "lucide-react";
 import "./EventEditor.css";
-export default function EventEditor({draft,setDraft,nodes,palette,darkMode,colors,onEvent,onClose}){
-  const [query,setQuery]=useState(""),[expanded,setExpanded]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState("");
+export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,palette,darkMode,colors,onEvent,onClose}){
+  const [query,setQuery]=useState(""),[sort,setSort]=useState("name"),[expanded,setExpanded]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState("");
   const p=palette||resolvePalette(null,darkMode);
   const people=eventPeople(nodes),selected=Array.isArray(draft.peopleIds)?draft.peopleIds:[];
   const found=people.filter(person=>person.label.toLowerCase().includes(query.trim().toLowerCase()));
+  const index=React.useMemo(()=>eventGroupIndex(nodes,links,resolveHubColor),[nodes,links,resolveHubColor]);
+  const sections=sort==="group"?eventGroupSections(found,index):[{id:"all",people:found}];
   const patch=values=>{setDraft(prev=>({...prev,...values}));setError("");};
   const toggle=id=>patch({peopleIds:selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]});
   const date=new Date(draft.date+"T12:00:00");
@@ -24,7 +26,26 @@ export default function EventEditor({draft,setDraft,nodes,palette,darkMode,color
         <section className="ft-event-section">
           <button className="ft-event-people-toggle" type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}><span><Users size={17}/> People <small>{selected.length?selected.length+" selected":"Optional"}</small></span><span>{expanded?"−":"+"}</span></button>
           {selected.length>0&&<div className="ft-event-chips">{selected.map(id=>{const person=people.find(x=>x.id===id);return <button key={id} type="button" onClick={()=>toggle(id)} aria-label={"Remove "+(person?.label||"person")}>{person?.label||"Unknown person"} <X size={12}/></button>})}</div>}
-          {expanded&&<><label className="ft-event-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search people" aria-label="Search people"/></label><div className="ft-event-people">{found.map(person=><button type="button" key={person.id} aria-pressed={selected.includes(person.id)} onClick={()=>toggle(person.id)}><span className="ft-event-avatar">{person.img?<img src={person.img} alt="" loading="lazy"/>:person.label[0]}</span><span className="ft-event-person-name">{person.label}</span><span className="ft-event-check">{selected.includes(person.id)&&<Check size={14}/>}</span></button>)}{!found.length&&<p>No matching people.</p>}</div></>}
+          {expanded&&<>
+            <div className="ft-event-sort" role="group" aria-label="Sort people">
+              <button type="button" aria-pressed={sort==="name"} onClick={()=>setSort("name")}>A–Z</button>
+              <button type="button" aria-pressed={sort==="group"} onClick={()=>setSort("group")}>By group</button>
+            </div>
+            <label className="ft-event-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search people" aria-label="Search people"/></label>
+            <div className="ft-event-people">{sections.map(section=><React.Fragment key={section.id}>
+              {sort==="group"&&<div className="ft-event-group-heading" style={{"--group-colour":section.color||p.muted}}>
+                <span className="ft-event-group-avatar">{section.img?<img src={section.img} alt="" loading="lazy"/>:<Users size={15}/>}</span><span>{section.label}</span><small>{section.people.length}</small>
+              </div>}
+              {section.people.map(person=>{
+                const memberships=index.memberships.get(person.id)||[];
+                const ring=groupRing(memberships.map(g=>g.color),p.grid);
+                return <button type="button" key={person.id} aria-pressed={selected.includes(person.id)} onClick={()=>toggle(person.id)}>
+                  <span className="ft-event-avatar-ring" style={{background:ring}} title={memberships.map(g=>g.label).join(", ")||"No group"}><span className="ft-event-avatar">{person.img?<img src={person.img} alt="" loading="lazy"/>:person.label[0]}</span></span>
+                  <span className="ft-event-person-name">{person.label}</span><span className="ft-event-check">{selected.includes(person.id)&&<Check size={14}/>}</span>
+                </button>;
+              })}
+            </React.Fragment>)}{!found.length&&<p>No matching people.</p>}</div>
+          </>}
         </section>
         {error&&<p role="alert" className="ft-event-error">{error}</p>}
       </div>
