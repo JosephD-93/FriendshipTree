@@ -61,14 +61,19 @@ async function writeNamed({request,storage,account,folder,name,value,validate,re
   remote.names.set(name,[pending]);storage.removeItem(key);return true;
 }
 const selected=(ref,stores)=>stores.includes(ref.store);
+const pendingKey=account=>"friendshiptree_photo_exchange_v1:"+account;
+export function pendingPhotoExchange(storage,account){
+  try{const p=JSON.parse(storage.getItem(pendingKey(account))||"null");return p&&["upload","download","both"].includes(p.mode)&&Array.isArray(p.stores)&&p.stores.length&&p.stores.every(s=>["photos","gallery"].includes(s))?p:null;}catch{return null;}
+}
+export const clearPendingPhotoExchange=(storage,account)=>storage.removeItem(pendingKey(account));
 function describe(local,remote,owners,stores){
   const remoteRefs=[...remote.refs.values()].filter(r=>selected(r,stores));
   const upload=[...local.refs.values()].filter(({ref})=>!remote.refs.has(ref.refId)||!remote.names.has(blobName(ref.blobId)));
   const download=remoteRefs.filter(r=>owners.has(r.owner)&&!local.refs.has(r.refId));
-  return {localRefs:local.refs.size,localUnique:new Set([...local.refs.values()].map(x=>x.ref.blobId)).size,cloudRefs:remoteRefs.length,cloudUnique:new Set(remoteRefs.map(r=>r.blobId)).size,upload,download,missingOwners:remoteRefs.filter(r=>!owners.has(r.owner)).length,issues:local.issues.length,uploadBytes:[...new Map(upload.filter(x=>!remote.names.has(blobName(x.ref.blobId))).map(x=>[x.ref.blobId,x.ref.bytes])).values()].reduce((a,b)=>a+b,0),downloadBytes:[...new Map(download.map(r=>[r.blobId,r.bytes])).values()].reduce((a,b)=>a+b,0)};
+  return {localRefs:local.refs.size,localUnique:new Set([...local.refs.values()].map(x=>x.ref.blobId)).size,cloudRefs:remoteRefs.length,cloudUnique:new Set(remoteRefs.map(r=>r.blobId)).size,upload,download,missingOwners:remoteRefs.filter(r=>!owners.has(r.owner)).length,issues:local.issues.length,issueDetails:local.issues.map(({store,key,message})=>({store,key:String(key),message})),uploadBytes:[...new Map(upload.filter(x=>!remote.names.has(blobName(x.ref.blobId))).map(x=>[x.ref.blobId,x.ref.bytes])).values()].reduce((a,b)=>a+b,0),downloadBytes:[...new Map(download.map(r=>[r.blobId,r.bytes])).values()].reduce((a,b)=>a+b,0)};
 }
 export async function exchangePhotos(args){return withSyncLock(args.account,()=>run(args));}
-async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=>false,assertSafe=()=>{},progress=()=>{},uploadNamed,onDownloaded=()=>{}}){
+async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=>false,assertSafe=()=>{},progress=()=>{},onTransfer=()=>{},uploadNamed,onDownloaded=()=>{}}){
   if(!["inspect","upload","download","both"].includes(mode)||!stores.length||stores.some(s=>!["photos","gallery"].includes(s)))throw Error("Choose photo categories");
   const verify=async()=>{assertSafe();if((await verifyDriveAccount(request)).permissionId!==account)throw Error("Google account changed");assertSafe();};
   await verify();
@@ -79,8 +84,14 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
   const preview=describe(local,remote,owners,stores);
   if(mode==="inspect")return {preview};
   if(!await confirm(preview,mode))return {preview,cancelled:true};
+  storage.setItem(pendingKey(account),JSON.stringify({mode,stores:[...stores],startedAt:new Date().toISOString()}));
   await verify();
-  let uploaded=0,blobsUploaded=0,downloaded=0;
+  let uploaded=0,blobsUploaded=0,downloaded=0,uploadBytes=0,downloadBytes=0,uploadDone=0,downloadDone=0;
+  const uploadTotal=mode==="download"?0:preview.upload.length,downloadTotal=mode==="upload"?0:preview.download.length;
+  const totalUploadBytes=mode==="download"?0:preview.uploadBytes,totalDownloadBytes=mode==="upload"?0:preview.downloadBytes;
+  const downloadedBlobs=new Set();
+  const report=()=>onTransfer({uploadDone,uploadTotal,downloadDone,downloadTotal,uploadBytes,downloadBytes,totalUploadBytes,totalDownloadBytes});
+  report();
   const verified=new Set();
   if((mode==="upload"||mode==="both")&&preview.upload.length){
     if(!folder){folder=await findFolder(request,folderId,true);remote=await remoteInventory(request,folder,progress);}
@@ -90,13 +101,14 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
       if(!record||(await makePhotoRef(ref.store,record,owners))?.refId!==ref.refId)throw Error("Local photo changed during exchange; retry");
       progress("Uploading photo references "+(i+1)+"/"+preview.upload.length);
       if(!remote.names.has(blobName(ref.blobId))){
-        if(await writeNamed({request,storage,account,folder,name:blobName(ref.blobId),value:{version:1,blobId:ref.blobId,dataUrl:record.dataUrl},validate:v=>verifyBlob(v,ref),remote,uploadNamed}))blobsUploaded++;
+        if(await writeNamed({request,storage,account,folder,name:blobName(ref.blobId),value:{version:1,blobId:ref.blobId,dataUrl:record.dataUrl},validate:v=>verifyBlob(v,ref),remote,uploadNamed})){blobsUploaded++;uploadBytes+=ref.bytes;report();}
       }else if(!verified.has(ref.blobId+"|"+ref.mime))await readVerifiedBlob(request,remote,ref);
       verified.add(ref.blobId+"|"+ref.mime);
       if(!remote.refs.has(ref.refId)){
         await writeNamed({request,storage,account,folder,name:refName(ref.refId),value:ref,validate:async v=>{const checked=await validateRef(v);if(checked.refId!==ref.refId||checked.mime!==ref.mime||checked.bytes!==ref.bytes)throw Error("Shared reference differs");},remote,uploadNamed});
         remote.refs.set(ref.refId,ref);uploaded++;
       }
+      uploadDone++;report();
     }
   }
   if(mode==="download"||mode==="both"){
@@ -124,8 +136,11 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
       const key=allocatePhotoKey(ref,local.keys[ref.store]);
       await addLocalPhoto(db,ref.store,recordFromRef(ref,key,dataUrl));
       local.keys[ref.store].add(key);local.refs.set(ref.refId,{ref,key});downloaded++;onDownloaded();
+      if(!downloadedBlobs.has(ref.blobId)){downloadedBlobs.add(ref.blobId);downloadBytes+=ref.bytes;}
+      downloadDone++;report();
     }
   }
   const lastSync=new Date().toISOString();storage.setItem("friendshiptree_photo_last_v1:"+account,lastSync);
+  clearPendingPhotoExchange(storage,account);
   return {preview:describe(local,remote,owners,stores),uploaded,blobsUploaded,downloaded,lastSync};
 }
