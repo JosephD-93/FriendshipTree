@@ -50,3 +50,5 @@
 @media (orientation:landscape) and (max-height:600px) {
   .ft-calendar-page {right:calc(72px + env(safe-area-inset-right,0px));}
 }
+
+.ft-cal-week-mode{display:flex;justify-content:flex-end;gap:4px;margin-top:6px}.ft-cal-week-mode button{display:flex;align-items:center;gap:4px;padding:4px 8px;min-height:34px;background:var(--cal-surface);color:var(--cal-muted);border:1px solid var(--cal-grid);border-radius:8px;font:inherit;font-size:12px}.ft-cal-week-mode button[aria-pressed=true]{background:var(--cal-accent);border-color:var(--cal-accent);color:var(--cal-on-accent)}
