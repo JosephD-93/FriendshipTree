@@ -144,3 +144,43 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
   clearPendingPhotoExchange(storage,account);
   return {preview:describe(local,remote,owners,stores),uploaded,blobsUploaded,downloaded,lastSync};
 }
+
+
+// Prepare an immutable upload snapshot while the WebView and IndexedDB are
+// available. The native queue owns network work after commit; it never writes IDB.
+export async function queuePhotoUploads({request,storage,account,email,db,getOwners,stores,confirm,assertSafe=()=>{},progress=()=>{},native,wifi=true}){
+  return withSyncLock(account,async()=>{
+    if(!stores.length||stores.some(s=>!["photos","gallery"].includes(s)))throw Error("Choose photo categories");
+    const verify=async()=>{assertSafe();const identity=await verifyDriveAccount(request);if(identity.permissionId!==account||identity.email.toLowerCase()!==email.toLowerCase())throw Error("Google account changed");assertSafe();};
+    await verify();
+    const {folderId}=await getLinkedStackJournal(request,storage,account);
+    const owners=new Set(getOwners());
+    let folder=await findFolder(request,folderId),remote=await remoteInventory(request,folder,progress);
+    const local=await scanLocal(db,owners,stores,progress);
+    const preview=describe(local,remote,owners,stores);
+    if(!preview.upload.length)return {preview,empty:true};
+    if(!await confirm(preview,"upload"))return {preview,cancelled:true};
+    await verify();
+    if(!folder)folder=await findFolder(request,folderId,true);
+    let session;
+    try{
+      ({session}=await native.begin({permission:account,email,folder,wifi}));
+      const staged=new Set();
+      for(const [i,{ref,key}] of preview.upload.entries()){
+        assertSafe();
+        if(!new Set(getOwners()).has(ref.owner))throw Error("Photo owner changed; prepare again");
+        const record=await readLocalPhoto(db,ref.store,key);
+        if(!record||(await makePhotoRef(ref.store,record,owners))?.refId!==ref.refId)throw Error("Local photo changed; prepare again");
+        progress("Preparing background upload "+(i+1)+"/"+preview.upload.length);
+        if(!staged.has(ref.blobId)){
+          await native.add({session,name:blobName(ref.blobId),payload:JSON.stringify({version:1,blobId:ref.blobId,dataUrl:record.dataUrl})});
+          staged.add(ref.blobId);
+        }
+        await native.add({session,name:refName(ref.refId),payload:JSON.stringify(ref)});
+      }
+      await verify();
+      const queued=await native.commit({session});
+      return {preview,queued};
+    }catch(e){if(session)await native.abort({session}).catch(()=>{});throw e;}
+  });
+}
