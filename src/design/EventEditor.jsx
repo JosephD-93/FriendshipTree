@@ -1,4 +1,5 @@
 import React,{useState} from "react";
+import {createPortal} from "react-dom";
 import {onColour,resolvePalette} from "./appearance.js";
 import {eventPeople,eventError,eventColourChoices,eventGroupIndex,eventGroupSections,groupRing} from "./eventEditor.js";
 import {X,Search,Check,CalendarDays,Clock,MapPin,Users} from "lucide-react";
@@ -14,7 +15,7 @@ export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,
   const toggle=id=>patch({peopleIds:selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]});
   const date=new Date(draft.date+"T12:00:00");
   const submit=async e=>{e.preventDefault();if(saving)return;const issue=eventError(draft);if(issue){setError(issue);return;}setSaving(true);try{await onEvent({...draft,title:draft.title.trim(),id:"evt_"+Date.now()});onClose();}catch(e){setError(e?.message||"Could not save event");setSaving(false);}};
-  return <div className="ft-event-overlay" style={{"--ee-bg":p.background,"--ee-panel":p.frame,"--ee-field":p.surface,"--ee-border":p.grid,"--ee-text":p.text,"--ee-muted":p.muted,"--ee-accent":p.accent,"--ee-on-accent":onColour(p.accent),colorScheme:darkMode?"dark":"light"}} onClick={e=>{if(e.target===e.currentTarget&&!saving)onClose();}}>
+  return createPortal(<div className="ft-event-overlay" style={{"--ee-bg":p.background,"--ee-panel":p.frame,"--ee-field":p.surface,"--ee-border":p.grid,"--ee-text":p.text,"--ee-muted":p.muted,"--ee-accent":p.accent,"--ee-on-accent":onColour(p.accent),colorScheme:darkMode?"dark":"light"}} onClick={e=>{if(e.target===e.currentTarget&&!saving)onClose();}}>
     <form className="ft-event-sheet" role="dialog" aria-modal="true" aria-labelledby="ft-event-title" onSubmit={submit}>
       <header className="ft-event-head"><div><h2 id="ft-event-title">New event</h2><div className="ft-event-date"><CalendarDays size={15}/>{Number.isNaN(date.getTime())?draft.date:date.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</div></div><button type="button" className="ft-event-icon" aria-label="Close event editor" disabled={saving} onClick={onClose}><X size={22}/></button></header>
       <div className="ft-event-content">
@@ -51,5 +52,5 @@ export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,
       </div>
       <footer className="ft-event-footer"><button type="button" disabled={saving} onClick={onClose}>Cancel</button><button type="submit" disabled={saving}>{saving?"Saving…":"Save event"}</button></footer>
     </form>
-  </div>;
+  </div>,document.body);
 }

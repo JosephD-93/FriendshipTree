@@ -54,3 +54,10 @@
 .ft-event-group-avatar img {width:100%;height:100%;object-fit:cover;}
 .ft-event-avatar-ring {width:38px;height:38px;flex:0 0 38px;border-radius:50%;padding:3px;display:grid;place-items:center;}
 .ft-event-avatar-ring .ft-event-avatar {width:32px;height:32px;}
+
+/* Bound the dialog to the visible viewport and let the form own vertical gestures. */
+.ft-event-overlay {height:100%;height:100dvh;bottom:auto;touch-action:pan-y;overscroll-behavior:contain;}
+.ft-event-sheet {max-height:100%;flex:0 1 520px;min-width:0;touch-action:pan-y;}
+.ft-event-content {flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;}
+.ft-event-content > * {flex-shrink:0;}
+.ft-event-people {max-height:none;overflow:visible;touch-action:pan-y;}
