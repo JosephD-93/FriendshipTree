@@ -30,7 +30,7 @@ export function createDailyPlannerGestureController({getSlot,setSelection,finish
     const touch=touchFor(event);
     cleanup();
     state=null;
-    if(!current.active){ cancelSelection(); return; }
+    if(!current.active){ if(event.cancelable)event.preventDefault(); finishSelection(current.date,current.start,current.start); return; }
     if(event.cancelable)event.preventDefault();
     const end=touch?getSlot(current.element,touch.clientY):current.end;
     finishSelection(current.date,current.start,end);
