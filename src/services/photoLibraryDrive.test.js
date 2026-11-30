@@ -110,3 +110,34 @@ test("staging failure aborts only the uncommitted native session",async()=>{
   assert.equal(phone.db.stores.photos.size,1);
   assert.equal(r.files.size,1);
 });
+
+import {migrateNativePhotos} from "./nativePhotoMigration.js";
+
+function migrationNative(){
+  const items=[],blobs=new Map(),commits=[];
+  return {items,blobs,commits,begin:async()=>({session:"migration"}),stage:async p=>{
+    if(p.dataUrl)blobs.set(p.id,p.dataUrl);
+    assert.ok(blobs.has(p.id));
+    items.push(p);return {verified:true};
+  },commit:async p=>{commits.push(p);return {state:p.issues?"partial":"verified",records:items.length,unique:blobs.size};}};
+}
+test("native migration preserves every legacy record and stores identical images once",async()=>{
+  const db=fakeDB({photos:[{nodeId:"a",dataUrl:one},{nodeId:"a_photo_0",dataUrl:one}],gallery:[{key:"g",nodeId:"a",dataUrl:one,taggedNodeIds:["b"],captureDate:"2026-01-01"}]});
+  const native=migrationNative(),r=await migrateNativePhotos({db,native});
+  assert.equal(r.result.records,3);assert.equal(r.result.unique,1);
+  assert.equal(native.items.filter(p=>p.dataUrl).length,1);
+  assert.deepEqual(JSON.parse(native.items[2].metadata),{key:"g",nodeId:"a",taggedNodeIds:["b"],captureDate:"2026-01-01"});
+  assert.equal(db.stores.photos.size,2);assert.equal(db.stores.gallery.get("g").dataUrl,one);
+});
+test("native migration reports unreadable records without deleting originals",async()=>{
+  const db=fakeDB({photos:[{nodeId:"a",dataUrl:one},{nodeId:"b",dataUrl:"invalid"}]});
+  const native=migrationNative(),r=await migrateNativePhotos({db,native});
+  assert.equal(r.result.state,"partial");assert.equal(r.issues[0].key,"b");
+  assert.equal(native.commits[0].issues,1);assert.equal(db.stores.photos.size,2);
+});
+test("native migration does not publish a changed or failed source snapshot",async()=>{
+  const db=fakeDB({photos:[{nodeId:"a",dataUrl:one}]}),native=migrationNative();
+  const stage=native.stage;native.stage=async p=>{const r=await stage(p);db.stores.photos.set("a",{nodeId:"a",dataUrl:two});return r;};
+  await assert.rejects(migrateNativePhotos({db,native}),/Photo changed/);
+  assert.equal(native.commits.length,0);
+});
