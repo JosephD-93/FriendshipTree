@@ -1,0 +1,12 @@
+import React,{useState} from "react";
+import {createPortal} from "react-dom";
+import {CalendarPlus,ListTodo,Flag,BookOpen,Camera,ShoppingCart,X} from "lucide-react";
+import "./TaskOrganiser.css";
+const options=[["event","Event",CalendarPlus],["task","Task (Inbox)",ListTodo],["priority","Priority",Flag],["journal","Journal entry",BookOpen],["photo","Photo journal",Camera],["shopping","Shopping item",ShoppingCart]];
+export default function CalendarAddMenu({day,onClose,onEvent,onText,onPhoto,palette}){
+ const [kind,setKind]=useState(null),[text,setText]=useState(""),[date,setDate]=useState(day),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const submit=async e=>{e.preventDefault();if(!text.trim())return;await onText(kind,date,text.trim());onClose()};
+ return createPortal(<div className="ft-task-overlay" onClick={e=>{if(e.target===e.currentTarget&&!busy)onClose()}} style={{"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}><section className="ft-task-dialog" role="dialog" aria-label="Add to calendar"><header><strong>{kind?options.find(o=>o[0]===kind)?.[1]:"Add to calendar"}</strong><button onClick={onClose} aria-label="Close"><X size={20}/></button></header><label>Date <input type="date" value={date} onChange={e=>setDate(e.target.value)} required/></label>
+ {!kind?options.map(([id,label,Icon])=><button className="ft-calendar-add-option" key={id} onClick={()=>{if(id==="event"){if(date)onEvent(date);onClose()}else setKind(id)}}><Icon size={20}/>{label}</button>):kind==="photo"?<label className="ft-calendar-add-option"><Camera size={20}/>Choose photo<input type="file" accept="image/*" disabled={busy||!date} onChange={async e=>{const f=e.target.files?.[0];if(!f)return;setBusy(true);try{const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});await onPhoto(date,data);onClose()}catch(e){setError(e.message||"Photo could not be saved");setBusy(false)}}}/></label>:<form onSubmit={submit} style={{display:"grid",gap:8}}><textarea autoFocus rows={kind==="journal"?5:2} value={text} onChange={e=>setText(e.target.value)} placeholder={kind==="journal"?"What happened today?":"Add "+kind} required/><button className="ft-task-primary" disabled={!text.trim()||!date}>Save</button></form>}
+ {error&&<p role="alert">{error}</p>}</section></div>,document.body);
+}
