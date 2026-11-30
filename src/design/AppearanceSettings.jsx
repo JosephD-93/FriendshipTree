@@ -34,7 +34,7 @@ export default function AppearanceSettings({value,onChange,darkMode}){
   const warning=[[p.text,p.background],[p.text,p.surface],[p.text,p.frame],[p.muted,p.background],[p.muted,p.surface],[p.muted,p.frame]].some(([fg,bg])=>contrastRatio(fg,bg)<4.5);
   return <section style={{background:p.background,color:p.text,padding:10,borderRadius:12,margin:"12px 0",border:"1px solid "+p.grid}}>
     <h3 style={{fontSize:15,margin:"0 0 4px"}}>App colour palettes</h3>
-    <p style={{fontSize:12,color:p.muted,margin:"0 0 10px"}}>Choose a palette and preview it. Currently applied to Overview; other screens will adopt it in stages.</p>
+    <p style={{fontSize:12,color:p.muted,margin:"0 0 10px"}}>Choose a palette and preview it. Applied to the overall Overview, Daily Planner and Calendar. Existing event colours and monthly calendar accents are retained.</p>
     <div style={{display:"flex",gap:6,marginBottom:8}}>
       {[true,false].map(d=><button key={String(d)} type="button" aria-pressed={previewDark===d} onClick={()=>setPreviewDark(d)} style={{...button,flex:1,borderColor:previewDark===d?p.accent:p.grid}}>{d?"Dark preview":"Light preview"}</button>)}
     </div>
