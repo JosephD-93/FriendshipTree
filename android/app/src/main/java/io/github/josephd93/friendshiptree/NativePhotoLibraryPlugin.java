@@ -18,6 +18,17 @@ public class NativePhotoLibraryPlugin extends Plugin {
     @PluginMethod public void commit(PluginCall call){
         try(NativePhotoLibrary library=new NativePhotoLibrary(getContext())){call.resolve(new JSObject(library.commit(call.getString("session"),call.getInt("issues",-1)).toString()));}catch(Exception e){reject(call,e);}
     }
+    @PluginMethod public void storeBlob(PluginCall call){
+        try(NativePhotoLibrary library=new NativePhotoLibrary(getContext())){
+            boolean created=library.storeBlob(call.getString("id"),call.getString("mime"),call.getInt("bytes",0),call.getString("dataUrl"));
+            JSObject result=new JSObject();result.put("verified",true);result.put("created",created);call.resolve(result);
+        }catch(Exception e){reject(call,e);}
+    }
+    @PluginMethod public void readBlob(PluginCall call){
+        try(NativePhotoLibrary library=new NativePhotoLibrary(getContext())){
+            call.resolve(new JSObject(library.readBlob(call.getString("id"),call.getString("mime"),call.getInt("bytes",0)).toString()));
+        }catch(Exception e){reject(call,e);}
+    }
     @PluginMethod public void status(PluginCall call){
         try(NativePhotoLibrary library=new NativePhotoLibrary(getContext())){call.resolve(new JSObject(library.status().toString()));}catch(Exception e){reject(call,e);}
     }

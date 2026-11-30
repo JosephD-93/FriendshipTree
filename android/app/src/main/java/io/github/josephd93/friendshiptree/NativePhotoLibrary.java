@@ -62,6 +62,37 @@ final class NativePhotoLibrary extends SQLiteOpenHelper {
             return id;
         }
     }
+    // Immutable blobs are also used by normal app saves. Existing valid bytes are
+    // reused; a corrupted native copy can be repaired only using matching source bytes.
+    boolean storeBlob(String id,String mime,int bytes,String dataUrl)throws Exception{
+        if(mime==null||!mime.matches("image/[a-z0-9.+-]+")||bytes<=0||bytes>30*1024*1024)throw new IOException("Invalid native photo metadata");
+        synchronized(LOCK){
+            File target=file(id);
+            if(target.isFile()){
+                try{verify(target,id,bytes);return false;}catch(IOException e){if(dataUrl==null)throw e;}
+            }
+            if(dataUrl==null||dataUrl.length()>43*1024*1024)throw new IOException("Missing image bytes");
+            int comma=dataUrl.indexOf(',');
+            if(comma<0||!dataUrl.substring(0,comma).equalsIgnoreCase("data:"+mime+";base64"))throw new IOException("Image encoding differs");
+            byte[] raw=Base64.decode(dataUrl.substring(comma+1),Base64.DEFAULT);
+            if(raw.length!=bytes||!id.equals(digest(raw)))throw new IOException("Source image verification failed");
+            if(root().getUsableSpace()<bytes+32L*1024*1024)throw new IOException("Not enough free storage to copy photo");
+            AtomicFile atomic=new AtomicFile(target);FileOutputStream out=atomic.startWrite();
+            try{out.write(raw);atomic.finishWrite(out);}catch(Exception e){atomic.failWrite(out);throw e;}
+            verify(target,id,bytes);return true;
+        }
+    }
+    JSONObject readBlob(String id,String mime,int bytes)throws Exception{
+        if(mime==null||!mime.matches("image/[a-z0-9.+-]+")||bytes<=0||bytes>30*1024*1024)throw new IOException("Invalid native photo metadata");
+        synchronized(LOCK){
+            File target=file(id);
+            if(!target.isFile())return new JSONObject().put("found",false);
+            verify(target,id,bytes);
+            byte[] raw=new AtomicFile(target).readFully();
+            if(raw.length!=bytes||!id.equals(digest(raw)))throw new IOException("Native image changed during read");
+            return new JSONObject().put("found",true).put("dataUrl","data:"+mime+";base64,"+Base64.encodeToString(raw,Base64.NO_WRAP));
+        }
+    }
     JSONObject stage(String session,String store,String key,String id,String mime,int bytes,String metadata,String dataUrl)throws Exception{
         if(!"photos".equals(store)&&!"gallery".equals(store))throw new IOException("Unknown photo store");
         if(key==null||key.isEmpty()||key.length()>500||mime==null||!mime.matches("image/[a-z0-9.+-]+")||bytes<=0||bytes>30*1024*1024||metadata==null)throw new IOException("Invalid photo record");
@@ -69,19 +100,7 @@ final class NativePhotoLibrary extends SQLiteOpenHelper {
         if(record.has("dataUrl")||!key.equals(record.optString("photos".equals(store)?"nodeId":"key")))throw new IOException("Photo record metadata differs");
         synchronized(LOCK){
             SQLiteDatabase db=getWritableDatabase();if(!staging(db,session))throw new IOException("Migration session expired");
-            File target=file(id);boolean created=false;
-            if(!target.isFile()){
-                if(dataUrl==null||dataUrl.length()>43*1024*1024)throw new IOException("Missing image bytes");
-                int comma=dataUrl.indexOf(',');
-                if(comma<0||!dataUrl.substring(0,comma).equalsIgnoreCase("data:"+mime+";base64"))throw new IOException("Image encoding differs");
-                byte[] raw=Base64.decode(dataUrl.substring(comma+1),Base64.DEFAULT);
-                if(raw.length!=bytes||!id.equals(digest(raw)))throw new IOException("Source image verification failed");
-                if(root().getUsableSpace()<bytes+32L*1024*1024)throw new IOException("Not enough free storage to copy photo");
-                AtomicFile atomic=new AtomicFile(target);FileOutputStream out=atomic.startWrite();
-                try{out.write(raw);atomic.finishWrite(out);}catch(Exception e){atomic.failWrite(out);throw e;}
-                created=true;
-            }
-            verify(target,id,bytes);
+            boolean created=storeBlob(id,mime,bytes,dataUrl);
             ContentValues values=new ContentValues();values.put("snapshot",session);values.put("store",store);values.put("record_key",key);values.put("blob",id);values.put("mime",mime);values.put("bytes",bytes);values.put("metadata",metadata);
             db.insertOrThrow("records",null,values);
             return new JSONObject().put("created",created).put("verified",true);

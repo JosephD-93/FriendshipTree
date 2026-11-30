@@ -1,3 +1,4 @@
+import {saveNativePhoto,readNativePhoto} from "./nativePhotoAccess.js";
 import {fingerprintPhoto} from "./photoInventory.js";
 const idOK=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,200}$/.test(x);
 const hashOK=x=>typeof x==="string"&&/^sha256-[a-f0-9]{64}$/.test(x);
@@ -46,7 +47,7 @@ export async function scanLocal(db,ids,stores,progress=()=>{}){
   }
   return {refs,keys,issues};
 }
-export const readLocalPhoto=(db,store,key)=>req(db.transaction(store,"readonly").objectStore(store).get(key));
+export const readLocalPhoto=(db,store,key)=>req(db.transaction(store,"readonly").objectStore(store).get(key)).then(readNativePhoto);
 export function allocatePhotoKey(ref,keys){
   if(ref.store==="gallery"){
     if(!keys.has(ref.originalKey))return ref.originalKey;
@@ -65,6 +66,7 @@ export function recordFromRef(ref,key,dataUrl){
 }
 export async function addLocalPhoto(db,store,record){
   // IDB add (not put) makes an unexpected occupied key fail, never overwrite.
+  await saveNativePhoto(record);
   const t=db.transaction(store,"readwrite");
   const done=new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=()=>reject(t.error||Error("Photo insert aborted"));t.onerror=()=>reject(t.error||Error("Photo insert failed"));});
   try{t.objectStore(store).add(record);}catch(e){t.abort();await done.catch(()=>{});throw e;}
