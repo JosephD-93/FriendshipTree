@@ -1,3 +1,4 @@
+import {photoIssueLabel} from "../services/nativePhotoAccess.js";
 import React,{useState,useRef,useEffect} from "react";
 import {Capacitor,registerPlugin} from "@capacitor/core";
 import {exchangePhotos,pendingPhotoExchange,clearPendingPhotoExchange,queuePhotoUploads} from "../services/photoLibraryDrive.js";
@@ -10,7 +11,7 @@ const estimate=(done,total,bytes,totalBytes,started)=>{
   const work=bytes+done*65536,remaining=Math.max(0,totalBytes-bytes)+(total-done)*65536;
   return remaining===0?0:work>0?Math.ceil((Date.now()-started)/1000*remaining/work):-1;
 };
-export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwners}){
+export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwners,getPeople=()=>[]}){
   const [stores,setStores]=useState(["photos","gallery"]),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[preview,setPreview]=useState(null),[reload,setReload]=useState(false);
   const [transfer,setTransfer]=useState(null),[showIssues,setShowIssues]=useState(false);
   const lock=useRef(false),timing=useRef(null);
@@ -104,7 +105,7 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
       {transfer.downloadTotal>0&&<><p>Download: {transfer.downloadDone}/{transfer.downloadTotal} associations · {mb(transfer.downloadBytes)} / {mb(transfer.totalDownloadBytes)} unique image bytes saved</p><progress style={{width:"100%"}} max={transfer.downloadTotal} value={transfer.downloadDone}/>{busy&&<p>Estimated download remaining: {eta(transfer.downloadEta)}</p>}</>}
       <p>Counts refer to this attempt; actual network traffic may be higher.</p>
     </div>}
-    {preview?.issueDetails?.length>0&&<><button style={button} disabled={busy} onClick={()=>setShowIssues(v=>!v)}>{showIssues?"Hide":"Show"} unreadable photo details</button>{showIssues&&<ul style={{overflowWrap:"anywhere"}}>{preview.issueDetails.map((issue,i)=><li key={i}>{issue.store==="photos"?"Profile":"Gallery"} · {issue.key}: {issue.message}</li>)}</ul>}</>}
+    {preview?.issueDetails?.length>0&&<><button style={button} disabled={busy} onClick={()=>setShowIssues(v=>!v)}>{showIssues?"Hide":"Show"} unreadable photo details</button>{showIssues&&<ul style={{overflowWrap:"anywhere"}}>{preview.issueDetails.map((issue,i)=><li key={i}>{photoIssueLabel(issue,getPeople())} · {issue.key}: {issue.message}</li>)}</ul>}</>}
     {status&&<p role="status" aria-live="polite">{status}</p>}
     {last&&<p>Last completed exchange: {new Date(last).toLocaleString("en-GB")}</p>}
     {reload&&<><p>Downloaded photos are stored on this device. Reopen the app to load all pictures into the interface. The app may select the last profile picture as its display picture.</p><button style={button} disabled={busy} onClick={()=>{if(window.confirm("Reload FriendshipTree to display downloaded photos?"))window.location.reload();}}>Reload to display photos</button></>}
