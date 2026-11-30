@@ -46,3 +46,7 @@
 .ft-planner-photo-add {position:relative;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:10px 12px;border:1px solid var(--cal-accent);border-radius:9px;background:var(--cal-frame);color:var(--cal-accent);font-size:14px;font-weight:650;cursor:pointer;}
 .ft-planner-photo-add input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
 .ft-calendar-month-day[aria-current=date]::after {content:"";position:absolute;inset:0;border:2px solid var(--today-outline);border-radius:6px;pointer-events:none;z-index:8;box-shadow:inset 0 0 0 1px var(--today-outline);}
+
+@media (orientation:landscape) and (max-height:600px) {
+  .ft-calendar-page {right:calc(72px + env(safe-area-inset-right,0px));}
+}
