@@ -1,0 +1,5 @@
+const atNoon=key=>new Date(key+"T12:00:00");
+export function calendarDateKey(date){return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");}
+export function weekDates(anchor){const date=atNoon(anchor);date.setDate(date.getDate()-((date.getDay()+6)%7));return Array.from({length:7},(_,i)=>{const day=new Date(date);day.setDate(day.getDate()+i);return calendarDateKey(day);});}
+export function weekLabel(anchor){const dates=weekDates(anchor),first=atNoon(dates[0]),last=atNoon(dates[6]);const fmt=(date,options)=>date.toLocaleDateString("en-GB",options);return first.getFullYear()!==last.getFullYear()?fmt(first,{day:"numeric",month:"short",year:"numeric"})+" – "+fmt(last,{day:"numeric",month:"short",year:"numeric"}):first.getMonth()!==last.getMonth()?fmt(first,{day:"numeric",month:"short"})+" – "+fmt(last,{day:"numeric",month:"short",year:"numeric"}):first.getDate()+"–"+fmt(last,{day:"numeric",month:"short",year:"numeric"});}
+export function sortedWeekEvents(events=[]){return [...events].sort((a,b)=>(a.startTime||"").localeCompare(b.startTime||"")||String(a.title||"").localeCompare(String(b.title||"")));}
