@@ -1,11 +1,13 @@
 import React from "react";
 import {Plus} from "lucide-react";
+import {ListTodo,Flag,BookOpen,Camera} from "lucide-react";
+import {tasksForDay} from "./taskOrganiser.js";
 import {NowDot} from "./CalendarNow.jsx";
 import {weekDates,sortedWeekEvents,weekMinutes,weekTime} from "./calendarWeek.js";
 import {onColour} from "./appearance.js";
 import WeeklyTimeline from "./WeeklyTimeline.jsx";
 import "./WeeklyCalendar.css";
-export default function WeeklyCalendar({day,events,birthdays,people,onDay,onAdd,palette,now,mode="events"}){
+export default function WeeklyCalendar({day,events,birthdays,people,onDay,onAdd,palette,now,mode="events",tasks=[],notes={},photos={}}){
   const today=now.date;
   const marker=active=><div className={"ft-now-compact"+(active?" ft-now-compact-active":"")}><NowDot inline color={palette.accent}/><span>{weekTime(now.minute)} · Now</span></div>;
   return <section className="ft-week" aria-label="Week overview" style={{"--wk-bg":palette.background,"--wk-card":palette.surface,"--wk-frame":palette.frame,"--wk-text":palette.text,"--wk-muted":palette.muted,"--wk-grid":palette.grid,"--wk-accent":palette.accent,"--wk-on":onColour(palette.accent)}}>
@@ -13,6 +15,7 @@ export default function WeeklyCalendar({day,events,birthdays,people,onDay,onAdd,
       const date=new Date(key+"T12:00:00"),list=sortedWeekEvents(events[key]),birth=birthdays[key]||[],isToday=key===today;
       const activeIndex=isToday?list.findIndex(e=>{const start=weekMinutes(e.startTime),end=weekMinutes(e.endTime);return start!==null&&start<=now.minute&&now.minute<(end!==null&&end>start?end:start+30)}):-1;
       const nextIndex=isToday&&activeIndex<0?list.findIndex(e=>{const start=weekMinutes(e.startTime);return start!==null&&start>now.minute}):-1;
+      const relevant=tasksForDay(tasks,key,today),d=notes[key]||{},oldTodos=d.todos||[],total=relevant.length+oldTodos.length,done=relevant.filter(t=>t.done).length+oldTodos.filter(t=>t.done).length;
       return <article key={key} className="ft-week-day" data-today={isToday||undefined}>
         <header className="ft-week-day-head">
           <button type="button" className="ft-week-date" aria-current={isToday?"date":undefined} onClick={()=>onDay(key)}><span>{date.toLocaleDateString("en-GB",{weekday:"short"})}</span><strong>{date.getDate()}</strong></button>
@@ -29,6 +32,7 @@ export default function WeeklyCalendar({day,events,birthdays,people,onDay,onAdd,
           })}
           {isToday&&activeIndex<0&&nextIndex<0&&marker(false)}
           {!birth.length&&!list.length&&<span className="ft-week-empty">No events</span>}
+          <div className="ft-week-summary">{[[ListTodo,total?done+"/"+total:null,"Tasks"],[Flag,d.priorities?.length,"Priorities"],[BookOpen,d.journal?.length,"Journal entries"],[Camera,photos[key]?.length,"Photos"]].map(([Icon,value,label])=>value?<span key={label} title={label} aria-label={label+" "+value}><Icon size={12}/>{value}</span>:null)}</div>
         </div>
       </article>;
     })}</div>}
