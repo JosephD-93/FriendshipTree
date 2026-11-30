@@ -17,6 +17,12 @@ public class PhotoUploadPlugin extends Plugin {
         }
         resolveStatus(call);
     }catch(Exception e){error(call,e);}}
+    @PluginMethod public void abort(PluginCall call){try{
+        synchronized(PhotoUploadQueue.LOCK){
+            if(call.getString("session","").equals(PhotoUploadQueue.current(getContext()))&&"staging".equals(PhotoUploadQueue.prefs(getContext()).getString("phase","")))PhotoUploadQueue.cancel(getContext());
+        }
+        resolveStatus(call);
+    }catch(Exception e){error(call,e);}}
     @PluginMethod public void status(PluginCall call){try{resolveStatus(call);}catch(Exception e){error(call,e);}}
     @PluginMethod public void resume(PluginCall call){try{
         synchronized(PhotoUploadQueue.LOCK){
