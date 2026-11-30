@@ -5,3 +5,6 @@ test("all-day events sort first without changing input",()=>{const events=[{star
 
 import {weekMinutes,weekTime,weekTimelineEvents} from "./calendarWeek.js";
 test("timeline uses real minute positions and separates overlaps",()=>{const result=weekTimelineEvents([{title:"A",startTime:"09:00",endTime:"10:00"},{title:"B",startTime:"09:30",endTime:"10:30"},{title:"C",startTime:"12:15",endTime:"12:45"},{title:"All day"}]);assert.deepEqual(result.map(e=>[e.start,e.end,e.lane,e.lanes]),[[540,600,0,2],[570,630,1,2],[735,765,0,1]]);assert.equal(weekMinutes("25:00"),null);assert.equal(weekTime(1439),"23:59");});
+
+import {calendarNow} from "./calendarNow.js";
+test("now marker rounds to nearest five minutes and retains the current date",()=>{assert.deepEqual(calendarNow(new Date(2026,10,30,9,2,29)),{date:"2026-11-30",minute:540});assert.deepEqual(calendarNow(new Date(2026,10,30,9,2,30)),{date:"2026-11-30",minute:545});assert.deepEqual(calendarNow(new Date(2026,10,30,23,59)),{date:"2026-11-30",minute:1440});assert.deepEqual(calendarNow(new Date(2026,11,1,0,0)),{date:"2026-12-01",minute:0});});
