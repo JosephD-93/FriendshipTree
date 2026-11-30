@@ -1,5 +1,5 @@
 import React,{useState} from "react";
-import {Plus,Camera,Check,Flag,ListTodo} from "lucide-react";
+import {Plus,Camera,Check,Flag,ListTodo,BookOpen} from "lucide-react";
 import {onColour} from "./appearance.js";
 import "./CalendarNavigation.css";
 
@@ -23,6 +23,7 @@ export default function PlannerExtras({day,notes,setNotes,photos,onPhoto,palette
       {todos.length>0?<div className="ft-planner-todos">{todos.map((item,i)=><button key={i} type="button" aria-pressed={!!item.done} onClick={()=>update(current=>({todos:(current.todos||[]).map((t,j)=>i===j?{...t,done:!t.done}:t)}))}><span className="ft-planner-check">{item.done&&<Check size={14}/>}</span><span>{item.text}</span></button>)}</div>:<p className="ft-planner-empty">No tasks yet.</p>}
       <form className="ft-planner-entry" onSubmit={e=>add("todo",e)}><input aria-label="Add task" placeholder="Add a task" value={todo} onChange={e=>setTodo(e.target.value)}/><button type="submit" aria-label="Add task" disabled={!todo.trim()}><Plus size={20}/></button></form>
     </section>
+    <section className="ft-planner-card"><h3><BookOpen size={17}/>Journal</h3>{(d.journal||[]).length?(d.journal||[]).map(entry=><p key={entry.id} style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",margin:0,fontSize:13}}>{entry.text}</p>):<p className="ft-planner-empty">No journal entries yet. Use Add to write one.</p>}</section>
     <section className="ft-planner-card">
       <h3><Camera size={17}/>My photo journal</h3>
       {photos.length>0&&<div className="ft-planner-journal">{photos.map(photo=><img key={photo.key} src={photo.dataUrl} alt="" loading="lazy"/>)}</div>}
