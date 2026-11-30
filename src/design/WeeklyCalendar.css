@@ -40,3 +40,5 @@
 .ft-week-timed-item span{font-size:9px;color:var(--wk-muted)}
 .ft-week-slot-selected{position:absolute;height:24px;left:0;right:0;z-index:3;box-sizing:border-box;border:2px solid var(--wk-accent);background:color-mix(in srgb,var(--wk-accent) 15%,transparent);pointer-events:none}
 .ft-week-slot-selected button{position:absolute;right:0;top:-2px;height:24px;width:34px;display:grid;place-items:center;border:0;border-radius:3px;background:var(--wk-accent);color:var(--wk-on);pointer-events:auto;padding:0}
+
+.ft-week-summary{display:flex;flex-wrap:wrap;gap:6px;font-size:10px;color:var(--wk-muted)}.ft-week-summary:empty{display:none}.ft-week-summary span{display:inline-flex;align-items:center;gap:2px}
