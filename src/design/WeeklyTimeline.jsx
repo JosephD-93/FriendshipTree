@@ -1,0 +1,27 @@
+import React,{useEffect,useState} from "react";
+import {Plus} from "lucide-react";
+import {NowDot,NowLine} from "./CalendarNow.jsx";
+import {calendarDateKey,weekDates,weekTime,weekTimelineEvents} from "./calendarWeek.js";
+export default function WeeklyTimeline({day,events,birthdays,onDay,onAdd,palette,now}){
+  const dates=weekDates(day),today=now.date,[selected,setSelected]=useState(null);
+  useEffect(()=>setSelected(null),[dates[0]]);
+  const hours=Array.from({length:24},(_,i)=>i),slots=Array.from({length:48},(_,i)=>i);
+  return <div className="ft-week-timeline-scroll" aria-label="Full week timeline">
+    <div className="ft-week-timeline-grid">
+      <div className="ft-week-axis-head">Time</div>
+      {dates.map(key=><button key={key} type="button" className="ft-week-timeline-date" aria-current={key===today?"date":undefined} onClick={()=>onDay(key)}><span>{new Date(key+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short"})}</span><strong>{Number(key.slice(-2))}</strong></button>)}
+      <div className="ft-week-axis-head">All day</div>
+      {dates.map(key=><div key={key} className="ft-week-all-day" data-today={key===today||undefined}>
+        {(birthdays[key]||[]).map(p=><div key={"b-"+p.id} className="ft-week-all-item">{p.label} · Birthday</div>)}
+        {(events[key]||[]).filter(e=>!e.startTime).map((e,i)=><div key={(e.id||e.title)+i} className="ft-week-all-item" style={{borderLeftColor:e.color||palette.accent}}>{e.title}</div>)}
+      </div>)}
+      <div className="ft-week-hour-axis">{hours.map(h=><span key={h} style={{top:h*48}}>{weekTime(h*60)}</span>)}</div>
+      {dates.map(key=><div key={key} className="ft-week-time-column" data-today={key===today||undefined}>
+        {slots.map(n=><button key={n} type="button" aria-label={key+" "+weekTime(n*30)} aria-pressed={selected?.key===key&&selected?.slot===n} className="ft-week-slot" style={{top:n*24}} onClick={()=>setSelected({key,slot:n})}/>)}
+        {key===now.date&&<><NowLine minute={now.minute} color={palette.accent}/><NowDot minute={now.minute} color={palette.accent}/></>}
+        {weekTimelineEvents(events[key]).map(({event,start,end,lane,lanes},i)=><div key={(event.id||event.title)+i} className="ft-week-timed-item" style={{top:start*.8,height:Math.max(8,(end-start)*.8),left:(lane/lanes*100)+"%",width:(100/lanes)+"%","--event-color":event.color||(event.device?"#4285f4":palette.accent)}} title={event.startTime+" "+event.title}><span>{event.startTime}</span><strong>{event.title}</strong></div>)}
+        {selected?.key===key&&<div className="ft-week-slot-selected" style={{top:selected.slot*24}}><button type="button" aria-label={"Add event "+key+" "+weekTime(selected.slot*30)} onClick={()=>{const start=selected.slot*30;onAdd(key,weekTime(start),weekTime(Math.min(1439,start+30)));setSelected(null)}}><Plus size={18}/></button></div>}
+      </div>)}
+    </div>
+  </div>;
+}
