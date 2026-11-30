@@ -1,0 +1,6 @@
+.ft-photo-progress {position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(132px + env(safe-area-inset-bottom,0px));width:44px;height:44px;border-radius:50%;display:grid;place-items:center;z-index:9999;background:var(--photo-bg);color:var(--photo-muted);box-shadow:0 2px 8px #0003;pointer-events:none;opacity:.88;transition:color .25s ease,opacity .25s ease;}
+.ft-photo-progress-ring {position:absolute;inset:0;width:100%;height:100%;overflow:visible;}
+.ft-photo-progress-arc {transition:stroke-dashoffset .4s ease;}
+.ft-photo-progress-complete {color:var(--photo-accent);opacity:1;animation:ft-photo-pop .32s cubic-bezier(.4,0,.5,1) .55s forwards;}
+@keyframes ft-photo-pop {0%{transform:scale(1);opacity:1}35%{transform:scale(1.16);opacity:1}100%{transform:scale(0);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ft-photo-progress,.ft-photo-progress-arc{transition:none}.ft-photo-progress-complete{animation:none}}
