@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {exchangePhotos,pendingPhotoExchange,clearPendingPhotoExchange} from "./photoLibraryDrive.js";
+import {exchangePhotos,pendingPhotoExchange,clearPendingPhotoExchange,queuePhotoUploads} from "./photoLibraryDrive.js";
 import {makeSeed} from "./stackSyncCore.js";
 const one="data:image/png;base64,AAE=",two="data:image/png;base64,AAI=";
 function fakeDB(initial={}){
@@ -36,7 +36,7 @@ function remote(){
 function client(r,db,owners=["a","b"]){
   const map=new Map([["friendshiptree_stack_sync_v1:account",JSON.stringify({folderId:"stack",seedId:"s",knownIds:["s"],pending:null})]]);
   const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
-  return {db,storage,exchange:(mode,confirm=true,stores=["photos","gallery"],onTransfer=()=>{})=>exchangePhotos({request:r.request,account:"account",storage,db,getOwners:()=>owners,stores,mode,confirm:()=>confirm,onTransfer})};
+  return {db,storage,exchange:(mode,confirm=true,stores=["photos","gallery"],onTransfer=()=>{})=>exchangePhotos({request:r.request,account:"account",storage,db,getOwners:()=>owners,stores,mode,confirm:()=>confirm,onTransfer}),prepare:(native,confirm=true,wifi=true,email="user@example.com")=>queuePhotoUploads({request:r.request,account:"account",email,storage,db,getOwners:()=>owners,stores:["photos","gallery"],confirm:()=>confirm,native,wifi})};
 }
 test("one cloud blob shared by profile and gallery, multiple owners retained, repeat transfer empty",async()=>{const r=remote(),phone=client(r,fakeDB({photos:[{nodeId:"a_photo_0",dataUrl:one},{nodeId:"b_photo_0",dataUrl:one}],gallery:[{key:"g1",nodeId:"a",dataUrl:one,taggedNodeIds:["b"]}]})),tab=client(r,fakeDB({photos:[{nodeId:"a_photo_0",dataUrl:two}]}));const u=await phone.exchange("upload");assert.equal(u.blobsUploaded,1);assert.equal(u.uploaded,3);const d=await tab.exchange("both");assert.equal(d.downloaded,3);assert.equal(d.blobsUploaded,1);assert.equal(tab.db.stores.photos.get("a_photo_0").dataUrl,two);assert.equal(tab.db.stores.photos.get("a_photo_1").dataUrl,one);assert.deepEqual(tab.db.stores.gallery.get("g1").taggedNodeIds,["b"]);assert.equal((await tab.exchange("both")).downloaded,0);assert.equal((await phone.exchange("download")).downloaded,1);assert.equal([...r.files.values()].filter(f=>f.name.startsWith("photo-blob-")).length,2);});
 test("inspect and cancellation are read-only; unknown owner is skipped",async()=>{const r=remote(),phone=client(r,fakeDB({photos:[{nodeId:"a",dataUrl:one}]})),tab=client(r,fakeDB(),["b"]);assert.equal((await phone.exchange("inspect")).preview.upload.length,1);assert.equal((await phone.exchange("upload",false)).cancelled,true);assert.equal(r.files.size,1);await phone.exchange("upload");const d=await tab.exchange("download");assert.equal(d.downloaded,0);assert.equal(d.preview.missingOwners,1);});
@@ -74,4 +74,39 @@ test("unreadable record diagnostics are read-only and clear reminder does not de
   assert.equal(p.issues,1);assert.equal(p.issueDetails[0].key,"a");assert.equal(p.issueDetails[0].store,"photos");
   clearPendingPhotoExchange(phone.storage,"account");
   assert.equal(phone.db.stores.photos.get("a").dataUrl,"not an image");assert.equal(r.files.size,1);
+});
+
+function nativeQueue(){
+  const calls=[],items=[];
+  return {calls,items,begin:async p=>{calls.push(["begin",p]);return {session:"session"};},add:async p=>{calls.push(["add",p.name]);items.push(p);},commit:async p=>{calls.push(["commit",p.session]);return {phase:"queued",total:items.length};},abort:async p=>{calls.push(["abort",p.session]);}};
+}
+test("background upload stages each unique blob before its references and never uploads from JS",async()=>{
+  const r=remote(),phone=client(r,fakeDB({photos:[{nodeId:"a",dataUrl:one},{nodeId:"b",dataUrl:one}],gallery:[{key:"g",nodeId:"a",dataUrl:one}]})),native=nativeQueue();
+  const result=await phone.prepare(native);
+  assert.equal(result.queued.phase,"queued");
+  assert.equal(native.items.length,4);
+  assert.match(native.items[0].name,/^photo-blob-/);
+  assert.equal(native.items.filter(p=>p.name.startsWith("photo-blob-")).length,1);
+  assert.equal(native.items.filter(p=>p.name.startsWith("photo-ref-")).length,3);
+  assert.equal(native.calls[0][1].wifi,true);
+  assert.equal(native.calls[0][1].permission,"account");
+  assert.equal(native.calls.at(-1)[0],"commit");
+  assert.equal(r.files.size,1);
+  assert.equal(phone.db.stores.photos.size,2);
+});
+test("cancelled or wrong-account background upload never stages data",async()=>{
+  const r=remote(),phone=client(r,fakeDB({photos:[{nodeId:"a",dataUrl:one}]})),native=nativeQueue();
+  assert.equal((await phone.prepare(native,false)).cancelled,true);
+  assert.equal(native.calls.length,0);
+  await assert.rejects(phone.prepare(native,true,true,"other@example.com"),/account changed/);
+  assert.equal(native.calls.length,0);
+});
+test("staging failure aborts only the uncommitted native session",async()=>{
+  const r=remote(),phone=client(r,fakeDB({photos:[{nodeId:"a",dataUrl:one}]})),native=nativeQueue();
+  native.add=async()=>{throw Error("disk full");};
+  await assert.rejects(phone.prepare(native,true,false),/disk full/);
+  assert.equal(native.calls[0][1].wifi,false);
+  assert.deepEqual(native.calls.at(-1),["abort","session"]);
+  assert.equal(phone.db.stores.photos.size,1);
+  assert.equal(r.files.size,1);
 });
