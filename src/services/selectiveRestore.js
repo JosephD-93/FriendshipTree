@@ -64,9 +64,10 @@ export function planRecordRestore(manifest,groups,storage){
   return {values,changes,missing,graphIds:[...graphIds],summary};
 }
 const apiPath=(root,name)=>root+"/"+name;
-export async function listLocalRestorePackages(fs){
+export async function listLocalRestorePackages(fs,customRoot=""){
   const results=[];
-  for(const root of ["FriendshipTree Downloads","FriendshipTree Backups"]){
+  const safeRoot=typeof customRoot==="string"&&customRoot.trim()&&!/[\\/:*?"<>|]/.test(customRoot)&&![".",".."].includes(customRoot)?customRoot.trim():"";
+  for(const root of new Set(["FriendshipTree Downloads","FriendshipTree Backups",...(safeRoot?[safeRoot]:[])])){
     let listing;
     try{listing=await fs.readdir({directory:"DOCUMENTS",path:root});}catch{continue;}
     for(const item of listing.files||[]){
@@ -110,7 +111,7 @@ export async function readLocalPhotos(fs,path,m,ids,progress=()=>{}){
     if(typeof key!=="string"||!key||seen.has(store+":"+key))throw new Error("Invalid or duplicate photo record");
     seen.add(store+":"+key);
     if(!legacy&&!(store==="photos"?profiles:gallery).delete(key))throw new Error("Photo record not listed in manifest");
-    const owner=store==="gallery"?record.nodeId:allowed.has(key)?key:key.replace(/_photo_\d+$/,"");
+    const owner=store==="gallery"?record.nodeId:allowed.has(key)?key:key.replace(/(?:_photo_\d+|_orig)$/,"");
     if(!allowed.has(owner))throw new Error("Photo belongs to a person not present on this device; restore people first");
     await fingerprintPhoto(record.dataUrl);
     totalBytes+=record.dataUrl.length;
