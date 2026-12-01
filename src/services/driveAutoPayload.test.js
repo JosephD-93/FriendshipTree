@@ -23,3 +23,13 @@ test("missing or malformed core collections never become a new backup",()=>{
   assert.throws(()=>buildAutoPayload(storage({...base,ft_links:"broken"}),"4.3.38"));
   assert.throws(()=>buildAutoPayload(storage({...base,ft_dimensions:"[]"}),"4.3.38"));
 });
+
+
+test("automatic and manual app-data payloads include canonical planner tasks but no device widget baseline",()=>{
+  const tasks=JSON.stringify([{id:"task-1",text:"Test",category:"now"}]);
+  const p=JSON.parse(buildAutoPayload(storage({...base,ft_planner_tasks:tasks,ft_task_widget_snapshot_v1:'{"baseline":[]}',ft_ai_keys:"secret",ft_gcal_token:"secret"}),"4.3.38"));
+  assert.equal(p.localStorageData.ft_planner_tasks,tasks);
+  assert.equal(p.localStorageData.ft_task_widget_snapshot_v1,undefined);
+  assert.equal(p.localStorageData.ft_ai_keys,undefined);
+  assert.equal(p.localStorageData.ft_gcal_token,undefined);
+});

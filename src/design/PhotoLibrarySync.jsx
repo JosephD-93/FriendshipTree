@@ -13,7 +13,7 @@ const estimate=(done,total,bytes,totalBytes,started)=>{
   const work=bytes+done*65536,remaining=Math.max(0,totalBytes-bytes)+(total-done)*65536;
   return remaining===0?0:work>0?Math.ceil((Date.now()-started)/1000*remaining/work):-1;
 };
-export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwners,getPeople=()=>[],onDownloadProgress=()=>{},sync}){
+export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwners,getPeople=()=>[],onDownloadProgress=()=>{},sync,beginSession=()=>true,endSession=()=>{}}){
   const [stores,setStores]=useState(["photos","gallery"]),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[preview,setPreview]=useState(null),[reload,setReload]=useState(false);
   const [transfer,setTransfer]=useState(null),[showIssues,setShowIssues]=useState(false);
   const lock=useRef(false),timing=useRef(null),combinedLock=useRef(false);
@@ -77,32 +77,34 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
   };
   const syncNow=async()=>{
     if(combinedLock.current||lock.current||!sync?.ready||!account)return;
+    if(!beginSession()){finish({ok:false,message:"Another data operation is running. Retry when it finishes."});return;}
     combinedLock.current=true;setCombinedBusy(true);
     try{
       const result=await runCombinedSync({syncData:()=>sync.run("all"),syncPhotos:()=>run("both",["photos","gallery"],{combined:true}),allowPhotos,report:setCombinedStatus});
       setCombinedStatus(result.message);finish(result);
     }catch(e){const message=e?.message||String(e);setCombinedStatus(message);finish({ok:false,message});}
-    finally{combinedLock.current=false;setCombinedBusy(false);}
+    finally{combinedLock.current=false;endSession();setCombinedBusy(false);}
   };
   const choose=(store,checked)=>{setStores(prev=>checked?[...prev,store]:prev.filter(x=>x!==store));setPreview(null);};
   const last=account?localStorage.getItem("friendshiptree_photo_last_v1:"+account.permissionId):null;
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
-    <SyncSectionTitle title="Sync devices"><p>Sync Stack layout and linked personal details over Wi-Fi or mobile data, then exchange missing photos if the network policy allows. New people, connections, tasks, journals and other unsupported records are not included in this button yet.</p></SyncSectionTitle>
+    <SyncSectionTitle title="Synchronise devices"><p>Sync Stack layout and linked personal details over Wi-Fi or mobile data, then exchange missing photos if the network policy allows. New people, connections, tasks, journals and other unsupported records are not included in this button yet.</p></SyncSectionTitle>
     <button type="button" style={{...button,width:"100%",fontSize:14,padding:"12px 8px",margin:"5px 0",opacity:combinedBusy||busy||sync?.busy||!sync?.ready?0.55:1}} disabled={combinedBusy||busy||sync?.busy||!sync?.ready||!account} onClick={syncNow}>{combinedBusy?"Synchronising…":"Sync now"}</button>
-    {!sync?.ready&&<p>Complete Stack and personal-detail linking in Advanced sync tools first.</p>}
+    {!sync?.ready&&<p>Complete device linking below first.</p>}
+    <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={!!sync?.enabled} disabled={!sync?.ready||combinedBusy||busy||sync?.busy} onChange={sync?.toggle}/> Automatic data sync while using the app</label>
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={wifi} disabled={combinedBusy||busy||queued||staging} onChange={e=>changeWifi(e.target.checked)}/> Photos on Wi-Fi only</label>
     {combinedBusy?<div role="status" aria-live="polite" style={{padding:10,border:"1px solid #64748b",borderRadius:9,marginTop:8}}><strong>{combinedStatus||"Checking for changes…"}</strong><p>{busy?status:sync?.status?.message}</p><progress style={{width:"100%"}}/></div>:completion&&<div role="status" aria-live="polite" style={{padding:10,border:"1px solid "+(!completion.ok?"#ef4444":completion.photosDeferred||completion.issues||completion.missingOwners?"#d97706":"#16a34a"),borderRadius:9,marginTop:8}}>
       <strong style={{fontSize:15}}>{!completion.ok?"⚠":completion.photosDeferred||completion.issues||completion.missingOwners?"◷":"✓"} {completionLabel(completion)}</strong>
       <p>{completion.message}</p>
       {completion.dataSynced&&<p>Data: {completion.dataSent} changes sent · {completion.dataReceived} received</p>}
-      {completion.photosSynced&&<><p>Photos: {completion.uploaded} associations sent · {completion.downloaded} received</p><p>Local index: {completion.localReused} reused · {completion.localChecked} checked<br/>Drive index: {completion.cloudReused} reused · {completion.cloudFetched} fetched</p></>}
+      {completion.photosSynced&&<><p>Photos: {completion.uploaded} associations sent · {completion.downloaded} received</p><details><summary>Performance details</summary><p>Local index: {completion.localReused} reused · {completion.localChecked} checked<br/>Drive index: {completion.cloudReused} reused · {completion.cloudFetched} fetched</p></details></>}
       <p style={{opacity:.8}}>Finished: {new Date(completion.at).toLocaleString("en-GB")}</p>
     </div>}
     {!combinedBusy&&status&&<p role="status" aria-live="polite">{status}</p>}
     {sync?.lastSync&&<p>Last data exchange: {new Date(sync.lastSync).toLocaleString("en-GB")}</p>}
     {last&&<p>Last photo exchange: {new Date(last).toLocaleString("en-GB")}</p>}
     {reload&&<><p>New photos are saved. Reopen to display them.</p><button style={button} disabled={combinedBusy||busy} onClick={()=>{if(window.confirm("Reload FriendshipTree to display downloaded photos?"))window.location.reload();}}>Reload photos</button></>}
-    <details style={{marginTop:12}}><summary style={{cursor:"pointer",fontWeight:700}}>Advanced photo tools</summary><fieldset disabled={combinedBusy||sync?.busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
+    <details style={{marginTop:12}}><summary style={{cursor:"pointer",fontWeight:700}}>Photo transfer details & advanced tools</summary><fieldset disabled={combinedBusy||sync?.busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
     <SyncSectionTitle title="Google Drive photo library"><p>Photos stay on this device. Exchange missing images and associations only when requested. Same bytes are shared across people and galleries; existing dated backups are not modified. {native?"Upload missing photos uses Android background work after preparation. Downloads and two-way exchange still require Settings to stay open.":"Keep the app open during large transfers; Wi-Fi is recommended."}</p></SyncSectionTitle>
     
     {native&&<>
