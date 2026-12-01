@@ -16,7 +16,7 @@ export function lifeTimeline({day,events=[],birthdays=[],people=[],photos=[],not
   for(const e of events){
     const minute=weekMinutes(e.startTime),end=weekMinutes(e.endTime);
     const title=e.title||"Calendar event";
-    add("event:"+String(e.id??[title,e.startTime,e.endTime,e.location].join("|")),"calendar",title,minute,[end!==null?"Until "+weekTime(end):"",e.location,names(e.peopleIds||e.nodeIds),e.notes].filter(Boolean).join(" · "),e.device?"Device calendar":"FriendshipTree calendar","Scheduled");
+    add("event:"+String(e.id??[title,e.startTime,e.endTime,e.location].join("|")),"calendar",title,minute,[end!==null?"Until "+weekTime(end):"",e.location,names(e.peopleIds||e.nodeIds),e.notes].filter(Boolean).join(" · "),e.device?"Device calendar":"FriendshipTree calendar",e.plannerStatus==="completed"?"Completed":"Scheduled");
   }
   for(const p of birthdays)add("birthday:"+p.id,"social",(p.label||"Someone")+"'s birthday",null,"","FriendshipTree","Occasion");
   for(const t of tasks)if(t.done&&t.completedDay===day){

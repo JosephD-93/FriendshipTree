@@ -1,0 +1,29 @@
+import {calendarDateKey,weekMinutes} from "./calendarWeek.js";
+export const defaults={up:"confirm",left:"postpone",right:"move",down:"scrap"};
+export const labels={confirm:"Confirm",postpone:"Postpone",move:"Move",scrap:"Scrap",none:"Disabled"};
+export const gestureMap=v=>Object.fromEntries(Object.entries(defaults).map(([k,a])=>[k,Object.hasOwn(labels,v?.[k])?v[k]:a]));
+export function direction(dx,dy){if(Math.max(Math.abs(dx),Math.abs(dy))<45)return null;if(Math.abs(dx)>1.3*Math.abs(dy))return dx>0?"right":"left";if(Math.abs(dy)>1.3*Math.abs(dx))return dy>0?"down":"up";return null;}
+export function shiftDay(day,n){const d=new Date(day+"T12:00:00");d.setDate(d.getDate()+n);return calendarDateKey(d);}
+export function editable(e){return !e.device&&e.nativeCalendarEventId==null&&e.id!=null;}
+export function changeEvent(e,action,values={},stamp=new Date().toISOString()){
+ if(!editable(e))return e;
+ const snapshot=x=>({date:x.date,startTime:x.startTime,endTime:x.endTime,plannerStatus:x.plannerStatus||"planned"});
+ const before=snapshot(e),next={...e};
+ if(action==="restore"){const prior=e.plannerHistory?.at(-1)?.before;if(!prior)return e;Object.assign(next,prior);}
+ else if(action==="scrap")next.plannerStatus="scrapped";
+ else if(["confirm","move","postpone"].includes(action)){for(const k of ["date","startTime","endTime"])if(values[k]!=null)next[k]=values[k];next.plannerStatus=action==="confirm"?"completed":"planned";if(next.startTime||next.endTime){const a=weekMinutes(next.startTime),b=weekMinutes(next.endTime);if(a===null||b===null||b<=a)return e;}}
+ else return e;
+ return {...next,plannerHistory:[...(e.plannerHistory||[]),{action,before,after:snapshot(next),stamp}]};
+}
+export function historyForDay(events,day){return events.flatMap(e=>(e.plannerHistory||[]).map((h,i)=>({...h,e,i})).filter(h=>h.before.date===day&&(h.action!=="confirm"||["date","startTime","endTime"].some(k=>h.before[k]!==h.after[k])))).sort((a,b)=>b.stamp.localeCompare(a.stamp));}
+const minute=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
+const dayOf=t=>calendarDateKey(new Date(t));
+function duration(segs){let sum=0,end=-Infinity;for(const s of [...segs].sort((a,b)=>a.start-b.start)){sum+=Math.max(0,s.end-Math.max(end,s.start));end=Math.max(end,s.end);}return sum/60000;}
+export function sleepBlocks(data,day){
+ const segments=(data?.sleepSegments||[]).map(s=>({start:Date.parse(s.start),end:Date.parse(s.end),state:String(s.state||"asleep").toLowerCase()})).filter(s=>Number.isFinite(s.start)&&s.end>s.start&&["asleep","light","deep","rem","sleeping"].includes(s.state)).sort((a,b)=>a.start-b.start);
+ const groups=[];for(const s of segments){const last=groups.at(-1);if(last&&s.start-last.end<3600000){last.segs.push(s);last.end=Math.max(last.end,s.end);}else groups.push({start:s.start,end:s.end,segs:[s]});}
+ const today=groups.filter(g=>dayOf(g.end)===day);
+ const main=today.filter(g=>dayOf(g.start)!==day||minute(g.start)<360).sort((a,b)=>duration(b.segs)-duration(a.segs))[0];
+ return today.map(g=>{const mins=duration(g.segs),kind=g===main?"sleep":"nap",end=minute(g.end),start=dayOf(g.start)===day?minute(g.start):0,classified=duration(g.segs.filter(s=>["light","deep","rem"].includes(s.state)));return {id:"sleep:"+g.start,kind,start:kind==="sleep"?Math.max(start,end-120):start,end,hours:Math.round(mins/30)/2,quality:classified>=mins*.8?Math.min(100,Math.round(100*duration(g.segs.filter(s=>["deep","rem"].includes(s.state)))/mins)):null,mins};}).filter(b=>b.end>b.start&&(b.kind==="sleep"||b.mins>=15));
+}
+export function earlyCut(day,now,blocks,events){const candidates=[360,...blocks.map(b=>b.start),...events.map(e=>weekMinutes(e.startTime)).filter(v=>v!==null)];if(now?.date===day)candidates.push(now.minute);return Math.max(0,Math.floor(Math.min(...candidates)/30)*30);}
