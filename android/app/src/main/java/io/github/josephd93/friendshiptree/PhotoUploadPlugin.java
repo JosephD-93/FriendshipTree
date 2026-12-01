@@ -1,5 +1,9 @@
 package io.github.josephd93.friendshiptree;
 import com.getcapacitor.*;
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name="PhotoUpload")
@@ -22,6 +26,15 @@ public class PhotoUploadPlugin extends Plugin {
             if(call.getString("session","").equals(PhotoUploadQueue.current(getContext()))&&"staging".equals(PhotoUploadQueue.prefs(getContext()).getString("phase","")))PhotoUploadQueue.cancel(getContext());
         }
         resolveStatus(call);
+    }catch(Exception e){error(call,e);}}
+    @PluginMethod public void networkStatus(PluginCall call){try{
+        ConnectivityManager manager=(ConnectivityManager)getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        Network active=manager==null?null:manager.getActiveNetwork();
+        NetworkCapabilities caps=active==null?null:manager.getNetworkCapabilities(active);
+        JSObject result=new JSObject();
+        result.put("wifi",caps!=null&&caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI));
+        result.put("validated",caps!=null&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+        call.resolve(result);
     }catch(Exception e){error(call,e);}}
     @PluginMethod public void status(PluginCall call){try{resolveStatus(call);}catch(Exception e){error(call,e);}}
     @PluginMethod public void resume(PluginCall call){try{
