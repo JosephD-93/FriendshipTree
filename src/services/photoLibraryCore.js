@@ -78,7 +78,7 @@ export async function scanLocal(db,ids,stores,progress=()=>{},{full=false}={}){
           if(ref)await cacheRef(db,store,key,record,ref).catch(()=>{});
         }
         if(ref&&!refs.has(ref.refId))refs.set(ref.refId,{ref,key});
-      }catch(e){issues.push({store,key,message:e.message});}
+      }catch(e){issues.push({store,key,message:e.message});if(full&&hasPhotoIndex(db))try{await new Promise((resolve,reject)=>{const t=db.transaction("syncPhotoIndex","readwrite");t.objectStore("syncPhotoIndex").delete([store,key]);t.oncomplete=resolve;t.onerror=t.onabort=()=>reject(t.error);});}catch{}}
       if(i===list.length-1||i%25===0)progress("Checking "+store+" "+(i+1)+"/"+list.length+" · "+reused+" cached, "+hashed+" checked");
     }
   }
