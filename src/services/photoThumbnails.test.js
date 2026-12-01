@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {displayPhoto,withPhotoThumbnail,rememberPhotoThumbnails,profileDisplayRecords,restoreProfileNodes,persistPhotoThumbnail,fillPhotoThumbnails} from "./photoThumbnails.js";
+import {createThumbnail,displayPhoto,withPhotoThumbnail,rememberPhotoThumbnails,profileDisplayRecords,restoreProfileNodes,persistPhotoThumbnail,fillPhotoThumbnails} from "./photoThumbnails.js";
 const a="data:image/png;base64,AAE=",b="data:image/png;base64,AAI=",thumb="data:image/webp;base64,AAA=";
 test("local thumbnail is separate from the original image and remembered on startup",async()=>{
   const record={nodeId:"a",dataUrl:a,taggedNodeIds:["b"]};
@@ -52,4 +52,20 @@ test("existing thumbnails require no decoding and cancelled work does not write"
   assert.equal(await fillPhotoThumbnails(db,"photos",[record],{makeThumbnail:async()=>{throw Error("should not decode")}}),false);
   assert.equal(await fillPhotoThumbnails(db,"photos",[{nodeId:"a",dataUrl:a}],{cancelled:()=>true}),false);
   assert.equal(db.writes,0);
+});
+
+test("a WebView image decoder that never responds cannot stall thumbnail generation",async()=>{
+  const oldImage=globalThis.Image,oldDocument=globalThis.document;
+  try{
+    globalThis.Image=class {set src(value){this.source=value;}};
+    globalThis.document={};
+    assert.equal(await createThumbnail("data:image/png;base64,STALLED",{timeoutMs:10}),null);
+  }finally{if(oldImage===undefined)delete globalThis.Image;else globalThis.Image=oldImage;if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;}
+});
+test("concurrent requests for the same photo share one decode",async()=>{
+  const record={key:"shared",dataUrl:"data:image/png;base64,SHARED"};
+  let calls=0;
+  const decode=async()=>{calls++;return thumb;};
+  const results=await Promise.all([withPhotoThumbnail(record,decode),withPhotoThumbnail(record,decode)]);
+  assert.equal(calls,1);assert.equal(results[0].displayThumbnail,thumb);assert.equal(results[1].dataUrl,record.dataUrl);
 });
