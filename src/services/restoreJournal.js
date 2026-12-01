@@ -64,7 +64,8 @@ export async function stageRestoreUndo(storage=localStorage){
     for(const [k,v] of Object.entries(recovery.applied.values))if(storage.getItem(k)!==v)throw new Error("Restored records have changed since the restore; automatic undo is blocked to protect newer changes");
     pdb=await photos();
     const now=await readPhotos(pdb,recovery.applied.photos);
-    if(JSON.stringify(now)!==JSON.stringify(recovery.applied.photos))throw new Error("Restored photos have changed; automatic undo is blocked");
+    const withoutThumbnails=entries=>entries.map(entry=>{if(!entry.record)return entry;const {displayThumbnail,thumbnailVersion,...record}=entry.record;return {...entry,record};});
+    if(JSON.stringify(withoutThumbnails(now))!==JSON.stringify(withoutThumbnails(recovery.applied.photos)))throw new Error("Restored photos have changed; automatic undo is blocked");
     storage.setItem(MARKER,"1");
     await put(db,"pending",{phase:"ready",values:recovery.before.values,photos:recovery.before.photos});
   }finally{pdb?.close();db.close();}
