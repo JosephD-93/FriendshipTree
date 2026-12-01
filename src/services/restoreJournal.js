@@ -1,3 +1,4 @@
+import {openPhotoDatabase} from "./photoDatabase.js";
 // Startup journal for selective restore. No live React state is changed.
 const DB="FriendshipTreeRestoreJournal";
 const MARKER="friendshiptree_restore_pending_v1";
@@ -9,7 +10,7 @@ async function open(name,version,upgrade){
   return req(r);
 }
 const journal=()=>open(DB,1,db=>db.createObjectStore("state"));
-const photos=()=>open("FriendTreePhotos",2,db=>{if(!db.objectStoreNames.contains("photos"))db.createObjectStore("photos",{keyPath:"nodeId"});if(!db.objectStoreNames.contains("gallery"))db.createObjectStore("gallery",{keyPath:"key"});});
+const photos=openPhotoDatabase;
 async function get(db,key){return req(db.transaction("state","readonly").objectStore("state").get(key));}
 async function put(db,key,value){const t=db.transaction("state","readwrite"),done=complete(t);t.objectStore("state").put(value,key);await done;}
 async function finish(db,recovery){
