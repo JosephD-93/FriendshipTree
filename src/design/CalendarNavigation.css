@@ -54,3 +54,7 @@
 .ft-cal-week-mode{display:flex;justify-content:flex-end;gap:4px;margin-top:6px}.ft-cal-week-mode button{display:flex;align-items:center;gap:4px;padding:4px 8px;min-height:34px;background:var(--cal-surface);color:var(--cal-muted);border:1px solid var(--cal-grid);border-radius:8px;font:inherit;font-size:12px}.ft-cal-week-mode button[aria-pressed=true]{background:var(--cal-accent);border-color:var(--cal-accent);color:var(--cal-on-accent)}
 
 .ft-cal-week-mode button{position:relative;width:38px;justify-content:center;padding:4px;min-height:36px}.ft-cal-week-label{position:absolute;right:0;top:calc(100% + 5px);z-index:30;border-radius:6px;padding:5px 8px;white-space:nowrap;background:var(--cal-frame);color:var(--cal-accent);text-shadow:0 0 7px var(--cal-accent);box-shadow:0 0 8px var(--cal-accent);font-size:12px;opacity:0;pointer-events:none;transition:opacity .45s ease}.ft-cal-week-label-visible{opacity:1;transition:opacity .15s ease}@media(prefers-reduced-motion:reduce){.ft-cal-week-label{transition:none}}
+
+/* Five notebook tabs remain readable on phone screens. */
+.ft-cal-tabs { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.ft-cal-tabs button { min-width:0; padding-inline:4px; font-size:clamp(10px,2.8vw,13px); }
