@@ -21,7 +21,7 @@
     "test:stack-sync": "node --test src/services/stackSyncCore.test.js src/services/stackDriveSync.test.js src/services/stackPositionRepair.test.js",
     "test:graph-add": "node --test src/services/graphAddCore.test.js src/services/graphAddDrive.test.js",
     "test:detail-sync": "node --test src/services/detailSyncCore.test.js src/services/detailDriveSync.test.js",
-    "test:photo-library": "node --test src/services/photoLibraryCore.test.js src/services/photoLibraryDrive.test.js src/services/nativePhotoAccess.test.js src/services/photoThumbnails.test.js src/services/photoDatabase.test.js src/services/photoFileInfo.test.js"
+    "test:photo-library": "node --test src/services/photoLibraryCore.test.js src/services/photoLibraryDrive.test.js src/services/nativePhotoAccess.test.js src/services/photoThumbnails.test.js src/services/photoDatabase.test.js src/services/photoFileInfo.test.js src/services/combinedSync.test.js"
   },
   "dependencies": {
     "@capacitor-community/contacts": "^7.2.0",
