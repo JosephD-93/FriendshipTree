@@ -1,0 +1,51 @@
+// Shared database opener: additive indexes, no record rewriting or deletion.
+export const PHOTO_DB_VERSION=3;
+export function openPhotoDatabase(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open("FriendTreePhotos",PHOTO_DB_VERSION);
+    req.onupgradeneeded=()=>{
+      const db=req.result;
+      if(!db.objectStoreNames.contains("photos"))db.createObjectStore("photos",{keyPath:"nodeId"});
+      const gallery=db.objectStoreNames.contains("gallery")?req.transaction.objectStore("gallery"):db.createObjectStore("gallery",{keyPath:"key"});
+      if(!gallery.indexNames.contains("byOwner"))gallery.createIndex("byOwner","nodeId");
+      if(!gallery.indexNames.contains("byTaggedPerson"))gallery.createIndex("byTaggedPerson","taggedNodeIds",{multiEntry:true});
+    };
+    req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db);};
+    req.onerror=()=>reject(req.error);
+    req.onblocked=()=>reject(new Error("Photo database upgrade blocked; close other app windows and reopen."));
+  });
+}
+export function queryGalleryPhotos(db,nodeId,{tagged=false,onBatch=()=>{},cancelled=()=>false,batchSize=6}={}){
+  if(!nodeId||cancelled())return Promise.resolve([]);
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction("gallery","readonly"),store=tx.objectStore("gallery");
+    const index=store.index(tagged?"byTaggedPerson":"byOwner");
+    const req=index.openCursor(IDBKeyRange.only(nodeId));
+    const all=[];let batch=[];
+    const publish=()=>{if(batch.length&&!cancelled()){onBatch(batch);batch=[];}};
+    req.onsuccess=()=>{
+      const cursor=req.result;
+      if(cancelled())return;
+      if(!cursor){publish();return;}
+      const record=cursor.value;
+      if(!tagged||record.sourceType==="group"){
+        all.push(record);batch.push(record);
+        if(batch.length>=batchSize)publish();
+      }
+      cursor.continue();
+    };
+    req.onerror=()=>reject(req.error);
+    tx.oncomplete=()=>{if(!cancelled())publish();resolve(cancelled()?[]:all);};
+    tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+  });
+}
+// Profile records are keyed by the owner or owner_photo_N. No full-store scan.
+export function queryProfilePhotos(db,nodeId){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction("photos","readonly"),store=tx.objectStore("photos");
+    const direct=store.get(nodeId),prefix=nodeId+"_photo_";
+    const arrays=store.getAll(IDBKeyRange.bound(prefix,prefix+"\uffff"));
+    tx.oncomplete=()=>resolve([direct.result,...(arrays.result||[]).filter(r=>/^\d+$/.test(r.nodeId.slice(prefix.length)))].filter(Boolean));
+    tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+  });
+}

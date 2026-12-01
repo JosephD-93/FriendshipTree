@@ -1,3 +1,4 @@
+import {openPhotoDatabase} from "./photoDatabase.js";
 // Startup journal for selective restore. No live React state is changed.
 const DB="FriendshipTreeRestoreJournal";
 const MARKER="friendshiptree_restore_pending_v1";
@@ -9,7 +10,7 @@ async function open(name,version,upgrade){
   return req(r);
 }
 const journal=()=>open(DB,1,db=>db.createObjectStore("state"));
-const photos=()=>open("FriendTreePhotos",2,db=>{if(!db.objectStoreNames.contains("photos"))db.createObjectStore("photos",{keyPath:"nodeId"});if(!db.objectStoreNames.contains("gallery"))db.createObjectStore("gallery",{keyPath:"key"});});
+const photos=openPhotoDatabase;
 async function get(db,key){return req(db.transaction("state","readonly").objectStore("state").get(key));}
 async function put(db,key,value){const t=db.transaction("state","readwrite"),done=complete(t);t.objectStore("state").put(value,key);await done;}
 async function finish(db,recovery){
@@ -63,7 +64,8 @@ export async function stageRestoreUndo(storage=localStorage){
     for(const [k,v] of Object.entries(recovery.applied.values))if(storage.getItem(k)!==v)throw new Error("Restored records have changed since the restore; automatic undo is blocked to protect newer changes");
     pdb=await photos();
     const now=await readPhotos(pdb,recovery.applied.photos);
-    if(JSON.stringify(now)!==JSON.stringify(recovery.applied.photos))throw new Error("Restored photos have changed; automatic undo is blocked");
+    const withoutThumbnails=entries=>entries.map(entry=>{if(!entry.record)return entry;const {displayThumbnail,thumbnailVersion,...record}=entry.record;return {...entry,record};});
+    if(JSON.stringify(withoutThumbnails(now))!==JSON.stringify(withoutThumbnails(recovery.applied.photos)))throw new Error("Restored photos have changed; automatic undo is blocked");
     storage.setItem(MARKER,"1");
     await put(db,"pending",{phase:"ready",values:recovery.before.values,photos:recovery.before.photos});
   }finally{pdb?.close();db.close();}
