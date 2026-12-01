@@ -2,11 +2,28 @@
 // Drive's file version changes whenever the server file changes. If absent,
 // always read from Drive. Account and folder scope prevent cross-account reuse.
 const keyFor=(account,folder,kind)=>"friendshiptree_delta_index_v1:"+JSON.stringify([account,folder,kind]);
-const limit=3*1024*1024;
+const limit=12*1024*1024;
+// Keep large disposable indexes away from the app's limited localStorage.
+async function cacheAccess(storage,key,write,value){
+  if(typeof indexedDB==="undefined"){
+    if(write){storage?.setItem(key,JSON.stringify(value));return;}
+    return JSON.parse(storage?.getItem(key)||"{}");
+  }
+  const db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open("FriendTreeSyncCache",1);
+    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("indexes"))req.result.createObjectStore("indexes");};
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error("Sync cache unavailable"));
+  });
+  try{return await new Promise((resolve,reject)=>{
+    const tx=db.transaction("indexes",write?"readwrite":"readonly"),store=tx.objectStore("indexes");
+    const req=write?store.put(value,key):store.get(key);
+    tx.oncomplete=()=>resolve(req.result);tx.onabort=tx.onerror=()=>reject(tx.error);
+  });}finally{db.close();}
+}
 export async function readVersionedJson({request,storage,account,folder,kind,files,full=false,validate=async v=>v,onProgress=()=>{}}){
   const key=keyFor(account,folder,kind);
   let previous={};
-  if(!full&&storage&&account)try{const parsed=JSON.parse(storage.getItem(key)||"{}");if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))previous=parsed;}catch{}
+  if(!full&&storage&&account)try{const parsed=await cacheAccess(storage,key,false);if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))previous=parsed;}catch{}
   const next=Object.create(null),result=[];
   let fetched=0,reused=0;
   for(const file of files){
@@ -27,6 +44,6 @@ export async function readVersionedJson({request,storage,account,folder,kind,fil
   }
   // Never advance the cache on a partial failed read. A quota failure just
   // falls back to the next listing/read, not a failed sync.
-  if(storage&&account)try{const data=JSON.stringify(next);if(data.length<=limit)storage.setItem(key,data);else storage.removeItem(key);}catch{}
+  if(storage&&account)try{const data=JSON.stringify(next);await cacheAccess(storage,key,true,data.length<=limit?JSON.parse(data):{});}catch{}
   return {entries:result,reused,fetched};
 }
