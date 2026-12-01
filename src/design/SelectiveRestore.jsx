@@ -28,7 +28,7 @@ export default function SelectiveRestore({beforeStage}){
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:11}}>
     <SyncSectionTitle title="Restore selected backup data"><p>Download the desired Drive snapshot first, then choose its saved package below. Restoring replaces selected record collections; photos are added or updated by ID, not deleted. A local rollback journal protects the previous selected data.</p></SyncSectionTitle>
     
-    <button style={btn} disabled={busy||!fs} onClick={()=>run(async()=>{setSource(null);setGroups([]);const list=await listLocalRestorePackages(fs);setItems(list);if(!list.length)setStatus("No downloaded packages found in Documents / FriendshipTree Downloads or FriendshipTree Backups.");})}>Find downloaded backups</button>
+    <button style={btn} disabled={busy||!fs} onClick={()=>run(async()=>{setSource(null);setGroups([]);const list=await listLocalRestorePackages(fs,localStorage.getItem("ft_backup_folder_name")||"");setItems(list);if(!list.length)setStatus("No completed or inspectable packages found in the configured backup or download folders.");})}>Find downloaded backups</button>
     {items&&<div style={{maxHeight:180,overflowY:"auto"}}>{items.map(item=><div key={item.path} style={{overflowWrap:"anywhere",padding:"5px 0"}}>{backupLabel(item)}<button style={btn} disabled={busy} onClick={()=>open(item)}>Select</button></div>)}</div>}
     {source&&<div style={{marginTop:8,border:"1px solid #64748b",padding:8,borderRadius:8}}>
       <p>{backupLabel({...source,...source.manifest})} · v{source.manifest.appVersion||"?"}</p>
