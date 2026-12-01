@@ -33,3 +33,5 @@ test("automatic and manual app-data payloads include canonical planner tasks but
   assert.equal(p.localStorageData.ft_ai_keys,undefined);
   assert.equal(p.localStorageData.ft_gcal_token,undefined);
 });
+
+test("saved event templates are included in app-data backups",()=>{const templates='[{"id":"t","title":"Gym","startTime":"17:00","endTime":"18:00"}]';const p=JSON.parse(buildAutoPayload(storage({...base,ft_event_templates:templates}),"4.3.65"));assert.equal(p.localStorageData.ft_event_templates,templates);});

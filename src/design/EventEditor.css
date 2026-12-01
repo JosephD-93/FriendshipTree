@@ -61,3 +61,10 @@
 .ft-event-content {flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;}
 .ft-event-content > * {flex-shrink:0;}
 .ft-event-people {max-height:none;overflow:visible;touch-action:pan-y;}
+
+/* Reusable event presets: compact, theme-aware controls. */
+.ft-event-template {display:grid;gap:8px;padding:11px;border:1px solid var(--ee-border);border-radius:12px;background:var(--ee-bg);}
+.ft-event-template select {min-height:44px;width:100%;min-width:0;font:inherit;font-size:14px;border:1px solid var(--ee-border);border-radius:9px;padding:8px;background:var(--ee-field);color:var(--ee-text);}
+.ft-event-template small {font-size:12px;color:var(--ee-muted);line-height:1.4;}
+.ft-event-template-buttons {display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.ft-event-template-buttons button,.ft-event-template-action {min-height:36px;padding:6px 10px;font:inherit;font-size:12px;border:1px solid var(--ee-border);border-radius:8px;background:var(--ee-field);color:var(--ee-text);}
