@@ -20,7 +20,7 @@ import java.util.Comparator;
 public class TaskWidgetProvider extends AppWidgetProvider {
     private static final String CYCLE="ft.task.CYCLE",PAGE="ft.task.PAGE",DONE="ft.task.DONE";
     private static final String[] IDS={"inbox","now","plan","sort","whenever","shopping"};
-    private static final String[] LABELS={"Inbox","Now","Plan","Sort","Whenever","Shopping"};
+    private static final String[] LABELS={"Tasks","Now","Plan","Sort","Whenever","Shopping"};
     private static final String[] ICONS={"▤","↓","→","⑂","○","🛒"};
     private static final String[] COLORS={"#B8C8C4","#FF7777","#75A9FF","#FACC15","#C1C5CA","#5EE1AD"};
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("FriendshipTreeTaskWidgets",Context.MODE_PRIVATE);}

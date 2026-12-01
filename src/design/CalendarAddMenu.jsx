@@ -2,7 +2,7 @@ import React,{useState} from "react";
 import {createPortal} from "react-dom";
 import {CalendarPlus,ListTodo,Flag,BookOpen,Camera,ShoppingCart,X} from "lucide-react";
 import "./TaskOrganiser.css";
-const options=[["event","Event",CalendarPlus],["task","Task (Inbox)",ListTodo],["priority","Priority",Flag],["journal","Journal entry",BookOpen],["photo","Photo journal",Camera],["shopping","Shopping item",ShoppingCart]];
+const options=[["event","Event",CalendarPlus],["task","Task",ListTodo],["priority","Priority",Flag],["journal","Journal entry",BookOpen],["photo","Photo journal",Camera],["shopping","Shopping item",ShoppingCart]];
 export default function CalendarAddMenu({day,onClose,onEvent,onText,onPhoto,palette}){
  const [kind,setKind]=useState(null),[text,setText]=useState(""),[date,setDate]=useState(day),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const submit=async e=>{e.preventDefault();if(!text.trim())return;await onText(kind,date,text.trim());onClose()};
