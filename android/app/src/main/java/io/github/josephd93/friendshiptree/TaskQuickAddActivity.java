@@ -20,7 +20,7 @@ public class TaskQuickAddActivity extends Activity {
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(shopping?"Add shopping item":"Add to Inbox").setView(layout)
             .setNegativeButton("Cancel",(d,w)->finish()).setPositiveButton("Add",null).create();
         Runnable save=()->{String text=input.getText().toString().trim();if(text.isEmpty()){input.setError("Enter a task");return;}
-            try{TaskWidgetStore.add(this,text,shopping);TaskWidgetProvider.refresh(this);dialog.dismiss();finish();}
+            try{TaskWidgetStore.add(this,text,shopping);if(!shopping)TaskWidgetProvider.showInbox(this,id);TaskWidgetProvider.refresh(this);dialog.dismiss();finish();}
             catch(Exception e){Toast.makeText(this,"Could not save task",Toast.LENGTH_LONG).show();}
         };
         dialog.setOnDismissListener(d->finish());

@@ -25,6 +25,7 @@ public class TaskWidgetProvider extends AppWidgetProvider {
     private static final String[] COLORS={"#B8C8C4","#FF7777","#75A9FF","#FACC15","#C1C5CA","#5EE1AD"};
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("FriendshipTreeTaskWidgets",Context.MODE_PRIVATE);}
     static int section(Context c,int id){return Math.max(0,Math.min(5,prefs(c).getInt("section"+id,0)));}
+    static void showInbox(Context c,int id){if(id>=0)prefs(c).edit().putInt("section"+id,0).putInt("page"+id,0).apply();}
     static void refresh(Context c){AppWidgetManager m=AppWidgetManager.getInstance(c);for(int id:m.getAppWidgetIds(new ComponentName(c,TaskWidgetProvider.class)))render(c,m,id);}
     @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){for(int id:ids)render(c,m,id);}
     @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle options){render(c,m,id);}
@@ -62,7 +63,7 @@ public class TaskWidgetProvider extends AppWidgetProvider {
         tasks.sort(s==0||s==5?order.reversed():order);
         Bundle options=m.getAppWidgetOptions(id);
         int height=options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,180);
-        int capacity=Math.max(1,Math.min(16,(height-80)/36));
+        int capacity=Math.max(1,Math.min(16,(height-86)/36));
         int pages=Math.max(1,(tasks.size()+capacity-1)/capacity);
         int page=Math.floorMod(prefs(c).getInt("page"+id,0),pages);
         v.removeAllViews(R.id.task_widget_rows);
