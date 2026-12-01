@@ -50,5 +50,6 @@ test("sync settings and reset controls stay inside the Data section",()=>{
  }
  walk(ast);
  function guard(node){for(let up=node;up;up=parent.get(up)){if(up.type==="LogicalExpression"&&up.operator==="&&"&&up.left.type==="MemberExpression"&&up.left.object.name==="settingsSections"&&up.left.property.name==="data")return up;}return null;}
- assert.equal(panels.length,3);assert.ok(reset&&taskSettings);const data=guard(panels[0]);assert.ok(data);for(const panel of panels)assert.equal(guard(panel),data);assert.equal(guard(reset),data);assert.equal(guard(taskSettings),null);
+ // The unified Data Centre now uses one enclosing SyncSettingsGroup.
+ assert.equal(panels.length,1);assert.ok(reset&&taskSettings);const data=guard(panels[0]);assert.ok(data);for(const panel of panels)assert.equal(guard(panel),data);assert.equal(guard(reset),data);assert.equal(guard(taskSettings),null);
 });
