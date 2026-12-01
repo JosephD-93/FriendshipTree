@@ -12,5 +12,5 @@ export async function runCombinedSync({syncData,syncPhotos,allowPhotos,report=()
   report("Synchronising photos…");
   const photos=await syncPhotos();
   if(!photos?.ok)return {ok:false,dataSynced:true,message:"Data synced. "+(photos?.message||"Photo sync incomplete; retry.")};
-  return {ok:true,message:"Data and photo exchange complete."};
+  return {ok:true,issues:photos.issues||0,missingOwners:photos.missingOwners||0,message:photos.issues||photos.missingOwners?"Data and photo exchange finished; some photo records need attention. See Advanced photo tools.":"Data and photo exchange complete."};
 }
