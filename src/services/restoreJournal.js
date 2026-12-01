@@ -1,4 +1,4 @@
-import {openPhotoDatabase} from "./photoDatabase.js";
+import {openPhotoDatabase,photoWriteTransaction,putPhotoRecord,deletePhotoRecord} from "./photoDatabase.js";
 // Startup journal for selective restore. No live React state is changed.
 const DB="FriendshipTreeRestoreJournal";
 const MARKER="friendshiptree_restore_pending_v1";
@@ -28,12 +28,11 @@ async function readPhotos(db,entries){
 }
 async function writePhotos(db,entries){
   if(!entries.length)return;
-  const t=db.transaction(["photos","gallery"],"readwrite"),done=complete(t);
+  const t=photoWriteTransaction(db,["photos","gallery"]),done=complete(t);
   try{for(const {store,key,record} of entries){
     if(!["photos","gallery"].includes(store))throw new Error("Invalid photo store");
-    const s=t.objectStore(store);
-    if(record===null)s.delete(key);
-    else{if((store==="photos"?record.nodeId:record.key)!==key)throw new Error("Photo identity mismatch");s.put(record);}
+    if(record===null)deletePhotoRecord(t,store,key);
+    else{if((store==="photos"?record.nodeId:record.key)!==key)throw new Error("Photo identity mismatch");putPhotoRecord(t,store,record);}
   }}catch(e){t.abort();await done.catch(()=>{});throw e;}
   await done;
 }
