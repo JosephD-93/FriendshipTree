@@ -37,12 +37,17 @@ final class TaskWidgetStore {
         String category=t.optString("category","inbox"),deadline=t.optString("deadline","");
         return "plan".equals(category)&&!t.optBoolean("done")&&!deadline.isEmpty()&&!"null".equals(deadline)&&deadline.compareTo(day)<=0?"now":category;
     }
-    static synchronized void add(Context c,String text,boolean shopping) throws Exception {
+    static synchronized void add(Context c,String text,String category,String assignedDay,String preferred,String deadline,String time,String notes) throws Exception {
         text=text.trim();if(text.isEmpty())return;
         SimpleDateFormat iso=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US);iso.setTimeZone(TimeZone.getTimeZone("UTC"));
         JSONObject task=new JSONObject().put("id",UUID.randomUUID().toString()).put("text",text)
-            .put("category",shopping?"shopping":"inbox").put("createdAt",iso.format(new Date()))
-            .put("createdDay",today()).put("assignedDay",today()).put("done",false).put("awards",new JSONObject());
+            .put("category",category).put("createdAt",iso.format(new Date()))
+            .put("createdDay",today()).put("assignedDay",assignedDay.isEmpty()?today():assignedDay).put("done",false).put("awards",new JSONObject());
+        if(!preferred.isEmpty())task.put("preferred",preferred);
+        if(!deadline.isEmpty())task.put("deadline",deadline);
+        if(!time.isEmpty())task.put("time",time);
+        if(!notes.isEmpty())task.put("notes",notes);
+        if("plan".equals(category)&&!preferred.isEmpty()&&!deadline.isEmpty())task.getJSONObject("awards").put("schedule",3);
         JSONArray tasks=read(c);tasks.put(task);write(c,tasks,prefs(c).getBoolean("migrated",false));
     }
     static synchronized void complete(Context c,String id) throws Exception {
@@ -53,8 +58,8 @@ final class TaskWidgetStore {
             String cat=t.optString("category");JSONObject awards=t.optJSONObject("awards");if(awards==null)awards=new JSONObject();
             int points="now".equals(cat)?20:"plan".equals(cat)?15:"sort".equals(cat)?10:"whenever".equals(cat)?5:0;
             awards.put("completion",points);
-            awards.put("earlyPlan","plan".equals(cat)&&day.compareTo(t.optString("preferred",""))<0?5:0);
-            awards.put("earlyDeadline","plan".equals(cat)&&day.compareTo(t.optString("deadline",""))<0?5:0);
+            awards.put("earlyPlan","plan".equals(cat)&&!t.isNull("preferred")&&day.compareTo(t.optString("preferred",""))<0?5:0);
+            awards.put("earlyDeadline","plan".equals(cat)&&!t.isNull("deadline")&&day.compareTo(t.optString("deadline",""))<0?5:0);
             t.put("done",true).put("completedDay",day).put("awards",awards);
             write(c,tasks,prefs(c).getBoolean("migrated",false));return;
         }
