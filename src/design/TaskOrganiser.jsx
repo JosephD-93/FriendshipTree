@@ -3,6 +3,7 @@ import {createPortal} from "react-dom";
 import {Plus,ChevronLeft,ChevronRight,Settings,X,Check,ShoppingCart,Inbox,Pencil} from "lucide-react";
 import {TASK_CATEGORIES,newTask,assignTask,completeTask,effectiveCategory,severity,taskScore,togglePlanDate,swipeCategory,taskDay,tasksForDay,updateTaskDetails} from "./taskOrganiser.js";
 import {calendarDateKey} from "./calendarWeek.js";
+import {TaskTemplateFields,RoutinesPanel} from "./TaskRoutines.jsx";
 import "./TaskOrganiser.css";
 export function TaskIcon({category,level=1,size=30}){
  const c=TASK_CATEGORIES.find(c=>c.id===category)?.color||"#94a3b8",n=Math.min(3,level);
@@ -13,8 +14,8 @@ export function TaskIcon({category,level=1,size=30}){
  </svg>;
 }
 export function TaskSettings({method,onMethod}){return <div className="ft-task-settings"><strong>Task sorting method</strong><div role="group" aria-label="Task sorting method">{[["swipe","Swipe"],["tap","Tap"],["both","Both"]].map(([id,label])=><button key={id} type="button" aria-pressed={method===id} onClick={()=>onMethod(id)}>{label}</button>)}</div><small>Swipe left: Now · right: Plan · down-left: Sort · down-right: Whenever. Shopping is selected directly.</small></div>}
-function TaskDetails({task,onCancel,onSave,palette}){
- const [form,setForm]=useState({text:task.text,assignedDay:task.assignedDay||taskDay(),preferred:task.preferred||"",deadline:task.deadline||"",time:task.time||"",notes:task.notes||""});
+export function TaskDetails({task,onCancel,onSave,palette}){
+ const [form,setForm]=useState({text:task.text,assignedDay:task.assignedDay||taskDay(),preferred:task.preferred||"",deadline:task.deadline||"",time:task.time||"",notes:task.notes||"",durationMinutes:task.durationMinutes||30,templateId:task.templateId||null,scheduledDay:task.scheduledDay||task.preferred||task.assignedDay||taskDay(),location:task.location||"",color:task.color,peopleIds:task.peopleIds||[]});
  const [month,setMonth]=useState(()=>new Date((task.preferred||task.deadline||taskDay())+"T12:00:00"));
  const set=(key,value)=>setForm(p=>({...p,[key]:value}));
  const dates=[form.preferred,form.deadline].filter(Boolean),y=month.getFullYear(),m=month.getMonth(),offset=(new Date(y,m,1).getDay()+6)%7,count=new Date(y,m+1,0).getDate();
@@ -22,10 +23,11 @@ function TaskDetails({task,onCancel,onSave,palette}){
  const selectDate=date=>{const d=togglePlanDate(dates,date);setForm(p=>({...p,preferred:d[0]||"",deadline:d[1]||""}))};
  const scheduled=["now","sort","plan"].includes(task.category);
  return createPortal(<div className="ft-task-overlay" style={{"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}><section className="ft-task-dialog" role="dialog" aria-label="Task details"><header><strong>Task details</strong><button onClick={onCancel} aria-label="Cancel"><X size={20}/></button></header>
+ <TaskTemplateFields form={form} setForm={setForm}/>
  <label>Task<input value={form.text} onChange={e=>set("text",e.target.value)}/></label>
  {task.category==="plan"&&<><small>Dates are optional. Tap up to two dates or enter them individually.</small><div className="ft-task-month"><button onClick={()=>setMonth(new Date(y,m-1,1))}><ChevronLeft/></button><strong>{month.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</strong><button onClick={()=>setMonth(new Date(y,m+1,1))}><ChevronRight/></button></div><div className="ft-task-date-grid">{["M","T","W","T","F","S","S"].map((d,i)=><small key={"h"+i}>{d}</small>)}{Array.from({length:offset},(_,i)=><span key={"o"+i}/>)}{Array.from({length:count},(_,i)=>{const date=calendarDateKey(new Date(y,m,i+1));return <button key={date} type="button" aria-pressed={dates.includes(date)} data-between={dates.length===2&&date>dates[0]&&date<dates[1]||undefined} onClick={()=>selectDate(date)}>{i+1}</button>})}</div><label>Preferred date<input type="date" value={form.preferred} onChange={e=>set("preferred",e.target.value)}/></label><label>Deadline<input type="date" value={form.deadline} onChange={e=>set("deadline",e.target.value)}/></label></>}
  {["now","sort"].includes(task.category)&&<label>Task date<input type="date" value={form.assignedDay} onChange={e=>set("assignedDay",e.target.value)}/></label>}
- {scheduled&&<label>Time (optional)<input type="time" value={form.time} onChange={e=>set("time",e.target.value)}/></label>}
+ <label>Time (optional)<input type="time" value={form.time} onChange={e=>set("time",e.target.value)}/></label>{form.time&&<><label>Scheduled date<input type="date" value={form.scheduledDay} onChange={e=>set("scheduledDay",e.target.value)}/></label><label>Duration (minutes)<input type="number" min="1" max="1439" value={form.durationMinutes} onChange={e=>set("durationMinutes",e.target.value)}/></label></>}
  <label>Notes (optional)<textarea rows={3} value={form.notes} onChange={e=>set("notes",e.target.value)}/></label>
  {invalid&&<small role="alert">Deadline must not be before the preferred date.</small>}
  <button className="ft-task-primary" disabled={!form.text.trim()||invalid} onClick={()=>onSave(form)}>Save details</button></section></div>,document.body);
@@ -48,9 +50,10 @@ export default function TaskOrganiser({tasks,setTasks,method,palette,day,compact
  const add=(e)=>{e.preventDefault();if(!text.trim())return;setTasks(p=>[newTask(text,"inbox",today),...p]);setText("")};
  const assign=(task,category)=>{const next=assignTask(task,category,today,category==="plan"&&task.category==="plan"?[task.preferred,task.deadline].filter(Boolean):[]);setTasks(p=>p.map(t=>t.id===task.id?next:t));if(["now","sort","plan"].includes(category))setEditing(next)};
  const complete=task=>setTasks(p=>p.map(t=>t.id===task.id?completeTask(t,today):t));
- const visible=compact?tasksForDay(tasks,day,today):tasks,sections=[{id:"inbox",label:"Tasks",color:"#94a3b8"},...TASK_CATEGORIES.filter(c=>!compact||["now","plan","sort"].includes(c.id))];
+ const visible=(compact?tasksForDay(tasks,day,today):tasks).filter(t=>!t.scrapped),sections=[{id:"inbox",label:"Tasks",color:"#94a3b8"},...TASK_CATEGORIES.filter(c=>!compact||["now","plan","sort"].includes(c.id))];
  return <section className="ft-task-organiser" style={{"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}>
  <header><strong>{compact?"Tasks for this day":"Task organiser"}</strong>{!compact&&<small>{taskScore(tasks)} points</small>}</header>
+ {!compact&&<RoutinesPanel tasks={tasks} setTasks={setTasks} day={day||today}/>}
  {!compact&&<form className="ft-task-input" onSubmit={add}><input value={text} onChange={e=>setText(e.target.value)} placeholder="Quick add to Tasks" aria-label="New task"/><button disabled={!text.trim()} aria-label="Add task"><Plus/></button></form>}
  <div className="ft-task-sections">{sections.map(c=>{const items=visible.filter(t=>!t.done&&effectiveCategory(t,today)===c.id).sort((a,b)=>c.id==="inbox"||c.id==="shopping"?b.createdAt.localeCompare(a.createdAt):severity(b,today)-severity(a,today)||a.createdAt.localeCompare(b.createdAt));return <section key={c.id} className="ft-task-section" style={{borderTopColor:c.color}}><header><TaskIcon category={c.id} size={23}/><strong>{c.label}</strong><small>{items.length}</small><button aria-label={"Add to "+c.label} onClick={()=>{const task=newTask("",c.id,compact?day:today);setEditing({...task,isNew:true})}}><Plus size={16}/></button></header>{items.length?items.map(t=><TaskRow key={t.id} task={t} today={today} method={method} onAssign={category=>assign(t,category)} onComplete={()=>complete(t)} onEdit={()=>setEditing(t)}/>):<small>No tasks</small>}</section>})}</div>
  <button className="ft-task-done-toggle" onClick={()=>setShowDone(v=>!v)}>{showDone?"Hide":"Show"} completed ({visible.filter(t=>t.done).length})</button>{showDone&&visible.filter(t=>t.done).map(t=><TaskRow key={t.id} task={t} today={today} method={method} onComplete={()=>complete(t)} onEdit={()=>setEditing(t)}/>)}
