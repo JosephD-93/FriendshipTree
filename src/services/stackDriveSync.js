@@ -1,3 +1,4 @@
+import {readVersionedJson} from "./driveVersionCache.js";
 import {listDriveFiles} from "./driveDownload.js";
 import {verifyDriveAccount} from "./migrationPreview.js";
 import {readGraphPackets} from "./graphAddCore.js";
@@ -23,23 +24,22 @@ async function folder(request,create=false){
   if(!found.length)throw Error("No Stack sync space found. Initialise it on your phone first.");
   return found[0].id;
 }
-async function readEntries(request,folderId,known=[]){
+async function readEntries(request,folderId,known=[],storage,account){
   const files=await listDriveFiles(request,quoted(folderId)+" in parents and trashed=false");
   const journal=files.filter(f=>f.name?.startsWith("stack-change-"));
   if(journal.length>500)throw Error("Stack sync pilot has reached its journal limit");
   const ids=new Set(journal.map(f=>f.id));
   if(known.some(id=>!ids.has(id)))throw Error("Previously seen change file is missing. Sync paused to protect your layout.");
-  const entries=[];
-  for(const f of journal){
-    if(f.name!=="stack-change-"+f.id+".json")throw Error("Invalid Stack change filename");
-    const value=await request(API+"/"+encodeURIComponent(f.id)+"?alt=media");
-    entries.push({id:f.id,value});
-  }
+  for(const f of journal)if(f.name!=="stack-change-"+f.id+".json")throw Error("Invalid Stack change filename");
+  const {entries}=await readVersionedJson({request,storage,account,folder:folderId,kind:"stack",files:journal});
   const seed=entries.find(e=>e.value?.kind==="seed");
   const graphFiles=files.filter(f=>f.name?.startsWith("graph-add-"));
   if(graphFiles.length>500)throw Error("Shared graph inventory exceeds pilot limit");
-  const packets=[];
-  if(seed)for(const f of graphFiles){if(f.name!=="graph-add-"+f.id+".json")throw Error("Invalid graph change filename");packets.push(await request(API+"/"+encodeURIComponent(f.id)+"?alt=media"));}
+  let packets=[];
+  if(seed){
+    for(const f of graphFiles)if(f.name!=="graph-add-"+f.id+".json")throw Error("Invalid graph change filename");
+    packets=(await readVersionedJson({request,storage,account,folder:folderId,kind:"graph",files:graphFiles})).entries.map(e=>e.value);
+  }
   const graph=seed?readGraphPackets(packets,seed.id):null;
   entries.additionalIds=graph?[...graph.nodes.keys()].filter(id=>!graph.ambiguous.has(id)):[];
   return entries;
@@ -78,7 +78,7 @@ export async function getLinkedStackJournal(request,storage,account){
   if(!state?.seedId||state.pending)throw Error("Complete Stack linking or pending sync first");
   const folderId=await folder(request);
   if(folderId!==state.folderId)throw Error("Stack sync folder changed");
-  const journal=decodeEntries(await readEntries(request,folderId,state.knownIds));
+  const journal=decodeEntries(await readEntries(request,folderId,state.knownIds,storage,account));
   if(journal.seedId!==state.seedId)throw Error("Shared Stack seed changed");
   return {folderId,journal};
 }
@@ -97,10 +97,10 @@ async function runExchange({request,account,storage,mode,getCurrent,getNodes,app
   const myDevice=device(storage);
   state=state||{folderId,baseline:{},knownIds:[]};
   progress("Reading shared Stack changes…");
-  let entries=await readEntries(request,folderId,state.knownIds);
+  let entries=await readEntries(request,folderId,state.knownIds,storage,account);
   if(state.pending){
     await publish(request,folderId,state.pending);
-    entries=await readEntries(request,folderId,[...state.knownIds,state.pending.id]);
+    entries=await readEntries(request,folderId,[...state.knownIds,state.pending.id],storage,account);
     state={...state,knownIds:[...new Set([...state.knownIds,state.pending.id])],pending:null};writeState(storage,account,state);
   }
   let confirmedSeed=false;
@@ -115,7 +115,7 @@ async function runExchange({request,account,storage,mode,getCurrent,getNodes,app
     state={...state,pending};writeState(storage,account,state);
     progress("Publishing initial Stack layout…");
     await publish(request,folderId,pending);
-    entries=await readEntries(request,folderId,[pending.id]);
+    entries=await readEntries(request,folderId,[pending.id],storage,account);
     state={...state,knownIds:[...new Set([...state.knownIds,pending.id])],pending:null};writeState(storage,account,state);
   }else if(mode==="seed"&&!state.seedId&&!state.pending&&entries.length&&!entries.some(e=>e.value.kind==="seed"&&e.value.device===myDevice)){
     throw Error("A shared Stack layout already exists. Use Link this device instead.");
@@ -134,7 +134,7 @@ async function runExchange({request,account,storage,mode,getCurrent,getNodes,app
     state={...state,pending};writeState(storage,account,state);
     progress("Uploading "+sent+" changed position(s)…");
     await publish(request,folderId,pending);
-    entries=await readEntries(request,folderId,[...journal.knownIds,pending.id]);
+    entries=await readEntries(request,folderId,[...journal.knownIds,pending.id],storage,account);
     journal=decodeEntries(entries);
     state={...state,knownIds:journal.knownIds,pending:null};writeState(storage,account,state);
     plan=planStackExchange({journal,baseline:state.baseline,current:start,localNodes:nodes,joining:false});
