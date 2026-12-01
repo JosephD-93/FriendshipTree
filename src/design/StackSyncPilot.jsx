@@ -1,3 +1,4 @@
+import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import React,{useState,useRef} from "react";
 import {exchangeStack,getStackSyncStatus} from "../services/stackDriveSync.js";
 import {prepareStackRepair} from "../services/stackPositionRepair.js";
@@ -25,9 +26,9 @@ export default function StackSyncPilot({account,makeRequest,getCurrent,getNodes,
   };
   const button={margin:"5px 5px 0 0",padding:"8px 10px",border:0,borderRadius:8,background:"#2563eb",color:"white",fontSize:11};
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
-    <strong>Google Drive Stack sync (pilot)</strong>
+    <SyncSectionTitle title="Google Drive Stack sync (pilot)"><p>Manual two-way exchange for normal Stack positions of people/groups already present on both devices. Health list cards and other records are not synchronised yet. Existing backups are unaffected.</p></SyncSectionTitle>
     <p>{account?.email||"Connect Google Drive first"}</p>
-    <p>Manual two-way exchange for normal Stack positions of people/groups already present on both devices. Health list cards and other records are not synchronised yet. Existing backups are unaffected.</p>
+    
     {!linked?.joined&&!linked?.pending&&<>
       <p>On your primary phone, open Stack and initialise once. On your tablet, link to the same shared layout.</p>
       <button disabled={busy} style={button} onClick={reviewRepair}>Review overlapping positions</button>
