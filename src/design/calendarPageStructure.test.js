@@ -37,3 +37,18 @@ test("Calendar mounts beside navigation, not inside the Map wrapper",()=>{
    for(let ancestor=parent.get(node);ancestor;ancestor=parent.get(ancestor))assert.notEqual(ancestor,wrapper,"Independent page must not be a child of the map wrapper");
  }
 });
+
+// All sync panels and destructive recovery controls must stay in the Data guard.
+test("sync settings and reset controls stay inside the Data section",()=>{
+ const panels=[];let reset=null,taskSettings=null;
+ function walk(node){
+  if(!node||typeof node!=="object"||typeof node.type!=="string")return;
+  if(create(node)&&node.arguments[0]?.name==="SyncSettingsGroup")panels.push(node);
+  if(create(node)&&node.arguments[0]?.name==="TaskSettings")taskSettings=node;
+  if(node.type==="StringLiteral"&&node.value.includes("True Factory Reset?"))reset=node;
+  for(const value of Object.values(node)){if(Array.isArray(value))for(const item of value)walk(item);else walk(value);}
+ }
+ walk(ast);
+ function guard(node){for(let up=node;up;up=parent.get(up)){if(up.type==="LogicalExpression"&&up.operator==="&&"&&up.left.type==="MemberExpression"&&up.left.object.name==="settingsSections"&&up.left.property.name==="data")return up;}return null;}
+ assert.equal(panels.length,3);assert.ok(reset&&taskSettings);const data=guard(panels[0]);assert.ok(data);for(const panel of panels)assert.equal(guard(panel),data);assert.equal(guard(reset),data);assert.equal(guard(taskSettings),null);
+});
