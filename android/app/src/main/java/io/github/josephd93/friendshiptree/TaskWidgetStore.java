@@ -23,7 +23,7 @@ final class TaskWidgetStore {
         LinkedHashMap<String,JSONObject> items=new LinkedHashMap<>();
         JSONArray existing=read(c);
         for(int i=0;i<existing.length();i++){JSONObject t=existing.getJSONObject(i);items.put(t.getString("id"),t);}
-        if(!migrated && seed!=null){
+        if(seed!=null){
             for(int i=0;i<seed.length();i++){JSONObject t=seed.getJSONObject(i);if(!items.containsKey(t.getString("id")))items.put(t.getString("id"),t);}
             migrated=true;
         }
