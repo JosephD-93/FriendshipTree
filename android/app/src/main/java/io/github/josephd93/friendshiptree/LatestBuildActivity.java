@@ -19,7 +19,13 @@ public class LatestBuildActivity extends Activity {
             Intent browser = new Intent(Intent.ACTION_VIEW, Uri.parse(LATEST_RELEASE));
             browser.addCategory(Intent.CATEGORY_BROWSABLE);
             browser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(browser);
+            Intent github = new Intent(browser);
+            github.setPackage("com.github.android");
+            try {
+                startActivity(github);
+            } catch (ActivityNotFoundException | SecurityException noGitHubHandler) {
+                startActivity(browser);
+            }
         } catch (ActivityNotFoundException exception) {
             Toast.makeText(this, R.string.shortcut_no_browser, Toast.LENGTH_LONG).show();
         } finally {
