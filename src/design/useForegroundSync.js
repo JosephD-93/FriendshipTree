@@ -12,7 +12,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
   latest.current={id,enabled,ready,settingsOpen,makeArgs,canRun};
   const run=async(mode="all",automatic=false)=>{
     const l=latest.current;
-    if(!l?.id||running.current||!l.canRun(automatic))return;
+    if(!l?.id||running.current||!l.canRun(automatic))return {ok:false,message:"Data sync is unavailable or already running."};
     if(automatic&&(!l.enabled||!l.ready||l.settingsOpen||document.hidden||navigator.onLine===false||paused.current===l.id))return;
     const accountId=l.id;
     if(!automatic)paused.current=null;
@@ -29,9 +29,10 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
           if(rows.length>40)throw Error("More than 40 initial field differences. Keep both versions; initial linking paused for a dedicated review.");
           return window.confirm("Initial details sync\nPublish "+plan.changes.length+" unshared fields; adopt "+plan.patches.length+" shared fields.\n"+rows.join("\n")+"\nConfirm to keep the shared values for the listed fields.");
         }});
-      if(latest.current.id!==accountId)return;
+      if(latest.current.id!==accountId)return {ok:false,message:"Google account changed."};
       if(detailResult?.cancelled)setStatus({kind:"idle",message:"Initial review cancelled; no details changed."});
       else setStatus({kind:"synced",message:"Stack "+(stackResult?stackResult.sent+" sent, "+stackResult.received+" received":"unchanged")+"; details "+(detailResult?detailResult.sent+" sent, "+detailResult.received+" received":"not linked")+".",at:new Date().toISOString()});
+      return {ok:!detailResult?.cancelled,stackResult,detailResult,message:detailResult?.cancelled?"Initial review cancelled.":"Data exchange complete."};
     }catch(e){
       if(latest.current.id===accountId){
         const message=e?.message||String(e);
@@ -40,6 +41,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
         if(!retry)paused.current=accountId;
         setStatus({kind:retry?"idle":"paused",message});
       }
+      return {ok:false,message:e?.message||String(e)};
     }finally{running.current=false;setBusy(false);setRevision(v=>v+1);}
   };
   const runRef=useRef(run);runRef.current=run;
