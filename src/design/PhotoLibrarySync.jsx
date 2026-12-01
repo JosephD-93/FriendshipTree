@@ -1,3 +1,4 @@
+import {photoNetworkAllowed,runCombinedSync} from "../services/combinedSync.js";
 import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import {photoIssueLabel} from "../services/nativePhotoAccess.js";
 import React,{useState,useRef,useEffect} from "react";
@@ -12,12 +13,15 @@ const estimate=(done,total,bytes,totalBytes,started)=>{
   const work=bytes+done*65536,remaining=Math.max(0,totalBytes-bytes)+(total-done)*65536;
   return remaining===0?0:work>0?Math.ceil((Date.now()-started)/1000*remaining/work):-1;
 };
-export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwners,getPeople=()=>[],onDownloadProgress=()=>{}}){
+export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwners,getPeople=()=>[],onDownloadProgress=()=>{},sync}){
   const [stores,setStores]=useState(["photos","gallery"]),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[preview,setPreview]=useState(null),[reload,setReload]=useState(false);
   const [transfer,setTransfer]=useState(null),[showIssues,setShowIssues]=useState(false);
-  const lock=useRef(false),timing=useRef(null);
+  const lock=useRef(false),timing=useRef(null),combinedLock=useRef(false);
+  const [combinedBusy,setCombinedBusy]=useState(false),[combinedStatus,setCombinedStatus]=useState("");
   const native=Capacitor.getPlatform()==="android"&&Capacitor.isPluginAvailable("PhotoUpload");
-  const [nativeStatus,setNativeStatus]=useState(null),[nativeError,setNativeError]=useState(""),[wifi,setWifi]=useState(true);
+  const [nativeStatus,setNativeStatus]=useState(null),[nativeError,setNativeError]=useState(""),[wifi,setWifi]=useState(()=>{try{return localStorage.getItem("ft_photo_wifi_only")!=="0"}catch{return true}});
+  const changeWifi=checked=>{setWifi(checked);try{localStorage.setItem("ft_photo_wifi_only",checked?"1":"0")}catch{}};
+  const allowPhotos=()=>photoNetworkAllowed({wifiOnly:wifi,online:navigator.onLine!==false,readNetwork:async()=>native?PhotoUpload.networkStatus():{wifi:navigator.connection?.type==="wifi",validated:navigator.onLine!==false}});
   const queued=nativeStatus?.phase==="queued",staging=nativeStatus?.phase==="staging",nativeBlocked=native&&(!nativeStatus||queued||staging);
   useEffect(()=>{
     if(!native)return;
@@ -36,13 +40,15 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
   let linked=false;try{linked=getStackSyncStatus(localStorage,account?.permissionId)?.joined===true}catch{}
   const pending=account?pendingPhotoExchange(localStorage,account.permissionId):null;
   const run=async (mode,selectedStores=stores)=>{
-    if(!account||!linked||lock.current||!selectedStores.length||nativeBlocked)return;
-    if(navigator.onLine===false){setStatus("No internet connection. Connect to Wi-Fi and retry.");return;}
+    if(!account||!linked||lock.current||!selectedStores.length||nativeBlocked)return {ok:false,message:"Photo exchange unavailable or a background upload is pending."};
+    if(navigator.onLine===false){setStatus("No internet connection. Connect to Wi-Fi and retry.");return {ok:false,message:"No internet connection."};}
     lock.current=true;onDownloadProgress(null);setBusy(true);setStatus("Checking Google account…");setPreview(null);setTransfer(null);timing.current=null;setShowIssues(false);setStores([...selectedStores]);
     let didDownload=false;
     try{
       const args=makeArgs();
-      const common={...args,account:account.permissionId,storage:localStorage,db:await openDatabase(),getOwners,stores:selectedStores,progress:setStatus};
+      const requireNetwork=async()=>{if(!await allowPhotos())throw Error("Photo exchange paused — connect to Wi-Fi and retry.");};
+      await requireNetwork();
+      const common={...args,request:async(...values)=>{await requireNetwork();const result=await args.request(...values);await requireNetwork();return result;},uploadNamed:async(...values)=>{await requireNetwork();const result=await args.uploadNamed(...values);await requireNetwork();return result;},account:account.permissionId,storage:localStorage,db:await openDatabase(),getOwners,stores:selectedStores,progress:setStatus};
       if(native){
         const current=await PhotoUpload.status();setNativeStatus(current);
         if(["queued","staging"].includes(current.phase))throw Error("A background upload is already pending");
@@ -53,7 +59,7 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
         setPreview(result.preview);
         if(result.queued){setNativeStatus(result.queued);setStatus("Queued. You can close Settings or lock your phone. Android will retry when possible.");if(pending?.mode==="upload"&&pending.stores.length===selectedStores.length&&selectedStores.every(s=>pending.stores.includes(s)))clearPendingPhotoExchange(localStorage,account.permissionId);}
         else setStatus(result.cancelled?"Cancelled; no photos queued.":"No missing photos to upload.");
-        return;
+        return {ok:!result.cancelled,message:result.queued?"Background upload queued.":result.cancelled?"Photo exchange cancelled.":"No missing photos to upload."};
       }
       const result=await exchangePhotos({...common,mode,onTransfer:reportTransfer,
         confirm:(p,m)=>{setPreview(p);return window.confirm("Photo library exchange\n"+(m!=="download"?"Upload "+p.upload.length+" missing photo associations ("+mb(p.uploadBytes)+" new image bytes).\n":"")+(m!=="upload"?"Download "+p.download.length+" missing photo associations (up to "+mb(p.downloadBytes)+" unique image bytes).\n":"")+p.missingOwners+" associations skipped because their person/group is absent.\n"+p.issues+" unreadable local records skipped.\nExisting photos are never replaced or deleted. Downloading may restore a photo you removed locally. Continue?");},
@@ -62,16 +68,36 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
       if(result.cancelled)setStatus("Cancelled; no photos transferred.");
       else if(mode==="inspect")setStatus("Library checked. Choose an exchange direction.");
       else{if(result.downloaded>0)onDownloadProgress({kind:"download",status:"complete",done:result.downloaded,total:result.downloaded});setStatus("Exchange complete: "+result.uploaded+" associations uploaded, "+result.blobsUploaded+" new unique images uploaded, "+result.downloaded+" associations downloaded.");if(result.downloaded)setReload(true);}
-    }catch(e){onDownloadProgress(null);setStatus((e?.message||String(e))+" Successfully saved photos remain intact. Reconnect and retry or resume any unfinished exchange.");if(didDownload)setReload(true);}
+      return {ok:!result.cancelled,message:result.cancelled?"Photo exchange cancelled.":(result.preview?.missingOwners||result.preview?.issues)?"Photo exchange finished; some records need attention.":"Photo exchange complete.",issues:result.preview?.issues||0,missingOwners:result.preview?.missingOwners||0};
+    }catch(e){onDownloadProgress(null);setStatus((e?.message||String(e))+" Successfully saved photos remain intact. Reconnect and retry or resume any unfinished exchange.");if(didDownload)setReload(true);return {ok:false,message:e?.message||String(e)};}
     finally{lock.current=false;setBusy(false);}
+  };
+  const syncNow=async()=>{
+    if(combinedLock.current||lock.current||!sync?.ready||!account)return;
+    combinedLock.current=true;setCombinedBusy(true);
+    try{
+      const result=await runCombinedSync({syncData:()=>sync.run("all"),syncPhotos:()=>run("both",["photos","gallery"]),allowPhotos,report:setCombinedStatus});
+      setCombinedStatus(result.message);
+    }catch(e){setCombinedStatus(e?.message||String(e));}
+    finally{combinedLock.current=false;setCombinedBusy(false);}
   };
   const choose=(store,checked)=>{setStores(prev=>checked?[...prev,store]:prev.filter(x=>x!==store));setPreview(null);};
   const last=account?localStorage.getItem("friendshiptree_photo_last_v1:"+account.permissionId):null;
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
+    <SyncSectionTitle title="Sync devices"><p>Sync Stack layout and linked personal details over Wi-Fi or mobile data, then exchange missing photos if the network policy allows. New people, connections, tasks, journals and other unsupported records are not included in this button yet.</p></SyncSectionTitle>
+    <button type="button" style={{...button,width:"100%",fontSize:14,padding:"12px 8px",margin:"5px 0",opacity:combinedBusy||busy||sync?.busy||!sync?.ready?0.55:1}} disabled={combinedBusy||busy||sync?.busy||!sync?.ready||!account} onClick={syncNow}>{combinedBusy?"Synchronising…":"Sync now"}</button>
+    {!sync?.ready&&<p>Complete Stack and personal-detail linking in Advanced sync tools first.</p>}
+    <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={wifi} disabled={combinedBusy||busy||queued||staging} onChange={e=>changeWifi(e.target.checked)}/> Photos on Wi-Fi only</label>
+    {combinedStatus&&<p role="status" aria-live="polite">{combinedStatus}</p>}
+    {status&&<p role="status" aria-live="polite">{status}</p>}
+    {sync?.lastSync&&<p>Last data exchange: {new Date(sync.lastSync).toLocaleString("en-GB")}</p>}
+    {last&&<p>Last photo exchange: {new Date(last).toLocaleString("en-GB")}</p>}
+    {reload&&<><p>New photos are saved. Reopen to display them.</p><button style={button} disabled={combinedBusy||busy} onClick={()=>{if(window.confirm("Reload FriendshipTree to display downloaded photos?"))window.location.reload();}}>Reload photos</button></>}
+    <details style={{marginTop:12}}><summary style={{cursor:"pointer",fontWeight:700}}>Advanced photo tools</summary><fieldset disabled={combinedBusy||sync?.busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
     <SyncSectionTitle title="Google Drive photo library"><p>Photos stay on this device. Exchange missing images and associations only when requested. Same bytes are shared across people and galleries; existing dated backups are not modified. {native?"Upload missing photos uses Android background work after preparation. Downloads and two-way exchange still require Settings to stay open.":"Keep the app open during large transfers; Wi-Fi is recommended."}</p></SyncSectionTitle>
     
     {native&&<>
-      <label style={{display:"block"}}><input type="checkbox" checked={wifi} disabled={busy||queued||staging} onChange={e=>setWifi(e.target.checked)}/> Background upload on unmetered network only (usually Wi-Fi)</label>
+      <p>Android background upload uses the unmetered-network constraint when Wi-Fi only is enabled.</p>
       {nativeError&&<p role="alert">Photo queue status unavailable: {nativeError}</p>}
       {nativeStatus&&["queued","staging","complete","cancelled"].includes(nativeStatus.phase)&&<div style={{padding:8,marginTop:8,border:"1px solid #64748b",borderRadius:8}}>
         <strong>Background photo upload</strong>
@@ -108,8 +134,6 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
       <p>Counts refer to this attempt; actual network traffic may be higher.</p>
     </div>}
     {preview?.issueDetails?.length>0&&<><button style={button} disabled={busy} onClick={()=>setShowIssues(v=>!v)}>{showIssues?"Hide":"Show"} unreadable photo details</button>{showIssues&&<ul style={{overflowWrap:"anywhere"}}>{preview.issueDetails.map((issue,i)=><li key={i}>{photoIssueLabel(issue,getPeople())} · {issue.key}: {issue.message}</li>)}</ul>}</>}
-    {status&&<p role="status" aria-live="polite">{status}</p>}
-    {last&&<p>Last completed exchange: {new Date(last).toLocaleString("en-GB")}</p>}
-    {reload&&<><p>Downloaded photos are stored on this device. Reopen the app to load all pictures into the interface. The app may select the last profile picture as its display picture.</p><button style={button} disabled={busy} onClick={()=>{if(window.confirm("Reload FriendshipTree to display downloaded photos?"))window.location.reload();}}>Reload to display photos</button></>}
+    </fieldset></details>
   </div>;
 }
