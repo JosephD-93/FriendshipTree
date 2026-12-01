@@ -96,9 +96,11 @@ export function persistPhotoThumbnail(db,store,record){
     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });
 }
-export async function fillPhotoThumbnails(db,store,records,{cancelled=()=>false,makeThumbnail=createThumbnail}={}){
-  let changed=false;
-  for(const record of records){
+export function pendingPhotoThumbnails(records){return records.filter(record=>record?.dataUrl&&!(record.thumbnailVersion===VERSION&&record.displayThumbnail));}
+export async function fillPhotoThumbnails(db,store,records,{cancelled=()=>false,makeThumbnail=createThumbnail,onProgress=()=>{}}={}){
+  let changed=false,done=0;
+  const pending=pendingPhotoThumbnails(records),total=pending.length;
+  for(const record of pending){
     if(cancelled())break;
     if(!record?.dataUrl)continue;
     if(record.thumbnailVersion===VERSION&&record.displayThumbnail)continue;
@@ -108,6 +110,7 @@ export async function fillPhotoThumbnails(db,store,records,{cancelled=()=>false,
       changed=true;
       try{await persistPhotoThumbnail(db,store,next);}catch{/* Original is unchanged. */}
     }
+    onProgress({done:++done,total,record:next});
   }
   return changed;
 }
