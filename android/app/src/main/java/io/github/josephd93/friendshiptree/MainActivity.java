@@ -23,6 +23,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         registerPlugin(DriveAutoBackupPlugin.class);
         registerPlugin(PhotoUploadPlugin.class);
         registerPlugin(NativePhotoLibraryPlugin.class);
+        registerPlugin(TaskWidgetPlugin.class);
         super.onCreate(savedInstanceState);
 
         // FriendshipTree can hold many decoded profile/gallery images. Android may otherwise

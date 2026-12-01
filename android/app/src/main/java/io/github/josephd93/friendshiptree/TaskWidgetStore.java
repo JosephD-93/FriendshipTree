@@ -1,0 +1,62 @@
+package io.github.josephd93.friendshiptree;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
+import java.util.UUID;
+import java.util.LinkedHashMap;
+import java.util.HashSet;
+
+final class TaskWidgetStore {
+    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("FriendshipTreeTasks",Context.MODE_PRIVATE); }
+    static synchronized JSONArray read(Context c) throws Exception { return new JSONArray(prefs(c).getString("tasks","[]")); }
+    private static void write(Context c, JSONArray tasks, boolean migrated) throws Exception {
+        if(!prefs(c).edit().putString("tasks",tasks.toString()).putBoolean("migrated",migrated).commit()) throw new Exception("Task storage write failed");
+    }
+    static synchronized JSONArray exchange(Context c, JSONArray seed, JSONArray upserts, JSONArray removals) throws Exception {
+        boolean migrated=prefs(c).getBoolean("migrated",false);
+        LinkedHashMap<String,JSONObject> items=new LinkedHashMap<>();
+        JSONArray existing=read(c);
+        for(int i=0;i<existing.length();i++){JSONObject t=existing.getJSONObject(i);items.put(t.getString("id"),t);}
+        if(!migrated && seed!=null){
+            for(int i=0;i<seed.length();i++){JSONObject t=seed.getJSONObject(i);if(!items.containsKey(t.getString("id")))items.put(t.getString("id"),t);}
+            migrated=true;
+        }
+        if(removals!=null)for(int i=0;i<removals.length();i++)items.remove(removals.getString(i));
+        if(upserts!=null)for(int i=0;i<upserts.length();i++){JSONObject t=upserts.getJSONObject(i);items.put(t.getString("id"),t);}
+        JSONArray out=new JSONArray();for(JSONObject t:items.values())out.put(t);
+        write(c,out,migrated);return out;
+    }
+    static String today(){return new SimpleDateFormat("yyyy-MM-dd",Locale.UK).format(new Date());}
+    static String effective(JSONObject t,String day){
+        String category=t.optString("category","inbox"),deadline=t.optString("deadline","");
+        return "plan".equals(category)&&!t.optBoolean("done")&&!deadline.isEmpty()&&!"null".equals(deadline)&&deadline.compareTo(day)<=0?"now":category;
+    }
+    static synchronized void add(Context c,String text,boolean shopping) throws Exception {
+        text=text.trim();if(text.isEmpty())return;
+        SimpleDateFormat iso=new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US);iso.setTimeZone(TimeZone.getTimeZone("UTC"));
+        JSONObject task=new JSONObject().put("id",UUID.randomUUID().toString()).put("text",text)
+            .put("category",shopping?"shopping":"inbox").put("createdAt",iso.format(new Date()))
+            .put("createdDay",today()).put("assignedDay",today()).put("done",false).put("awards",new JSONObject());
+        JSONArray tasks=read(c);tasks.put(task);write(c,tasks,prefs(c).getBoolean("migrated",false));
+    }
+    static synchronized void complete(Context c,String id) throws Exception {
+        JSONArray tasks=read(c);String day=today();
+        for(int i=0;i<tasks.length();i++){
+            JSONObject t=tasks.getJSONObject(i);
+            if(!id.equals(t.optString("id"))||t.optBoolean("done"))continue;
+            String cat=t.optString("category");JSONObject awards=t.optJSONObject("awards");if(awards==null)awards=new JSONObject();
+            int points="now".equals(cat)?20:"plan".equals(cat)?15:"sort".equals(cat)?10:"whenever".equals(cat)?5:0;
+            awards.put("completion",points);
+            awards.put("earlyPlan","plan".equals(cat)&&day.compareTo(t.optString("preferred",""))<0?5:0);
+            awards.put("earlyDeadline","plan".equals(cat)&&day.compareTo(t.optString("deadline",""))<0?5:0);
+            t.put("done",true).put("completedDay",day).put("awards",awards);
+            write(c,tasks,prefs(c).getBoolean("migrated",false));return;
+        }
+    }
+}
