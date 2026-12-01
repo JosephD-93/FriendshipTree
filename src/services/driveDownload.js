@@ -6,7 +6,7 @@ const children=id=>"'"+quote(id)+"' in parents and trashed=false";
 export async function listDriveFiles(request,q){
   const files=[];const seen=new Set();let pageToken;
   do{
-    const params=new URLSearchParams({q,spaces:"drive",fields:"nextPageToken,files(id,name,mimeType,createdTime,appProperties)",pageSize:"1000",...(pageToken?{pageToken}:{})});
+    const params=new URLSearchParams({q,spaces:"drive",fields:"nextPageToken,files(id,name,mimeType,createdTime,appProperties,version)",pageSize:"1000",...(pageToken?{pageToken}:{})});
     const page=await request(API+"?"+params);
     if(!Array.isArray(page?.files))throw new Error("Invalid Drive file listing");
     files.push(...page.files);
