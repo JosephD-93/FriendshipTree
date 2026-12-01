@@ -1,0 +1,49 @@
+import {useCallback,useEffect,useRef,useState} from "react";
+import {registerPlugin,Capacitor} from "@capacitor/core";
+import {App} from "@capacitor/app";
+import {taskDelta,applyTaskDelta} from "./taskWidgetDelta.js";
+
+const native=registerPlugin("TaskWidget");
+const localKey="ft_planner_tasks", snapshotKey="ft_task_widget_snapshot_v1";
+function read(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));return Array.isArray(v)?v:fallback}catch{return fallback}}
+function readSnapshot(){try{const v=JSON.parse(localStorage.getItem(snapshotKey));if(Array.isArray(v?.tasks)&&(v.baseline===null||Array.isArray(v.baseline)))return v}catch{}return {tasks:read(localKey,[]),baseline:null}}
+function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch(e){console.warn("Task widget cache:",e)}}
+export default function useWidgetTasks(){
+ const [initial]=useState(readSnapshot);
+ const [tasks,setState]=useState(initial.tasks);
+ const current=useRef(tasks),baseline=useRef(initial.baseline),busy=useRef(false),again=useRef(false),mounted=useRef(false);
+ const enabled=Capacitor.getPlatform()==="android";
+ const publish=useCallback(next=>{current.current=next;save(snapshotKey,{tasks:next,baseline:baseline.current});save(localKey,next);if(mounted.current)setState(next)},[]);
+ const sync=useCallback(async()=>{
+  if(!enabled||!mounted.current)return;
+  if(busy.current){again.current=true;return;}
+  busy.current=true;
+  try{
+   do{
+    again.current=false;
+    const sent=current.current,previous=baseline.current;
+    const delta=taskDelta(previous||[],sent);
+    const result=await native.exchange({seed:previous===null?sent:null,...(previous===null?{upserts:[],removals:[]}:delta)});
+    if(!Array.isArray(result.tasks))throw Error("Invalid task widget response");
+    const pending=taskDelta(sent,current.current);
+    baseline.current=result.tasks;
+    publish(applyTaskDelta(result.tasks,pending));
+    if(pending.upserts.length||pending.removals.length)again.current=true;
+   }while(again.current&&mounted.current);
+  }catch(e){console.warn("Task widget sync failed; local changes retained",e)}
+  finally{busy.current=false;}
+ },[enabled,publish]);
+ const setTasks=useCallback(update=>{
+  const next=typeof update==="function"?update(current.current):update;
+  publish(next);void sync();
+ },[publish,sync]);
+ useEffect(()=>{
+  mounted.current=true;void sync();
+  const resume=()=>{if(document.visibilityState!=="hidden")void sync()};
+  document.addEventListener("visibilitychange",resume);window.addEventListener("focus",resume);
+  let disposed=false,listener;
+  if(enabled)App.addListener("appStateChange",({isActive})=>{if(isActive)void sync()}).then(l=>{if(disposed)l.remove();else listener=l}).catch(()=>{});
+  return()=>{disposed=true;mounted.current=false;document.removeEventListener("visibilitychange",resume);window.removeEventListener("focus",resume);listener?.remove()};
+ },[enabled,sync]);
+ return [tasks,setTasks];
+}
