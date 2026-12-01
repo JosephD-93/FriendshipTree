@@ -16,7 +16,7 @@ export default function PhotoProgressIndicator({progress,accent,darkMode}){
   },[status,progress?.kind]);
   if(!progress||status==="idle"||status==="error"||visibleKind!==progress.kind)return null;
   const percent=photoProgressPercent(progress),complete=status==="complete",indeterminate=!complete&&!(progress.total>0);
-  const label=(progress.kind==="download"?"Downloading photos":progress.kind==="thumbnail"?"Preparing photo thumbnails":"Loading photos")+(complete?" complete":progress.total>0?" "+percent+"%":"");
+  const label=(progress.kind==="download"?"Downloading photos":progress.phase==="thumbnail"?"Preparing photo thumbnails":"Loading photos")+(complete?" complete":progress.total>0?" "+percent+"%":"");
   return createPortal(<div className={"ft-photo-progress"+(complete?" ft-photo-progress-complete":"")} style={{"--photo-accent":accent||"#10b981","--photo-bg":darkMode?"#172033":"#f8fafc","--photo-muted":darkMode?"#8b98aa":"#8794a3"}} title={label} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.total>0||complete?percent:undefined}>
     <svg viewBox="0 0 48 48" className="ft-photo-progress-ring" aria-hidden="true">
       <circle cx="24" cy="24" r="21" fill="none" stroke="var(--photo-muted)" strokeOpacity=".45" strokeWidth="3"/>
