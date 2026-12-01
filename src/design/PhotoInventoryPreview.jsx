@@ -1,3 +1,4 @@
+import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import React,{useRef,useState,useEffect} from "react";
 import {Capacitor,registerPlugin} from "@capacitor/core";
 import {migrateNativePhotos} from "../services/nativePhotoMigration.js";
@@ -22,8 +23,8 @@ export default function PhotoInventoryPreview({openDatabase,getPeople=()=>[],ass
   const start=async()=>{if(lock.current)return;lock.current=true;setBusy(true);setResult(null);setStatus("Opening photo library…");try{const db=await openDatabase();const r=await auditPhotoDatabase(db,(done,total)=>setStatus("Scanning "+done+"/"+total+" photo records"));setResult(r);setStatus(r.complete?"Audit complete":"Audit incomplete; some photos could not be fingerprinted");}catch(error){setStatus("Audit failed: "+(error?.message||String(error)));}finally{lock.current=false;setBusy(false);}};
   const mb=bytes=>(bytes/1e6).toFixed(2)+" MB";
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:11}}>
-    <strong>Shared photo library preview (read-only)</strong>
-    <p>Find byte-identical images in the local profile and gallery stores. No photos are uploaded, removed or modified.</p>
+    <SyncSectionTitle title="Shared photo library preview (read-only)"><p>Find byte-identical images in the local profile and gallery stores. No photos are uploaded, removed or modified.</p></SyncSectionTitle>
+    
     <button style={{padding:"7px 10px",border:0,borderRadius:8,background:"#2563eb",color:"white",fontSize:11}} disabled={busy} onClick={start}>{busy?"Scanning…":"Audit local photos"}</button>
     {status&&<p role="status">{status}</p>}
     {result&&<div style={{marginTop:8,border:"1px solid #64748b",borderRadius:8,padding:8}}>
@@ -32,8 +33,7 @@ export default function PhotoInventoryPreview({openDatabase,getPeople=()=>[],ass
       <p>This is a point-in-time local estimate, not a migration or a comparison against Drive. Edited or resized images remain separate; their metadata and references are preserved.</p>
     </div>}
     {native&&<div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8}}>
-      <strong>Native photo library migration (safe copy)</strong>
-      <p>Stores each unique image as binary bytes in private Android storage. Keeps all original profile and gallery associations. The app now prefers verified native image bytes for display and upload preparation and saves new images there as well. IndexedDB retains its original records and fallback image bytes. No Google Drive connection required.</p>
+      <SyncSectionTitle title="Native photo library migration (safe copy)">Stores each unique image as binary bytes in private Android storage. Keeps all original profile and gallery associations. The app now prefers verified native image bytes for display and upload preparation and saves new images there as well. IndexedDB retains its original records and fallback image bytes. No Google Drive connection required.</SyncSectionTitle>
       <label style={{display:"block"}}><input type="checkbox" checked={preferNative} disabled={busy} onChange={e=>{setNativePhotoReads(e.target.checked);setPreferNative(e.target.checked);}}/> Prefer verified native photo reads (reopen app to refresh existing displays)</label>
       <button style={{padding:"7px 10px",border:0,borderRadius:8,background:"#2563eb",color:"white",fontSize:11}} disabled={busy} onClick={copy}>Copy and verify native photo library</button>
       {migrationStatus&&<p role="status">{migrationStatus}</p>}

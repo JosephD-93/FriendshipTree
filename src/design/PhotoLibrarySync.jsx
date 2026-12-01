@@ -1,3 +1,4 @@
+import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import {photoIssueLabel} from "../services/nativePhotoAccess.js";
 import React,{useState,useRef,useEffect} from "react";
 import {Capacitor,registerPlugin} from "@capacitor/core";
@@ -67,8 +68,8 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
   const choose=(store,checked)=>{setStores(prev=>checked?[...prev,store]:prev.filter(x=>x!==store));setPreview(null);};
   const last=account?localStorage.getItem("friendshiptree_photo_last_v1:"+account.permissionId):null;
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
-    <strong>Google Drive photo library</strong>
-    <p>Photos stay on this device. Exchange missing images and associations only when requested. Same bytes are shared across people and galleries; existing dated backups are not modified. {native?"Upload missing photos uses Android background work after preparation. Downloads and two-way exchange still require Settings to stay open.":"Keep the app open during large transfers; Wi-Fi is recommended."}</p>
+    <SyncSectionTitle title="Google Drive photo library"><p>Photos stay on this device. Exchange missing images and associations only when requested. Same bytes are shared across people and galleries; existing dated backups are not modified. {native?"Upload missing photos uses Android background work after preparation. Downloads and two-way exchange still require Settings to stay open.":"Keep the app open during large transfers; Wi-Fi is recommended."}</p></SyncSectionTitle>
+    
     {native&&<>
       <label style={{display:"block"}}><input type="checkbox" checked={wifi} disabled={busy||queued||staging} onChange={e=>setWifi(e.target.checked)}/> Background upload on unmetered network only (usually Wi-Fi)</label>
       {nativeError&&<p role="alert">Photo queue status unavailable: {nativeError}</p>}

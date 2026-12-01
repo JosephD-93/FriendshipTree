@@ -1,3 +1,4 @@
+import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import {backupLabel} from "../services/backupLabels.js";
 import React,{useState,useRef} from "react";
 import {RESTORE_GROUPS,listLocalRestorePackages,readLocalManifest,readLocalPhotos,planRecordRestore} from "../services/selectiveRestore.js";
@@ -25,8 +26,8 @@ export default function SelectiveRestore({beforeStage}){
     window.location.reload();
   });
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:11}}>
-    <strong>Restore selected backup data</strong>
-    <p>Download the desired Drive snapshot first, then choose its saved package below. Restoring replaces selected record collections; photos are added or updated by ID, not deleted. A local rollback journal protects the previous selected data.</p>
+    <SyncSectionTitle title="Restore selected backup data"><p>Download the desired Drive snapshot first, then choose its saved package below. Restoring replaces selected record collections; photos are added or updated by ID, not deleted. A local rollback journal protects the previous selected data.</p></SyncSectionTitle>
+    
     <button style={btn} disabled={busy||!fs} onClick={()=>run(async()=>{setSource(null);setGroups([]);const list=await listLocalRestorePackages(fs);setItems(list);if(!list.length)setStatus("No downloaded packages found in Documents / FriendshipTree Downloads or FriendshipTree Backups.");})}>Find downloaded backups</button>
     {items&&<div style={{maxHeight:180,overflowY:"auto"}}>{items.map(item=><div key={item.path} style={{overflowWrap:"anywhere",padding:"5px 0"}}>{backupLabel(item)}<button style={btn} disabled={busy} onClick={()=>open(item)}>Select</button></div>)}</div>}
     {source&&<div style={{marginTop:8,border:"1px solid #64748b",padding:8,borderRadius:8}}>

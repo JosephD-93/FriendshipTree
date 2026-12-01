@@ -1,3 +1,4 @@
+import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import {backupLabel} from "../services/backupLabels.js";
 import React,{useState,useRef} from "react";
 import {listDriveSnapshots} from "../services/driveDownload.js";
@@ -10,8 +11,8 @@ export default function StackLayoutTransfer({request,connected,localNodes,curren
   let plan=null,planError="";
   try{if(source)plan=planStackRestore(current,source,localNodes)}catch(e){planError=e.message}
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:11}}>
-    <strong>Transfer Stack layout</strong>
-    <p>Copy saved positions for matching people and groups only. No people, links, photos or other settings are restored.</p>
+    <SyncSectionTitle title="Transfer Stack layout"><p>Copy saved positions for matching people and groups only. No people, links, photos or other settings are restored.</p></SyncSectionTitle>
+    
     <button style={button} disabled={!connected||busy} onClick={()=>run(async()=>{setSource(null);setItems(null);const found=await listDriveSnapshots(request);setItems(found);if(!found.length)setMessage("No visible Drive snapshots. Select a downloaded manifest instead.");})}>Find Drive layouts</button>
     <label style={{display:"block",marginTop:8}}>Or select the downloaded manifest.json:
       <input type="file" accept=".json,application/json" disabled={busy} style={{display:"block",maxWidth:"100%",marginTop:5}} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)run(async()=>{setSource(null);if(file.size>32*1024*1024)throw new Error("Manifest too large");setSource(extractStackLayout(JSON.parse(await file.text())));});}}/>

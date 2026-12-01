@@ -1,3 +1,4 @@
+import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import {backupLabel} from "../services/backupLabels.js";
 import React,{useRef,useState} from "react";
 import {discoverMigrationBackups,inspectMigrationBackup,summariseMigrationManifest,compareNodeInventory} from "../services/migrationPreview.js";
@@ -8,8 +9,8 @@ export default function MigrationPreview({request,localNodes,accountEmail}){
   const button={padding:"7px 10px",border:0,borderRadius:8,background:"#2563eb",color:"white",fontSize:11};
   const comparison=summary?compareNodeInventory(localNodes.map(n=>n.id),summary):null;
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:11}}>
-    <strong>Account migration preview (read-only)</strong>
-    <p>Inspect existing backups before choosing what to migrate. Nothing is restored, uploaded or deleted here.</p>
+    <SyncSectionTitle title="Account migration preview (read-only)"><p>Inspect existing backups before choosing what to migrate. Nothing is restored, uploaded or deleted here.</p></SyncSectionTitle>
+    
     <p>Connected account: {accountEmail||"Not verified"}</p>
     <button style={button} disabled={busy||!accountEmail} onClick={()=>run(async()=>{setResult(null);const found=await discoverMigrationBackups(request);setResult(found);if(!found.candidates.length)setMessage("No backup folders visible to this app. Drive permissions may hide files uploaded elsewhere. You can select a manifest manually below.");})}>Find existing backups</button>
     <label style={{display:"block",marginTop:8}}>Or select a manifest.json from a downloaded or accessible backup:
