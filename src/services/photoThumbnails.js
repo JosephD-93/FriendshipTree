@@ -2,6 +2,16 @@
 export const THUMBNAIL_SIZE=256;
 const VERSION=1, MAX_MEMORY_ENTRIES=1024;
 const thumbnails=new Map();
+const thumbnailWork=new Map();
+let decodeQueue=Promise.resolve();
+function queuedThumbnail(source,makeThumbnail){
+  if(thumbnailWork.has(source))return thumbnailWork.get(source);
+  const work=decodeQueue.then(()=>makeThumbnail(source));
+  decodeQueue=work.catch(()=>null);
+  thumbnailWork.set(source,work);
+  work.then(()=>thumbnailWork.delete(source),()=>thumbnailWork.delete(source));
+  return work;
+}
 function remember(source,thumbnail){
   if(typeof source!=="string"||!source||typeof thumbnail!=="string"||!thumbnail.startsWith("data:image/"))return;
   thumbnails.delete(source);thumbnails.set(source,thumbnail);
@@ -11,25 +21,33 @@ export function displayPhoto(source){return thumbnails.get(source)||source;}
 export function rememberPhotoThumbnails(records){
   for(const record of records)if(record?.thumbnailVersion===VERSION)remember(record.dataUrl,record.displayThumbnail);
 }
-export function createThumbnail(source){
+export const THUMBNAIL_TIMEOUT_MS=5000;
+// Settle even if Android WebView never fires an image load/error event.
+export function createThumbnail(source,{timeoutMs=THUMBNAIL_TIMEOUT_MS}={}){
   if(!source||typeof Image==="undefined"||typeof document==="undefined")return Promise.resolve(null);
   return new Promise(resolve=>{
-    const img=new Image();
-    img.onerror=()=>resolve(null);
+    const img=new Image();let settled=false;
+    const finish=value=>{
+      if(settled)return;
+      settled=true;clearTimeout(timer);img.onload=null;img.onerror=null;
+      resolve(value);
+    };
+    const timer=setTimeout(()=>finish(null),timeoutMs);
+    img.onerror=()=>finish(null);
     img.onload=()=>{
       try{
         const w=img.naturalWidth,h=img.naturalHeight;
-        if(!w||!h)return resolve(null);
+        if(!w||!h)return finish(null);
         const scale=Math.min(1,THUMBNAIL_SIZE/Math.max(w,h));
         const canvas=document.createElement("canvas");
         canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
-        const ctx=canvas.getContext("2d");if(!ctx)return resolve(null);
+        const ctx=canvas.getContext("2d");if(!ctx)return finish(null);
         ctx.drawImage(img,0,0,canvas.width,canvas.height);
         const result=canvas.toDataURL("image/webp",.82);
-        resolve(result.startsWith("data:image/")?result:null);
-      }catch{resolve(null);}
+        finish(result.startsWith("data:image/")?result:null);
+      }catch{finish(null);}
     };
-    img.src=source;
+    try{img.src=source;}catch{finish(null);}
   });
 }
 export async function withPhotoThumbnail(record,makeThumbnail=createThumbnail){
@@ -37,7 +55,7 @@ export async function withPhotoThumbnail(record,makeThumbnail=createThumbnail){
   const {displayThumbnail:old,thumbnailVersion:version,...original}=record;
   if(!original.dataUrl)return original;
   try{
-    const thumbnail=displayPhoto(original.dataUrl)!==original.dataUrl?displayPhoto(original.dataUrl):await makeThumbnail(original.dataUrl);
+    const thumbnail=displayPhoto(original.dataUrl)!==original.dataUrl?displayPhoto(original.dataUrl):await queuedThumbnail(original.dataUrl,makeThumbnail);
     if(thumbnail&&thumbnail.startsWith("data:image/")){
       remember(original.dataUrl,thumbnail);
       return {...original,displayThumbnail:thumbnail,thumbnailVersion:VERSION};
@@ -87,13 +105,14 @@ export function persistPhotoThumbnail(db,store,record){
     const tx=db.transaction(store,"readwrite"),table=tx.objectStore(store);
     const key=store==="photos"?record.nodeId:record.key;
     const req=table.get(key);
+    const timer=setTimeout(()=>{try{tx.abort();}catch{}reject(new Error("Thumbnail write timed out"));},5000);
     req.onsuccess=()=>{
       const current=req.result;
       if(current?.dataUrl===record.dataUrl&&record.displayThumbnail){
         table.put({...current,displayThumbnail:record.displayThumbnail,thumbnailVersion:VERSION});
       }
     };
-    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+    tx.oncomplete=()=>{clearTimeout(timer);resolve();};tx.onerror=tx.onabort=()=>{clearTimeout(timer);reject(tx.error);};
   });
 }
 export function pendingPhotoThumbnails(records){return records.filter(record=>record?.dataUrl&&!(record.thumbnailVersion===VERSION&&record.displayThumbnail));}
@@ -111,6 +130,8 @@ export async function fillPhotoThumbnails(db,store,records,{cancelled=()=>false,
       try{await persistPhotoThumbnail(db,store,next);}catch{/* Original is unchanged. */}
     }
     onProgress({done:++done,total,record:next});
+    // Yield to WebView rendering between images, even with cached data.
+    if(done<total)await new Promise(resolve=>setTimeout(resolve,0));
   }
   return changed;
 }
