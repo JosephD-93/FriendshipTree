@@ -1,4 +1,4 @@
-import {photoNetworkAllowed,runCombinedSync} from "../services/combinedSync.js";
+import {photoNetworkAllowed,runCombinedSync,completionLabel} from "../services/combinedSync.js";
 import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import {photoIssueLabel} from "../services/nativePhotoAccess.js";
 import React,{useState,useRef,useEffect} from "react";
@@ -18,6 +18,9 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
   const [transfer,setTransfer]=useState(null),[showIssues,setShowIssues]=useState(false);
   const lock=useRef(false),timing=useRef(null),combinedLock=useRef(false);
   const [combinedBusy,setCombinedBusy]=useState(false),[combinedStatus,setCombinedStatus]=useState("");
+  const completionKey="friendshiptree_sync_completion_v1:"+account?.permissionId;
+  const [completion,setCompletion]=useState(()=>{try{return JSON.parse(localStorage.getItem(completionKey)||"null")}catch{return null}});
+  const finish=result=>{const value={...result,at:new Date().toISOString()};setCompletion(value);try{localStorage.setItem(completionKey,JSON.stringify(value))}catch{}};
   const native=Capacitor.getPlatform()==="android"&&Capacitor.isPluginAvailable("PhotoUpload");
   const [nativeStatus,setNativeStatus]=useState(null),[nativeError,setNativeError]=useState(""),[wifi,setWifi]=useState(()=>{try{return localStorage.getItem("ft_photo_wifi_only")!=="0"}catch{return true}});
   const changeWifi=checked=>{setWifi(checked);try{localStorage.setItem("ft_photo_wifi_only",checked?"1":"0")}catch{}};
@@ -39,7 +42,7 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
   };
   let linked=false;try{linked=getStackSyncStatus(localStorage,account?.permissionId)?.joined===true}catch{}
   const pending=account?pendingPhotoExchange(localStorage,account.permissionId):null;
-  const run=async (mode,selectedStores=stores)=>{
+  const run=async (mode,selectedStores=stores,{combined=false}={})=>{
     if(!account||!linked||lock.current||!selectedStores.length||nativeBlocked)return {ok:false,message:"Photo exchange unavailable or a background upload is pending."};
     if(navigator.onLine===false){setStatus("No internet connection. Connect to Wi-Fi and retry.");return {ok:false,message:"No internet connection."};}
     lock.current=true;onDownloadProgress(null);setBusy(true);setStatus("Checking Google account…");setPreview(null);setTransfer(null);timing.current=null;setShowIssues(false);setStores([...selectedStores]);
@@ -62,13 +65,13 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
         return {ok:!result.cancelled,message:result.queued?"Background upload queued.":result.cancelled?"Photo exchange cancelled.":"No missing photos to upload."};
       }
       const result=await exchangePhotos({...common,mode,onTransfer:reportTransfer,
-        confirm:(p,m)=>{setPreview(p);return window.confirm("Photo library exchange\n"+(m!=="download"?"Upload "+p.upload.length+" missing photo associations ("+mb(p.uploadBytes)+" new image bytes).\n":"")+(m!=="upload"?"Download "+p.download.length+" missing photo associations (up to "+mb(p.downloadBytes)+" unique image bytes).\n":"")+p.missingOwners+" associations skipped because their person/group is absent.\n"+p.issues+" unreadable local records skipped.\nExisting photos are never replaced or deleted. Downloading may restore a photo you removed locally. Continue?");},
+        confirm:(p,m)=>{setPreview(p);if(combined&&!p.upload.length&&!p.download.length)return true;return window.confirm("Photo library exchange\n"+(m!=="download"?"Upload "+p.upload.length+" missing photo associations ("+mb(p.uploadBytes)+" new image bytes).\n":"")+(m!=="upload"?"Download "+p.download.length+" missing photo associations (up to "+mb(p.downloadBytes)+" unique image bytes).\n":"")+p.missingOwners+" associations skipped because their person/group is absent.\n"+p.issues+" unreadable local records skipped.\nExisting photos are never replaced or deleted. Downloading may restore a photo you removed locally. Continue?");},
         onDownloaded:()=>{didDownload=true;setReload(true);}});
       setPreview(result.preview);
       if(result.cancelled)setStatus("Cancelled; no photos transferred.");
       else if(mode==="inspect")setStatus("Library checked. Choose an exchange direction.");
       else{if(result.downloaded>0)onDownloadProgress({kind:"download",status:"complete",done:result.downloaded,total:result.downloaded});setStatus("Exchange complete: "+result.uploaded+" associations uploaded, "+result.blobsUploaded+" new unique images uploaded, "+result.downloaded+" associations downloaded.");if(result.downloaded)setReload(true);}
-      return {ok:!result.cancelled,message:result.cancelled?"Photo exchange cancelled.":(result.preview?.missingOwners||result.preview?.issues)?"Photo exchange finished; some records need attention.":"Photo exchange complete.",issues:result.preview?.issues||0,missingOwners:result.preview?.missingOwners||0};
+      return {ok:!result.cancelled,message:result.cancelled?"Photo exchange cancelled.":(result.preview?.missingOwners||result.preview?.issues)?"Photo exchange finished; some records need attention.":"Photo exchange complete.",issues:result.preview?.issues||0,missingOwners:result.preview?.missingOwners||0,uploaded:result.uploaded||0,downloaded:result.downloaded||0,blobsUploaded:result.blobsUploaded||0,localReused:result.preview?.localReused||0,localChecked:result.preview?.localChecked||0,cloudReused:result.preview?.cloudReused||0,cloudFetched:result.preview?.cloudFetched||0};
     }catch(e){onDownloadProgress(null);setStatus((e?.message||String(e))+" Successfully saved photos remain intact. Reconnect and retry or resume any unfinished exchange.");if(didDownload)setReload(true);return {ok:false,message:e?.message||String(e)};}
     finally{lock.current=false;setBusy(false);}
   };
@@ -76,9 +79,9 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     if(combinedLock.current||lock.current||!sync?.ready||!account)return;
     combinedLock.current=true;setCombinedBusy(true);
     try{
-      const result=await runCombinedSync({syncData:()=>sync.run("all"),syncPhotos:()=>run("both",["photos","gallery"]),allowPhotos,report:setCombinedStatus});
-      setCombinedStatus(result.message);
-    }catch(e){setCombinedStatus(e?.message||String(e));}
+      const result=await runCombinedSync({syncData:()=>sync.run("all"),syncPhotos:()=>run("both",["photos","gallery"],{combined:true}),allowPhotos,report:setCombinedStatus});
+      setCombinedStatus(result.message);finish(result);
+    }catch(e){const message=e?.message||String(e);setCombinedStatus(message);finish({ok:false,message});}
     finally{combinedLock.current=false;setCombinedBusy(false);}
   };
   const choose=(store,checked)=>{setStores(prev=>checked?[...prev,store]:prev.filter(x=>x!==store));setPreview(null);};
@@ -88,8 +91,14 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     <button type="button" style={{...button,width:"100%",fontSize:14,padding:"12px 8px",margin:"5px 0",opacity:combinedBusy||busy||sync?.busy||!sync?.ready?0.55:1}} disabled={combinedBusy||busy||sync?.busy||!sync?.ready||!account} onClick={syncNow}>{combinedBusy?"Synchronising…":"Sync now"}</button>
     {!sync?.ready&&<p>Complete Stack and personal-detail linking in Advanced sync tools first.</p>}
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={wifi} disabled={combinedBusy||busy||queued||staging} onChange={e=>changeWifi(e.target.checked)}/> Photos on Wi-Fi only</label>
-    {combinedStatus&&<p role="status" aria-live="polite">{combinedStatus}</p>}
-    {status&&<p role="status" aria-live="polite">{status}</p>}
+    {combinedBusy?<div role="status" aria-live="polite" style={{padding:10,border:"1px solid #64748b",borderRadius:9,marginTop:8}}><strong>{combinedStatus||"Checking for changes…"}</strong><p>{busy?status:sync?.status?.message}</p><progress style={{width:"100%"}}/></div>:completion&&<div role="status" aria-live="polite" style={{padding:10,border:"1px solid "+(!completion.ok?"#ef4444":completion.photosDeferred||completion.issues||completion.missingOwners?"#d97706":"#16a34a"),borderRadius:9,marginTop:8}}>
+      <strong style={{fontSize:15}}>{!completion.ok?"⚠":completion.photosDeferred||completion.issues||completion.missingOwners?"◷":"✓"} {completionLabel(completion)}</strong>
+      <p>{completion.message}</p>
+      {completion.dataSynced&&<p>Data: {completion.dataSent} changes sent · {completion.dataReceived} received</p>}
+      {completion.photosSynced&&<><p>Photos: {completion.uploaded} associations sent · {completion.downloaded} received</p><p>Local index: {completion.localReused} reused · {completion.localChecked} checked<br/>Drive index: {completion.cloudReused} reused · {completion.cloudFetched} fetched</p></>}
+      <p style={{opacity:.8}}>Finished: {new Date(completion.at).toLocaleString("en-GB")}</p>
+    </div>}
+    {!combinedBusy&&status&&<p role="status" aria-live="polite">{status}</p>}
     {sync?.lastSync&&<p>Last data exchange: {new Date(sync.lastSync).toLocaleString("en-GB")}</p>}
     {last&&<p>Last photo exchange: {new Date(last).toLocaleString("en-GB")}</p>}
     {reload&&<><p>New photos are saved. Reopen to display them.</p><button style={button} disabled={combinedBusy||busy} onClick={()=>{if(window.confirm("Reload FriendshipTree to display downloaded photos?"))window.location.reload();}}>Reload photos</button></>}
@@ -116,7 +125,7 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     {!linked&&<p>Connect Google Drive and link Stack sync first.</p>}
     <label style={{display:"block"}}><input type="checkbox" checked={stores.includes("photos")} disabled={busy} onChange={e=>choose("photos",e.target.checked)}/> Profile photos</label>
     <label style={{display:"block"}}><input type="checkbox" checked={stores.includes("gallery")} disabled={busy} onChange={e=>choose("gallery",e.target.checked)}/> Gallery photos</label>
-    <button style={button} disabled={!linked||busy||nativeBlocked||!stores.length} onClick={()=>run("inspect")}>Check photo library</button>
+    <button style={button} disabled={!linked||busy||nativeBlocked||!stores.length} onClick={()=>run("inspect")}>Full photo verification scan</button>
     <button style={button} disabled={!linked||busy||nativeBlocked||!stores.length} onClick={()=>run("upload")}>Upload missing photos</button>
     <button style={button} disabled={!linked||busy||nativeBlocked||!stores.length} onClick={()=>run("download")}>Download missing photos</button>
     <button style={button} disabled={!linked||busy||nativeBlocked||!stores.length} onClick={()=>run("both")}>Sync photos both ways</button>
