@@ -4,3 +4,10 @@
 .ft-photo-progress-complete {color:var(--photo-accent);opacity:1;animation:ft-photo-pop .32s cubic-bezier(.4,0,.5,1) .55s forwards;}
 @keyframes ft-photo-pop {0%{transform:scale(1);opacity:1}35%{transform:scale(1.16);opacity:1}100%{transform:scale(0);opacity:0}}
 @media(prefers-reduced-motion:reduce){.ft-photo-progress,.ft-photo-progress-arc{transition:none}.ft-photo-progress-complete{animation:none}}
+
+.ft-photo-progress-indeterminate{transform-origin:24px 24px;animation:ft-photo-spin 1s linear infinite;transition:none}
+.ft-gallery-placeholder{position:absolute;inset:0;display:grid;place-items:center;background:rgba(148,163,184,.12);color:#94a3b8;pointer-events:none;transition:opacity .18s ease}
+.ft-gallery-loading{display:flex;align-items:center;gap:8px;padding:10px 0;color:#94a3b8;font-size:12px;min-height:34px}
+.ft-gallery-spinner{display:inline-block;width:19px;height:19px;box-sizing:border-box;border:2px solid rgba(148,163,184,.35);border-top-color:#10b981;border-radius:50%;animation:ft-photo-spin .8s linear infinite;flex-shrink:0}
+@keyframes ft-photo-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ft-gallery-placeholder{transition:none}.ft-gallery-spinner,.ft-photo-progress-indeterminate{animation:none}}
