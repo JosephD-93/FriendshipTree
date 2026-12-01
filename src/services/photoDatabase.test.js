@@ -61,3 +61,22 @@ test("profile query uses exact direct record and numbered slots, excluding overl
   const db={transaction(){const tx={objectStore(){return {get(key){assert.equal(key,"a");return {result:{nodeId:"a"}};},getAll(range){assert.equal(range.lower,"a_photo_");return {result:rows};}};}};queueMicrotask(()=>tx.oncomplete());return tx;}};
   assert.deepEqual((await queryProfilePhotos(db,"a")).map(r=>r.nodeId),["a","a_photo_0","a_photo_1"]);
 });
+
+test("profile gallery effect registers only after its state dependencies are initialized",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const source=await readFile(new URL("../App.jsx",import.meta.url),"utf8");
+  const start=source.indexOf("useEffect(()=>{let cancelled=false;setGalleryOwner(profilePhotosViewer);");
+  const end=source.indexOf("[profilePhotosViewer,galleryRevision]);",start);
+  assert.ok(start>=0&&end>start,"Gallery effect must exist");
+  for(const name of ["profilePhotosViewer","galleryItems","galleryLoading","taggedGalleryItems","taggedGalleryLoading","galleryOwner","galleryRevision"]){
+    const declaration=source.indexOf("const["+name+",");
+    assert.ok(declaration>=0&&declaration<start,name+" must be initialized before gallery effect");
+  }
+  // Evaluate the exact registration expression with mocked React state.
+  // A dependency read must succeed synchronously; the effect itself is deferred.
+  const registration=source.slice(start,end+"[profilePhotosViewer,galleryRevision]);".length);
+  let dependencies;
+  const register=new Function("useEffect","profilePhotosViewer","galleryRevision",registration);
+  register((callback,deps)=>{assert.equal(typeof callback,"function");dependencies=deps;},null,0);
+  assert.deepEqual(dependencies,[null,0]);
+});
