@@ -1,3 +1,4 @@
+import {photoFileMetadata} from "./photoFileInfo.js";
 // Display derivatives are disposable; the original dataUrl remains authoritative.
 export const THUMBNAIL_SIZE=256;
 const VERSION=1, MAX_MEMORY_ENTRIES=1024;
@@ -83,18 +84,18 @@ export function restoreProfileNodes(nodes,records){
     const match=r.nodeId.match(/^(.+)_photo_(\d+)$/);
     if(match){
       if(!arrays.has(match[1]))arrays.set(match[1],[]);
-      arrays.get(match[1]).push([Number(match[2]),r.dataUrl]);
-    }else direct.set(r.nodeId,r.dataUrl);
+      arrays.get(match[1]).push([Number(match[2]),r]);
+    }else direct.set(r.nodeId,r);
   }
   return nodes.map(n=>{
     const entries=arrays.get(n.id);
     if(entries?.length){
-      const photos=entries.sort((a,b)=>a[0]-b[0]).map(([,dataUrl])=>({orig:dataUrl,cropped:dataUrl}));
+      const photos=entries.sort((a,b)=>a[0]-b[0]).map(([,r])=>({orig:r.dataUrl,cropped:r.dataUrl,...photoFileMetadata(r),photoRecordKey:r.nodeId}));
       return {...n,photos,activePhotoIdx:photos.length-1,img:photos[photos.length-1].cropped};
     }
-    const restored=direct.get(n.id);if(!restored)return n;
+    const record=direct.get(n.id);if(!record)return n;const restored=record.dataUrl;
     const already=(n.photos||[]).some(p=>p.cropped===restored);
-    const photos=already?n.photos:[...n.photos||[],{orig:restored,cropped:restored}];
+    const photos=already?n.photos:[...n.photos||[],{orig:restored,cropped:restored,...photoFileMetadata(record),photoRecordKey:record.nodeId}];
     return {...n,img:restored,photos,activePhotoIdx:already?n.activePhotoIdx:photos.length-1};
   });
 }
