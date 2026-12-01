@@ -1,9 +1,9 @@
 import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import {backupLabel} from "../services/backupLabels.js";
-import React,{useState,useRef} from "react";
+import React,{useState,useRef,useEffect} from "react";
 import {RESTORE_GROUPS,listLocalRestorePackages,readLocalManifest,readLocalPhotos,planRecordRestore} from "../services/selectiveRestore.js";
 import {stageRestore,stageRestoreUndo} from "../services/restoreJournal.js";
-export default function SelectiveRestore({beforeStage}){
+export default function SelectiveRestore({beforeStage,downloadedPackage}){
   const [items,setItems]=useState(null),[source,setSource]=useState(null),[groups,setGroups]=useState([]),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
   const lock=useRef(false);
   const fs=window.Capacitor?.Plugins?.Filesystem;
@@ -12,6 +12,7 @@ export default function SelectiveRestore({beforeStage}){
   let plan=null,error="";
   try{if(source&&groups.length)plan=planRecordRestore(source.manifest,groups,localStorage)}catch(e){error=e.message;}
   const open=item=>run(async()=>{setSource(null);setGroups([]);const manifest=await readLocalManifest(fs,item.path);setSource({...item,manifest});});
+  useEffect(()=>{if(downloadedPackage&&fs)void open(downloadedPackage);},[downloadedPackage]);
   const start=()=>run(async()=>{
     if(!source||!groups.length)throw new Error("Choose categories first");
     await beforeStage();
@@ -26,9 +27,9 @@ export default function SelectiveRestore({beforeStage}){
     window.location.reload();
   });
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:11}}>
-    <SyncSectionTitle title="Restore selected backup data"><p>Download the desired Drive snapshot first, then choose its saved package below. Restoring replaces selected record collections; photos are added or updated by ID, not deleted. A local rollback journal protects the previous selected data.</p></SyncSectionTitle>
+    <SyncSectionTitle title="Restore selected backup data"><p>Download & review a Drive snapshot above, or find an existing device package here. Restoring replaces selected record collections; photos are added or updated by ID, not deleted. A local rollback journal protects the previous selected data.</p></SyncSectionTitle>
     
-    <button style={btn} disabled={busy||!fs} onClick={()=>run(async()=>{setSource(null);setGroups([]);const list=await listLocalRestorePackages(fs,localStorage.getItem("ft_backup_folder_name")||"");setItems(list);if(!list.length)setStatus("No completed or inspectable packages found in the configured backup or download folders.");})}>Find downloaded backups</button>
+    <button style={btn} disabled={busy||!fs} onClick={()=>run(async()=>{setSource(null);setGroups([]);const list=await listLocalRestorePackages(fs,localStorage.getItem("ft_backup_folder_name")||"");setItems(list);if(!list.length)setStatus("No completed or inspectable packages found in the configured backup or download folders.");})}>Find device backups</button>
     {items&&<div style={{maxHeight:180,overflowY:"auto"}}>{items.map(item=><div key={item.path} style={{overflowWrap:"anywhere",padding:"5px 0"}}>{backupLabel(item)}<button style={btn} disabled={busy} onClick={()=>open(item)}>Select</button></div>)}</div>}
     {source&&<div style={{marginTop:8,border:"1px solid #64748b",padding:8,borderRadius:8}}>
       <p>{backupLabel({...source,...source.manifest})} · v{source.manifest.appVersion||"?"}</p>
