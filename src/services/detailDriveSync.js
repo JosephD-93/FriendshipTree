@@ -1,3 +1,4 @@
+import {readVersionedJson} from "./driveVersionCache.js";
 import {listDriveFiles} from "./driveDownload.js";
 import {verifyDriveAccount} from "./migrationPreview.js";
 import {getLinkedStackJournal,reserve,publish} from "./stackDriveSync.js";
@@ -9,13 +10,12 @@ const pendingKey=account=>"friendshiptree_detail_pending_v1:"+account;
 const read=(storage,key,fallback)=>JSON.parse(storage.getItem(key)||JSON.stringify(fallback));
 const quote=s=>"'"+String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'";
 export function getDetailSyncStatus(storage,account){if(!account)return null;const state=read(storage,stateKey(account),null);return state?{joined:!!state.seedId,lastSync:state.lastSync||null}:null;}
-async function entries(request,folderId,known){
+async function entries(request,folderId,known,storage,account){
   const files=(await listDriveFiles(request,quote(folderId)+" in parents and trashed=false")).filter(f=>f.name?.startsWith(prefix));
   if(files.length>500)throw Error("Details journal reached pilot safety limit");
   if(known.some(id=>!files.some(f=>f.id===id)))throw Error("Previously seen detail change missing; sync paused");
-  const out=[];
-  for(const f of files){if(f.name!==prefix+f.id+".json")throw Error("Invalid detail filename");out.push({id:f.id,value:await request(API+"/"+encodeURIComponent(f.id)+"?alt=media")});}
-  return out;
+  for(const f of files)if(f.name!==prefix+f.id+".json")throw Error("Invalid detail filename");
+  return (await readVersionedJson({request,storage,account,folder:folderId,kind:"details",files})).entries;
 }
 export async function exchangeDetails(args){return withSyncLock(args.account,()=>run(args));}
 async function run({request,account,storage,getNodes,apply,confirmInitial,automatic=false,progress=()=>{}}){
@@ -30,7 +30,7 @@ async function run({request,account,storage,getNodes,apply,confirmInitial,automa
   let pending=read(storage,pKey,null);
   if(pending){if(pending.value.seedId!==stack.seedId)throw Error("Pending details belong to another seed");await publish(request,folderId,pending,prefix);}
   progress("Reading shared details…");
-  let files=await entries(request,folderId,[...state.known,...(pending?[pending.id]:[])]);
+  let files=await entries(request,folderId,[...state.known,...(pending?[pending.id]:[])],storage,account);
   let journal=readDetailJournal(files,stack.seedId,stack.nodeIds);
   const start=getNodes(),snapshot=JSON.stringify(detailSnapshot(start,stack.nodeIds));
   const currentUnchanged=()=>JSON.stringify(detailSnapshot(getNodes(),stack.nodeIds))===snapshot;
@@ -46,7 +46,7 @@ async function run({request,account,storage,getNodes,apply,confirmInitial,automa
     storage.setItem(pKey,JSON.stringify(pending));
     progress("Uploading "+sent+" edited field(s)…");
     await publish(request,folderId,pending,prefix);
-    files=await entries(request,folderId,[...journal.known,pending.id]);
+    files=await entries(request,folderId,[...journal.known,pending.id],storage,account);
     journal=readDetailJournal(files,stack.seedId,stack.nodeIds);
     const updated=planFor();
     if(joining&&JSON.stringify(updated.patches)!==JSON.stringify(plan.patches))throw Error("Shared details changed during initial exchange; review again");
