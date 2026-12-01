@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="latest_build"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_download"
+        android:shortcutShortLabel="@string/shortcut_latest_build"
+        android:shortcutLongLabel="@string/shortcut_latest_build_long">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.josephd93.friendshiptree"
+            android:targetClass="io.github.josephd93.friendshiptree.LatestBuildActivity" />
+    </shortcut>
+</shortcuts>
