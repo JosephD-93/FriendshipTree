@@ -1,4 +1,5 @@
-import React,{useState} from "react";
+import React,{useState,useRef} from "react";
+import {readTemplates,saveTemplates,makeTemplate,applyTemplate,shiftEventStart,templateLabel} from "./eventTemplates.js";
 import {createPortal} from "react-dom";
 import {onColour,resolvePalette} from "./appearance.js";
 import {eventPeople,eventError,eventColourChoices,eventGroupIndex,eventGroupSections,groupRing} from "./eventEditor.js";
@@ -7,6 +8,15 @@ import "./EventEditor.css";
 export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,palette,darkMode,colors,onEvent,onClose}){
   const [query,setQuery]=useState(""),[sort,setSort]=useState("name"),[expanded,setExpanded]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState("");
   const p=palette||resolvePalette(null,darkMode);
+  const original=useRef({...draft,peopleIds:[...(draft.peopleIds||[])]});
+  const [initial]=useState(()=>{try{return {templates:readTemplates(localStorage),error:""}}catch(e){return {templates:[],error:"Saved templates could not be read. They have not been overwritten."}}});
+  const [templates,setTemplates]=useState(initial.templates),[templateId,setTemplateId]=useState(""),[templateError,setTemplateError]=useState(initial.error),[templateMessage,setTemplateMessage]=useState(""),[newTemplate,setNewTemplate]=useState(false),[removePending,setRemovePending]=useState(false);
+  const activeTemplate=templates.find(t=>t.id===templateId);
+  const persistTemplates=next=>{if(initial.error){setTemplateError(initial.error);return false}try{saveTemplates(localStorage,next);setTemplates(next);setTemplateError("");return true}catch(e){setTemplateError("Could not save templates on this device. Your previous templates are unchanged.");return false}};
+  const chooseTemplate=id=>{setTemplateMessage("");setRemovePending(false);setError("");if(id==="__new"){setTemplateId("");setNewTemplate(true);return;}setNewTemplate(false);setTemplateId(id);const t=templates.find(x=>x.id===id);if(t){setDraft(prev=>applyTemplate(prev,t));}else{setDraft(prev=>({...original.current,date:prev.date,peopleIds:[...original.current.peopleIds]}));}};
+  const saveTemplate=update=>{try{const id=update&&activeTemplate?activeTemplate.id:"template_"+(globalThis.crypto?.randomUUID?.()||Date.now()+"_"+Math.random().toString(36).slice(2));const t=makeTemplate(draft,id);const next=update?templates.map(x=>x.id===id?t:x):[...templates,t];if(persistTemplates(next)){setTemplateId(id);setNewTemplate(false);setRemovePending(false);setTemplateMessage(update?"Template updated. Existing events are unchanged.":"Template saved for future events.");}}catch(e){setTemplateError(e.message||"Could not save template.");}};
+  const removeTemplate=()=>{if(activeTemplate&&persistTemplates(templates.filter(t=>t.id!==activeTemplate.id))){setTemplateId("");setRemovePending(false);setTemplateMessage("Template removed. Existing events are unchanged.");}};
+
   const people=eventPeople(nodes),selected=Array.isArray(draft.peopleIds)?draft.peopleIds:[];
   const found=people.filter(person=>person.label.toLowerCase().includes(query.trim().toLowerCase()));
   const index=React.useMemo(()=>eventGroupIndex(nodes,links,resolveHubColor),[nodes,links,resolveHubColor]);
@@ -19,8 +29,23 @@ export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,
     <form className="ft-event-sheet" role="dialog" aria-modal="true" aria-labelledby="ft-event-title" onSubmit={submit}>
       <header className="ft-event-head"><div><h2 id="ft-event-title">New event</h2><div className="ft-event-date"><CalendarDays size={15}/>{Number.isNaN(date.getTime())?draft.date:date.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</div></div><button type="button" className="ft-event-icon" aria-label="Close event editor" disabled={saving} onClick={onClose}><X size={22}/></button></header>
       <div className="ft-event-content">
+        <section className="ft-event-template">
+          <label className="ft-event-label">Event template<select aria-label="Event template" value={newTemplate?"__new":templateId} onChange={e=>chooseTemplate(e.target.value)} disabled={saving}>
+            <option value="">One-off event</option>
+            {[...templates].sort((a,b)=>a.title.localeCompare(b.title,"en-GB")).map(t=><option key={t.id} value={t.id}>{templateLabel(t)}</option>)}
+            <option value="__new">＋ Create a template</option>
+          </select></label>
+          <small>{newTemplate?"Enter your usual event details below, then save as a template. You can also save the event for this date.":activeTemplate?"Usual details filled in. Adjust this event freely; the template changes only if you update it.":"Save any event as a reusable template, such as Gym or Work."}</small>
+          {activeTemplate&&original.current.startTime!==activeTemplate.startTime&&<button className="ft-event-template-action" type="button" disabled={saving} onClick={()=>{setDraft(prev=>shiftEventStart(prev,original.current.startTime));setError("");}}>Use selected time · {original.current.startTime}</button>}
+          <div className="ft-event-template-buttons">
+            <button type="button" disabled={saving||!!initial.error} onClick={()=>saveTemplate(false)}>Save as {activeTemplate?"new ":""}template</button>
+            {activeTemplate&&<><button type="button" disabled={saving} onClick={()=>saveTemplate(true)}>Update template</button><button type="button" disabled={saving} onClick={()=>setRemovePending(v=>!v)}>Remove template</button></>}
+          </div>
+          {removePending&&<div className="ft-event-template-buttons"><small>Remove this saved template? Past events will remain.</small><button type="button" onClick={removeTemplate}>Remove</button><button type="button" onClick={()=>setRemovePending(false)}>Keep</button></div>}
+          {templateMessage&&<small role="status">{templateMessage}</small>}{templateError&&<p role="alert" className="ft-event-error">{templateError}</p>}
+        </section>
         <label className="ft-event-label">Title<input required value={draft.title} onChange={e=>patch({title:e.target.value})} placeholder="What are you planning?"/></label>
-        <div className="ft-event-times"><label className="ft-event-label"><span><Clock size={14}/> Start</span><input required type="time" step="60" value={draft.startTime} onChange={e=>patch({startTime:e.target.value})}/></label><label className="ft-event-label">End<input required type="time" step="60" value={draft.endTime} onChange={e=>patch({endTime:e.target.value})}/></label></div>
+        <div className="ft-event-times"><label className="ft-event-label"><span><Clock size={14}/> Start</span><input required type="time" step="60" value={draft.startTime} onChange={e=>{if(activeTemplate){const value=e.target.value;setDraft(prev=>shiftEventStart(prev,value));setError("");}else patch({startTime:e.target.value});}}/></label><label className="ft-event-label">End<input required type="time" step="60" value={draft.endTime} onChange={e=>patch({endTime:e.target.value})}/></label></div>
         <label className="ft-event-label"><span><MapPin size={14}/> Location</span><input value={draft.location} onChange={e=>patch({location:e.target.value})} placeholder="Add a location (optional)"/></label>
         <label className="ft-event-label">Notes<textarea rows={3} value={draft.notes} onChange={e=>patch({notes:e.target.value})} placeholder="Anything to remember?"/></label>
         <section className="ft-event-section"><div className="ft-event-label">Event colour</div><div className="ft-event-colours">{eventColourChoices(palette,colors).map(c=><button type="button" key={c} aria-label={"Colour "+c} aria-pressed={draft.color===c} onClick={()=>patch({color:c})} style={{"--swatch":c,color:onColour(c)}}>{draft.color===c&&<Check size={18}/>}</button>)}</div></section>
