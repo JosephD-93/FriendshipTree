@@ -17,3 +17,22 @@ test("local listing excludes unsafe path components",async()=>{const r=await lis
 test("empty photo selection does not read filesystem",async()=>assert.deepEqual(await readLocalPhotos({}, "test",base,["me"]),[]));
 test("normal startup does not open a journal when no marker exists",async()=>assert.equal(await applyPendingRestore(storage({}),null),null));
 test("photo listing mismatch blocks restoration before reading data",async()=>{const m={...base,photoFiles:["photos/profile-00001-a.json"],counts:{profilePhotos:1,galleryPhotos:0}};await assert.rejects(readLocalPhotos({readdir:async()=>({files:[]})},"test",m,["me","a"]),/missing or duplicated/);});
+
+
+test("restore listing includes the custom backup folder without duplicating default folders",async()=>{
+  const calls=[];
+  const fs={readdir:async({path})=>{calls.push(path);return {files:path==="My backups"?[{name:"snapshot",type:"directory"}]:[]}},readFile:async()=>({data:JSON.stringify(base)})};
+  assert.deepEqual((await listLocalRestorePackages(fs,"My backups")).map(x=>x.path),["My backups/snapshot"]);
+  assert.equal(calls.filter(p=>p==="My backups").length,1);
+  calls.length=0;
+  await listLocalRestorePackages(fs,"../unsafe");
+  assert.ok(!calls.includes("../unsafe"));
+});
+test("original profile photo slots can be restored for an existing person",async()=>{
+  const record={nodeId:"a_orig",dataUrl:"data:image/png;base64,AAE="};
+  const name="profile-00001-a_orig.json";
+  const m={...base,photoFiles:["photos/"+name],counts:{profilePhotos:1,galleryPhotos:0}};
+  const result=await readLocalPhotos({readdir:async()=>({files:[name]}),readFile:async()=>({data:JSON.stringify(record)})},"test",m,["me","a"]);
+  assert.equal(result[0].key,"a_orig");
+  assert.deepEqual(result[0].record,record);
+});
