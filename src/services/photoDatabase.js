@@ -1,10 +1,11 @@
 // Shared database opener: additive indexes, no record rewriting or deletion.
-export const PHOTO_DB_VERSION=3;
+export const PHOTO_DB_VERSION=4;
 export function openPhotoDatabase(){
   return new Promise((resolve,reject)=>{
     const req=indexedDB.open("FriendTreePhotos",PHOTO_DB_VERSION);
     req.onupgradeneeded=()=>{
       const db=req.result;
+      if(!db.objectStoreNames.contains("syncPhotoIndex"))db.createObjectStore("syncPhotoIndex",{keyPath:["store","key"]});
       if(!db.objectStoreNames.contains("photos"))db.createObjectStore("photos",{keyPath:"nodeId"});
       const gallery=db.objectStoreNames.contains("gallery")?req.transaction.objectStore("gallery"):db.createObjectStore("gallery",{keyPath:"key"});
       if(!gallery.indexNames.contains("byOwner"))gallery.createIndex("byOwner","nodeId");
@@ -48,4 +49,24 @@ export function queryProfilePhotos(db,nodeId){
     tx.oncomplete=()=>resolve([direct.result,...(arrays.result||[]).filter(r=>/^\d+$/.test(r.nodeId.slice(prefix.length)))].filter(Boolean));
     tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });
+}
+
+// Include the disposable index in the same transaction as any original photo mutation.
+export const hasPhotoIndex=db=>db.objectStoreNames?.contains("syncPhotoIndex")===true;
+export function photoWriteTransaction(db,stores){
+  const names=Array.isArray(stores)?stores:[stores];
+  return db.transaction(hasPhotoIndex(db)?[...names,"syncPhotoIndex"]:stores,"readwrite");
+}
+export function putPhotoRecord(tx,store,record,method="put"){
+  const key=store==="photos"?record.nodeId:record.key;
+  if(tx.objectStoreNames?.contains("syncPhotoIndex"))tx.objectStore("syncPhotoIndex").delete([store,key]);
+  return tx.objectStore(store)[method](record);
+}
+export function deletePhotoRecord(tx,store,key){
+  if(tx.objectStoreNames?.contains("syncPhotoIndex"))tx.objectStore("syncPhotoIndex").delete([store,key]);
+  return tx.objectStore(store).delete(key);
+}
+export function clearPhotoStore(tx,store){
+  if(tx.objectStoreNames?.contains("syncPhotoIndex"))tx.objectStore("syncPhotoIndex").clear();
+  return tx.objectStore(store).clear();
 }
