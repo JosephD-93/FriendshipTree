@@ -1,3 +1,4 @@
+import {hasPhotoIndex,photoWriteTransaction,putPhotoRecord} from "./photoDatabase.js";
 import {FILE_METADATA_FIELDS,photoFileMetadata} from "./photoFileInfo.js";
 import {saveNativePhoto,readNativePhoto} from "./nativePhotoAccess.js";
 import {fingerprintPhoto} from "./photoInventory.js";
@@ -32,22 +33,56 @@ export async function verifyBlob(value,ref){
   if(fp.id!==ref.blobId||fp.bytes!==ref.bytes||fp.mime!==ref.mime)throw Error("Photo hash or metadata verification failed");
   return value.dataUrl;
 }
-export async function scanLocal(db,ids,stores,progress=()=>{}){
+// Only cache successful fingerprints. A local mutation invalidates its row in
+// the same IDB transaction; missing/corrupt records are rechecked next time.
+function indexRefStillApplies(store,key,ref,ids){
+  if(!ref||ref.store!==store||!ids.has(ref.owner))return false;
+  return store==="gallery"||ref.owner===(ids.has(key)?key:key.replace(/_photo_\d+$/,""));
+}
+function sameIndexedRecord(a,b){
+  return !!a&&!!b&&a.dataUrl===b.dataUrl&&a.nodeId===b.nodeId&&a.key===b.key&&a.syncOriginalKey===b.syncOriginalKey&&JSON.stringify(meta(a))===JSON.stringify(meta(b));
+}
+async function cacheRef(db,store,key,record,ref){
+  if(!hasPhotoIndex(db)||!ref)return;
+  await new Promise((resolve,reject)=>{
+    const tx=db.transaction([store,"syncPhotoIndex"],"readwrite");
+    const get=tx.objectStore(store).get(key);
+    get.onsuccess=()=>{if(sameIndexedRecord(get.result,record))tx.objectStore("syncPhotoIndex").put({store,key,ref});};
+    tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error);
+  });
+}
+export async function scanLocal(db,ids,stores,progress=()=>{},{full=false}={}){
   const refs=new Map(),keys={photos:new Set(),gallery:new Set()},issues=[];
+  let cached=new Map(),keyLists=new Map(),reused=0,hashed=0;
+  if(hasPhotoIndex(db)){
+    // Read lightweight primary keys and index rows in one consistent snapshot.
+    const tx=db.transaction([...stores,"syncPhotoIndex"],"readonly");
+    const requests=stores.map(store=>req(tx.objectStore(store).getAllKeys()).then(list=>keyLists.set(store,list)));
+    const rows=req(tx.objectStore("syncPhotoIndex").getAll());
+    await Promise.all(requests);
+    if(!full)cached=new Map((await rows).map(row=>[JSON.stringify([row.store,row.key]),row.ref]));
+    else await rows;
+  }
   for(const store of stores){
-    const list=await req(db.transaction(store,"readonly").objectStore(store).getAllKeys());
+    const list=keyLists.get(store)||await req(db.transaction(store,"readonly").objectStore(store).getAllKeys());
     for(const key of list)keys[store].add(key);
     for(let i=0;i<list.length;i++){
-      const key=list[i],record=await req(db.transaction(store,"readonly").objectStore(store).get(key));
+      const key=list[i],prior=cached.get(JSON.stringify([store,key]));
       try{
-        if(!record)throw Error("Photo disappeared during scan");
-        const ref=await makePhotoRef(store,record,ids);
+        let ref;
+        if(indexRefStillApplies(store,key,prior,ids)){ref=prior;reused++;}
+        else{
+          const record=await req(db.transaction(store,"readonly").objectStore(store).get(key));
+          if(!record)throw Error("Photo disappeared during scan");
+          ref=await makePhotoRef(store,record,ids);hashed++;
+          if(ref)await cacheRef(db,store,key,record,ref).catch(()=>{});
+        }
         if(ref&&!refs.has(ref.refId))refs.set(ref.refId,{ref,key});
       }catch(e){issues.push({store,key,message:e.message});}
-      progress("Scanning "+store+" "+(i+1)+"/"+list.length);
+      if(i===list.length-1||i%25===0)progress("Checking "+store+" "+(i+1)+"/"+list.length+" · "+reused+" cached, "+hashed+" checked");
     }
   }
-  return {refs,keys,issues};
+  return {refs,keys,issues,reused,hashed};
 }
 export const readLocalPhoto=(db,store,key)=>req(db.transaction(store,"readonly").objectStore(store).get(key)).then(readNativePhoto);
 export function allocatePhotoKey(ref,keys){
@@ -69,8 +104,8 @@ export function recordFromRef(ref,key,dataUrl){
 export async function addLocalPhoto(db,store,record){
   // IDB add (not put) makes an unexpected occupied key fail, never overwrite.
   await saveNativePhoto(record);
-  const t=db.transaction(store,"readwrite");
+  const t=photoWriteTransaction(db,store);
   const done=new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=()=>reject(t.error||Error("Photo insert aborted"));t.onerror=()=>reject(t.error||Error("Photo insert failed"));});
-  try{t.objectStore(store).add(record);}catch(e){t.abort();await done.catch(()=>{});throw e;}
+  try{putPhotoRecord(t,store,record,"add");}catch(e){t.abort();await done.catch(()=>{});throw e;}
   await done;
 }
