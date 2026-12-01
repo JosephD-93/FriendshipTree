@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { dailyPlannerTouchTransform } from './build/dailyPlannerTouchTransform.js'
 
 // The Android package version is the single source of truth.
 const gradle = readFileSync(new URL('./android/app/build.gradle', import.meta.url), 'utf8')
@@ -10,7 +9,8 @@ if (!version) throw new Error('Cannot determine FriendshipTree Android version')
 
 export default defineConfig({
   define: { __FRIENDSHIPTREE_VERSION__: JSON.stringify(version) },
-  plugins: [dailyPlannerTouchTransform(), react()],
+  // DailyActivityGrid now owns its touch controller directly.
+  plugins: [react()],
   base: './',
   build: {
     outDir: 'dist',
