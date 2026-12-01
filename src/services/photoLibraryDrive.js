@@ -1,3 +1,4 @@
+import {readVersionedJson} from "./driveVersionCache.js";
 import {listDriveFiles} from "./driveDownload.js";
 import {verifyDriveAccount} from "./migrationPreview.js";
 import {getLinkedStackJournal,reserve} from "./stackDriveSync.js";
@@ -15,18 +16,24 @@ async function findFolder(request,parent,create=false){
   if(create&&!files.length)throw Error("Photo library folder not yet visible; retry");
   return files[0]?.id||null;
 }
-async function remoteInventory(request,folder,progress){
+async function remoteInventory(request,folder,progress,storage,account,full=false){
   const names=new Map(),refs=new Map();
   if(!folder)return {names,refs};
   const files=await listDriveFiles(request,q(folder)+" in parents and trashed=false");
   if(files.length>20000)throw Error("Photo library exceeds pilot listing limit");
   for(const f of files){if(!f.name?.startsWith("photo-"))continue;if(!names.has(f.name))names.set(f.name,[]);names.get(f.name).push(f.id);}
-  let i=0;const refFiles=[...names].filter(([name])=>name.startsWith("photo-ref-"));
-  for(const [name,ids] of refFiles){
-    for(const id of ids){const ref=await validateRef(await get(request,id));if(name!==refName(ref.refId))throw Error("Cloud photo reference filename mismatch");const prior=refs.get(ref.refId);if(prior&&(prior.mime!==ref.mime||prior.bytes!==ref.bytes||JSON.stringify(prior.meta)!==JSON.stringify(ref.meta)))throw Error("Conflicting cloud photo reference metadata; neither version changed");refs.set(ref.refId,ref);}
-    progress("Reading cloud photo index "+(++i)+"/"+refFiles.length);
+  const refFiles=files.filter(f=>f.name?.startsWith("photo-ref-"));
+  const result=await readVersionedJson({request,storage,account,folder,kind:"photo-refs",files:refFiles,full,validate:async(value,file)=>{
+    const ref=await validateRef(value);
+    if(file.name!==refName(ref.refId))throw Error("Cloud photo reference filename mismatch");
+    return ref;
+  },onProgress:({done,total,reused,fetched})=>progress("Checking cloud index "+done+"/"+total+" · "+reused+" cached, "+fetched+" fetched")});
+  for(const {value:ref} of result.entries){
+    const prior=refs.get(ref.refId);
+    if(prior&&(prior.mime!==ref.mime||prior.bytes!==ref.bytes||JSON.stringify(prior.meta)!==JSON.stringify(ref.meta)))throw Error("Conflicting cloud photo reference metadata; neither version changed");
+    refs.set(ref.refId,ref);
   }
-  return {names,refs};
+  return {names,refs,reused:result.reused,fetched:result.fetched};
 }
 async function readVerifiedBlob(request,remote,ref){
   const ids=remote.names.get(blobName(ref.blobId))||[];
@@ -70,7 +77,7 @@ function describe(local,remote,owners,stores){
   const remoteRefs=[...remote.refs.values()].filter(r=>selected(r,stores));
   const upload=[...local.refs.values()].filter(({ref})=>!remote.refs.has(ref.refId)||!remote.names.has(blobName(ref.blobId)));
   const download=remoteRefs.filter(r=>owners.has(r.owner)&&!local.refs.has(r.refId));
-  return {localRefs:local.refs.size,localUnique:new Set([...local.refs.values()].map(x=>x.ref.blobId)).size,cloudRefs:remoteRefs.length,cloudUnique:new Set(remoteRefs.map(r=>r.blobId)).size,upload,download,missingOwners:remoteRefs.filter(r=>!owners.has(r.owner)).length,issues:local.issues.length,issueDetails:local.issues.map(({store,key,message})=>({store,key:String(key),message})),uploadBytes:[...new Map(upload.filter(x=>!remote.names.has(blobName(x.ref.blobId))).map(x=>[x.ref.blobId,x.ref.bytes])).values()].reduce((a,b)=>a+b,0),downloadBytes:[...new Map(download.map(r=>[r.blobId,r.bytes])).values()].reduce((a,b)=>a+b,0)};
+  return {localReused:local.reused||0,localChecked:local.hashed||0,cloudReused:remote.reused||0,cloudFetched:remote.fetched||0,localRefs:local.refs.size,localUnique:new Set([...local.refs.values()].map(x=>x.ref.blobId)).size,cloudRefs:remoteRefs.length,cloudUnique:new Set(remoteRefs.map(r=>r.blobId)).size,upload,download,missingOwners:remoteRefs.filter(r=>!owners.has(r.owner)).length,issues:local.issues.length,issueDetails:local.issues.map(({store,key,message})=>({store,key:String(key),message})),uploadBytes:[...new Map(upload.filter(x=>!remote.names.has(blobName(x.ref.blobId))).map(x=>[x.ref.blobId,x.ref.bytes])).values()].reduce((a,b)=>a+b,0),downloadBytes:[...new Map(download.map(r=>[r.blobId,r.bytes])).values()].reduce((a,b)=>a+b,0)};
 }
 export async function exchangePhotos(args){return withSyncLock(args.account,()=>run(args));}
 async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=>false,assertSafe=()=>{},progress=()=>{},onTransfer=()=>{},uploadNamed,onDownloaded=()=>{}}){
@@ -79,8 +86,8 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
   await verify();
   const {folderId}=await getLinkedStackJournal(request,storage,account);
   const owners=new Set(getOwners());
-  let folder=await findFolder(request,folderId),remote=await remoteInventory(request,folder,progress);
-  const local=await scanLocal(db,owners,stores,progress);
+  let folder=await findFolder(request,folderId),remote=await remoteInventory(request,folder,progress,storage,account,mode==="inspect");
+  const local=await scanLocal(db,owners,stores,progress,{full:mode==="inspect"});
   const preview=describe(local,remote,owners,stores);
   if(mode==="inspect")return {preview};
   if(!await confirm(preview,mode))return {preview,cancelled:true};
@@ -94,7 +101,7 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
   report();
   const verified=new Set();
   if((mode==="upload"||mode==="both")&&preview.upload.length){
-    if(!folder){folder=await findFolder(request,folderId,true);remote=await remoteInventory(request,folder,progress);}
+    if(!folder){folder=await findFolder(request,folderId,true);remote=await remoteInventory(request,folder,progress,storage,account);}
     for(const [i,{ref,key}] of preview.upload.entries()){
       assertSafe();if(!new Set(getOwners()).has(ref.owner))throw Error("Photo owner changed; retry");
       const record=await readLocalPhoto(db,ref.store,key);
@@ -155,7 +162,7 @@ export async function queuePhotoUploads({request,storage,account,email,db,getOwn
     await verify();
     const {folderId}=await getLinkedStackJournal(request,storage,account);
     const owners=new Set(getOwners());
-    let folder=await findFolder(request,folderId),remote=await remoteInventory(request,folder,progress);
+    let folder=await findFolder(request,folderId),remote=await remoteInventory(request,folder,progress,storage,account);
     const local=await scanLocal(db,owners,stores,progress);
     const preview=describe(local,remote,owners,stores);
     if(!preview.upload.length)return {preview,empty:true};
