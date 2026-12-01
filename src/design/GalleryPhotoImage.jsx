@@ -10,6 +10,6 @@ export function GalleryPhotoImage({src,thumbnail,pending=false,style,alt=""}){
   const candidate=thumbnail||displayPhoto(src);
   const [failed,setFailed]=useState(null),[loaded,setLoaded]=useState(null),[error,setError]=useState(null);
   const url=failed===candidate?src:candidate;
-  const ready=loaded===url&&!pending,broken=(!url||error===url)&&!pending;
+  const ready=!!url&&loaded===url&&!pending,broken=(!url||error===url)&&!pending;
   return <><div className="ft-gallery-placeholder" aria-hidden="true" style={{opacity:ready?0:1}}>{broken?<span>!</span>:<span className="ft-gallery-spinner"/>}</div>{!pending&&url&&!broken&&<img key={url} src={url} alt={alt} loading="lazy" decoding="async" onLoad={()=>setLoaded(url)} onError={()=>{if(url!==src)setFailed(candidate);else setError(url);}} style={{...style,opacity:ready?1:0,transition:"opacity .18s ease"}}/>}</>;
 }
