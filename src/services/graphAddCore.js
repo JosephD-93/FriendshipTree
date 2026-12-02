@@ -1,5 +1,5 @@
 import {stackPositions} from "./stackSyncCore.js";
-const allowed=["id","type","label","x","y","pinned","hidden","primaryGroup","birthday","contactName","phone","email","notes","tags","personalColor","address","socialHandles","interactionScore","interactionLog","dailyMessages","partnerFlower","miniFlower","showMainFlower","showBorderFlowers","groupMiniFlowerMode","groupFlowerActive","vineBlobColor","vineBlobOpacity","excludeFromBorder","isFamily","prevScore"];
+const allowed=["id","type","label","x","y","pinned","hidden","primaryGroup","birthday","contactName","phone","email","notes","tags","personalColor","address","homeLocation","socialHandles","interactionScore","interactionLog","dailyMessages","partnerFlower","miniFlower","showMainFlower","showBorderFlowers","groupMiniFlowerMode","groupFlowerActive","vineBlobColor","vineBlobOpacity","excludeFromBorder","isFamily","prevScore"];
 const anchors=new Set(["me","flower_social","flower_health","flower_knowledge","flower_creativity","flower_growth"]);
 const eligible=n=>n?.type==="friend"||n?.type==="hub";
 const validId=id=>typeof id==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(id);
