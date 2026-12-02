@@ -48,7 +48,12 @@ export function dailySleepLayout(day,now,blocks,events,expanded=false){
  const base=earlyCut(day,now,blocks,events);
  const start=mainSleep?mainSleep.start:Math.max(0,base-60);
  const end=mainSleep?mainSleep.end:Math.max(60,base);
- const collapsedCut=Math.min(base,Math.floor(start/60)*60);
+ // Start at the exact sleep-card start, not the preceding whole hour.
+ // Only retain earlier time when another activity or the live time requires it.
+ const earlier=[...events.map(e=>weekMinutes(e.startTime)).filter(v=>v!==null),...blocks.filter(b=>b.kind!=="sleep").map(b=>b.start)];
+ if(now?.date===day)earlier.push(now.minute);
+ const earliest=Math.min(Infinity,...earlier);
+ const collapsedCut=earliest<start?Math.max(0,Math.floor(earliest/60)*60):start;
  return {mainSleep,start,end,collapsedCut,cut:expanded?0:collapsedCut};
 }
 export function hourLabelMinute(hour,position="center"){return hour+(position==="boundary"?0:30);}

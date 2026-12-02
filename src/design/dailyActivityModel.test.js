@@ -34,8 +34,10 @@ test("no-data sleep occupies the hour before the normal start; recorded sleep oc
  const now={date:day,minute:500};
  const empty=dailySleepLayout(day,now,[],[]);assert.equal(empty.start,300);assert.equal(empty.end,360);assert.equal(empty.cut,300);
  const blocks=sleepBlocks({sleepSegments:[{start:"2026-11-30T22:45:00",end:day+"T06:45:00",state:"asleep"}]},day);
- const loaded=dailySleepLayout(day,now,blocks,[]);assert.equal(loaded.start,285);assert.equal(loaded.end,405);assert.equal(loaded.cut,240);assert.equal(loaded.mainSleep.hours,8);
+ const loaded=dailySleepLayout(day,now,blocks,[]);assert.equal(loaded.start,285);assert.equal(loaded.end,405);assert.equal(loaded.cut,285);assert.equal(loaded.mainSleep.hours,8);
  assert.equal(dailySleepLayout(day,now,blocks,[],true).cut,0);
  assert.equal(dailySleepLayout(day,now,blocks,[{startTime:"03:00"}]).cut,180);
 });
 test("label positions are independent of the actual timing",()=>{assert.equal(hourLabelMinute(300,"center"),330);assert.equal(hourLabelMinute(300,"boundary"),300);assert.equal(sleepControlHour(240,360,"center"),300);assert.equal(sleepControlHour(285,405,"center"),360);assert.equal(sleepControlHour(285,405,"boundary"),360);});
+
+test("collapsed sleep begins at its precise start, without a stray hour",()=>{const now={date:day,minute:520};const blocks=[{kind:"sleep",start:297,end:417}];assert.equal(dailySleepLayout(day,now,blocks,[]).cut,297);assert.equal(dailySleepLayout(day,now,blocks,[],true).cut,0);assert.equal(dailySleepLayout(day,now,blocks,[{startTime:"04:30"}]).cut,240);assert.equal(dailySleepLayout(day,now,[{kind:"sleep",start:435,end:555}],[]).cut,435);});
