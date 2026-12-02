@@ -48,3 +48,25 @@ export function missingMapPlan({visits=[],places=[],regions=[],paths=[],towns=[]
   const lng=Math.max(-180,Math.min(180,anchorLng-(to[0]-160)/(nextScale*Math.max(.1,Math.cos(lat*Math.PI/180)))));
   return {lat,lng,span};
  }
+
+export const MAP_VIEW_KEY="ft_location_map_view_v2";
+export function readMapView(storage){
+ try{const state=JSON.parse(storage.getItem(MAP_VIEW_KEY)||"null");if(!state)return null;const v=state.view;return {...state,view:v&&Number.isFinite(v.lat)&&Number.isFinite(v.lng)&&Number.isFinite(v.span)&&Math.abs(v.lat)<=85&&Math.abs(v.lng)<=180&&v.span>=.0002&&v.span<=170?v:null};}catch{return null}
+}
+export function mapNameSuggestions(place,regions,limit=4){
+ if(!Number.isFinite(place?.lat)||!Number.isFinite(place?.lng))return [];
+ const bounds={s:place.lat-.003,n:place.lat+.003,w:place.lng-.006,e:place.lng+.006};
+ const found=new Map();
+ for(const f of visibleFeatures(regions,bounds)){
+  if(!f.name||!["poi","building","park"].includes(f.kind))continue;
+  const distance=Math.min(...f.points.map(p=>distanceMetres(place,p)));
+  if(distance>100)continue;
+  const existing=found.get(f.name);if(!existing||distance<existing.distance)found.set(f.name,{name:f.name,kind:f.kind,distance:Math.round(distance)});
+ }
+ return [...found.values()].sort((a,b)=>a.distance-b.distance).slice(0,limit);
+}
+export function measureMapPointers(points){
+ const a=[...points];if(!a.length)return null;
+ if(a.length===1)return {mid:a[0],dist:1,count:1};
+ return {mid:[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2],dist:Math.max(1,Math.hypot(a[1][0]-a[0][0],a[1][1]-a[0][1])),count:2};
+}
