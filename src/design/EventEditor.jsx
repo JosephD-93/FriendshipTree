@@ -4,6 +4,7 @@ import {createPortal} from "react-dom";
 import {onColour,resolvePalette} from "./appearance.js";
 import {eventPeople,eventError,eventColourChoices,eventGroupIndex,eventGroupSections,groupRing} from "./eventEditor.js";
 import {X,Search,Check,CalendarDays,Clock,MapPin,Users} from "lucide-react";
+import LifeSectionField from "./LifeSectionField.jsx";
 import "./EventEditor.css";
 export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,palette,darkMode,colors,onEvent,onClose}){
   const [query,setQuery]=useState(""),[sort,setSort]=useState("name"),[expanded,setExpanded]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState("");
@@ -44,6 +45,7 @@ export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,
           {removePending&&<div className="ft-event-template-buttons"><small>Remove this saved template? Past events will remain.</small><button type="button" onClick={removeTemplate}>Remove</button><button type="button" onClick={()=>setRemovePending(false)}>Keep</button></div>}
           {templateMessage&&<small role="status">{templateMessage}</small>}{templateError&&<p role="alert" className="ft-event-error">{templateError}</p>}
         </section>
+        <LifeSectionField style={{display:"grid",gap:6,fontSize:13}} value={draft.dimensionId} onChange={v=>patch({dimensionId:v})}/>
         <label className="ft-event-label">Title<input required value={draft.title} onChange={e=>patch({title:e.target.value})} placeholder="What are you planning?"/></label>
         <div className="ft-event-times"><label className="ft-event-label"><span><Clock size={14}/> Start</span><input required type="time" step="60" value={draft.startTime} onChange={e=>{if(activeTemplate){const value=e.target.value;setDraft(prev=>shiftEventStart(prev,value));setError("");}else patch({startTime:e.target.value});}}/></label><label className="ft-event-label">End<input required type="time" step="60" value={draft.endTime} onChange={e=>patch({endTime:e.target.value})}/></label></div>
         <label className="ft-event-label"><span><MapPin size={14}/> Location</span><input value={draft.location} onChange={e=>patch({location:e.target.value})} placeholder="Add a location (optional)"/></label>

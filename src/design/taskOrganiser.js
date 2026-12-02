@@ -1,4 +1,5 @@
 import {calendarDateKey,weekMinutes} from "./calendarWeek.js";
+import {sectionId} from "./lifeSections.js";
 export const TASK_CATEGORIES=[{id:"now",label:"Now",color:"#ef4444"},{id:"plan",label:"Plan",color:"#3b82f6"},{id:"sort",label:"Sort",color:"#eab308"},{id:"whenever",label:"Whenever",color:"#9ca3af"},{id:"shopping",label:"Shopping",color:"#10b981"}];
 export const TASK_POINTS={categorise:2,schedule:3,now:20,plan:15,sort:10,whenever:5,shopping:0,earlyPlan:5,earlyDeadline:5,allNow:10};
 export const taskDay=()=>calendarDateKey(new Date());
@@ -14,7 +15,7 @@ export function swipeCategory(dx,dy){if(Math.abs(dx)<42||dy< -30)return null;ret
 export function tasksForDay(tasks,day,today){return tasks.filter(t=>{if(t.scrapped)return false;if(t.done)return t.completedDay===day;if(t.scheduledDay&&t.time)return t.scheduledDay===day;const cat=effectiveCategory(t,today);if(cat==="now"||cat==="sort"){const assigned=t.category==="plan"?t.deadline:t.assignedDay;return day===(assigned>today?assigned:today);}return cat==="inbox"?day===today:cat==="plan"&&(t.preferred===day||t.deadline===day||day===today&&(!t.preferred&&!t.deadline||!!t.preferred&&t.preferred<today));});}
 
 export function updateTaskDetails(task,details,today=taskDay()){
- const duration=Number(details.durationMinutes)||30,start=weekMinutes(details.time);const next={...task,text:details.text.trim(),time:details.time||null,notes:details.notes||"",...(details.templateId!==undefined?{templateId:details.templateId}:{}),...(details.location!==undefined?{location:details.location,color:details.color,peopleIds:details.peopleIds}:{}),...(details.scheduledDay!==undefined?{scheduledDay:details.time?details.scheduledDay:null,durationMinutes:Math.max(1,Math.min(start===null?1439:1439-start,duration))}:{})};
+ const duration=Number(details.durationMinutes)||30,start=weekMinutes(details.time);const next={...task,text:details.text.trim(),time:details.time||null,notes:details.notes||"",...(details.templateId!==undefined?{templateId:details.templateId}:{}),...(details.dimensionId!==undefined?{dimensionId:sectionId(details.dimensionId)}:{}),...(details.location!==undefined?{location:details.location,color:details.color,peopleIds:details.peopleIds}:{}),...(details.scheduledDay!==undefined?{scheduledDay:details.time?details.scheduledDay:null,durationMinutes:Math.max(1,Math.min(start===null?1439:1439-start,duration))}:{})};
  if(["now","sort"].includes(task.category))next.assignedDay=details.assignedDay||task.assignedDay||today;
  if(task.category==="plan"){
   const preferred=details.preferred||null,deadline=details.deadline||null;

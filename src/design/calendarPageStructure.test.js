@@ -53,3 +53,5 @@ test("sync settings and reset controls stay inside the Data section",()=>{
  // The unified Data Centre now uses one enclosing SyncSettingsGroup.
  assert.equal(panels.length,1);assert.ok(reset&&taskSettings);const data=guard(panels[0]);assert.ok(data);for(const panel of panels)assert.equal(guard(panel),data);assert.equal(guard(reset),data);assert.equal(guard(taskSettings),null);
 });
+
+test("storage-writing effects do not return a boolean as a React cleanup",()=>{assert.doesNotMatch(source,/(?:React\.)?useEffect\(\(\)=>save(?:Data|Raw)\(/);});
