@@ -34,11 +34,9 @@ export function revealedEarlyCut(baseCut,revealedHours){return Math.max(0,baseCu
 export function hourLabel(minutes,format="24"){const hour=Math.floor(minutes/60);return String(format==="12"?hour%12||12:hour);}
 export function earlyHoursLabel(cut,format="24"){return cut>0?hourLabel((Math.ceil(cut/60)-1)*60,format)+"-":"";}
 
-// Use a 1px inner gap only for adjacent tasks with the same actual start and end.
-// Keep the ordinary 4px gap for partial overlaps, events and health records.
-export function compactTaskEdges(card,cards){
- const start=weekMinutes(card.event?.startTime),end=weekMinutes(card.event?.endTime);
- const matches=lane=>card.event?.taskId!=null&&start!==null&&end!==null&&cards.some(other=>other!==card&&other.lane===lane&&other.lanes===card.lanes&&other.event?.taskId!=null&&weekMinutes(other.event.startTime)===start&&weekMinutes(other.event.endTime)===end);
- const left=matches(card.lane-1),right=matches(card.lane+1);
- return {leftInset:left?.5:2,rightInset:right?.5:2,radius:[left?2:8,right?2:8,right?2:8,left?2:8].map(n=>n+"px").join(" ")};
+ // Hour rules are background guides: never draw through a running activity or
+ // through a shared boundary between an ending and a starting activity.
+export function showHourGridline(minute,cards){
+ if(cards.some(c=>c.start<minute&&c.end>minute))return false;
+ return !(cards.some(c=>c.end===minute)&&cards.some(c=>c.start===minute));
 }
