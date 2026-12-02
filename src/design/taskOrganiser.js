@@ -25,3 +25,6 @@ export function updateTaskDetails(task,details,today=taskDay()){
  }
  return next;
 }
+
+// Keep each shopping item independently checkable, including its optional amount.
+export function shoppingTaskTexts(rows){return rows.flatMap(row=>{const name=String(row?.name??"").trim(),amount=String(row?.amount??"").trim();return name?[amount?name+" · "+amount:name]:[];});}

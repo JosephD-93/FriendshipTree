@@ -55,3 +55,8 @@ test("sync settings and reset controls stay inside the Data section",()=>{
 });
 
 test("storage-writing effects do not return a boolean as a React cleanup",()=>{assert.doesNotMatch(source,/(?:React\.)?useEffect\(\(\)=>save(?:Data|Raw)\(/);});
+
+const addMenuSource=readFileSync(new URL("./CalendarAddMenu.jsx",import.meta.url),"utf8");
+const dailyGridSource=readFileSync(new URL("./DailyActivityGrid.jsx",import.meta.url),"utf8");
+test("calendar task editor stays inside the Add flow until saved or cancelled",()=>{assert.match(addMenuSource,/if\(task\)return <TaskDetails/);assert.match(addMenuSource,/onTaskSave\(task,details\);onClose\(\)/);assert.match(source,/onTaskSave:\(task,details\)=>setTasks/);assert.doesNotMatch(source,/onTask:date=>setTaskDraft/);});
+test("shopping batch is persisted in a single update and daily sleep refresh is wired",()=>{assert.match(source,/onShopping:\(date,texts\)=>\{const items=texts\.map/);assert.match(addMenuSource,/onShopping\(date,shoppingTexts\)/);assert.match(source,/healthData,healthLoading,onRefreshHealth,gestures:gestureMap/);assert.match(dailyGridSource,/hasSleep=blocks\.some\(b=>b\.kind==="sleep"\)/);assert.match(dailyGridSource,/await onRefreshHealth\(\)/);});
