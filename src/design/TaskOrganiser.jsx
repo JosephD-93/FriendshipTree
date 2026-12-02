@@ -28,7 +28,7 @@ export function TaskDetails({task,onCancel,onSave,palette,embedded=false}){
  const scheduled=["now","sort","plan"].includes(task.category);
  const fields=<div className="ft-task-editor-fields">
  <label>Task name<input placeholder="e.g. Gym session" value={form.text} onChange={e=>set("text",e.target.value)}/></label>
- <TaskTemplateFields form={form} setForm={setForm}/>
+ <TaskTemplateFields form={form} setForm={setForm} palette={palette}/>
  <LifeSectionField value={form.dimensionId} onChange={v=>set("dimensionId",v)}/>
  {task.category==="plan"&&<><small>Dates are optional. Tap up to two dates or enter them individually.</small><div className="ft-task-month"><button onClick={()=>setMonth(new Date(y,m-1,1))}><ChevronLeft/></button><strong>{month.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</strong><button onClick={()=>setMonth(new Date(y,m+1,1))}><ChevronRight/></button></div><div className="ft-task-date-grid">{["M","T","W","T","F","S","S"].map((d,i)=><small key={"h"+i}>{d}</small>)}{Array.from({length:offset},(_,i)=><span key={"o"+i}/>)}{Array.from({length:count},(_,i)=>{const date=calendarDateKey(new Date(y,m,i+1));return <button key={date} type="button" aria-pressed={dates.includes(date)} data-between={dates.length===2&&date>dates[0]&&date<dates[1]||undefined} onClick={()=>selectDate(date)}>{i+1}</button>})}</div><label>Preferred date<input type="date" value={form.preferred} onChange={e=>set("preferred",e.target.value)}/></label><label>Deadline<input type="date" value={form.deadline} onChange={e=>set("deadline",e.target.value)}/></label></>}
  {["now","sort"].includes(task.category)&&<label>Task date<input type="date" value={form.assignedDay} onChange={e=>set("assignedDay",e.target.value)}/></label>}
