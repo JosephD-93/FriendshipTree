@@ -11,3 +11,20 @@ test("collapsed early hours badge shows the hour before the first visible full h
 import {revealedEarlyCut} from "./dailyActivityModel.js";
 test("overnight data leaves 5- unchanged; earlier hours reveal one at a time",()=>{const now={date:day,minute:450};const overnight=[{kind:"sleep",start:280,end:400}];assert.equal(earlyCut(day,now,[],[]),360);assert.equal(earlyCut(day,now,overnight,[]),360);assert.equal(earlyHoursLabel(revealedEarlyCut(360,0)),"5-");assert.equal(earlyHoursLabel(revealedEarlyCut(360,1)),"4-");assert.equal(earlyHoursLabel(revealedEarlyCut(360,2)),"3-");assert.equal(revealedEarlyCut(360,9),0);});
 test("early scheduled activities and naps stay visible on whole-hour boundaries",()=>{const now={date:day,minute:480};assert.equal(earlyCut(day,now,[],[{startTime:"04:40"}]),240);assert.equal(earlyCut(day,now,[{kind:"nap",start:125,end:155}],[]),120);assert.equal(earlyCut(day,{date:day,minute:320},[],[]),300);});
+
+import {showHourGridline} from "./dailyActivityModel.js";
+test("hour lines are absent at shared boundaries of back-to-back activities",()=>{
+ const cards=[{start:600,end:660},{start:660,end:720}];
+ assert.equal(showHourGridline(660,cards),false);
+ assert.equal(showHourGridline(600,cards),true);
+ assert.equal(showHourGridline(720,cards),true);
+ assert.equal(showHourGridline(780,cards),true);
+});
+test("no hour line across the grid during overlapping or longer activities",()=>{
+ const cards=[{start:600,end:720},{start:630,end:780}];
+ assert.equal(showHourGridline(660,cards),false);
+ assert.equal(showHourGridline(720,cards),false);
+ assert.equal(showHourGridline(780,cards),true);
+ assert.equal(showHourGridline(660,[{start:600,end:720}]),false);
+ assert.equal(showHourGridline(660,[{start:600,end:645},{start:675,end:720}]),true);
+});

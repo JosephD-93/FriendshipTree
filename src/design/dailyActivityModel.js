@@ -33,3 +33,10 @@ export function revealedEarlyCut(baseCut,revealedHours){return Math.max(0,baseCu
 // Axis labels only: keep actual event times in 24-hour HH:mm format.
 export function hourLabel(minutes,format="24"){const hour=Math.floor(minutes/60);return String(format==="12"?hour%12||12:hour);}
 export function earlyHoursLabel(cut,format="24"){return cut>0?hourLabel((Math.ceil(cut/60)-1)*60,format)+"-":"";}
+
+ // Hour rules are background guides: never draw through a running activity or
+ // through a shared boundary between an ending and a starting activity.
+export function showHourGridline(minute,cards){
+ if(cards.some(c=>c.start<minute&&c.end>minute))return false;
+ return !(cards.some(c=>c.end===minute)&&cards.some(c=>c.start===minute));
+}
