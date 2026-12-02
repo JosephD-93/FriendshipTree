@@ -46,3 +46,37 @@ test("pinch zoom and pan preserve the geographic anchor",()=>{
  assert.ok(a.every((n,i)=>Math.abs(n-b[i])<1e-9));
  assert.equal(transformMapView(v,[160,120],[160,120],1e8).span,.0002);
 });
+
+import {readMapView,MAP_VIEW_KEY,mapNameSuggestions,measureMapPointers} from "./adventureModel.js";
+import {attachHomes,readHome} from "./mapPeople.js";
+test("viewport reopens with saved map position and rejects corrupt coordinates",()=>{
+ const view={lat:53.3659,lng:-1.9998,span:.004};
+ const storage={getItem:key=>key===MAP_VIEW_KEY?JSON.stringify({view,showMarkers:false,showHomes:true}):null};
+ assert.deepEqual(readMapView(storage),{view,showMarkers:false,showHomes:true});
+ assert.equal(readMapView({getItem:()=>JSON.stringify({view:{...view,span:0}})}).view,null);
+ assert.equal(readMapView({getItem:()=>"{broken"}),null);
+});
+test("pinch measurement changes cleanly to single finger without moving its anchor",()=>{
+ const before=measureMapPointers([[100,100],[200,100]]);assert.deepEqual(before,{mid:[150,100],dist:100,count:2});
+ const after=measureMapPointers([[200,100]]);assert.deepEqual(after,{mid:[200,100],dist:1,count:1});
+ const v={lat:53,lng:-2,span:.04};assert.deepEqual(transformMapView(v,after.mid,after.mid,1),v);
+ assert.equal(measureMapPointers([]),null);
+});
+test("offline name suggestions rank nearby named points and omit unrelated roads",()=>{
+ const features=mapFeatures({elements:[
+  {type:"node",id:1,lat:53,lon:-2,tags:{name:"Gym",leisure:"fitness_centre"}},
+  {type:"node",id:2,lat:53.0005,lon:-2,tags:{name:"Cafe",amenity:"cafe"}},
+  {type:"way",id:3,tags:{name:"Street",highway:"residential"},geometry:[{lat:53,lon:-2},{lat:53.0001,lon:-2}]},
+  {type:"node",id:4,lat:53.002,lon:-2,tags:{name:"Far cafe",amenity:"cafe"}}
+ ]});
+ assert.deepEqual(mapNameSuggestions({lat:53,lng:-2},[{features}]).map(x=>x.name),["Gym","Cafe"]);
+});
+test("confirmed homes attach to history places and shared homes without history appear once",()=>{
+ const home={lat:53,lng:-2,placeId:"a"},other={lat:54,lng:-2,placeId:"b"};
+ const people=[{id:"p",label:"P",homeLocation:JSON.stringify(home)},{id:"q",label:"Q",homeLocation:JSON.stringify(other)},{id:"r",label:"R",homeLocation:JSON.stringify(other)}];
+ const source=[{id:"a",lat:53,lng:-2,name:"Existing"}];
+ const result=attachHomes(source,people);
+ assert.equal(result.length,2);assert.deepEqual(result[0].homePeople,[{id:"p",name:"P"}]);
+ assert.equal(result[1].homePeople.length,2);assert.equal(result[1].stats.count,0);
+ assert.equal(source[0].homePeople,undefined);assert.equal(readHome({homeLocation:'{"lat":900,"lng":0}'}),null);
+});
