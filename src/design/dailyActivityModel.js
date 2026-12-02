@@ -24,7 +24,7 @@ export function sleepBlocks(data,day){
  const groups=[];for(const s of segments){const last=groups.at(-1);if(last&&s.start-last.end<3600000){last.segs.push(s);last.end=Math.max(last.end,s.end);}else groups.push({start:s.start,end:s.end,segs:[s]});}
  const today=groups.filter(g=>dayOf(g.end)===day);
  const main=today.filter(g=>dayOf(g.start)!==day||minute(g.start)<360).sort((a,b)=>duration(b.segs)-duration(a.segs))[0];
- return today.map(g=>{const mins=duration(g.segs),kind=g===main?"sleep":"nap",end=minute(g.end),start=dayOf(g.start)===day?minute(g.start):0,classified=duration(g.segs.filter(s=>["light","deep","rem"].includes(s.state)));return {id:"sleep:"+g.start,kind,start:kind==="sleep"?Math.max(start,end-120):start,end,hours:Math.round(mins/30)/2,quality:classified>=mins*.8?Math.min(100,Math.round(100*duration(g.segs.filter(s=>["deep","rem"].includes(s.state)))/mins)):null,mins};}).filter(b=>b.end>b.start&&(b.kind==="sleep"||b.mins>=15));
+ return today.map(g=>{const mins=duration(g.segs),kind=g===main?"sleep":"nap",end=minute(g.end),start=dayOf(g.start)===day?minute(g.start):0,classified=duration(g.segs.filter(s=>["light","deep","rem"].includes(s.state)));return {id:"sleep:"+g.start,kind,start:kind==="sleep"?Math.max(0,end-120):start,end,bedtime:new Date(g.start).toISOString(),waketime:new Date(g.end).toISOString(),hours:Math.round(mins/30)/2,quality:classified>=mins*.8?Math.min(100,Math.round(100*duration(g.segs.filter(s=>["deep","rem"].includes(s.state)))/mins)):null,mins};}).filter(b=>b.end>b.start&&(b.kind==="sleep"||b.mins>=15));
 }
 // The compact overnight summary does not occupy time on the grid or change its starting hour.
 export function earlyCut(day,now,blocks,events){const candidates=[360,...blocks.filter(b=>b.kind!=="sleep").map(b=>b.start),...events.map(e=>weekMinutes(e.startTime)).filter(v=>v!==null)];if(now?.date===day)candidates.push(now.minute);return Math.max(0,Math.floor(Math.min(...candidates)/60)*60);}
@@ -39,4 +39,20 @@ export function earlyHoursLabel(cut,format="24"){return cut>0?hourLabel((Math.ce
 export function showHourGridline(minute,cards){
  if(cards.some(c=>c.start<minute&&c.end>minute))return false;
  return !(cards.some(c=>c.end===minute)&&cards.some(c=>c.start===minute));
+}
+
+// One timed sleep card, not a separate header. A placeholder is the previous visible hour;
+// a recorded sleep card ends at the recorded wake time, keeping the real minute scale.
+export function dailySleepLayout(day,now,blocks,events,expanded=false){
+ const mainSleep=blocks.find(b=>b.kind==="sleep")||null;
+ const base=earlyCut(day,now,blocks,events);
+ const start=mainSleep?mainSleep.start:Math.max(0,base-60);
+ const end=mainSleep?mainSleep.end:Math.max(60,base);
+ const collapsedCut=Math.min(base,Math.floor(start/60)*60);
+ return {mainSleep,start,end,collapsedCut,cut:expanded?0:collapsedCut};
+}
+export function hourLabelMinute(hour,position="center"){return hour+(position==="boundary"?0:30);}
+export function sleepControlHour(start,end,position="center"){
+ const offset=position==="boundary"?0:30;
+ return Math.max(0,Math.ceil((end-offset)/60)*60-60);
 }
