@@ -10,3 +10,17 @@ test("starter town jumps directly to a valid downloadable region and search pars
 import {missingMapPlan,insideRegion,regionCoverage} from "./adventureModel.js";
 test("map planning ranks recurring places, excludes hidden and covered visits, and never repeats planned coverage",()=>{const visits=[...Array.from({length:10},(_,i)=>({lat:53.3659,lng:-1.9998,placeId:"gym",day:"2026-11-"+String(i+1).padStart(2,"0")})),{lat:53.5,lng:-2.3,placeId:"away",day:"2026-12-01"},{lat:52,lng:-1,placeId:"hidden",day:"2026-12-01"}],places=[{id:"gym",status:"recognised",name:"Gym",lat:53.3659,lng:-1.9998},{id:"hidden",status:"hidden",aliases:["hidden"]}],first=missingMapPlan({visits,places,towns:STARTER_TOWNS});assert.equal(first.visitsTotal,11);assert.equal(first.areas[0].name,"New Mills");assert.equal(first.areas[0].visits,10);assert.equal(first.areas[0].days,10);assert.ok(first.areas.every(a=>validRegion(a.bounds)));const saved={bounds:first.areas[0].bounds,source:"download"};const next=missingMapPlan({visits,places,regions:[saved],towns:STARTER_TOWNS});assert.equal(next.visitsCovered,10);assert.equal(next.areas.length,1);assert.equal(next.areas[0].visits,1);assert.ok(!insideRegion(visits[0],next.areas[0].bounds));});
 test("route-only coverage is suggested; imports with unknown bounds are not claimed as complete",()=>{const point={lat:53.6,lng:-2.4};const result=missingMapPlan({paths:[[point]],regions:[{source:"import",centre:{...point,span:.04}}]});assert.equal(result.routeTotal,1);assert.equal(result.routeCovered,0);assert.equal(result.areas[0].routePoints,1);assert.equal(regionCoverage({source:"import",centre:{...point,span:.04}}),null);});
+
+test("local street downloads include waterways, railway lines, stations and water areas",()=>{
+ const bounds=mapBounds({lat:53.36,lng:-2,span:.04}),query=overpassQuery(bounds);
+ assert.match(query,/way\["waterway"/);assert.match(query,/way\["railway"/);assert.match(query,/node\["railway"="station"\]/);
+ const geometry=[{lat:53.36,lon:-2},{lat:53.361,lon:-2.001},{lat:53.36,lon:-2}];
+ const features=mapFeatures({elements:[
+ {type:"way",id:1,tags:{waterway:"river",name:"River"},geometry},
+ {type:"way",id:2,tags:{railway:"rail"},geometry},
+ {type:"way",id:3,tags:{natural:"water"},geometry},
+ {type:"node",id:4,tags:{railway:"station",name:"Station"},lat:53.36,lon:-2}
+ ]});
+ assert.deepEqual(features.map(f=>f.kind),["waterway","railway","water","poi"]);
+ assert.equal(visibleFeatures([{features}],bounds).length,4);
+});
