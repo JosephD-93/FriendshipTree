@@ -11,3 +11,15 @@ test("collapsed early hours badge shows the hour before the first visible full h
 import {revealedEarlyCut} from "./dailyActivityModel.js";
 test("overnight data leaves 5- unchanged; earlier hours reveal one at a time",()=>{const now={date:day,minute:450};const overnight=[{kind:"sleep",start:280,end:400}];assert.equal(earlyCut(day,now,[],[]),360);assert.equal(earlyCut(day,now,overnight,[]),360);assert.equal(earlyHoursLabel(revealedEarlyCut(360,0)),"5-");assert.equal(earlyHoursLabel(revealedEarlyCut(360,1)),"4-");assert.equal(earlyHoursLabel(revealedEarlyCut(360,2)),"3-");assert.equal(revealedEarlyCut(360,9),0);});
 test("early scheduled activities and naps stay visible on whole-hour boundaries",()=>{const now={date:day,minute:480};assert.equal(earlyCut(day,now,[],[{startTime:"04:40"}]),240);assert.equal(earlyCut(day,now,[{kind:"nap",start:125,end:155}],[]),120);assert.equal(earlyCut(day,{date:day,minute:320},[],[]),300);});
+
+import {compactTaskEdges} from "./dailyActivityModel.js";
+test("identical adjacent task times get a one-pixel divider and softly rounded inner corners",()=>{
+ const task=(lane,startTime="10:00",endTime="11:00")=>({lane,lanes:3,event:{taskId:"t"+lane,startTime,endTime}});
+ const a=task(0),b=task(1),c=task(2,"10:30");const cards=[a,b,c];
+ assert.deepEqual(compactTaskEdges(a,cards),{leftInset:2,rightInset:.5,radius:"8px 2px 2px 8px"});
+ assert.deepEqual(compactTaskEdges(b,cards),{leftInset:.5,rightInset:2,radius:"2px 8px 8px 2px"});
+ assert.equal(compactTaskEdges(c,cards).leftInset,2);
+ const all=[a,b,task(2)];assert.deepEqual(compactTaskEdges(b,all),{leftInset:.5,rightInset:.5,radius:"2px 2px 2px 2px"});
+ const event={...b,event:{startTime:"10:00",endTime:"11:00"}};assert.equal(compactTaskEdges(a,[a,event]).rightInset,2);
+ assert.equal(compactTaskEdges(a,[a,task(1,"10:00","10:55")]).rightInset,2);
+});
