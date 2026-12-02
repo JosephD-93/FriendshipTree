@@ -3,7 +3,8 @@ import {sectionId} from "./lifeSections.js";
 export const TASK_CATEGORIES=[{id:"now",label:"Now",color:"#ef4444"},{id:"plan",label:"Plan",color:"#3b82f6"},{id:"sort",label:"Sort",color:"#eab308"},{id:"whenever",label:"Whenever",color:"#9ca3af"},{id:"shopping",label:"Shopping",color:"#10b981"}];
 export const TASK_POINTS={categorise:2,schedule:3,now:20,plan:15,sort:10,whenever:5,shopping:0,earlyPlan:5,earlyDeadline:5,allNow:10};
 export const taskDay=()=>calendarDateKey(new Date());
-export function newTask(text,category="inbox",day=taskDay(),id=globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random()){return {id,text:text.trim(),category,createdAt:new Date().toISOString(),createdDay:day,assignedDay:day,done:false,awards:{}};}
+export function makeTaskId(cryptoProvider=globalThis.crypto){try{const id=cryptoProvider?.randomUUID?.();if(id)return id}catch{}return Date.now()+"-"+Math.random()}
+export function newTask(text,category="inbox",day=taskDay(),id=makeTaskId()){return {id,text:text.trim(),category,createdAt:new Date().toISOString(),createdDay:day,assignedDay:day,done:false,awards:{}};}
 export function dayDistance(a,b){return Math.round((Date.parse(b+"T12:00:00Z")-Date.parse(a+"T12:00:00Z"))/86400000);}
 export function effectiveCategory(task,today){return task.category==="plan"&&task.deadline&&task.deadline<=today&&!task.done?"now":task.category;}
 export function severity(task,today){const category=effectiveCategory(task,today);return ["now","sort"].includes(category)?Math.max(1,1+dayDistance(task.category==="plan"?task.deadline:task.assignedDay||task.createdDay,today)):1;}

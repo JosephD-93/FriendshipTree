@@ -8,3 +8,6 @@
 .ft-shopping-rows{display:grid;gap:8px;min-width:0}.ft-shopping-entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,105px);gap:7px}.ft-task-dialog .ft-shopping-continue{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px}.ft-shopping-continue:disabled{opacity:.45}
 
 .ft-task-editor-fields{display:grid;gap:10px;min-width:0}.ft-task-editor-actions{display:flex;gap:8px;align-items:stretch;position:sticky;bottom:0;padding:6px 0;background:var(--task-bg)}.ft-task-editor-actions .ft-task-primary{flex:1}.ft-task-editor-fields select{min-width:0;width:100%;box-sizing:border-box}
+
+/* Let native WebView taps reach the modal buttons without initiating calendar gestures. */
+.ft-task-overlay .ft-calendar-add-option,.ft-task-overlay button{touch-action:manipulation}

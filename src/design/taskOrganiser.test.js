@@ -19,3 +19,6 @@ test("a new calendar task using a gym template saves on the selected date and ap
  const saved=updateTaskDetails(task,{text:applied.title,time:applied.startTime,durationMinutes:90,preferred:day,scheduledDay:day,dimensionId:applied.dimensionId,templateId:t.id,notes:applied.notes},day);
  assert.equal(saved.templateId,"gym");assert.equal(saved.dimensionId,"health");assert.equal(scheduledTasks([saved],day)[0].endTime,"18:30");assert.equal(scheduledTasks([saved],"2026-12-05").length,0);
 });
+
+import {makeTaskId} from "./taskOrganiser.js";
+test("task creation survives unavailable or throwing WebView crypto",()=>{assert.equal(makeTaskId({randomUUID:()=>"test-id"}),"test-id");assert.ok(makeTaskId(null));assert.ok(makeTaskId({randomUUID(){throw Error("unavailable")}}));});
