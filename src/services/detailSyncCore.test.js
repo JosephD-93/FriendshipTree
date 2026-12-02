@@ -14,3 +14,13 @@ test("empty string explicitly clears; absent key never uploads deletion",()=>{as
 test("reject missing predecessor and out-of-scope field",()=>{assert.throws(()=>j([seed,f("x",[c("a:notes","x",["missing"])])]));assert.throws(()=>j([f("x",[c("a:img","image")])]));});
 test("new field with different local and shared values blocks without initial review",()=>{const p=plan([seed,f("x",[c("a:phone","123")])],[{...n("old"),phone:"456"}]);assert.equal(p.conflicts.length,1);});
 test("unshared IDs and non-text fields excluded",()=>{assert.deepEqual(detailSnapshot([n("old"),{id:"b",type:"friend",label:"B"}],["a"]),base);});
+
+test("confirmed home coordinates are syncable profile details and unlinking is explicit",()=>{
+ const homeLocation=JSON.stringify({lat:53,lng:-2,placeId:"home"});
+ const node={...n("old"),homeLocation};
+ assert.equal(detailSnapshot([node])["a:homeLocation"],homeLocation);
+ const journal=j([seed,f("home",[c("a:homeLocation",homeLocation)])]);
+ const baseline={...base,"a:homeLocation":homeLocation};
+ const p=planDetails({nodes:[{...node,homeLocation:""}],ids,journal,baseline});
+ assert.deepEqual(p.changes.find(x=>x.key==="a:homeLocation"),{key:"a:homeLocation",value:"",parents:["home"]});
+});
