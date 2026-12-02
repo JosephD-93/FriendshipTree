@@ -26,7 +26,9 @@ export function sleepBlocks(data,day){
  const main=today.filter(g=>dayOf(g.start)!==day||minute(g.start)<360).sort((a,b)=>duration(b.segs)-duration(a.segs))[0];
  return today.map(g=>{const mins=duration(g.segs),kind=g===main?"sleep":"nap",end=minute(g.end),start=dayOf(g.start)===day?minute(g.start):0,classified=duration(g.segs.filter(s=>["light","deep","rem"].includes(s.state)));return {id:"sleep:"+g.start,kind,start:kind==="sleep"?Math.max(start,end-120):start,end,hours:Math.round(mins/30)/2,quality:classified>=mins*.8?Math.min(100,Math.round(100*duration(g.segs.filter(s=>["deep","rem"].includes(s.state)))/mins)):null,mins};}).filter(b=>b.end>b.start&&(b.kind==="sleep"||b.mins>=15));
 }
-export function earlyCut(day,now,blocks,events){const candidates=[360,...blocks.map(b=>b.start),...events.map(e=>weekMinutes(e.startTime)).filter(v=>v!==null)];if(now?.date===day)candidates.push(now.minute);return Math.max(0,Math.floor(Math.min(...candidates)/30)*30);}
+// The compact overnight summary does not occupy time on the grid or change its starting hour.
+export function earlyCut(day,now,blocks,events){const candidates=[360,...blocks.filter(b=>b.kind!=="sleep").map(b=>b.start),...events.map(e=>weekMinutes(e.startTime)).filter(v=>v!==null)];if(now?.date===day)candidates.push(now.minute);return Math.max(0,Math.floor(Math.min(...candidates)/60)*60);}
+export function revealedEarlyCut(baseCut,revealedHours){return Math.max(0,baseCut-60*Math.max(0,revealedHours));}
 
 // Axis labels only: keep actual event times in 24-hour HH:mm format.
 export function hourLabel(minutes,format="24"){const hour=Math.floor(minutes/60);return String(format==="12"?hour%12||12:hour);}
