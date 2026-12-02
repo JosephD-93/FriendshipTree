@@ -9,3 +9,13 @@ test("optional details can be set later without replacing ID or category",()=>{c
 
 import {shoppingTaskTexts} from "./taskOrganiser.js";
 test("shopping rows become independent task titles with optional amounts",()=>{assert.deepEqual(shoppingTaskTexts([{name:" Oats ",amount:" 300g "},{name:"Apples",amount:""},{name:" ",amount:"2 kg"},{name:"Milk",amount:"2 cartons"}]),["Oats · 300g","Apples","Milk · 2 cartons"]);});
+
+import {makeTemplate,applyTemplate} from "./eventTemplates.js";
+import {scheduledTasks} from "./taskRoutines.js";
+test("a new calendar task using a gym template saves on the selected date and appears on its timeline",()=>{
+ const day="2026-12-04",task={...newTask("","plan",day,"gym-task"),preferred:day,scheduledDay:day};
+ const t=makeTemplate({title:"Gym",startTime:"17:00",endTime:"18:30",dimensionId:"health",notes:"Strength"},"gym");
+ const applied=applyTemplate({date:day},t);
+ const saved=updateTaskDetails(task,{text:applied.title,time:applied.startTime,durationMinutes:90,preferred:day,scheduledDay:day,dimensionId:applied.dimensionId,templateId:t.id,notes:applied.notes},day);
+ assert.equal(saved.templateId,"gym");assert.equal(saved.dimensionId,"health");assert.equal(scheduledTasks([saved],day)[0].endTime,"18:30");assert.equal(scheduledTasks([saved],"2026-12-05").length,0);
+});

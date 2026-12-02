@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {buildSync} from "esbuild";
+import {createRequire} from "node:module";
+import {fileURLToPath} from "node:url";
+const require=createRequire(import.meta.url);
+test("embedded Add Task editor renders actual fields and template dropdown without a second portal",()=>{
+ const result=buildSync({stdin:{contents:`
+ import React from "react";
+ import {renderToStaticMarkup} from "react-dom/server";
+ import {TaskDetails} from "./TaskOrganiser.jsx";
+ import {newTask} from "./taskOrganiser.js";
+ export function render(){
+  const day="2026-12-02";
+  return renderToStaticMarkup(React.createElement(TaskDetails,{embedded:true,task:{...newTask("","plan",day,"new"),preferred:day,scheduledDay:day},palette:{},onCancel:()=>{},onSave:()=>{}}));
+ }
+ `,resolveDir:fileURLToPath(new URL(".",import.meta.url)),loader:"jsx"},bundle:true,write:false,platform:"node",format:"cjs",external:["react","react-dom","react-dom/server"],loader:{".css":"empty"},logLevel:"silent"});
+ const mod={exports:{}};
+ new Function("require","module","exports",result.outputFiles[0].text)(require,mod,mod.exports);
+ const html=mod.exports.render();
+ assert.match(html,/Task name/);assert.match(html,/Activity template/);assert.match(html,/One-off task/);assert.match(html,/Save task/);assert.match(html,/Back/);assert.match(html,/disabled=""/);assert.doesNotMatch(html,/ft-task-overlay/);
+});
