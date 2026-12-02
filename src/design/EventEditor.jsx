@@ -33,7 +33,7 @@ export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,
         <section className="ft-event-template">
           <label className="ft-event-label">Activity template<select aria-label="Activity template" value={newTemplate?"__new":templateId} onChange={e=>chooseTemplate(e.target.value)} disabled={saving}>
             <option value="">One-off event</option>
-            {[...templates].sort((a,b)=>a.title.localeCompare(b.title,"en-GB")).map(t=><option key={t.id} value={t.id}>{templateLabel(t)}</option>)}
+            {templates.filter(t=>t.kind!=="task").sort((a,b)=>a.title.localeCompare(b.title,"en-GB")).map(t=><option key={t.id} value={t.id}>{templateLabel(t)}</option>)}
             <option value="__new">＋ Create a template</option>
           </select></label>
           <small>{newTemplate?"Enter your usual event details below, then save as a template. You can also save the event for this date.":activeTemplate?"Usual details filled in. Adjust this event freely; the template changes only if you update it.":"Save reusable details for an event, such as a meeting or appointment."}</small>

@@ -18,12 +18,12 @@ export function materializeRoutines(tasks,routines,today){
  }
  return next;
 }
-export function taskAsEvent(t){const start=weekMinutes(t.time),duration=Number(t.durationMinutes)||30;return {id:"task:"+t.id,taskId:t.id,dimensionId:sectionId(t.dimensionId),title:t.text,date:t.done?t.completedDay:t.scheduledDay||t.preferred||t.assignedDay,startTime:start===null?null:t.time,endTime:start===null?null:weekTime(Math.min(1439,start+duration)),color:t.color||"#64748b",plannerStatus:t.scrapped?"scrapped":t.done?"completed":"planned",plannerHistory:t.plannerHistory||[],notes:t.notes};}
+export function taskAsEvent(t){const start=weekMinutes(t.time),duration=Number(t.durationMinutes)||30;return {id:"task:"+t.id,taskId:t.id,dimensionId:sectionId(t.dimensionId),title:t.text,date:t.done?t.completedDay:t.scheduledDay||t.preferred||t.assignedDay,startTime:start===null?null:t.time,endTime:start===null?null:weekTime(Math.min(1439,start+duration)),color:t.color||"#64748b",plannerStatus:t.scrapped?"scrapped":t.done?"completed":"planned",plannerHistory:t.plannerHistory||[],activityEvidence:t.activityEvidence||[],notes:t.notes};}
 export function changeScheduledTask(t,update,today){
  const before=taskAsEvent(t),after=update(before);if(after===before)return t;
  const done=after.plannerStatus==="completed",scrapped=after.plannerStatus==="scrapped",start=weekMinutes(after.startTime),end=weekMinutes(after.endTime);
  let next=t;
  if(done!==!!t.done)next=completeTask(t,after.date||today);
- return {...next,scrapped,scheduledDay:after.date,preferred:t.category==="plan"?after.date:t.preferred,assignedDay:after.date,time:after.startTime,durationMinutes:start!==null&&end!==null?end-start:t.durationMinutes,plannerHistory:after.plannerHistory,completedDay:done?after.date:null,completedAt:done&&after.startTime?new Date(after.date+"T"+after.startTime+":00").toISOString():null};
+ return {...next,...(done&&!t.done?{plannedDurationMinutes:t.durationMinutes||30,plannedTime:t.time||null}:{}),scrapped,scheduledDay:after.date,preferred:t.category==="plan"?after.date:t.preferred,assignedDay:after.date,time:after.startTime,durationMinutes:start!==null&&end!==null?end-start:t.durationMinutes,plannerHistory:after.plannerHistory,completedDay:done?after.date:null,completedAt:done&&after.startTime?new Date(after.date+"T"+after.startTime+":00").toISOString():null};
 }
 export function scheduledTasks(tasks,day){return tasks.filter(t=>!t.scrapped&&t.time&&(t.done?t.completedDay===day:(t.scheduledDay||t.preferred||(["now","sort"].includes(t.category)?t.assignedDay:null))===day)).map(taskAsEvent);}

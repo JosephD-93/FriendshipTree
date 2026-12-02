@@ -8,7 +8,7 @@ export function readTemplates(storage){
  if(raw===null)return [];
  const parsed=JSON.parse(raw);
  if(!Array.isArray(parsed))throw Error("Invalid saved event templates");
- return parsed.filter(t=>typeof t?.id==="string"&&typeof t?.title==="string"&&!eventError(t));
+ return parsed.filter(t=>typeof t?.id==="string"&&typeof t?.title==="string"&&(t.kind==="task"?validTaskTemplate(t):!eventError(t)));
 }
 export function saveTemplates(storage,templates){storage.setItem(TEMPLATE_KEY,JSON.stringify(templates));}
 export function makeTemplate(draft,id){
@@ -23,4 +23,9 @@ export function shiftEventStart(draft,startTime){
  if(start===null||oldStart===null||oldEnd===null||oldEnd<=oldStart||start+oldEnd-oldStart>1439)return {...draft,startTime};
  return {...draft,startTime,endTime:weekTime(start+oldEnd-oldStart)};
 }
-export function templateLabel(t){const mins=weekMinutes(t.endTime)-weekMinutes(t.startTime);const h=Math.floor(mins/60),m=mins%60;return t.title+" · "+t.startTime+" · "+[h?h+"h":"",m?m+"m":""].filter(Boolean).join(" ");}
+export function templateDuration(t){const n=Number(t.durationMinutes);return Number.isInteger(n)&&n>0?n:weekMinutes(t.endTime)-weekMinutes(t.startTime);}
+export function validTaskTemplate(t){const n=templateDuration(t),s=weekMinutes(t.startTime);return !!t.title?.trim()&&Number.isInteger(n)&&n>=1&&n<=1439&&(!t.startTime||s!==null&&s+n<=1439);}
+export function makeTaskTemplate(form,id){const duration=Number(form.durationMinutes),start=weekMinutes(form.time);const t={id,kind:"task",title:form.text.trim(),startTime:form.time||"",endTime:form.time&&start!==null?weekTime(start+duration):"",durationMinutes:duration,notes:form.notes||"",location:form.location||"",color:form.color,dimensionId:sectionId(form.dimensionId),peopleIds:[...(form.peopleIds||[])],detection:{calendarKeywords:form.calendarKeywords||"",workoutKeywords:form.workoutKeywords||"",placeId:form.placeId||""}};if(!validTaskTemplate(t))throw Error("Enter a name and valid duration; start time is optional.");return t;}
+export function applyTaskTemplate(form,t){return {...form,templateId:t.id,dimensionId:t.dimensionId||form.dimensionId||null,text:t.title,time:t.startTime||"",durationMinutes:templateDuration(t),notes:t.notes||"",location:t.location||"",color:t.color,peopleIds:t.peopleIds||[],calendarKeywords:t.detection?.calendarKeywords||"",workoutKeywords:t.detection?.workoutKeywords||"",placeId:t.detection?.placeId||""};}
+export function durationLabel(mins){const h=Math.floor(mins/60),m=mins%60;return [h?h+"h":"",m?m+"m":""].filter(Boolean).join(" ");}
+export function templateLabel(t){return [t.title,t.startTime,durationLabel(templateDuration(t))].filter(Boolean).join(" ");}
