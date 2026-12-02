@@ -24,3 +24,25 @@ test("local street downloads include waterways, railway lines, stations and wate
  assert.deepEqual(features.map(f=>f.kind),["waterway","railway","water","poi"]);
  assert.equal(visibleFeatures([{features}],bounds).length,4);
 });
+
+import {splitMapBounds,mapViewForBounds,transformMapView} from "./adventureModel.js";
+test("dense map subdivision covers parent exactly and yields valid smaller regions",()=>{
+ const b=mapBounds({lat:53.4,lng:-2.14,span:.045}),parts=splitMapBounds(b);
+ assert.equal(parts.length,4);
+ assert.ok(parts.every(validRegion));
+ assert.equal(parts[0].s,b.s);assert.equal(parts[0].w,b.w);
+ assert.equal(parts[3].n,b.n);assert.equal(parts[3].e,b.e);
+ assert.equal(parts[0].n,parts[2].s);assert.equal(parts[0].e,parts[1].w);
+ const area=q=>(q.n-q.s)*(q.e-q.w);
+ assert.ok(Math.abs(parts.reduce((n,q)=>n+area(q),0)-area(b))<1e-12);
+ assert.ok(parts.every(q=>mapViewForBounds(q).span<.045));
+});
+test("pinch zoom and pan preserve the geographic anchor",()=>{
+ const v={lat:53.4,lng:-2.14,span:.04},from=[90,100],to=[120,130];
+ const next=transformMapView(v,from,to,2);
+ assert.equal(next.span,.02);
+ const point=(view,p)=>[view.lat+(120-p[1])*view.span/240,view.lng+(p[0]-160)*view.span/240/Math.max(.1,Math.cos(view.lat*Math.PI/180))];
+ const a=point(v,from),b=point(next,to);
+ assert.ok(a.every((n,i)=>Math.abs(n-b[i])<1e-9));
+ assert.equal(transformMapView(v,[160,120],[160,120],1e8).span,.0002);
+});

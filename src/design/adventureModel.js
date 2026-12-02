@@ -36,3 +36,15 @@ export function missingMapPlan({visits=[],places=[],regions=[],paths=[],towns=[]
  }
  return {areas:planned,visitsTotal:records.length,visitsCovered:records.filter(p=>coverage.some(b=>insideRegion(p,b))).length,routeTotal:route.length,routeCovered:route.filter(p=>coverage.some(b=>insideRegion(p,b))).length,remaining:left.length};
 }
+
+ // Exact rectangular subdivision: children cover the parent without gaps.
+ export function splitMapBounds(b){const lat=(b.s+b.n)/2,lng=(b.w+b.e)/2;return [{s:b.s,n:lat,w:b.w,e:lng},{s:b.s,n:lat,w:lng,e:b.e},{s:lat,n:b.n,w:b.w,e:lng},{s:lat,n:b.n,w:lng,e:b.e}];}
+ export function mapViewForBounds(b){const lat=(b.s+b.n)/2,lng=(b.w+b.e)/2;return {lat,lng,span:Math.max(b.n-b.s,(b.e-b.w)*.75*Math.max(.1,Math.cos(lat*Math.PI/180)))};}
+ export function transformMapView(view,from,to,ratio=1){
+  const cos=Math.max(.1,Math.cos(view.lat*Math.PI/180)),scale=240/view.span;
+  const anchorLat=view.lat+(120-from[1])/scale,anchorLng=view.lng+(from[0]-160)/(scale*cos);
+  const span=Math.max(.0002,Math.min(170,view.span/(Number.isFinite(ratio)&&ratio>0?ratio:1))),nextScale=240/span;
+  const lat=Math.max(-85,Math.min(85,anchorLat-(120-to[1])/nextScale));
+  const lng=Math.max(-180,Math.min(180,anchorLng-(to[0]-160)/(nextScale*Math.max(.1,Math.cos(lat*Math.PI/180)))));
+  return {lat,lng,span};
+ }
