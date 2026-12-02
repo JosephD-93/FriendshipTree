@@ -1,0 +1,21 @@
+import React,{useEffect,useMemo,useState} from "react";
+import {createPortal} from "react-dom";
+import {Map as MapIcon} from "lucide-react";
+import {Plot,useLocationHistory,LocationManagerButton} from "./LocationManager.jsx";
+import {getDay,ADVENTURE_EVENT} from "./adventureStorage.js";
+import {journeySegments,dayPlaces} from "./adventureModel.js";
+import {weekTime} from "./calendarWeek.js";
+import {durationLabel} from "./eventTemplates.js";
+import "./LocationManager.css";
+function AdventureViewer({day,palette,onClose,tasks,setTasks}){const {visits,places}=useLocationHistory();const [points,setPoints]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[selected,setSelected]=useState(""),[knownOnly,setKnownOnly]=useState(false);
+ useEffect(()=>{let live=true;const load=()=>{setLoading(true);getDay(day).then(p=>{if(live){setPoints(p);setLoading(false);setError("")}}).catch(e=>{if(live){setError(e.message||"Route storage unavailable");setLoading(false)}})};load();window.addEventListener(ADVENTURE_EVENT,load);return()=>{live=false;window.removeEventListener(ADVENTURE_EVENT,load)}},[day]);
+ const route=useMemo(()=>journeySegments(points),[points]),stops=useMemo(()=>dayPlaces(visits,places,day).filter(v=>!knownOnly||v.status==="recognised"),[visits,places,day,knownOnly]);const markers=useMemo(()=>stops.map((v,i)=>({...v,id:"stop:"+i,name:v.name,stats:{count:i+1}})),[stops]);const chosen=markers.find(m=>m.id===selected);
+ return createPortal(<div className="ft-location-overlay" style={{"--loc-bg":palette.frame,"--loc-text":palette.text,"--loc-grid":palette.grid,"--loc-surface":palette.surface}} onClick={e=>e.stopPropagation()}><section className="ft-location-dialog" role="dialog" aria-label="Adventure viewer"><header><div><strong>Adventure</strong><div><small>{new Date(day+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</small></div></div><button onClick={onClose}>Close</button></header>
+ <div className="ft-location-stats"><span><b>{stops.length}</b>Stop records</span><span><b>{(route.distance/1000).toFixed(1)} km</b>Recorded path distance*</span><span><b>{route.gaps}</b>Recording gaps</span></div><label className="ft-location-row"><input type="checkbox" checked={knownOnly} onChange={e=>setKnownOnly(e.target.checked)}/> Recognised places only</label>
+ {loading?<small>Reading recorded paths…</small>:<Plot key={day} places={markers} selected={selected} onSelect={setSelected} paths={route.segments} visits={visits}/>}
+ <small>Blue lines connect recorded GPS samples. Gaps over 30 minutes are not joined. *Distance is an estimate from available points, not measured road distance.</small>
+ {error&&<p role="alert">{error}</p>}{!loading&&!points.length&&<p>No recorded routes for this day. Reimport your Google Maps Timeline export to include journey points.</p>}
+ {chosen&&<div className="ft-location-edit"><strong>{chosen.name}</strong><span>{weekTime(chosen.start)}–{weekTime(chosen.end)} · {durationLabel(chosen.end-chosen.start)}</span>{Number.isFinite(chosen.lat)&&<a target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(chosen.lat+","+chosen.lng)}>Open in Maps</a>}</div>}
+ <strong>Stops in order</strong><div className="ft-location-list">{markers.map(m=><button key={m.id} aria-pressed={selected===m.id} onClick={()=>setSelected(m.id)}><b>{m.stats.count}</b><span>{m.name}<small>{weekTime(m.start)}–{weekTime(m.end)} · {durationLabel(m.end-m.start)}</small></span></button>)}</div>{!markers.length&&<small>No visible visits for this day.</small>}<LocationManagerButton palette={palette} tasks={tasks} setTasks={setTasks}/></section></div>,document.body);
+}
+export function AdventureButton({day,palette,tasks,setTasks}){const [open,setOpen]=useState(false);return <><button type="button" onClick={()=>setOpen(true)} style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,width:"100%",padding:12,border:"1px solid "+palette.grid,borderRadius:10,background:palette.surface,color:palette.text,fontWeight:700}}><MapIcon size={20}/> Adventure</button>{open&&<AdventureViewer day={day} palette={palette} tasks={tasks} setTasks={setTasks} onClose={()=>setOpen(false)}/>}</>;}
