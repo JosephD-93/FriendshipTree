@@ -16,24 +16,28 @@ export function TaskIcon({category,level=1,size=30}){
  </svg>;
 }
 export function TaskSettings({method,onMethod}){return <div className="ft-task-settings"><strong>Task sorting method</strong><div role="group" aria-label="Task sorting method">{[["swipe","Swipe"],["tap","Tap"],["both","Both"]].map(([id,label])=><button key={id} type="button" aria-pressed={method===id} onClick={()=>onMethod(id)}>{label}</button>)}</div><small>Swipe left: Now · right: Plan · down-left: Sort · down-right: Whenever. Shopping is selected directly.</small></div>}
-export function TaskDetails({task,onCancel,onSave,palette}){
+export function TaskDetails({task,onCancel,onSave,palette,embedded=false}){
  const [form,setForm]=useState({text:task.text,assignedDay:task.assignedDay||taskDay(),preferred:task.preferred||"",deadline:task.deadline||"",time:task.time||"",notes:task.notes||"",durationMinutes:task.durationMinutes||30,templateId:task.templateId||null,dimensionId:task.dimensionId||null,scheduledDay:task.scheduledDay||task.preferred||task.assignedDay||taskDay(),location:task.location||"",color:task.color,peopleIds:task.peopleIds||[]});
  const [month,setMonth]=useState(()=>new Date((task.preferred||task.deadline||taskDay())+"T12:00:00"));
  const set=(key,value)=>setForm(p=>({...p,[key]:value}));
  const dates=[form.preferred,form.deadline].filter(Boolean),y=month.getFullYear(),m=month.getMonth(),offset=(new Date(y,m,1).getDay()+6)%7,count=new Date(y,m+1,0).getDate();
  const invalid=!!(form.preferred&&form.deadline&&form.preferred>form.deadline);
+ const timeInvalid=!!form.time&&(!form.scheduledDay||!Number.isInteger(Number(form.durationMinutes))||Number(form.durationMinutes)<1||Number(form.durationMinutes)>1439||!/^([01]\d|2[0-3]):[0-5]\d$/.test(form.time)||Number(form.time.slice(0,2))*60+Number(form.time.slice(3))+Number(form.durationMinutes)>1439);
  const selectDate=date=>{const d=togglePlanDate(dates,date);setForm(p=>({...p,preferred:d[0]||"",deadline:d[1]||""}))};
  const scheduled=["now","sort","plan"].includes(task.category);
- return createPortal(<div className="ft-task-overlay" style={{"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}><section className="ft-task-dialog" role="dialog" aria-label="Task details"><header><strong>Task details</strong><button onClick={onCancel} aria-label="Cancel"><X size={20}/></button></header>
+ const fields=<div className="ft-task-editor-fields">
+ <label>Task name<input placeholder="e.g. Gym session" value={form.text} onChange={e=>set("text",e.target.value)}/></label>
  <TaskTemplateFields form={form} setForm={setForm}/>
  <LifeSectionField value={form.dimensionId} onChange={v=>set("dimensionId",v)}/>
- <label>Task<input value={form.text} onChange={e=>set("text",e.target.value)}/></label>
  {task.category==="plan"&&<><small>Dates are optional. Tap up to two dates or enter them individually.</small><div className="ft-task-month"><button onClick={()=>setMonth(new Date(y,m-1,1))}><ChevronLeft/></button><strong>{month.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</strong><button onClick={()=>setMonth(new Date(y,m+1,1))}><ChevronRight/></button></div><div className="ft-task-date-grid">{["M","T","W","T","F","S","S"].map((d,i)=><small key={"h"+i}>{d}</small>)}{Array.from({length:offset},(_,i)=><span key={"o"+i}/>)}{Array.from({length:count},(_,i)=>{const date=calendarDateKey(new Date(y,m,i+1));return <button key={date} type="button" aria-pressed={dates.includes(date)} data-between={dates.length===2&&date>dates[0]&&date<dates[1]||undefined} onClick={()=>selectDate(date)}>{i+1}</button>})}</div><label>Preferred date<input type="date" value={form.preferred} onChange={e=>set("preferred",e.target.value)}/></label><label>Deadline<input type="date" value={form.deadline} onChange={e=>set("deadline",e.target.value)}/></label></>}
  {["now","sort"].includes(task.category)&&<label>Task date<input type="date" value={form.assignedDay} onChange={e=>set("assignedDay",e.target.value)}/></label>}
  <label>Time (optional)<input type="time" value={form.time} onChange={e=>set("time",e.target.value)}/></label>{form.time&&<><label>Scheduled date<input type="date" value={form.scheduledDay} onChange={e=>set("scheduledDay",e.target.value)}/></label><label>Duration (minutes)<input type="number" min="1" max="1439" value={form.durationMinutes} onChange={e=>set("durationMinutes",e.target.value)}/></label></>}
  <label>Notes (optional)<textarea rows={3} value={form.notes} onChange={e=>set("notes",e.target.value)}/></label>
  {invalid&&<small role="alert">Deadline must not be before the preferred date.</small>}
- <button className="ft-task-primary" disabled={!form.text.trim()||invalid} onClick={()=>onSave(form)}>Save details</button></section></div>,document.body);
+ {timeInvalid&&<small role="alert">Choose a scheduled date and valid duration ending before midnight.</small>}
+ <div className="ft-task-editor-actions">{embedded&&<button type="button" onClick={onCancel}>Back</button>}<button type="button" className="ft-task-primary" disabled={!form.text.trim()||invalid||timeInvalid} onClick={()=>onSave(form)}>{embedded?"Save task":"Save details"}</button></div></div>;
+ if(embedded)return fields;
+ return createPortal(<div className="ft-task-overlay" onClick={e=>e.stopPropagation()} style={{"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}><section className="ft-task-dialog" role="dialog" aria-label="Task details"><header><strong>Task details</strong><button type="button" onClick={onCancel} aria-label="Cancel"><X size={20}/></button></header>{fields}</section></div>,document.body);
 }
 function TaskRow({task,today,method,onAssign,onComplete,onEdit}){
  const [preview,setPreview]=useState(null),[shift,setShift]=useState([0,0]);const timer=useRef(null),gesture=useRef(null),current=useRef(null);
