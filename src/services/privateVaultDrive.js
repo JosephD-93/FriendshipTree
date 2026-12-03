@@ -29,7 +29,9 @@ export async function runPrivateVaultExchange({request,uploadNamed,storage,accou
   const write=async(n,value)=>{
     await safe();const key="friendshiptree_vault_pending_v1:"+account+":"+parent+":"+n;
     let id=storage.getItem(key);if(!id){id=(await reserve(request,null)).id;storage.setItem(key,id)}
-    let failure;try{await uploadNamed(n,parent,value,id)}catch(e){failure=e}
+    let existing;try{existing=await get(request,id)}catch{}
+    if(existing!==undefined&&existing!==null&&!sameVaultValue(existing,value))throw Error("Reserved encrypted file has different content");
+    let failure;if(existing===undefined||existing===null){try{await uploadNamed(n,parent,value,id)}catch(e){failure=e}}
     const verified=await get(request,id).catch(()=>{throw failure||Error("Encrypted upload could not be verified")});
     if(!sameVaultValue(verified,value))throw Error("Encrypted upload differs; no local photo changed");
     storage.removeItem(key);index.set(n,id);
