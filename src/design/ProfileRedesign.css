@@ -1,17 +1,17 @@
 .ft-person-panel .ft-profile-scroll{padding:12px 10px!important}
-.ft-profile-stack{display:flex;flex-direction:column;gap:15px}
+.ft-profile-stack{display:flex;flex-direction:column;gap:15px;width:100%;max-width:340px;margin-inline:auto;container-type:inline-size}
 .ft-profile-stack>*{min-width:0}
-.ft-profile-header{isolation:isolate;display:grid;grid-template-columns:46% minmax(0,1fr);gap:0;align-items:stretch;color:var(--pp-text);position:relative;min-width:0}
-.ft-profile-portrait{position:relative;aspect-ratio:1;min-width:0;align-self:end}
+.ft-profile-header{--pp-portrait-size:132px;--pp-glow:var(--pp-accent);--pp-glow:color-mix(in srgb,var(--pp-accent) 72%,white);isolation:isolate;display:grid;grid-template-columns:var(--pp-portrait-size) minmax(0,1fr);gap:0;align-items:start;color:var(--pp-text);position:relative;min-width:0}
+.ft-profile-portrait{position:relative;grid-column:1;grid-row:1;aspect-ratio:1;min-width:0;align-self:start}
 /* Opaque circular backing hides the score bar where it passes behind the portrait. */
-.ft-profile-portrait::before{content:"";position:absolute;inset:7.7%;border-radius:50%;background:var(--pp-bg);z-index:2;pointer-events:none}
+.ft-profile-portrait::before{content:"";position:absolute;inset:4.6%;border-radius:50%;background:var(--pp-bg);z-index:2;pointer-events:none}
 .ft-profile-avatar{position:absolute;z-index:3;inset:10%;display:grid;place-items:center;background:var(--pp-frame);color:var(--pp-muted);border:0;border-radius:50%;overflow:hidden;padding:0;cursor:pointer}
 .ft-profile-avatar img{width:100%;height:100%;object-fit:cover}
 .ft-profile-ring{position:absolute;z-index:4;inset:0;width:100%;height:100%;pointer-events:none}
 .ft-profile-age{position:absolute;transform:translate(-50%,-50%);border:2px solid var(--pp-accent);border-radius:50%;width:27px;height:27px;background:var(--pp-bg);color:var(--pp-text);font-size:11px;font-weight:800;z-index:6;cursor:pointer}
 .ft-profile-partner-hearts{position:absolute;inset:0;z-index:5;pointer-events:none}
-.ft-profile-relationship{position:absolute;color:var(--pp-accent);background:var(--pp-bg);border-radius:100%;padding:2px;display:grid;place-items:center}
-.ft-profile-header-right{min-width:0;position:relative;display:flex;flex-direction:column;gap:4px;padding-top:2px;padding-bottom:max(60px,calc(26% + 16px))}
+.ft-profile-relationship{position:absolute;color:var(--pp-glow);display:grid;place-items:center;background:none;border:0;border-radius:0;padding:0}
+.ft-profile-header-right{min-width:0;grid-column:2;grid-row:1;position:relative;display:flex;flex-direction:column;gap:3px;padding-top:2px;padding-bottom:38px;min-height:var(--pp-portrait-size)}
 .ft-profile-name-row{display:flex;align-items:center;gap:4px;min-width:0}
 .ft-profile-birthday-setup{display:grid;place-items:center;border:0;background:none;padding:4px;color:var(--pp-muted);cursor:pointer}
 .ft-profile-initials{font-size:clamp(24px,7vw,42px);font-weight:700;color:var(--pp-muted)}
@@ -27,14 +27,13 @@
 .ft-profile-event-row{display:flex;flex-direction:column;line-height:1.1;gap:1px;margin:2px 0;font-size:11px}
 .ft-profile-event-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ft-profile-event-row small,.ft-profile-calendar-preview small{font-size:10px}
-.ft-profile-score{display:flex;align-items:center;border:0;background:none;color:var(--pp-accent);padding:0;cursor:pointer;text-align:left;position:absolute;left:77%;right:-117.391304%;top:71%;transform:translateY(-50%);z-index:1}
-.ft-profile-score-track{flex:1;min-width:50px;height:23px;position:relative;background:var(--pp-frame);border:1.5px solid var(--pp-accent);border-radius:0 13px 13px 0;overflow:hidden}
-.ft-profile-score-type{position:absolute;right:0;top:0;bottom:0;width:25px;display:grid;place-items:center;background:var(--pp-bg);color:var(--pp-accent);border-left:1px solid var(--pp-accent)}
-.ft-profile-score-progress{position:absolute;inset:0 25px 0 6%;overflow:hidden}
-.ft-profile-score-fill{position:absolute;inset:0 auto 0 0;background:var(--pp-accent);opacity:.9;transition:width .2s ease}
-.ft-profile-score-label{position:absolute;inset:0 25px 0 13%;display:grid;place-items:center;color:var(--pp-text);font-size:11px;font-weight:800;text-shadow:0 1px 2px var(--pp-bg)}
-.ft-profile-header-foot{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:flex-start;flex-direction:column;gap:1px;line-height:1.1}
-.ft-profile-level-label{font-size:10px;color:var(--pp-muted)}
+.ft-profile-score{display:flex;align-items:center;border:0;background:none;color:var(--pp-accent);padding:0;cursor:pointer;text-align:left;position:absolute;left:calc(var(--pp-portrait-size) * .5);right:0;top:calc(var(--pp-portrait-size) * .73);transform:translateY(-50%);z-index:1}
+.ft-profile-score-track{flex:1;min-width:0;height:23px;position:relative;background:var(--pp-frame);border:1.5px solid var(--pp-glow);border-radius:13px;overflow:hidden;box-shadow:0 0 5px var(--pp-glow),0 0 12px var(--pp-accent),inset 0 0 4px var(--pp-accent)}
+.ft-profile-score-type{position:absolute;right:0;top:0;bottom:0;width:25px;display:grid;place-items:center;background:var(--pp-bg);color:var(--pp-glow);border-left:1px solid var(--pp-glow)}
+.ft-profile-score-progress{position:absolute;inset:0 25px 0 calc(var(--pp-portrait-size) * .40);overflow:hidden}
+.ft-profile-score-fill{position:absolute;inset:0 auto 0 0;background:var(--pp-accent);box-shadow:inset 0 0 8px var(--pp-glow);transition:width .2s ease}
+.ft-profile-score-label{position:absolute;inset:0 25px 0 calc(var(--pp-portrait-size) * .40);display:grid;place-items:center;color:var(--pp-text);font-size:11px;font-weight:800;text-shadow:0 1px 2px var(--pp-bg);pointer-events:none}
+.ft-profile-header-foot{position:absolute;top:calc(var(--pp-portrait-size) * .73 + 17px);left:0;right:0;display:flex;align-items:flex-start;flex-direction:column;gap:1px;line-height:1.1}
 .ft-profile-birthday-text{background:none;border:0;color:var(--pp-muted);font-size:9px;padding:0;text-align:left;cursor:pointer}
 .ft-profile-section-heading{display:flex;width:100%;align-items:center;justify-content:space-between;border:0;background:none;color:var(--pp-text);padding:0 0 7px;font-size:14px;font-weight:700}
 .ft-profile-section-heading>span{display:flex;gap:6px;align-items:center}
@@ -79,7 +78,7 @@
 .ft-profile-phonebook-trigger[aria-expanded="true"]{border-color:var(--ft-person-accent)}
 .ft-profile-phonebook-pop{position:absolute;bottom:calc(100% + 6px);left:0;z-index:8;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:136px;padding:5px;border:1px solid var(--ft-person-border);background:var(--ft-person-surface);border-radius:12px;box-shadow:0 4px 16px #0004}
 .ft-profile-phonebook-pop>button{width:100%;min-height:44px}
-@media(max-width:340px){.ft-profile-social-four>button>span:last-child,.ft-profile-phonebook-trigger>span{font-size:9px!important}.ft-profile-header-right{padding-bottom:60px}.ft-profile-name{font-size:17px}}
+@media(max-width:340px){.ft-profile-social-four>button>span:last-child,.ft-profile-phonebook-trigger>span{font-size:9px!important}.ft-profile-name{font-size:17px}}
 
 /* Contact details share the same compact icon column as existing social links. */
 .ft-contact-field-icon{width:20px;height:20px;flex:0 0 20px;display:grid;place-items:center;border-radius:50%;background:var(--ft-person-frame);color:var(--ft-person-accent)}
@@ -98,10 +97,39 @@
 .ft-facebook-contact-form button[type="submit"]{background:var(--pp-accent);color:var(--pp-on)}
 
 /* A steady, palette-matched halo around the profile ring and relationship marks. */
-.ft-profile-ring{filter:drop-shadow(0 0 3px var(--pp-accent)) drop-shadow(0 0 7px var(--pp-accent))}
-.ft-profile-age{box-shadow:0 0 6px var(--pp-accent)}
-.ft-profile-relationship>svg{filter:drop-shadow(0 0 3px var(--pp-accent))}
+.ft-profile-ring{filter:drop-shadow(0 0 2px var(--pp-glow)) drop-shadow(0 0 5px var(--pp-glow)) drop-shadow(0 0 9px var(--pp-accent))}
+.ft-profile-age{box-shadow:0 0 4px var(--pp-glow),0 0 9px var(--pp-accent)}
+.ft-profile-relationship>svg{overflow:visible;filter:drop-shadow(0 0 2px var(--pp-glow)) drop-shadow(0 0 5px var(--pp-accent))}
 .ft-profile-thumb{display:grid;place-items:center;padding:0}
 .ft-profile-thumb-pending{width:18px;height:18px;border:2px solid var(--pp-border);border-top-color:var(--pp-accent);border-radius:50%;animation:ft-profile-thumb-spin .9s linear infinite}
 @keyframes ft-profile-thumb-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.ft-profile-thumb-pending{animation:none}}
+
+/* Size the portrait from the profile panel, not the full tablet viewport. */
+@supports(width:1cqw){
+  .ft-profile-header{--pp-portrait-size:min(46cqw,148px)}
+  @media(min-width:600px){.ft-profile-header{--pp-portrait-size:min(43cqw,132px)}}
+}
+@media(min-width:600px){.ft-profile-stack{max-width:320px;gap:12px}}
+.ft-profile-event-row{flex-direction:row;align-items:center;gap:4px}
+.ft-profile-event-row b{flex:1;min-width:0}
+.ft-profile-event-row small{white-space:nowrap;font-size:9px}
+.ft-profile-calendar-preview{padding:4px 5px;min-height:30px}
+/* One light travels the track, then the end icon flashes. Actual score never changes. */
+.ft-profile-score-shine{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.ft-profile-score-shine::after{content:"";position:absolute;top:0;bottom:0;left:0;width:42%;background:linear-gradient(90deg,transparent,var(--pp-glow),#ffffffcc,var(--pp-glow),transparent);opacity:0;transform:translateX(-105%);animation:ft-score-travel 24s linear infinite}
+.ft-profile-score-type>svg{filter:drop-shadow(0 0 3px var(--pp-glow));animation:ft-score-arrival 24s linear infinite}
+@keyframes ft-score-travel{
+  0%,28%{opacity:0;transform:translateX(-105%)}
+  29%{opacity:.9;transform:translateX(-80%)}
+  35%{opacity:.9;transform:translateX(195%)}
+  36%,100%{opacity:0;transform:translateX(245%)}
+}
+@keyframes ft-score-arrival{
+  0%,34%,40%,100%{filter:drop-shadow(0 0 3px var(--pp-glow));transform:scale(1)}
+  36%,37%{filter:drop-shadow(0 0 2px white) drop-shadow(0 0 6px var(--pp-glow)) drop-shadow(0 0 10px var(--pp-glow));transform:scale(1.15)}
+}
+@media(prefers-reduced-motion:reduce){
+  .ft-profile-score-shine::after,.ft-profile-score-type>svg{animation:none}
+  .ft-profile-score-fill{transition:none}
+}
