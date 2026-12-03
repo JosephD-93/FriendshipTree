@@ -66,7 +66,7 @@ export function ProfileGalleryStrip({node,palette,onOpen,revision}){
   },[node.id,revision]);
   const pics=items.length?items:(Array.isArray(node.photos)?node.photos:[]).slice(0,PROFILE_PREVIEW_LIMIT).map((p,i)=>{
     const src=displayPhoto(p?.cropped||p?.orig);
-    return {key:"profile-"+i,displayThumbnail:typeof src==="string"&&(src.startsWith("data:image/")||src.startsWith("blob:")||src.startsWith("http"))&&src.length<=350000?src:null};
+    return {key:"profile-"+i,displayThumbnail:typeof src==="string"&&src.startsWith("data:image/")&&src.length<=350000?src:null};
   });
   return <section className="ft-profile-photos" style={tokens(palette)}><button className="ft-profile-section-heading" onClick={onOpen}><span><Camera size={16}/> Photos</span><ChevronRight size={16}/></button><div className="ft-profile-photo-strip">{pics.map(p=><button type="button" key={p.key} className="ft-profile-thumb" onClick={onOpen} aria-label="Open gallery photo">{p.displayThumbnail?<PreviewThumbnail src={p.displayThumbnail}/>:<Camera size={18}/>}</button>)}{pics.length<PROFILE_PREVIEW_LIMIT&&<button type="button" className="ft-profile-thumb ft-profile-photo-add" onClick={onOpen} aria-label="Open gallery"><Plus size={20}/>{!pics.length&&<small>{loading?"Loading…":"Photos"}</small>}</button>}</div></section>;
 }
