@@ -32,3 +32,34 @@ test("existing activity types and local time stay intact",()=>{
   assert.deepEqual(PROFILE_ACTIVITIES.map(a=>a[0]),["message","hangout","nightout","trip","gesture"]);
   assert.equal(localDateTime(new Date(2026,11,3,9,5)),"2026-12-03T09:05");
 });
+
+test("profile communication row mounts one phone book and three direct social shortcuts",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const app=await readFile(new URL("../App.jsx",import.meta.url),"utf8");
+  const start=app.indexOf('className:"ft-profile-social"+(isFriendProfile?" ft-profile-social-four":"")');
+  const end=app.indexOf("socialInputFor&&",start);
+  assert.ok(start>=0&&end>start);
+  const row=app.slice(start,end);
+  assert.equal((row.match(/React\.createElement\(ProfilePhoneBook,/g)||[]).length,1);
+  assert.ok(row.includes('key:"profile-phonebook-"+selectedNode.id'));
+  assert.ok(row.includes('callButton:btn("call","Call"'));
+  assert.ok(row.includes('messageButton:btn("sms","Message"'));
+  for(const name of ["whatsapp","messenger","instagram"])assert.equal((row.match(new RegExp('btn\\("'+name+'"',"g"))||[]).length,1);
+});
+test("phone book pop-up uses local state, closes on outside interaction and does not log calls",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const component=await readFile(new URL("./ProfileRedesign.jsx",import.meta.url),"utf8");
+  const start=component.indexOf("export function ProfilePhoneBook");
+  const end=component.indexOf("const eventName=",start);
+  const menu=component.slice(start,end);
+  assert.ok(menu.includes('useState(false)'));
+  assert.ok(menu.includes('aria-expanded={open}'));
+  assert.ok(menu.includes('{open&&<div'));
+  assert.ok(menu.includes('{callButton}{messageButton}'));
+  assert.ok(menu.includes('removeEventListener("pointerdown"'));
+  assert.ok(menu.includes('removeEventListener("keydown"'));
+  assert.ok(!menu.includes("logActivity"));
+  const css=await readFile(new URL("./ProfileRedesign.css",import.meta.url),"utf8");
+  assert.match(css,/\.ft-profile-social-four\{[^}]*grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(css,/\.ft-profile-phonebook-pop\{[^}]*bottom:calc\(100% \+ 6px\)/);
+});
