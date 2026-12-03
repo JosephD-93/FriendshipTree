@@ -1,3 +1,4 @@
+import {exchangeLocations} from "../services/locationDriveSync.js";
 import {photoNetworkAllowed,runCombinedSync,completionLabel} from "../services/combinedSync.js";
 import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import {photoIssueLabel} from "../services/nativePhotoAccess.js";
@@ -80,7 +81,7 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     if(!beginSession()){finish({ok:false,message:"Another data operation is running. Retry when it finishes."});return;}
     combinedLock.current=true;setCombinedBusy(true);
     try{
-      const result=await runCombinedSync({syncData:()=>sync.run("all"),syncPhotos:()=>run("both",["photos","gallery"],{combined:true}),allowPhotos,report:setCombinedStatus});
+      const result=await runCombinedSync({syncData:()=>sync.run("all"),syncLocations:()=>{const args=makeArgs();return exchangeLocations({request:args.request,account:account.permissionId,storage:localStorage,bulk:true,progress:setCombinedStatus,allowBulk:()=>photoNetworkAllowed({wifiOnly:true,online:navigator.onLine!==false,readNetwork:async()=>native?PhotoUpload.networkStatus():{wifi:navigator.connection?.type==="wifi",validated:navigator.onLine!==false}})})},syncPhotos:()=>run("both",["photos","gallery"],{combined:true}),allowPhotos,report:setCombinedStatus});
       setCombinedStatus(result.message);finish(result);
     }catch(e){const message=e?.message||String(e);setCombinedStatus(message);finish({ok:false,message});}
     finally{combinedLock.current=false;endSession();setCombinedBusy(false);}
@@ -88,7 +89,7 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
   const choose=(store,checked)=>{setStores(prev=>checked?[...prev,store]:prev.filter(x=>x!==store));setPreview(null);};
   const last=account?localStorage.getItem("friendshiptree_photo_last_v1:"+account.permissionId):null;
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
-    <SyncSectionTitle title="Synchronise devices"><p>Sync Stack layout and linked personal details over Wi-Fi or mobile data, then exchange missing photos if the network policy allows. New people, connections, tasks, journals and other unsupported records are not included in this button yet.</p></SyncSectionTitle>
+    <SyncSectionTitle title="Synchronise devices"><p>Sync Stack layout, linked personal details and location assignments over Wi-Fi or mobile data. Imported visit history, recorded routes and offline maps transfer on Wi-Fi, followed by photos under their own network policy. Existing map files are reused. New people, connections, tasks and journals still use their existing tools or are not yet supported.</p></SyncSectionTitle>
     <button type="button" style={{...button,width:"100%",fontSize:14,padding:"12px 8px",margin:"5px 0",opacity:combinedBusy||busy||sync?.busy||!sync?.ready?0.55:1}} disabled={combinedBusy||busy||sync?.busy||!sync?.ready||!account} onClick={syncNow}>{combinedBusy?"Synchronising…":"Sync now"}</button>
     {!sync?.ready&&<p>Complete device linking below first.</p>}
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={!!sync?.enabled} disabled={!sync?.ready||combinedBusy||busy||sync?.busy} onChange={sync?.toggle}/> Automatic data sync while using the app</label>

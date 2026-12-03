@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState} from "react";
+import {exchangeLocations,locationSyncEnabled} from "../services/locationDriveSync.js";
 import {exchangeStack,getStackSyncStatus} from "../services/stackDriveSync.js";
 import {exchangeDetails,getDetailSyncStatus} from "../services/detailDriveSync.js";
 const flag=id=>"friendshiptree_foreground_sync_v1:"+id;
@@ -20,7 +21,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
     const update=message=>{if(latest.current.id===accountId)setStatus({kind:"syncing",message});};
     try{
       const args=l.makeArgs(automatic),base={request:args.request,account:accountId,storage:localStorage,progress:update};
-      let stackResult=null,detailResult=null;
+      let stackResult=null,detailResult=null,locationResult=null;
       if(mode==="all")stackResult=await exchangeStack({...base,mode:"sync",getCurrent:args.getCurrent,getNodes:args.getNodes,apply:args.applyStack});
       if(mode==="initial"||latest.current.ready)detailResult=await exchangeDetails({...base,getNodes:args.getNodes,apply:args.applyDetails,automatic,
         confirmInitial:async(plan,nodes)=>{
@@ -29,10 +30,11 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
           if(rows.length>40)throw Error("More than 40 initial field differences. Keep both versions; initial linking paused for a dedicated review.");
           return window.confirm("Initial details sync\nPublish "+plan.changes.length+" unshared fields; adopt "+plan.patches.length+" shared fields.\n"+rows.join("\n")+"\nConfirm to keep the shared values for the listed fields.");
         }});
+      if(automatic&&mode==="all"&&locationSyncEnabled(localStorage,accountId))locationResult=await exchangeLocations({...base,automatic:true,bulk:false});
       if(latest.current.id!==accountId)return {ok:false,message:"Google account changed."};
       if(detailResult?.cancelled)setStatus({kind:"idle",message:"Initial review cancelled; no details changed."});
       else setStatus({kind:"synced",message:"Stack "+(stackResult?stackResult.sent+" sent, "+stackResult.received+" received":"unchanged")+"; details "+(detailResult?detailResult.sent+" sent, "+detailResult.received+" received":"not linked")+".",at:new Date().toISOString()});
-      return {ok:!detailResult?.cancelled,stackResult,detailResult,message:detailResult?.cancelled?"Initial review cancelled.":"Data exchange complete."};
+      return {ok:!detailResult?.cancelled,stackResult,detailResult,locationResult,message:detailResult?.cancelled?"Initial review cancelled.":"Data exchange complete."};
     }catch(e){
       if(latest.current.id===accountId){
         const message=e?.message||String(e);
@@ -58,7 +60,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
   const toggle=()=>{
     if(!id||!ready||busy)return;
     if(!enabled&&!window.confirm("Enable foreground Stack and personal-detail sync on this device? Changes to shared fields can apply automatically. Missing people and connections still use manual exchange."))return;
-    localStorage.setItem(flag(id),enabled?"0":"1");paused.current=null;setStatus({kind:"idle",message:enabled?"Automatic sync disabled.":"Automatic sync enabled; close Settings to start."});setRevision(v=>v+1);
+    localStorage.setItem(flag(id),enabled?"0":"1");paused.current=null;setStatus({kind:"idle",message:enabled?"Automatic sync disabled.":"Automatic sync enabled; close Settings to start. Linked location assignments also sync after location sharing is enabled."});setRevision(v=>v+1);
   };
   return {enabled,ready,busy,status,stackLinked:!!stack?.joined,detailLinked:!!details?.joined,lastSync:details?.lastSync||stack?.lastSync,run,toggle};
 }
