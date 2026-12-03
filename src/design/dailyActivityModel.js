@@ -61,3 +61,8 @@ export function sleepControlHour(start,end,position="center"){
  const offset=position==="boundary"?0:30;
  return Math.max(0,Math.ceil((end-offset)/60)*60-60);
 }
+
+// The label positions are absolute clock positions, independent of sleep cards.
+export function visibleHourLabels(cut,position="center"){
+ return Array.from({length:25},(_,i)=>i*60).filter(m=>hourLabelMinute(m,position)>=cut&&hourLabelMinute(m,position)<=1440);
+}
