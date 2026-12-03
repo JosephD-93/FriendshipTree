@@ -41,3 +41,6 @@ test("no-data sleep occupies the hour before the normal start; recorded sleep oc
 test("label positions are independent of the actual timing",()=>{assert.equal(hourLabelMinute(300,"center"),330);assert.equal(hourLabelMinute(300,"boundary"),300);assert.equal(sleepControlHour(240,360,"center"),300);assert.equal(sleepControlHour(285,405,"center"),360);assert.equal(sleepControlHour(285,405,"boundary"),360);});
 
 test("collapsed sleep begins at its precise start, without a stray hour",()=>{const now={date:day,minute:520};const blocks=[{kind:"sleep",start:297,end:417}];assert.equal(dailySleepLayout(day,now,blocks,[]).cut,297);assert.equal(dailySleepLayout(day,now,blocks,[],true).cut,0);assert.equal(dailySleepLayout(day,now,blocks,[{startTime:"04:30"}]).cut,240);assert.equal(dailySleepLayout(day,now,[{kind:"sleep",start:435,end:555}],[]).cut,435);});
+
+import {visibleHourLabels} from "./dailyActivityModel.js";
+test("sleep does not replace or reposition hour labels, even with an off-hour wake time",()=>{for(const pos of ["center","boundary"]){const expanded=visibleHourLabels(0,pos);assert.deepEqual(expanded.slice(0,8),[0,60,120,180,240,300,360,420]);const collapsed=visibleHourLabels(265,pos);assert.equal(collapsed[0],pos==="center"?240:300);assert.ok(collapsed.every((m,i)=>i===0||hourLabelMinute(m,pos)-hourLabelMinute(collapsed[i-1],pos)===60));}});

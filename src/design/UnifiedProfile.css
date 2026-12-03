@@ -1,0 +1,9 @@
+/* Scoped neutral UI tokens; relationship rings, flowers and status colours keep their meaning. */
+.ft-person-panel .bg-slate-700,.ft-person-panel .bg-slate-600,.ft-person-panel .bg-slate-200,.ft-person-panel .bg-slate-100,.ft-person-panel .bg-stone-100{background-color:var(--ft-person-frame)}
+.ft-person-panel .bg-slate-900,.ft-person-panel .bg-slate-800,.ft-person-panel .bg-slate-50{background-color:var(--ft-person-cell)}
+.ft-person-panel .text-slate-100,.ft-person-panel .text-slate-200,.ft-person-panel .text-slate-300,.ft-person-panel .text-slate-700,.ft-person-panel .text-slate-800{color:var(--ft-person-text)}
+.ft-person-panel .text-slate-400,.ft-person-panel .text-slate-500,.ft-person-panel .text-slate-600{color:var(--ft-person-muted)}
+.ft-person-panel .border-slate-700,.ft-person-panel .border-slate-600,.ft-person-panel .border-slate-200,.ft-person-panel .border-slate-100{border-color:var(--ft-person-border)}
+.ft-person-panel input::placeholder,.ft-person-panel textarea::placeholder{color:var(--ft-person-muted);opacity:1}
+.ft-person-panel button:focus-visible{outline:2px solid var(--ft-person-accent);outline-offset:2px}
+@media(min-width:900px){.ft-person-panel{width:min(36vw,30rem)!important}}
