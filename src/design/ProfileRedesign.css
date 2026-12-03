@@ -96,3 +96,12 @@
 .ft-facebook-contact-form>div{display:flex;justify-content:flex-end;gap:8px}
 .ft-facebook-contact-form button{border:1px solid var(--pp-border);background:var(--pp-frame);color:var(--pp-text);border-radius:7px;padding:6px 12px;font-size:12px}
 .ft-facebook-contact-form button[type="submit"]{background:var(--pp-accent);color:var(--pp-on)}
+
+/* A steady, palette-matched halo around the profile ring and relationship marks. */
+.ft-profile-ring{filter:drop-shadow(0 0 3px var(--pp-accent)) drop-shadow(0 0 7px var(--pp-accent))}
+.ft-profile-age{box-shadow:0 0 6px var(--pp-accent)}
+.ft-profile-relationship>svg{filter:drop-shadow(0 0 3px var(--pp-accent))}
+.ft-profile-thumb{display:grid;place-items:center;padding:0}
+.ft-profile-thumb-pending{width:18px;height:18px;border:2px solid var(--pp-border);border-top-color:var(--pp-accent);border-radius:50%;animation:ft-profile-thumb-spin .9s linear infinite}
+@keyframes ft-profile-thumb-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ft-profile-thumb-pending{animation:none}}
