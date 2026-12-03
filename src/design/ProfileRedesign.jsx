@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useRef,useId} from "react";
 import {createPortal} from "react-dom";
-import {CalendarDays,ChevronRight,Heart,Users,UserRound,MessageCircle,Coffee,PartyPopper,Plane,HeartHandshake,Camera,Plus,X,Phone,Mail,MapPin,BookUser,Cake} from "lucide-react";
-import {birthdayRing,profileScoreProgress,personEvents,PROFILE_ACTIVITIES,localDateTime} from "./profileModel.js";
+import {CalendarDays,ChevronRight,Heart,Users,UserRound,MessageCircle,Coffee,PartyPopper,Plane,HeartHandshake,Camera,Plus,X,Phone,Mail,MapPin,BookUser,Cake,Pencil} from "lucide-react";
+import {birthdayRing,profileScoreProgress,personEvents,PROFILE_ACTIVITIES,localDateTime,facebookContactLabel} from "./profileModel.js";
 import {loadProfileGalleryPreview,PROFILE_PREVIEW_LIMIT} from "../services/photoDatabase.js";
 import {displayPhoto} from "../services/photoThumbnails.js";
 import "./ProfileRedesign.css";
@@ -24,6 +24,28 @@ export function ProfilePhoneBook({nodeId,callButton,messageButton}){
   return <div className="ft-profile-phonebook" ref={root}>
     <button ref={trigger} type="button" className="ft-profile-phonebook-trigger" aria-expanded={open} aria-controls={open?menuId:undefined} onClick={()=>setOpen(v=>!v)}><BookUser size={22}/><span>Contacts</span></button>
     {open&&<div id={menuId} role="group" aria-label="Phone contact actions" className="ft-profile-phonebook-pop" onClick={()=>setOpen(false)}>{callButton}{messageButton}</div>}
+  </div>;
+}
+
+// The display name never replaces the link used by the Messenger shortcut.
+export function FacebookContactRow({node,palette,onSave,onOpen}){
+  const handles=node.socialHandles||{};
+  const destination=typeof handles.messenger==="string"?handles.messenger.trim():"";
+  const [editing,setEditing]=useState(false),[name,setName]=useState(""),[link,setLink]=useState("");
+  useEffect(()=>setEditing(false),[node.id]);
+  const begin=()=>{setLink(destination);setName(destination?facebookContactLabel(node):"");setEditing(true)};
+  const save=e=>{e.preventDefault();onSave(link.trim(),name.trim());setEditing(false)};
+  return <div className="ft-facebook-contact" style={tokens(palette)}>
+    <div className="ft-facebook-contact-row"><span className="ft-facebook-brand" aria-hidden="true">f</span>
+      <button type="button" className="ft-facebook-name" onClick={destination?onOpen:begin} title={destination?"Open saved Facebook profile":"Add Facebook profile"}>{destination?facebookContactLabel(node):"Facebook / Messenger"}</button>
+      <button type="button" className="ft-facebook-edit" onClick={editing?()=>setEditing(false):begin} aria-label={editing?"Cancel Facebook edit":"Edit Facebook account name and link"} aria-expanded={editing}>{editing?<X size={16}/>:<Pencil size={15}/>}</button>
+    </div>
+    {editing&&<form className="ft-facebook-contact-form" onSubmit={save}>
+      <label>Facebook account name<input value={name} onChange={e=>setName(e.target.value)} placeholder="Name as shown on Facebook"/></label>
+      <label>Profile link or username<input value={link} onChange={e=>setLink(e.target.value)} placeholder="Paste Facebook link" autoCapitalize="none" autoCorrect="off"/></label>
+      <small>Confirm the name shown on Facebook. The link is kept separately.</small>
+      <div><button type="button" onClick={()=>setEditing(false)}>Cancel</button><button type="submit">Save</button></div>
+    </form>}
   </div>;
 }
 
