@@ -8,3 +8,5 @@ export async function savePaths(days){await transact("days","readwrite",s=>{for(
 export async function saveRegion(region){await transact("regions","readwrite",s=>s.put(region));window.dispatchEvent(new Event(ADVENTURE_EVENT));}
 export async function deleteRegion(id){await transact("regions","readwrite",s=>s.delete(id));window.dispatchEvent(new Event(ADVENTURE_EVENT));}
 export async function clearPaths(){await transact("days","readwrite",s=>s.clear());window.dispatchEvent(new Event(ADVENTURE_EVENT));}
+
+export const getDays=()=>transact("days","readonly",(s,set)=>{const r=s.getAll();r.onsuccess=()=>set(r.result||[])});
