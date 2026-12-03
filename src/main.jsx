@@ -62,7 +62,7 @@ function FriendshipTreeRoot(){
         setPlannerPageIsolation(planner,true);
         planner.dataset.ftOldStyle=planner.getAttribute('style')||'';
         planner.setAttribute('data-ft-isolated-planner','true');
-        Object.assign(planner.style,{position:'relative',inset:'auto',zIndex:'auto',width:'100%',height:'100%',maxWidth:'none',maxHeight:'none',margin:'0',paddingBottom:'calc(72px + env(safe-area-inset-bottom,0px))',boxSizing:'border-box',overflowX:'hidden',overflowY:'auto',overscrollBehavior:'contain',background:'#07101f',touchAction:'pan-y'});
+        Object.assign(planner.style,{position:'relative',inset:'auto',zIndex:'auto',width:'100%',height:'100%',maxWidth:'none',maxHeight:'none',margin:'0',paddingBottom:'calc(72px + env(safe-area-inset-bottom,0px))',boxSizing:'border-box',overflowX:'hidden',overflowY:'auto',overscrollBehavior:'contain',background:'var(--ft-planner-bg,#07101f)',touchAction:'pan-y'});
       }
     };
     apply();
