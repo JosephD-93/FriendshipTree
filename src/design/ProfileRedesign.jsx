@@ -60,7 +60,7 @@ export function ProfileHeader({node,level,maxScore,palette,events,onPhoto,onBirt
         <CalendarDays size={19}/><span>{preview.length?preview.map((e,i)=><span key={e.id||i} className="ft-profile-event-row"><b>{eventName(e)}</b><small>{eventDate(e)}</small></span>):<b className="ft-profile-plan-label">Plan an event</b>}{isPast&&<small>Last event</small>}</span><ChevronRight size={14}/>
       </button>
       <button className="ft-profile-score" onClick={onLevel} aria-label={level.label+", "+(node.interactionScore||0)+" points"+(progress===null?"":", "+Math.round(progress*100)+" percent through level")}>
-        <span className={"ft-profile-score-track"+(progress===null?" is-permanent":"")}><span className="ft-profile-score-fill" style={{width:(progress===null?0:progress*100)+"%"}}/><span className="ft-profile-score-label">{node.interactionScore||0} pts</span><span className="ft-profile-score-type" title={level.label}><Relationship size={16}/></span></span>
+        <span className={"ft-profile-score-track"+(progress===null?" is-permanent":"")}><span className="ft-profile-score-progress"><span className="ft-profile-score-fill" style={{width:(progress===null?0:progress*100)+"%"}}/></span><span className="ft-profile-score-label">{node.interactionScore||0} pts</span><span className="ft-profile-score-type" title={level.label}><Relationship size={16}/></span></span>
       </button>
       <div className="ft-profile-header-foot"><span className="ft-profile-level-label">{level.label}</span>{ring&&<button className="ft-profile-birthday-text" title={node.birthday} onClick={onBirthday}>{countdown}</button>}</div>
     </div>
