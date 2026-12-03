@@ -46,3 +46,16 @@ export function localDateTime(now=new Date()){
   const p=x=>String(x).padStart(2,"0");
   return now.getFullYear()+"-"+p(now.getMonth()+1)+"-"+p(now.getDate())+"T"+p(now.getHours())+":"+p(now.getMinutes());
 }
+
+/** A Facebook destination and its human-readable label are distinct values.
+ * Never guess an account name from an opaque share URL or numeric account ID.
+ * An explicitly saved name is associated with the exact saved destination.
+ */
+export function facebookContactLabel(node){
+  const handles=node?.socialHandles||{};
+  const destination=typeof handles.messenger==="string"?handles.messenger.trim():"";
+  if(!destination)return "";
+  if(handles.messengerNameFor===destination&&typeof handles.messengerName==="string"&&handles.messengerName.trim())return handles.messengerName.trim();
+  const name=[node?.contactName,node?.label].find(v=>typeof v==="string"&&v.trim()&&v.trim()!=="New Friend");
+  return name?.trim()||"Facebook profile";
+}
