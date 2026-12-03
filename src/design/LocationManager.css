@@ -12,3 +12,32 @@
  .ft-location-map-pane .ft-location-map:not(.ft-map-expanded) svg{max-height:52dvh;width:100%}
  .ft-location-side-pane .ft-location-list{max-height:none}
 }
+
+/* Map-first workspace: controls are never allowed to determine the map's height. */
+.ft-map-plot{display:flex;flex-direction:column;gap:8px;min-width:0;position:relative}
+.ft-map-plot>.ft-location-map:not(.ft-map-expanded){flex:none;aspect-ratio:4/3;background:#132b2b;min-height:180px}
+.ft-map-plot>.ft-location-map:not(.ft-map-expanded)>svg{display:block;width:100%;height:100%;max-height:none}
+.ft-map-toolbar,.ft-map-caption,.ft-map-selection{flex:0 0 auto}
+.ft-map-caption{line-height:1.3}
+.ft-map-selection{padding:5px 0;min-width:0}
+.ft-map-selection>span{flex:1;min-width:100px;overflow-wrap:anywhere}
+.ft-map-tools{display:grid;gap:8px;align-content:start;min-width:0;padding:10px;border:1px solid var(--loc-grid);border-radius:10px;background:var(--loc-bg)}
+.ft-map-tools[hidden]{display:none!important}
+.ft-map-tools-title,.ft-place-editor-heading{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.ft-location-side-header{display:grid;gap:8px;min-width:0}
+.ft-location-side-header .ft-location-row input:not([type=checkbox]){flex:1;min-width:100px}
+.ft-location-side-header .ft-location-row select{flex:0 1 auto}
+.ft-place-editor-heading>strong{flex:1}
+.ft-place-editor-heading>button:first-of-type{border-color:#22c55e}
+@media(min-width:800px){
+ .ft-location-workspace{width:min(97vw,1600px);height:94dvh;max-height:94dvh;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .ft-location-workspace>.ft-location-map-pane{display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden;box-sizing:border-box;padding:0 10px 0 0}
+ .ft-location-workspace .ft-map-plot-workspace{flex:1 1 0;min-height:0;height:100%;gap:6px}
+ .ft-location-workspace .ft-map-plot-workspace>.ft-location-map:not(.ft-map-expanded){flex:1 1 0;min-height:0;min-width:0;aspect-ratio:auto;position:relative;overflow:hidden}
+ .ft-location-workspace .ft-map-plot-workspace>.ft-location-map:not(.ft-map-expanded)>svg{position:absolute;inset:0;width:100%;height:100%;max-height:none;min-height:0}
+ .ft-map-plot-workspace>.ft-map-tools{position:absolute;inset:auto 0 0;z-index:5;max-height:65%;overflow:auto;overscroll-behavior:contain;box-shadow:0 -4px 20px #0005}
+ .ft-map-plot-workspace>.ft-map-tools-title,.ft-map-tools-title{position:sticky;top:0;background:var(--loc-bg);z-index:1}
+ .ft-location-workspace .ft-location-side-pane{display:block;min-height:0;overflow:auto;padding:0 4px 0 0}
+ .ft-location-workspace .ft-location-side-pane>*{margin-bottom:8px}
+ .ft-location-workspace .ft-place-editor-heading{position:sticky;top:0;background:var(--loc-bg);z-index:1;padding:4px 0}
+}
