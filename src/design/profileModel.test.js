@@ -136,7 +136,7 @@ test("profile glow sweep ends at the tier icon, respects reduced motion and does
   assert.ok(!src.includes('className="ft-profile-level-label"'));
   assert.ok(src.includes('aria-label={level.label+'));
   assert.ok(src.includes('className="ft-profile-score-shine" aria-hidden="true"'));
-  assert.ok(src.includes('width:(progress*100)+"%"'));
+  assert.ok(src.includes('width:progress>0?"calc(var(--pp-fill-lead) + (100% - var(--pp-fill-lead)) * "+progress+")":"0%"'));
   assert.ok(src.includes('fill="var(--pp-bg)" strokeWidth={2.5}'));
   assert.match(css,/\.ft-profile-relationship\{[^}]*background:none[^}]*border-radius:0/);
   assert.match(css,/\.ft-profile-stack\{[^}]*container-type:inline-size/);
@@ -156,4 +156,27 @@ test("profile icon imports exist in the installed Lucide version",async()=>{
     const name=spec.trim().split(/\s+as\s+/)[0];
     assert.ok(lucide[name]||lucide.default?.[name],name+" must be exported by the installed Lucide version");
   }
+});
+
+test("profile score rail is open, its cup is the track height and fill begins underneath the portrait",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const src=await readFile(new URL("./ProfileRedesign.jsx",import.meta.url),"utf8");
+  const css=await readFile(new URL("./ProfileRedesign.css",import.meta.url),"utf8");
+  assert.ok(src.includes('viewBox="0 0 30 23" width="30" height="23"'));
+  assert.ok(src.includes('M0 .75 H10 A15 15 0 0 0 10 22.25 H0'));
+  assert.match(css,/\.ft-profile-score-progress\{[^}]*inset:0 20px 0 0/);
+  assert.match(css,/\.ft-profile-score-rail\{[^}]*border-right:0/);
+  assert.match(css,/\.ft-profile-score-type\{[^}]*background:none[^}]*border:0/);
+  assert.match(css,/\.ft-profile-score-cup\{[^}]*height:23px/);
+});
+test("Contact tile has ten keypad dots, larger social glyphs and unchanged tile dimensions",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const src=await readFile(new URL("./ProfileRedesign.jsx",import.meta.url),"utf8");
+  const css=await readFile(new URL("./ProfileRedesign.css",import.meta.url),"utf8");
+  const dots=src.match(/\{(\[\[5,4\].*?\]\])\.map\(\(\[x,y\]\)/);
+  assert.ok(dots);
+  assert.equal(JSON.parse(dots[1]).length,10);
+  assert.ok(src.includes('<span>Contact</span>'));
+  assert.ok(css.includes('min-height:50px'));
+  assert.ok(css.includes('width:22px!important;height:22px!important'));
 });
