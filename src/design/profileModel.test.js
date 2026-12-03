@@ -132,7 +132,7 @@ test("profile glow sweep ends at the tier icon, respects reduced motion and does
   const {readFile}=await import("node:fs/promises");
   const src=await readFile(new URL("./ProfileRedesign.jsx",import.meta.url),"utf8");
   const css=await readFile(new URL("./ProfileRedesign.css",import.meta.url),"utf8");
-  assert.ok(src.includes('1:Sprout,2:Leaf,3:TreeDeciduous,4:TreePine,5:Sparkles,family:House,partner:Heart'));
+  assert.ok(src.includes('1:Sprout,2:Leaf,3:TreeDeciduous,4:TreePine,5:Sparkles,family:Home,partner:Heart'));
   assert.ok(!src.includes('className="ft-profile-level-label"'));
   assert.ok(src.includes('aria-label={level.label+'));
   assert.ok(src.includes('className="ft-profile-score-shine" aria-hidden="true"'));
@@ -144,4 +144,16 @@ test("profile glow sweep ends at the tier icon, respects reduced motion and does
   assert.ok(css.includes('animation:ft-score-travel 24s linear infinite'));
   assert.ok(css.includes('animation:ft-score-arrival 24s linear infinite'));
   assert.ok(css.includes('.ft-profile-score-shine::after,.ft-profile-score-type>svg{animation:none}'));
+});
+
+test("profile icon imports exist in the installed Lucide version",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const src=await readFile(new URL("./ProfileRedesign.jsx",import.meta.url),"utf8");
+  const lucide=await import("lucide-react");
+  const match=src.match(/import\s*\{([^}]+)\}\s*from\s*"lucide-react"/);
+  assert.ok(match,"Profile must have an inspectable Lucide import");
+  for(const spec of match[1].split(",")){
+    const name=spec.trim().split(/\s+as\s+/)[0];
+    assert.ok(lucide[name]||lucide.default?.[name],name+" must be exported by the installed Lucide version");
+  }
 });
