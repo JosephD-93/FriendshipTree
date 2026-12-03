@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {queryGalleryPhotos,queryProfilePhotos,openPhotoDatabase,PHOTO_DB_VERSION} from "./photoDatabase.js";
+import {queryGalleryPhotos,queryProfilePhotos,openPhotoDatabase,PHOTO_DB_VERSION,queryGalleryPreview,PROFILE_PREVIEW_LIMIT,PROFILE_PREVIEW_SCAN_LIMIT} from "./photoDatabase.js";
 import {pendingPhotoThumbnails,fillPhotoThumbnails} from "./photoThumbnails.js";
 const records=[
   {key:"1",nodeId:"a",dataUrl:"data:image/png;base64,AAE="},
@@ -11,15 +11,16 @@ const records=[
 ];
 globalThis.IDBKeyRange={only:value=>value,bound:(lower,upper)=>({lower,upper})};
 function galleryDb(rows){
-  const calls=[];
-  return {calls,transaction(storeName,mode){
+  const calls=[],visits=[];
+  return {calls,visits,transaction(storeName,mode){
     assert.equal(storeName,"gallery");assert.equal(mode,"readonly");
-    const tx={objectStore(){return {index(name){calls.push(name);return {openCursor(owner){
+    const tx={objectStore(){return {index(name){calls.push(name);return {openCursor(owner,direction){
       const matched=rows.filter(r=>name==="byOwner"?r.nodeId===owner:r.taggedNodeIds?.includes(owner));
+      if(direction==="prev")matched.reverse();
       const req={result:null};let i=0;
       const advance=()=>queueMicrotask(()=>{
         let continued=false;req.result=i<matched.length?{value:matched[i++],continue(){continued=true;advance();}}:null;
-        req.onsuccess();if(!continued)queueMicrotask(()=>tx.oncomplete());
+        if(req.result)visits.push(req.result.value.key);req.onsuccess();if(!continued)queueMicrotask(()=>tx.oncomplete());
       });
       advance();return req;
     }}}}}};
@@ -79,4 +80,43 @@ test("profile gallery effect registers only after its state dependencies are ini
   const register=new Function("useEffect","profilePhotosViewer","galleryRevision",registration);
   register((callback,deps)=>{assert.equal(typeof callback,"function");dependencies=deps;},null,0);
   assert.deepEqual(dependencies,[null,0]);
+});
+
+test("profile preview stops after four records and never retains full original data",async()=>{
+  const rows=Array.from({length:100},(_,i)=>({key:String(i).padStart(3,"0"),nodeId:"a",dataUrl:"large-original-"+i,displayThumbnail:"data:image/webp;base64,AAA=",thumbnailVersion:1}));
+  const db=galleryDb(rows),preview=await queryGalleryPreview(db,"a");
+  assert.equal(preview.length,PROFILE_PREVIEW_LIMIT);
+  assert.equal(db.visits.length,PROFILE_PREVIEW_LIMIT);
+  assert.deepEqual(preview.map(x=>x.key),["099","098","097","096"]);
+  assert.ok(preview.every(x=>!Object.hasOwn(x,"dataUrl")&&x.displayThumbnail));
+  assert.equal((await queryGalleryPhotos(galleryDb(rows),"a")).length,100,"Full gallery must remain intact");
+});
+test("tagged preview has a scan budget even if every tag is ineligible",async()=>{
+  const db=galleryDb(Array.from({length:100},(_,i)=>({key:String(i),nodeId:"b",taggedNodeIds:["a"],sourceType:"manual"})));
+  assert.deepEqual(await queryGalleryPreview(db,"a",{tagged:true}),[]);
+  assert.equal(db.visits.length,PROFILE_PREVIEW_SCAN_LIMIT);
+});
+test("preview rejects oversized or stale thumbnail data and cancels cleanly",async()=>{
+  const db=galleryDb([{key:"1",nodeId:"a",displayThumbnail:"data:image/webp;base64,"+"A".repeat(360000),thumbnailVersion:1},{key:"2",nodeId:"a",displayThumbnail:"data:image/webp;base64,A",thumbnailVersion:0}]);
+  assert.ok((await queryGalleryPreview(db,"a")).every(r=>r.displayThumbnail===null));
+  const cancelled=galleryDb(records);
+  assert.deepEqual(await queryGalleryPreview(cancelled,"a",{cancelled:()=>true}),[]);
+  assert.equal(cancelled.visits.length,0);
+});
+test("profile children use unique stable React keys and mount one preview only",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const app=await readFile(new URL("../App.jsx",import.meta.url),"utf8");
+  const keys=[];
+  for(const component of ["ProfileHeader","ProfileGalleryStrip","ProfileDetails","ProfileActivityRibbon"]){
+    const matches=[...app.matchAll(new RegExp("React\\.createElement\\("+component+",\\{key:\"([^\"]+)\"\\+selectedNode\\.id,","g"))];
+    assert.equal(matches.length,1,component+" must mount once with a namespaced key");
+    keys.push(matches[0][1]);
+  }
+  assert.equal(new Set(keys).size,keys.length);
+  const source=await readFile(new URL("../design/ProfileRedesign.jsx",import.meta.url),"utf8");
+  const preview=source.slice(source.indexOf("export function ProfileGalleryStrip"),source.indexOf("export function ProfileDetails"));
+  assert.equal((preview.match(/className="ft-profile-photos"/g)||[]).length,1);
+  assert.ok(preview.includes("loadProfileGalleryPreview(node.id"));
+  assert.ok(!preview.includes("loadGallery("));
+  assert.ok(preview.includes("clearTimeout(timer)"));
 });
