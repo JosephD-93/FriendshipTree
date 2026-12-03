@@ -22,7 +22,7 @@ export function ProfilePhoneBook({nodeId,callButton,messageButton}){
     return()=>{document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",escape)};
   },[open]);
   return <div className="ft-profile-phonebook" ref={root}>
-    <button ref={trigger} type="button" className="ft-profile-phonebook-trigger" aria-expanded={open} aria-controls={open?menuId:undefined} onClick={()=>setOpen(v=>!v)}><BookUser size={22}/><span>Contacts</span></button>
+    <button ref={trigger} type="button" className="ft-profile-phonebook-trigger" aria-expanded={open} aria-controls={open?menuId:undefined} onClick={()=>setOpen(v=>!v)}><svg className="ft-profile-keypad" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{[[5,4],[12,4],[19,4],[5,9.5],[12,9.5],[19,9.5],[5,15],[12,15],[19,15],[12,20.5]].map(([x,y])=><circle key={x+","+y} cx={x} cy={y} r="1.85"/>)}</svg><span>Contact</span></button>
     {open&&<div id={menuId} role="group" aria-label="Phone contact actions" className="ft-profile-phonebook-pop" onClick={()=>setOpen(false)}>{callButton}{messageButton}</div>}
   </div>;
 }
@@ -67,7 +67,7 @@ export function ProfileHeader({node,level,maxScore,palette,events,onPhoto,onBirt
   const countdown=ring?(ring.daysUntil===0?"Birthday today":ring.daysUntil===1?"Birthday tomorrow":ring.daysUntil<30?ring.daysUntil+" days until birthday":ring.daysUntil<90?Math.round(ring.daysUntil/7)+" weeks until birthday":Math.round(ring.daysUntil/30.44)+" months until birthday"):"Set birthday";
   return <div className="ft-profile-header" style={tokens(palette)}>
     <button className="ft-profile-score" onClick={onLevel} aria-label={level.label+", "+(node.interactionScore||0)+" points, "+Math.round(progress*100)+" percent "+(level.tier==="partner"||level.tier==="family"?"of maximum score":"through level")}>
-        <span className="ft-profile-score-track"><span className="ft-profile-score-progress"><span className="ft-profile-score-fill" style={{width:(progress*100)+"%"}}/><span className="ft-profile-score-shine" aria-hidden="true"/></span><span className="ft-profile-score-label">{node.interactionScore||0} pts</span><span className="ft-profile-score-type" title={level.label}><Relationship size={16}/></span></span>
+        <span className="ft-profile-score-track"><span className="ft-profile-score-progress"><span className="ft-profile-score-fill" style={{width:progress>0?"calc(var(--pp-fill-lead) + (100% - var(--pp-fill-lead)) * "+progress+")":"0%"}}/><span className="ft-profile-score-shine" aria-hidden="true"/></span><span className="ft-profile-score-rail" aria-hidden="true"/><svg className="ft-profile-score-cup" viewBox="0 0 30 23" width="30" height="23" aria-hidden="true"><path d="M0 .75 H10 A15 15 0 0 0 10 22.25 H0" fill="none" stroke="var(--pp-glow)" strokeWidth="1.5" strokeLinejoin="round"/></svg><span className="ft-profile-score-label">{node.interactionScore||0} pts</span><span className="ft-profile-score-type" title={level.label}><Relationship size={16}/></span></span>
     </button>
     <div className="ft-profile-portrait">
       <button className="ft-profile-avatar" onClick={onPhoto} aria-label="Open profile photos">{node.img?<img src={displayPhoto(node.img)} alt=""/>:<span className="ft-profile-initials">{(node.label||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?"}</span>}</button>
