@@ -23,3 +23,7 @@ test("photo failure does not hide completed data sync",async()=>{
   const r=await runCombinedSync({syncData:async()=>({ok:true}),allowPhotos:async()=>true,syncPhotos:async()=>({ok:false,message:"Wi-Fi disconnected"})});
   assert.equal(r.ok,false);assert.equal(r.dataSynced,true);assert.match(r.message,/Wi-Fi disconnected/);
 });
+
+test("maps-only skips people and photos",async()=>{const calls=[];const r=await runCombinedSync({selected:["maps"],syncData:async()=>{throw Error("unexpected people sync")},syncLocations:async()=>{calls.push("maps");return {sent:1,received:0}},allowPhotos:async()=>{throw Error("unexpected photo network check")},syncPhotos:async()=>{throw Error("unexpected photos")}});assert.equal(r.ok,true);assert.deepEqual(calls,["maps"]);assert.equal(r.dataSent,1);assert.equal(r.dataSynced,false);});
+test("photos-only skips data and locations",async()=>{const r=await runCombinedSync({selected:["photos"],syncData:async()=>{throw Error("unexpected")},syncLocations:async()=>{throw Error("unexpected")},allowPhotos:async()=>true,syncPhotos:async()=>({ok:true,uploaded:1})});assert.equal(r.ok,true);assert.equal(r.uploaded,1);assert.equal(r.dataSynced,false);});
+test("empty selection never syncs",async()=>{assert.equal((await runCombinedSync({selected:[]})).ok,false)});

@@ -72,3 +72,10 @@ export function validateBulk(value,seedId){
  if(value.kind==="maps"&&value.rows.some(r=>!safeId(r?.id)||!Array.isArray(r.features)||r.features.length>30000||r.features.some(f=>!Array.isArray(f?.points)||!f.points.length||f.points.some(p=>!coordinate(p)))))throw Error("Invalid offline map packet");
  return value;
 }
+
+// A cached checkpoint is only usable if the exact local revision still matches and every packet still exists remotely.
+export function reusableBulkHashes(checkpoint,revision,remote,kind){
+ if(!revision||checkpoint?.revision!==revision||!Array.isArray(checkpoint.hashes))return null;
+ if(!checkpoint.hashes.every(h=>typeof h==="string"&&remote.get(h)?.some(entry=>entry.kind===kind)))return null;
+ return checkpoint.hashes;
+}

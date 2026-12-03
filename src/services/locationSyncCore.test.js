@@ -33,3 +33,6 @@ test("invalid bulk data rejected; good routes and map packets accepted",()=>{
  assert.equal(validateBulk({...base,kind:"routes",rows:[{day:"2026-12-01",points:[{lat:53,lng:-2,t:1}]}]},seed).kind,"routes");
  assert.equal(validateBulk({...base,kind:"maps",rows:[{id:"region1",features:[{points:[{lat:53,lng:-2}]}]}]},seed).kind,"maps");
 });
+
+import {reusableBulkHashes} from "./locationSyncCore.js";
+test("bulk checkpoint only reuses exact revision with all remote packets present",()=>{const remote=new Map([["a",[{kind:"maps"}]]]);assert.deepEqual(reusableBulkHashes({revision:"1",hashes:["a"]},"1",remote,"maps"),["a"]);assert.equal(reusableBulkHashes({revision:"1",hashes:["a"]},"2",remote,"maps"),null);assert.equal(reusableBulkHashes({revision:"1",hashes:["b"]},"1",remote,"maps"),null);assert.equal(reusableBulkHashes({revision:"1",hashes:["a"]},"1",remote,"routes"),null);assert.deepEqual(reusableBulkHashes({revision:"1",hashes:[]},"1",remote,"maps"),[]);});

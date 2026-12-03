@@ -1,3 +1,4 @@
+import {SYNC_GROUPS,useSyncActivity,startSyncActivity,updateSyncActivity,reportSyncStage} from "./SyncActivity.jsx";
 import {exchangeLocations} from "../services/locationDriveSync.js";
 import {photoNetworkAllowed,runCombinedSync,completionLabel} from "../services/combinedSync.js";
 import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
@@ -19,6 +20,9 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
   const [transfer,setTransfer]=useState(null),[showIssues,setShowIssues]=useState(false);
   const lock=useRef(false),timing=useRef(null),combinedLock=useRef(false);
   const [combinedBusy,setCombinedBusy]=useState(false),[combinedStatus,setCombinedStatus]=useState("");
+  const activity=useSyncActivity();
+  const sharedBusy=!!activity?.running;
+  const [selection,setSelection]=useState(()=>SYNC_GROUPS.map(([id])=>id)),[selectionOpen,setSelectionOpen]=useState(false);
   const completionKey="friendshiptree_sync_completion_v1:"+account?.permissionId;
   const [completion,setCompletion]=useState(()=>{try{return JSON.parse(localStorage.getItem(completionKey)||"null")}catch{return null}});
   const finish=result=>{const value={...result,at:new Date().toISOString()};setCompletion(value);try{localStorage.setItem(completionKey,JSON.stringify(value))}catch{}};
@@ -39,7 +43,9 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     if(p.downloadTotal>0)onDownloadProgress({kind:"download",status:"loading",done:p.downloadDone,total:p.downloadTotal});
     if(!timing.current)timing.current={upload:Date.now(),download:p.uploadTotal===0?Date.now():null};
     if(p.uploadDone===p.uploadTotal&&timing.current.download===null)timing.current.download=Date.now();
-    setTransfer({...p,uploadEta:estimate(p.uploadDone,p.uploadTotal,p.uploadBytes,p.totalUploadBytes,timing.current.upload),downloadEta:timing.current.download===null?-1:estimate(p.downloadDone,p.downloadTotal,p.downloadBytes,p.totalDownloadBytes,timing.current.download)});
+    const uploadEta=estimate(p.uploadDone,p.uploadTotal,p.uploadBytes,p.totalUploadBytes,timing.current.upload),downloadEta=timing.current.download===null?-1:estimate(p.downloadDone,p.downloadTotal,p.downloadBytes,p.totalDownloadBytes,timing.current.download);
+    setTransfer({...p,uploadEta,downloadEta});
+    if(combinedLock.current)updateSyncActivity({stage:p.uploadDone<p.uploadTotal?"Uploading photos":"Downloading photos",eta:p.uploadDone<p.uploadTotal?uploadEta:downloadEta});
   };
   let linked=false;try{linked=getStackSyncStatus(localStorage,account?.permissionId)?.joined===true}catch{}
   const pending=account?pendingPhotoExchange(localStorage,account.permissionId):null;
@@ -77,24 +83,33 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     finally{lock.current=false;setBusy(false);}
   };
   const syncNow=async()=>{
-    if(combinedLock.current||lock.current||!sync?.ready||!account)return;
+    if(sharedBusy||combinedLock.current||lock.current||!sync?.ready||!account||!selection.length)return;
     if(!beginSession()){finish({ok:false,message:"Another data operation is running. Retry when it finishes."});return;}
-    combinedLock.current=true;setCombinedBusy(true);
+    const selected=[...selection];setSelection(SYNC_GROUPS.map(([id])=>id));setSelectionOpen(false);
+    combinedLock.current=true;setCombinedBusy(true);startSyncActivity(account.permissionId,selected);
+    const report=message=>{setCombinedStatus(message);reportSyncStage(message)};
+    const done=[];
+    const finishActivity=result=>{finish(result);updateSyncActivity({running:false,eta:null,finished:{ok:result.ok,deferred:!!(result.photosDeferred||result.locationDeferred||result.locationDisabled||result.issues||result.missingOwners),label:completionLabel(result),message:result.message}})};
     try{
-      const result=await runCombinedSync({syncData:()=>sync.run("all"),syncLocations:()=>{const args=makeArgs();return exchangeLocations({request:args.request,account:account.permissionId,storage:localStorage,bulk:true,progress:setCombinedStatus,allowBulk:()=>photoNetworkAllowed({wifiOnly:true,online:navigator.onLine!==false,readNetwork:async()=>native?PhotoUpload.networkStatus():{wifi:navigator.connection?.type==="wifi",validated:navigator.onLine!==false}})})},syncPhotos:()=>run("both",["photos","gallery"],{combined:true}),allowPhotos,report:setCombinedStatus});
-      setCombinedStatus(result.message);finish(result);
-    }catch(e){const message=e?.message||String(e);setCombinedStatus(message);finish({ok:false,message});}
+      const result=await runCombinedSync({syncData:()=>sync.run("all"),syncLocations:()=>{const args=makeArgs();return exchangeLocations({request:args.request,account:account.permissionId,storage:localStorage,bulk:true,progress:report,allowBulk:()=>photoNetworkAllowed({wifiOnly:true,online:navigator.onLine!==false,readNetwork:async()=>native?PhotoUpload.networkStatus():{wifi:navigator.connection?.type==="wifi",validated:navigator.onLine!==false}})})},syncPhotos:()=>run("both",["photos","gallery"],{combined:true}),allowPhotos,report,selected,onStage:group=>reportSyncStage("Checking for changes",group),onDone:group=>{done.push(group);updateSyncActivity({done:[...done]})}});
+      setCombinedStatus(result.message);finishActivity(result);
+    }catch(e){const message=e?.message||String(e);setCombinedStatus(message);finishActivity({ok:false,message});}
     finally{combinedLock.current=false;endSession();setCombinedBusy(false);}
   };
   const choose=(store,checked)=>{setStores(prev=>checked?[...prev,store]:prev.filter(x=>x!==store));setPreview(null);};
   const last=account?localStorage.getItem("friendshiptree_photo_last_v1:"+account.permissionId):null;
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
     <SyncSectionTitle title="Synchronise devices"><p>Sync Stack layout, linked personal details and location assignments over Wi-Fi or mobile data. Imported visit history, recorded routes and offline maps transfer on Wi-Fi, followed by photos under their own network policy. Existing map files are reused. New people, connections, tasks and journals still use their existing tools or are not yet supported.</p></SyncSectionTitle>
-    <button type="button" style={{...button,width:"100%",fontSize:14,padding:"12px 8px",margin:"5px 0",opacity:combinedBusy||busy||sync?.busy||!sync?.ready?0.55:1}} disabled={combinedBusy||busy||sync?.busy||!sync?.ready||!account} onClick={syncNow}>{combinedBusy?"Synchronising…":"Sync now"}</button>
+    <div style={{display:"flex",gap:3,margin:"5px 0"}}>
+      <button type="button" style={{...button,flex:1,fontSize:14,padding:"12px 8px",margin:0,background:selection.length===SYNC_GROUPS.length?"#2563eb":"#0e7490"}} disabled={sharedBusy||busy||sync?.busy||!sync?.ready||!account||!selection.length} onClick={syncNow}>Sync Now</button>
+      <button type="button" style={{...button,margin:0,fontSize:16}} aria-label="Choose what to synchronise" aria-expanded={selectionOpen} disabled={sharedBusy} onClick={()=>setSelectionOpen(v=>!v)}>▾</button>
+    </div>
+    {selectionOpen&&<div style={{padding:8,border:"1px solid #64748b",borderRadius:8}}>{SYNC_GROUPS.map(([id,label])=><label key={id} style={{display:"block",padding:"5px 0"}}><input type="checkbox" checked={selection.includes(id)} onChange={e=>setSelection(prev=>e.target.checked?[...prev,id]:prev.filter(x=>x!==id))}/> {label}</label>)}</div>}
+    {sharedBusy&&<p>Synchronisation is running. You can close Settings and continue using the app.</p>}
     {!sync?.ready&&<p>Complete device linking below first.</p>}
-    <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={!!sync?.enabled} disabled={!sync?.ready||combinedBusy||busy||sync?.busy} onChange={sync?.toggle}/> Automatic data sync while using the app</label>
-    <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={wifi} disabled={combinedBusy||busy||queued||staging} onChange={e=>changeWifi(e.target.checked)}/> Photos on Wi-Fi only</label>
-    {combinedBusy?<div role="status" aria-live="polite" style={{padding:10,border:"1px solid #64748b",borderRadius:9,marginTop:8}}><strong>{combinedStatus||"Checking for changes…"}</strong><p>{busy?status:sync?.status?.message}</p><progress style={{width:"100%"}}/></div>:completion&&<div role="status" aria-live="polite" style={{padding:10,border:"1px solid "+(!completion.ok?"#ef4444":completion.photosDeferred||completion.issues||completion.missingOwners?"#d97706":"#16a34a"),borderRadius:9,marginTop:8}}>
+    <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={!!sync?.enabled} disabled={!sync?.ready||sharedBusy||combinedBusy||busy||sync?.busy} onChange={sync?.toggle}/> Automatic data sync while using the app</label>
+    <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={wifi} disabled={sharedBusy||combinedBusy||busy||queued||staging} onChange={e=>changeWifi(e.target.checked)}/> Photos on Wi-Fi only</label>
+    {combinedBusy?<div role="status" aria-live="polite" style={{padding:10,border:"1px solid #64748b",borderRadius:9,marginTop:8}}><strong className="ft-daily-sleep-shimmer">{activity?.stage||"Checking for changes…"}</strong><p>Follow progress in the floating status bar.</p></div>:completion&&<div role="status" aria-live="polite" style={{padding:10,border:"1px solid "+(!completion.ok?"#ef4444":completion.photosDeferred||completion.issues||completion.missingOwners?"#d97706":"#16a34a"),borderRadius:9,marginTop:8}}>
       <strong style={{fontSize:15}}>{!completion.ok?"⚠":completion.photosDeferred||completion.issues||completion.missingOwners?"◷":"✓"} {completionLabel(completion)}</strong>
       <p>{completion.message}</p>
       {completion.dataSynced&&<p>Data: {completion.dataSent} changes sent · {completion.dataReceived} received</p>}
@@ -105,8 +120,8 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     {sync?.lastSync&&<p>Last data exchange: {new Date(sync.lastSync).toLocaleString("en-GB")}</p>}
     {last&&<p>Last photo exchange: {new Date(last).toLocaleString("en-GB")}</p>}
     {reload&&<><p>New photos are saved. Reopen to display them.</p><button style={button} disabled={combinedBusy||busy} onClick={()=>{if(window.confirm("Reload FriendshipTree to display downloaded photos?"))window.location.reload();}}>Reload photos</button></>}
-    <details style={{marginTop:12}}><summary style={{cursor:"pointer",fontWeight:700}}>Photo transfer details & advanced tools</summary><fieldset disabled={combinedBusy||sync?.busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
-    <SyncSectionTitle title="Google Drive photo library"><p>Photos stay on this device. Exchange missing images and associations only when requested. Same bytes are shared across people and galleries; existing dated backups are not modified. {native?"Upload missing photos uses Android background work after preparation. Downloads and two-way exchange still require Settings to stay open.":"Keep the app open during large transfers; Wi-Fi is recommended."}</p></SyncSectionTitle>
+    <details style={{marginTop:12}}><summary style={{cursor:"pointer",fontWeight:700}}>Photo transfer details & advanced tools</summary><fieldset disabled={sharedBusy||combinedBusy||sync?.busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
+    <SyncSectionTitle title="Google Drive photo library"><p>Photos stay on this device. Exchange missing images and associations only when requested. Same bytes are shared across people and galleries; existing dated backups are not modified. {native?"Upload missing photos uses Android background work after preparation. Two-way Sync Now can continue while you use the app; keep the app running.":"Keep the app open during large transfers; Wi-Fi is recommended."}</p></SyncSectionTitle>
     
     {native&&<>
       <p>Android background upload uses the unmetered-network constraint when Wi-Fi only is enabled.</p>
