@@ -14,7 +14,7 @@ export function birthdayRing(value,now=new Date()){
   const end=(date(2000,now.getMonth(),now.getDate())-date(2000,0,1))/366/DAY;
   const elapsed=today===last?0:(end-start+1)%1;
   // Feb 29 birthdays use Feb 28 as their anniversary in non-leap years.
-  const angle=today===last?end:start;
+  const angle=start;
   const progress=today===last?0:clamp((today-last)/(next-last));
   const age=b.year&&lastYear>=b.year?lastYear-b.year:null;
   return {start:angle,arc:today===last?0:(elapsed===0?progress:elapsed),progress,age,daysUntil:today===last?0:Math.round((next-today)/DAY)};
@@ -28,8 +28,8 @@ export function tierProgress(score,tier,max=1000){
 export function personEvents(events,id,now=new Date()){
   const time=e=>{const v=e.start?.dateTime||e.start?.date||(e.date?e.date+"T"+(e.startTime||"00:00"):null);return v?new Date(v).getTime():NaN;};
   const end=e=>{const v=e.end?.dateTime||e.end?.date||(e.date&&e.endTime?e.date+"T"+e.endTime:null);return v?new Date(v).getTime():time(e);};
-  const all=(events||[]).filter(e=>e&&(e.personId===id||e.nodeId===id||e.peopleIds?.includes(id))&&!e.cancelled&&!e.completed&&Number.isFinite(time(e))).sort((a,b)=>time(a)-time(b));
-  const upcoming=all.filter(e=>end(e)>=now.getTime()),past=all.filter(e=>end(e)<now.getTime()).reverse();
+  const all=(events||[]).filter(e=>e&&(e.personId===id||e.nodeId===id||e.peopleIds?.includes(id))&&!e.cancelled&&Number.isFinite(time(e))).sort((a,b)=>time(a)-time(b));
+  const upcoming=all.filter(e=>!e.completed&&end(e)>=now.getTime()),past=all.filter(e=>e.completed||end(e)<now.getTime()).reverse();
   return {upcoming,past,preview:upcoming.length?upcoming.slice(0,2):past.slice(0,1),isPast:!upcoming.length&&!!past.length};
 }
 export const PROFILE_ACTIVITIES=[["message","Message",1],["hangout","Hangout",50],["nightout","Night out",80],["trip","Trip away",150],["gesture","Meaningful gesture",80]];
