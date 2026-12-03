@@ -1,0 +1,28 @@
+import React,{useSyncExternalStore,useState,useEffect} from "react";
+import "./SyncActivity.css";
+export const SYNC_GROUPS=[["people","People and relationships"],["maps","Maps and location history"],["photos","Photos and associations"]];
+let current=null;const listeners=new Set();
+const subscribe=fn=>{listeners.add(fn);return()=>listeners.delete(fn)};
+const snapshot=()=>current;
+export function updateSyncActivity(patch){current={...current,...patch};listeners.forEach(fn=>fn());}
+export function useSyncActivity(){return useSyncExternalStore(subscribe,snapshot,snapshot);}
+export function startSyncActivity(account,selected){updateSyncActivity({account,selected:[...selected],running:true,stage:"Checking for changes",group:null,done:[],eta:null,finished:null});}
+export function reportSyncStage(message,group){
+ const safe=/receiving|download/i.test(message)?"Downloading":/sharing|upload/i.test(message)?"Uploading":/checking/i.test(message)?"Checking for changes":null;
+ updateSyncActivity({stage:safe||message,...(group?{group,eta:null}:{})});
+}
+export function SyncActivityIndicator({account}){
+ const activity=useSyncActivity(),[expanded,setExpanded]=useState(false),[hidden,setHidden]=useState(false);
+ useEffect(()=>{setHidden(false);setExpanded(false)},[activity?.running,activity?.finished]);
+ useEffect(()=>{if(!activity?.finished||!activity.finished.ok||activity.finished.deferred)return;const t=setTimeout(()=>setHidden(true),5000);return()=>clearTimeout(t)},[activity?.finished]);
+ if(!activity||activity.account!==account||hidden)return null;
+ const group=SYNC_GROUPS.find(g=>g[0]===activity.group)?.[1];
+ return <aside className={"ft-sync-float "+(activity.running?"running":activity.finished?.ok&&!activity.finished.deferred?"success":"attention")} aria-label="Synchronisation status">
+ <button type="button" className="ft-sync-float-toggle" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>
+ <span className={activity.running?"ft-daily-sleep-shimmer":""}>{activity.running?(group||"Synchronising"):activity.finished?.label||"Sync finished"}</span><span>{expanded?"▾":"▴"}</span>
+ </button>
+ {activity.running&&<div className="ft-sync-float-caption" role="status">{activity.stage} · {Number.isFinite(activity.eta)&&activity.eta>0?"About "+Math.max(1,Math.ceil(activity.eta/60))+" min remaining in transfer":"Estimating time remaining"}</div>}
+ {expanded&&<div className="ft-sync-float-detail">{activity.selected.map(id=><div key={id}>{activity.done.includes(id)?"✓":activity.group===id&&activity.running?"◷":"○"} {SYNC_GROUPS.find(g=>g[0]===id)?.[1]||id}</div>)}{activity.finished&&<p>{activity.finished.message}</p>}</div>}
+ {!activity.running&&<button type="button" className="ft-sync-dismiss" onClick={()=>setHidden(true)} aria-label="Dismiss sync status">×</button>}
+ </aside>;
+}

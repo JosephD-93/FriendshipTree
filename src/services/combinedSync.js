@@ -4,23 +4,31 @@ export async function photoNetworkAllowed({wifiOnly=true,online=true,readNetwork
   if(!wifiOnly)return true;
   try{const state=await readNetwork();return state?.wifi===true&&state?.validated===true;}catch{return false;}
 }
-export async function runCombinedSync({syncData,syncLocations,syncPhotos,allowPhotos,report=()=>{}}){
-  report("Synchronising data…");
-  const data=await syncData();
+export async function runCombinedSync({syncData,syncLocations,syncPhotos,allowPhotos,report=()=>{},selected=["people","maps","photos"],onStage=()=>{},onDone=()=>{}}){
+  const chosen=new Set(selected);
+  if(!chosen.size)return {ok:false,message:"Select at least one sync category."};
+  let data={ok:true};
+  if(chosen.has("people")){onStage("people");report("Synchronising data…");data=await syncData();}
   if(!data?.ok)return {ok:false,message:data?.message||"Data sync could not start."};
+  if(chosen.has("people"))onDone("people");
   let location=null;
-  if(syncLocations){
+  if(chosen.has("maps")&&syncLocations){
+    onStage("maps");
     report("Synchronising locations and offline maps…");
-    try{location=await syncLocations()}catch(e){return {ok:false,dataSynced:true,message:"Profile data synced. Location sync incomplete: "+(e?.message||String(e))}}
+    try{location=await syncLocations()}catch(e){return {ok:false,dataSynced:chosen.has("people"),message:"Location sync incomplete: "+(e?.message||String(e))}}
   }
+  if(location&&!location.disabled&&!location.bulkDeferred)onDone("maps");
   const dataSent=(data.stackResult?.sent||0)+(data.detailResult?.sent||0)+(location?.sent||0);
   const dataReceived=(data.stackResult?.received||0)+(data.detailResult?.received||0)+(location?.received||0);
-  const base={dataSynced:true,dataSent,dataReceived,...(location?{locationsSynced:!location.disabled,locationDeferred:!!location.bulkDeferred,locationDisabled:!!location.disabled,mapFilesSent:location.bulkSent||0,mapFilesReceived:location.bulkReceived||0}:{})};
+  const base={dataSynced:chosen.has("people"),dataSent,dataReceived,...(location?{locationsSynced:!location.disabled,locationDeferred:!!location.bulkDeferred,locationDisabled:!!location.disabled,mapFilesSent:location.bulkSent||0,mapFilesReceived:location.bulkReceived||0}:{})};
   const note=location?.bulkDeferred?" Location history and maps waiting for Wi-Fi.":location?.disabled?" Location exchange not enabled.":"";
+  if(!chosen.has("photos"))return {...base,ok:true,message:(dataSent+dataReceived===0?"Up to date — no changes to transfer.":"Selected data exchange complete.")+note};
+  onStage("photos");
   if(!await allowPhotos())return {...base,ok:true,photosDeferred:true,message:"Data synced. Photos waiting for Wi-Fi."+note};
   report("Synchronising photos…");
   const photos=await syncPhotos();
   if(!photos?.ok)return {...base,ok:false,message:"Data synced."+note+" "+(photos?.message||"Photo sync incomplete; retry.")};
+  onDone("photos");
   const issues=photos.issues||0,missingOwners=photos.missingOwners||0,uploaded=photos.uploaded||0,downloaded=photos.downloaded||0;
   return {...base,ok:true,photosSynced:true,issues,missingOwners,uploaded,downloaded,newImages:photos.blobsUploaded||0,
     localReused:photos.localReused||0,localChecked:photos.localChecked||0,cloudReused:photos.cloudReused||0,cloudFetched:photos.cloudFetched||0,
