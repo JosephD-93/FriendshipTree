@@ -1,3 +1,4 @@
+import {createThumbnail,persistPhotoThumbnail} from "./photoThumbnails.js";
 // Shared database opener: additive indexes, no record rewriting or deletion.
 export const PHOTO_DB_VERSION=4;
 export function openPhotoDatabase(){
@@ -65,7 +66,27 @@ export function queryGalleryPreview(db,nodeId,{tagged=false,cancelled=()=>false}
     tx.onerror=tx.onabort=()=>reject(tx.error);
   });
 }
-export async function loadProfileGalleryPreview(nodeId,{cancelled=()=>false}={}){
+// Only one missing preview original is read/decoded at a time across profile opens.
+let previewRepairQueue=Promise.resolve();
+export function repairGalleryPreviewThumbnail(db,item,{cancelled=()=>false,makeThumbnail=createThumbnail,persist=persistPhotoThumbnail}={}){
+  const work=previewRepairQueue.then(async()=>{
+    if(cancelled()||item.displayThumbnail)return item;
+    const record=await new Promise((resolve,reject)=>{
+      const tx=db.transaction("gallery","readonly"),req=tx.objectStore("gallery").get(item.key);
+      tx.oncomplete=()=>resolve(req.result);
+      tx.onerror=tx.onabort=()=>reject(tx.error);
+    });
+    if(cancelled()||!record?.dataUrl)return item;
+    const thumbnail=await makeThumbnail(record.dataUrl);
+    if(cancelled()||typeof thumbnail!=="string"||!thumbnail.startsWith("data:image/")||thumbnail.length>350000)return item;
+    // The shared writer checks the live original before caching a derivative.
+    try{await persist(db,"gallery",{...record,displayThumbnail:thumbnail,thumbnailVersion:1});}catch{}
+    return cancelled()?item:{...item,displayThumbnail:thumbnail};
+  }).catch(()=>item);
+  previewRepairQueue=work.then(()=>undefined,()=>undefined);
+  return work;
+}
+export async function loadProfileGalleryPreview(nodeId,{cancelled=()=>false,onUpdate=()=>{}}={}){
   if(!nodeId||cancelled())return [];
   const db=await openPhotoDatabase();
   try{
@@ -74,7 +95,15 @@ export async function loadProfileGalleryPreview(nodeId,{cancelled=()=>false}={})
     if(cancelled())return [];
     const tagged=await queryGalleryPreview(db,nodeId,{tagged:true,cancelled});
     if(cancelled())return [];
-    return [...new Map([...own,...tagged].map(r=>[r.key,r])).values()].sort((a,b)=>String(b.captureDate||b.date||b.key).localeCompare(String(a.captureDate||a.date||a.key))).slice(0,PROFILE_PREVIEW_LIMIT);
+    const items=[...new Map([...own,...tagged].map(r=>[r.key,r])).values()].sort((a,b)=>String(b.captureDate||b.date||b.key).localeCompare(String(a.captureDate||a.date||a.key))).slice(0,PROFILE_PREVIEW_LIMIT);
+    onUpdate([...items]);
+    for(let i=0;i<items.length&&!cancelled();i++){
+      if(items[i].displayThumbnail)continue;
+      const repaired=await repairGalleryPreviewThumbnail(db,items[i],{cancelled});
+      if(cancelled())return [];
+      if(repaired.displayThumbnail){items[i]=repaired;onUpdate([...items]);}
+    }
+    return cancelled()?[]:items;
   }finally{db.close();}
 }
 // Profile records are keyed by the owner or owner_photo_N. No full-store scan.
