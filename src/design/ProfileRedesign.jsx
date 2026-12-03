@@ -1,7 +1,7 @@
 import React,{useState,useEffect,useRef,useId} from "react";
 import {createPortal} from "react-dom";
 import {CalendarDays,ChevronRight,Heart,Users,UserRound,MessageCircle,Coffee,PartyPopper,Plane,HeartHandshake,Camera,Plus,X,Phone,Mail,MapPin,BookUser,Cake} from "lucide-react";
-import {birthdayRing,tierProgress,personEvents,PROFILE_ACTIVITIES,localDateTime} from "./profileModel.js";
+import {birthdayRing,profileScoreProgress,personEvents,PROFILE_ACTIVITIES,localDateTime} from "./profileModel.js";
 import {loadProfileGalleryPreview,PROFILE_PREVIEW_LIMIT} from "../services/photoDatabase.js";
 import {displayPhoto} from "../services/photoThumbnails.js";
 import "./ProfileRedesign.css";
@@ -35,7 +35,7 @@ function useToday(){
   return now;
 }
 export function ProfileHeader({node,level,maxScore,palette,events,onPhoto,onBirthday,onLevel,onName,onPlan}){
-  const now=useToday(),ring=birthdayRing(node.birthday,now),progress=tierProgress(node.interactionScore,level.tier,maxScore);
+  const now=useToday(),ring=birthdayRing(node.birthday,now),progress=profileScoreProgress(node.interactionScore,level.tier,maxScore);
   const [calendar,setCalendar]=useState(false);
   useEffect(()=>setCalendar(false),[node.id]);
   const {upcoming,past,preview,isPast}=personEvents(events,node.id,now);
@@ -45,13 +45,16 @@ export function ProfileHeader({node,level,maxScore,palette,events,onPhoto,onBirt
   const countdown=ring?(ring.daysUntil===0?"Birthday today":ring.daysUntil===1?"Birthday tomorrow":ring.daysUntil<30?ring.daysUntil+" days until birthday":ring.daysUntil<90?Math.round(ring.daysUntil/7)+" weeks until birthday":Math.round(ring.daysUntil/30.44)+" months until birthday"):"Set birthday";
   return <div className="ft-profile-header" style={tokens(palette)}>
     <div className="ft-profile-portrait">
+      <button className="ft-profile-score" onClick={onLevel} aria-label={level.label+", "+(node.interactionScore||0)+" points, "+Math.round(progress*100)+" percent "+(level.tier==="partner"||level.tier==="family"?"of maximum score":"through level")}>
+        <span className="ft-profile-score-track"><span className="ft-profile-score-progress"><span className="ft-profile-score-fill" style={{width:(progress*100)+"%"}}/></span><span className="ft-profile-score-label">{node.interactionScore||0} pts</span><span className="ft-profile-score-type" title={level.label}><Relationship size={16}/></span></span>
+      </button>
       <button className="ft-profile-avatar" onClick={onPhoto} aria-label="Open profile photos">{node.img?<img src={displayPhoto(node.img)} alt=""/>:<span className="ft-profile-initials">{(node.label||"?").trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?"}</span>}</button>
       <svg viewBox="0 0 130 130" className="ft-profile-ring" aria-hidden="true">
         <circle cx="65" cy="65" r="55" fill="none" stroke="var(--pp-accent)" strokeWidth="1.5" opacity=".7"/>
         {ring&&ring.arc>0&&<circle cx="65" cy="65" r="55" fill="none" stroke="var(--pp-accent)" strokeWidth="8" pathLength="1" strokeDasharray={ring.arc+" "+(1-ring.arc)} transform={"rotate("+(-90+ring.start*360)+" 65 65)"}/>}
       </svg>
       {marker&&<button className="ft-profile-age" style={marker} onClick={onBirthday} aria-label={node.birthday+", "+countdown} title={node.birthday+", "+countdown}>{ring.age??"•"}</button>}
-      {level.tier==="partner"&&<span className="ft-profile-relationship" title={level.label}><Heart size={16} fill="currentColor"/></span>}
+      {level.tier==="partner"&&<span className="ft-profile-partner-hearts" role="img" aria-label="Partner">{[[27,12,13,-22],[52,7,18,5],[76,16,14,22]].map(([x,y,size,rotation],i)=><span key={i} className="ft-profile-relationship" style={{left:x+"%",top:y+"%",transform:"translate(-50%, -50%) rotate("+rotation+"deg)"}}><Heart size={size} fill="currentColor"/></span>)}</span>}
     </div>
     <div className="ft-profile-header-right">
       <div className="ft-profile-name-row"><input aria-label="Name" className="ft-profile-name" value={node.label==="New Friend"?"":node.label||""} placeholder="Name" onChange={e=>onName(e.target.value)}/>{!ring&&<button className="ft-profile-birthday-setup" aria-label="Set birthday" title="Set birthday" onClick={onBirthday}><Cake size={15}/></button>}</div>
@@ -59,9 +62,7 @@ export function ProfileHeader({node,level,maxScore,palette,events,onPhoto,onBirt
       <button className={"ft-profile-calendar-preview"+(isPast?" is-past":"")} onClick={()=>setCalendar(true)}>
         <CalendarDays size={19}/><span>{preview.length?preview.map((e,i)=><span key={e.id||i} className="ft-profile-event-row"><b>{eventName(e)}</b><small>{eventDate(e)}</small></span>):<b className="ft-profile-plan-label">Plan an event</b>}{isPast&&<small>Last event</small>}</span><ChevronRight size={14}/>
       </button>
-      <button className="ft-profile-score" onClick={onLevel} aria-label={level.label+", "+(node.interactionScore||0)+" points"+(progress===null?"":", "+Math.round(progress*100)+" percent through level")}>
-        <span className={"ft-profile-score-track"+(progress===null?" is-permanent":"")}><span className="ft-profile-score-progress"><span className="ft-profile-score-fill" style={{width:(progress===null?0:progress*100)+"%"}}/></span><span className="ft-profile-score-label">{node.interactionScore||0} pts</span><span className="ft-profile-score-type" title={level.label}><Relationship size={16}/></span></span>
-      </button>
+      
       <div className="ft-profile-header-foot"><span className="ft-profile-level-label">{level.label}</span>{ring&&<button className="ft-profile-birthday-text" title={node.birthday} onClick={onBirthday}>{countdown}</button>}</div>
     </div>
     {calendar&&createPortal(<div className="ft-profile-modal" style={tokens(palette)} onClick={e=>{if(e.target===e.currentTarget)setCalendar(false)}}><section className="ft-profile-sheet" role="dialog" aria-modal="true" aria-label={"Calendar for "+node.label}><header><b>{node.label} · Calendar</b><button onClick={()=>setCalendar(false)} aria-label="Close"><X size={20}/></button></header><button className="ft-profile-primary" onClick={()=>{setCalendar(false);onPlan()}}><Plus size={18}/> Plan an event</button>{[["Upcoming",upcoming],["Past events",past]].map(([label,list])=><div key={label}><h3>{label}</h3>{list.length?list.map((e,i)=><div className="ft-profile-calendar-row" key={e.id||i}><b>{eventName(e)}</b><span>{eventDate(e)}</span></div>):<p className="ft-profile-muted">No events</p>}</div>)}</section></div>,document.body)}
@@ -94,13 +95,13 @@ function PreviewThumbnail({src}){
   useEffect(()=>setFailed(false),[src]);
   return failed?<Camera size={18}/>:<img src={src} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)} style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>;
 }
-export function ProfileDetails({node,palette,onUpdate,onContactEdit,onBirthday}){
+export function ProfileDetails({node,palette,onUpdate,onBirthday}){
   const [editing,setEditing]=useState(false);
   useEffect(()=>setEditing(false),[node.id]);
-  const fields=[["Contact details",[["Phone","phone"],["Email","email"],["Address","address"]]],["Interests and preferences",[["Likes","likes"],["Dislikes","dislikes"],["Hobbies","hobbies"]]],["Personal information",[["Occupation","occupation"]]],["Things to remember",[["Notes","notes"]]]];
+  const fields=[["Interests and preferences",[["Likes","likes"],["Dislikes","dislikes"],["Hobbies","hobbies"]]],["Personal information",[["Occupation","occupation"]]],["Things to remember",[["Notes","notes"]]]];
   const has=(key)=>typeof node[key]==="string"&&node[key].trim();
   return <section className="ft-profile-details" style={tokens(palette)}><header className="ft-profile-section-heading"><b>Information</b><button onClick={()=>setEditing(v=>!v)}>{editing?"Done":"Edit"}</button></header>
-  {fields.map(([heading,rows])=>{const shown=rows.filter(([,key])=>editing||has(key));const special=heading==="Contact details"||heading==="Personal information"&&(node.birthday||editing)||heading==="Interests and preferences"&&node.tags?.length;if(!shown.length&&!special)return null;return <div className="ft-profile-info-group" key={heading}><h3>{heading}</h3>{shown.map(([label,key])=><label key={key} className="ft-profile-info-row"><small>{label}</small>{editing?<textarea rows={key==="notes"?3:1} value={typeof node[key]==="string"?node[key]:""} onChange={e=>onUpdate(key,e.target.value)}/>:<span>{node[key]}</span>}</label>)}{heading==="Contact details"&&<>{!editing&&Object.entries(node.socialHandles||{}).filter(([,v])=>typeof v==="string"&&v.trim()).map(([k,v])=><div className="ft-profile-info-row" key={k}><small>{k}</small><span>{v}</span></div>)}<button className="ft-profile-link" onClick={onContactEdit}>Manage contact details</button></>}{heading==="Personal information"&&(node.birthday||editing)&&<button className="ft-profile-link" onClick={onBirthday}>{node.birthday||"Set birthday"}</button>}{heading==="Interests and preferences"&&!!node.tags?.length&&<div className="ft-profile-tags">{node.tags.map(t=><span key={t}>{t}</span>)}</div>}</div>})}
+  {fields.map(([heading,rows])=>{const shown=rows.filter(([,key])=>editing||has(key));const special=heading==="Personal information"&&(node.birthday||editing)||heading==="Interests and preferences"&&node.tags?.length;if(!shown.length&&!special)return null;return <div className="ft-profile-info-group" key={heading}><h3>{heading}</h3>{shown.map(([label,key])=><label key={key} className="ft-profile-info-row"><small>{label}</small>{editing?<textarea rows={key==="notes"?3:1} value={typeof node[key]==="string"?node[key]:""} onChange={e=>onUpdate(key,e.target.value)}/>:<span>{node[key]}</span>}</label>)}{heading==="Personal information"&&(node.birthday||editing)&&<button className="ft-profile-link" onClick={onBirthday}>{node.birthday||"Set birthday"}</button>}{heading==="Interests and preferences"&&!!node.tags?.length&&<div className="ft-profile-tags">{node.tags.map(t=><span key={t}>{t}</span>)}</div>}</div>})}
   </section>;
 }
 export function ProfileActivityRibbon({node,palette,onClose,onLog}){
