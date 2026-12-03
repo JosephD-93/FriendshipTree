@@ -25,6 +25,15 @@ export function tierProgress(score,tier,max=1000){
   const pair=bounds[tier];if(!pair)return null;
   const [low,high]=pair;return high<=low?Number(score)>=low?1:0:clamp((Number(score||0)-low)/(high-low));
 }
+// Permanent relationship categories retain their identity at every score.
+// Their profile bar shows the existing overall score cap, not a tier downgrade.
+export function profileScoreProgress(score,tier,max=1000){
+  const value=Number(score);
+  const safe=Number.isFinite(value)?Math.max(0,value):0;
+  const cap=Number.isFinite(max)&&max>0?max:1000;
+  const within=tierProgress(safe,tier,cap);
+  return within===null?clamp(safe/cap):within;
+}
 export function personEvents(events,id,now=new Date()){
   const time=e=>{const v=e.start?.dateTime||e.start?.date||(e.date?e.date+"T"+(e.startTime||"00:00"):null);return v?new Date(v).getTime():NaN;};
   const end=e=>{const v=e.end?.dateTime||e.end?.date||(e.date&&e.endTime?e.date+"T"+e.endTime:null);return v?new Date(v).getTime():time(e);};
