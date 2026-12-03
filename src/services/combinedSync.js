@@ -24,20 +24,20 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,allowPh
   const note=location?.bulkDeferred?" Location history and maps waiting for Wi-Fi.":location?.disabled?" Location exchange not enabled.":"";
   if(!chosen.has("photos"))return {...base,ok:true,message:(dataSent+dataReceived===0?"Up to date — no changes to transfer.":"Selected data exchange complete.")+note};
   onStage("photos");
-  if(!await allowPhotos())return {...base,ok:true,photosDeferred:true,message:"Data synced. Photos waiting for Wi-Fi."+note};
+  if(!await allowPhotos())return {...base,ok:true,photosDeferred:true,message:(chosen.has("people")||location?"Selected data checked. ":"")+"Photos waiting for Wi-Fi."+note};
   report("Synchronising photos…");
   const photos=await syncPhotos();
-  if(!photos?.ok)return {...base,ok:false,message:"Data synced."+note+" "+(photos?.message||"Photo sync incomplete; retry.")};
+  if(!photos?.ok)return {...base,ok:false,message:(chosen.has("people")||location?"Selected data checked. ":"")+note+" "+(photos?.message||"Photo sync incomplete; retry.")};
   onDone("photos");
   const issues=photos.issues||0,missingOwners=photos.missingOwners||0,uploaded=photos.uploaded||0,downloaded=photos.downloaded||0;
   return {...base,ok:true,photosSynced:true,issues,missingOwners,uploaded,downloaded,newImages:photos.blobsUploaded||0,
     localReused:photos.localReused||0,localChecked:photos.localChecked||0,cloudReused:photos.cloudReused||0,cloudFetched:photos.cloudFetched||0,
-    message:(issues||missingOwners?"Data and photo exchange finished; some photo records need attention. See Advanced photo tools.":dataSent+dataReceived+uploaded+downloaded===0?"Up to date — no changes to transfer.":"Data and photo exchange complete.")+note};
+    message:(issues||missingOwners?"Data and photo exchange finished; some photo records need attention. See Advanced photo tools.":dataSent+dataReceived+uploaded+downloaded===0?"Up to date — no changes to transfer.":"Selected synchronisation complete.")+note};
 }
 export function completionLabel(result){
   if(!result?.ok)return "Sync incomplete";
-  if(result.photosDeferred||result.locationDeferred)return "Data synced · "+(result.photosDeferred&&result.locationDeferred?"maps and photos waiting":result.locationDeferred?"maps waiting":"photos waiting");
+  if(result.photosDeferred||result.locationDeferred)return "Waiting · "+(result.photosDeferred&&result.locationDeferred?"maps and photos waiting":result.locationDeferred?"maps waiting":"photos waiting");
   if(result.issues||result.missingOwners)return "Sync finished · attention needed";
-  if(result.locationDisabled)return "Data synced · locations not enabled";
+  if(result.locationDisabled)return "Location sharing not enabled";
   return result.dataSent+result.dataReceived+result.uploaded+result.downloaded===0?"Up to date":"Sync complete";
 }

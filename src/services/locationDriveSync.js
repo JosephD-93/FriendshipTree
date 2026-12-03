@@ -4,8 +4,8 @@ import {verifyDriveAccount} from "./migrationPreview.js";
 import {readVersionedJson} from "./driveVersionCache.js";
 import {withSyncLock} from "./syncLock.js";
 import {getPlaces,readArray,writeLocations,PLACES_KEY,VISITS_KEY,mergeImports} from "../design/locationHistory.js";
-import {getDays,getRegions,savePaths,saveRegion} from "../design/adventureStorage.js";
-import {canonical,placeSnapshot,readAssignmentJournal,planAssignments,assignmentBaseline,applyAssignments,chunkRecords,packetHash,validateBulk} from "./locationSyncCore.js";
+import {getDays,getRegions,savePaths,saveRegion,getAdventureRevision} from "../design/adventureStorage.js";
+import {canonical,placeSnapshot,readAssignmentJournal,planAssignments,assignmentBaseline,applyAssignments,chunkRecords,packetHash,validateBulk,reusableBulkHashes} from "./locationSyncCore.js";
 const API="https://www.googleapis.com/drive/v3/files",assignmentPrefix="location-assign-",bulkPrefix="location-bulk-";
 const quote=s=>"'"+String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'";
 const key=(account,folder)=>"ft_location_exchange_v1:"+account+":"+folder;
@@ -62,19 +62,38 @@ async function run({request,account,storage=localStorage,bulk=false,automatic=fa
  const ensureNetwork=async()=>{if(!await allowBulk())throw Error("Location map/history transfer paused; reconnect to Wi-Fi and retry");};
  await ensureNetwork();
  progress("Checking saved maps and recorded routes…");
- const visits=readArray(storage,VISITS_KEY).sort((a,b)=>canonical(a).localeCompare(canonical(b)));
- const days=(await getDays()).sort((a,b)=>a.day.localeCompare(b.day));
- const regions=await getRegions();
- const packets=[];
- for(const kind of ["visits","routes","maps"]){
-  const rows=kind==="visits"?chunkRecords(visits,r=>r.day.slice(0,7)):kind==="routes"?chunkRecords(days,r=>r.day.slice(0,7)):regions.map(r=>({group:r.id,rows:[r]}));
-  for(const {group,rows:items} of rows){const value={version:1,seedId:stack.seedId,kind,group,rows:items};validateBulk(value,stack.seedId);packets.push({value,hash:await packetHash(value)})}
- }
- const remote=new Map(),localHashes=new Set(packets.map(p=>p.hash));
+ const remote=new Map();
  for(const file of files){
   if(!file.name?.startsWith(bulkPrefix))continue;
   const m=matchName.exec(file.name);if(!m||m[3]!==file.id)throw Error("Invalid location bulk filename");
   if(!remote.has(m[2]))remote.set(m[2],[]);remote.get(m[2]).push({file,kind:m[1]});
+ }
+ const rawVisits=storage.getItem(VISITS_KEY)||"[]";
+ const revisions={visits:await packetHash(rawVisits),routes:await getAdventureRevision("days"),maps:await getAdventureRevision("regions")};
+ const packets=[],localHashes=new Set(),checkpoint={};
+ for(const kind of ["visits","routes","maps"]){
+  const reused=reusableBulkHashes(state.bulkCheckpoint?.[kind],revisions[kind],remote,kind);
+  if(reused){for(const h of reused)localHashes.add(h);checkpoint[kind]={revision:revisions[kind],hashes:reused};continue;}
+  let rows;
+  if(kind==="visits"){
+   let visits;try{visits=JSON.parse(rawVisits);if(!Array.isArray(visits))visits=[];}catch{visits=[];}
+   // Canonicalise once per row rather than repeatedly inside the comparator.
+   visits=visits.map(v=>({v,key:canonical(v)})).sort((a,b)=>a.key.localeCompare(b.key)).map(x=>x.v);
+   rows=chunkRecords(visits,r=>r.day.slice(0,7));
+  }else if(kind==="routes"){
+   const days=(await getDays()).sort((a,b)=>a.day.localeCompare(b.day));
+   rows=chunkRecords(days,r=>r.day.slice(0,7));
+  }else rows=(await getRegions()).map(r=>({group:r.id,rows:[r]}));
+  const hashes=[];
+  for(const {group,rows:items} of rows){
+   // Give the WebView a rendering opportunity between large fingerprint operations.
+   await new Promise(resolve=>setTimeout(resolve,0));
+   const value={version:1,seedId:stack.seedId,kind,group,rows:items};validateBulk(value,stack.seedId);
+   const hash=await packetHash(value);packets.push({value,hash});localHashes.add(hash);hashes.push(hash);
+  }
+  // Do not cache a revision if a write raced the database read.
+  const after=kind==="visits"?await packetHash(storage.getItem(VISITS_KEY)||"[]"):await getAdventureRevision(kind==="routes"?"days":"regions");
+  if(revisions[kind]&&after===revisions[kind])checkpoint[kind]={revision:after,hashes};
  }
  let bulkSent=0,bulkReceived=0;
  for(const {value,hash} of packets){
@@ -102,6 +121,6 @@ async function run({request,account,storage=localStorage,bulk=false,automatic=fa
   }
   state.seen[hash]=true;persist();bulkReceived++;
  }
- for(const hash of localHashes)state.seen[hash]=true;persist();
+ for(const hash of localHashes)state.seen[hash]=true;state.bulkCheckpoint=checkpoint;persist();
  return {sent:sent+bulkSent,received:received+bulkReceived,bulkSent,bulkReceived,bulkDeferred:false};
 }

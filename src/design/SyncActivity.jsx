@@ -1,5 +1,6 @@
 import React,{useSyncExternalStore,useState,useEffect} from "react";
 import "./SyncActivity.css";
+import "./DailyActivityGrid.css";
 export const SYNC_GROUPS=[["people","People and relationships"],["maps","Maps and location history"],["photos","Photos and associations"]];
 let current=null;const listeners=new Set();
 const subscribe=fn=>{listeners.add(fn);return()=>listeners.delete(fn)};
