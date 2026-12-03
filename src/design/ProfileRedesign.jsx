@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useRef,useId} from "react";
 import {createPortal} from "react-dom";
-import {CalendarDays,ChevronRight,Heart,Users,UserRound,MessageCircle,Coffee,PartyPopper,Plane,HeartHandshake,Camera,Plus,X,Phone,Mail,MapPin,BookUser,Cake,Pencil,Sprout,Leaf,TreeDeciduous,TreePine,Sparkles,House} from "lucide-react";
+import {CalendarDays,ChevronRight,Heart,Users,UserRound,MessageCircle,Coffee,PartyPopper,Plane,HeartHandshake,Camera,Plus,X,Phone,Mail,MapPin,BookUser,Cake,Pencil,Sprout,Leaf,TreeDeciduous,TreePine,Sparkles,Home} from "lucide-react";
 import {birthdayRing,profileScoreProgress,personEvents,PROFILE_ACTIVITIES,localDateTime,facebookContactLabel} from "./profileModel.js";
 import {loadProfileGalleryPreview,PROFILE_PREVIEW_LIMIT} from "../services/photoDatabase.js";
 import {displayPhoto,createThumbnail} from "../services/photoThumbnails.js";
@@ -63,7 +63,7 @@ export function ProfileHeader({node,level,maxScore,palette,events,onPhoto,onBirt
   const {upcoming,past,preview,isPast}=personEvents(events,node.id,now);
   const angle=(ring?.start||0)*Math.PI*2-Math.PI/2, r=55,c=65;
   const marker=ring?{left:(c+r*Math.cos(angle))/1.3+"%",top:(c+r*Math.sin(angle))/1.3+"%"}:null;
-  const Relationship=({1:Sprout,2:Leaf,3:TreeDeciduous,4:TreePine,5:Sparkles,family:House,partner:Heart})[level.tier]||Users;
+  const Relationship=({1:Sprout,2:Leaf,3:TreeDeciduous,4:TreePine,5:Sparkles,family:Home,partner:Heart})[level.tier]||Users;
   const countdown=ring?(ring.daysUntil===0?"Birthday today":ring.daysUntil===1?"Birthday tomorrow":ring.daysUntil<30?ring.daysUntil+" days until birthday":ring.daysUntil<90?Math.round(ring.daysUntil/7)+" weeks until birthday":Math.round(ring.daysUntil/30.44)+" months until birthday"):"Set birthday";
   return <div className="ft-profile-header" style={tokens(palette)}>
     <button className="ft-profile-score" onClick={onLevel} aria-label={level.label+", "+(node.interactionScore||0)+" points, "+Math.round(progress*100)+" percent "+(level.tier==="partner"||level.tier==="family"?"of maximum score":"through level")}>
