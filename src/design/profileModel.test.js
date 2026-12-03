@@ -85,10 +85,12 @@ test("contact information has one editor and portrait overlays the score bar",as
   assert.ok(!details.includes("onContactEdit"));
   assert.equal((app.match(/className:"ft-profile-contact-editor"/g)||[]).length,1);
   assert.ok(app.includes('title:"Contact details","aria-label":"Contact details","aria-expanded":showContactDetails},React.createElement(BookUser'));
-  const portrait=src.indexOf('<div className="ft-profile-portrait">');
-  const bar=src.indexOf('<button className="ft-profile-score"',portrait);
-  const avatar=src.indexOf('<button className="ft-profile-avatar"',bar);
-  assert.ok(portrait>=0&&bar>portrait&&avatar>bar);
+  const bar=src.indexOf('<button className="ft-profile-score"');
+  const portrait=src.indexOf('<div className="ft-profile-portrait">',bar);
+  const avatar=src.indexOf('<button className="ft-profile-avatar"',portrait);
+  assert.ok(bar>=0&&portrait>bar&&avatar>portrait);
+  assert.match(css,/\.ft-profile-score\{[^}]*left:calc\(var\(--pp-portrait-size\) \* \.5\)/);
+  assert.match(css,/\.ft-profile-portrait::before\{[^}]*inset:4\.6%/);
   assert.ok(src.includes("profileScoreProgress(node.interactionScore,level.tier,maxScore)"));
   assert.ok(src.includes("[[27,12,13,-22],[52,7,18,5],[76,16,14,22]]"));
   assert.match(css,/\.ft-profile-score\{[^}]*z-index:1/);
@@ -124,4 +126,22 @@ test("the original contact editor displays three new field icons and one editabl
   assert.ok(editor.includes('onOpen:()=>openMessage(selectedNode,"messenger")'));
   assert.ok(src.includes('Facebook account name'));
   assert.ok(src.includes('Profile link or username'));
+});
+
+test("profile glow sweep ends at the tier icon, respects reduced motion and does not change score",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const src=await readFile(new URL("./ProfileRedesign.jsx",import.meta.url),"utf8");
+  const css=await readFile(new URL("./ProfileRedesign.css",import.meta.url),"utf8");
+  assert.ok(src.includes('1:Sprout,2:Leaf,3:TreeDeciduous,4:TreePine,5:Sparkles,family:House,partner:Heart'));
+  assert.ok(!src.includes('className="ft-profile-level-label"'));
+  assert.ok(src.includes('aria-label={level.label+'));
+  assert.ok(src.includes('className="ft-profile-score-shine" aria-hidden="true"'));
+  assert.ok(src.includes('width:(progress*100)+"%"'));
+  assert.ok(src.includes('fill="var(--pp-bg)" strokeWidth={2.5}'));
+  assert.match(css,/\.ft-profile-relationship\{[^}]*background:none[^}]*border-radius:0/);
+  assert.match(css,/\.ft-profile-stack\{[^}]*container-type:inline-size/);
+  assert.ok(css.includes('min(43cqw,132px)'));
+  assert.ok(css.includes('animation:ft-score-travel 24s linear infinite'));
+  assert.ok(css.includes('animation:ft-score-arrival 24s linear infinite'));
+  assert.ok(css.includes('.ft-profile-score-shine::after,.ft-profile-score-type>svg{animation:none}'));
 });
