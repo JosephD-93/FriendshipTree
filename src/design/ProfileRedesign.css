@@ -1,0 +1,57 @@
+.ft-person-panel .ft-profile-scroll{padding:14px 12px!important}
+.ft-profile-header{display:grid;grid-template-columns:minmax(96px,42%) minmax(0,1fr);gap:0;align-items:center;color:var(--pp-text)}
+.ft-profile-portrait{position:relative;aspect-ratio:1;isolation:isolate;min-width:0}
+.ft-profile-avatar{position:absolute;inset:11%;display:grid;place-items:center;background:var(--pp-frame);color:var(--pp-muted);border:0;border-radius:50%;overflow:hidden;padding:0;cursor:pointer}
+.ft-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.ft-profile-ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ft-profile-age{position:absolute;transform:translate(-50%,-50%);border:2px solid var(--pp-accent);border-radius:50%;width:28px;height:28px;background:var(--pp-bg);color:var(--pp-text);font-size:12px;font-weight:800;z-index:2;cursor:pointer}
+.ft-profile-relationship{position:absolute;right:9%;top:8%;color:var(--pp-accent);background:var(--pp-bg);border-radius:100%;padding:3px}
+.ft-profile-header-right{min-width:0;display:flex;flex-direction:column;gap:5px}
+.ft-profile-name{font-size:18px;font-weight:800;border:0;background:none;color:var(--pp-text);width:100%;min-width:0;padding:0}
+.ft-profile-muted,.ft-profile-header small{color:var(--pp-muted)}
+.ft-profile-calendar-preview{display:flex;align-items:center;gap:5px;background:var(--pp-frame);border:1px solid var(--pp-border);border-radius:9px;color:var(--pp-text);padding:7px 5px;text-align:left;cursor:pointer}
+.ft-profile-calendar-preview>svg{flex-shrink:0;color:var(--pp-accent)}
+.ft-profile-calendar-preview>span{flex:1;min-width:0}
+.ft-profile-calendar-preview.is-past{background:var(--pp-cell);color:var(--pp-muted)}
+.ft-profile-calendar-preview.is-past>svg{color:var(--pp-muted)}
+.ft-profile-event-row{display:flex;flex-direction:column;line-height:1.2;gap:2px;margin:2px 0;font-size:11px}
+.ft-profile-event-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ft-profile-event-row small,.ft-profile-calendar-preview small{font-size:10px}
+.ft-profile-score{display:flex;align-items:center;gap:4px;flex-wrap:wrap;border:0;background:none;color:var(--pp-accent);padding:0;cursor:pointer;text-align:left;position:relative;margin-left:-12%;z-index:1}
+.ft-profile-score-track{flex:1;min-width:50px;height:22px;position:relative;background:var(--pp-frame);border:1px solid var(--pp-accent);border-radius:0 12px 12px 0;overflow:hidden}
+.ft-profile-score-fill{position:absolute;inset:0 auto 0 0;background:var(--pp-accent);opacity:.65}
+.ft-profile-score-label{position:absolute;inset:0;display:grid;place-items:center;color:var(--pp-text);font-size:11px;font-weight:800;text-shadow:0 1px 2px var(--pp-bg)}
+.ft-profile-level-label{font-size:10px;flex-basis:100%;text-align:right;color:var(--pp-muted)}
+.ft-profile-birthday-text{background:none;border:0;color:var(--pp-muted);font-size:10px;padding:0;text-align:right;cursor:pointer}
+.ft-profile-section-heading{display:flex;width:100%;align-items:center;justify-content:space-between;border:0;background:none;color:var(--pp-text);padding:0 0 7px;font-size:14px;font-weight:700}
+.ft-profile-section-heading>span{display:flex;gap:6px;align-items:center}
+.ft-profile-section-heading button,.ft-profile-link{border:0;background:none;color:var(--pp-accent);font-size:12px;padding:5px 0;cursor:pointer}
+.ft-profile-photo-strip{display:flex;gap:5px;overflow-x:auto}
+.ft-profile-thumb{position:relative;flex:0 0 23%;aspect-ratio:1;border-radius:7px;overflow:hidden;background:var(--pp-frame);border:0;color:var(--pp-muted);cursor:pointer}
+.ft-profile-photo-add{display:grid;place-content:center;justify-items:center;gap:3px;border:1px dashed var(--pp-border)}
+.ft-profile-details{color:var(--pp-text)}
+.ft-profile-info-group{margin:6px 0 12px;border-top:1px solid var(--pp-border);padding-top:8px}
+.ft-profile-info-group h3,.ft-profile-sheet h3{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--pp-muted);font-weight:700;margin:0 0 6px}
+.ft-profile-info-row{display:flex;flex-direction:column;gap:2px;padding:6px 0;overflow-wrap:anywhere;font-size:13px}
+.ft-profile-info-row small{font-size:10px;color:var(--pp-muted)}
+.ft-profile-info-row textarea,.ft-profile-ribbon input{width:100%;background:var(--pp-cell);border:1px solid var(--pp-border);color:var(--pp-text);border-radius:7px;padding:7px;font:inherit;resize:vertical}
+.ft-profile-info-row span{white-space:pre-wrap}
+.ft-profile-tags{display:flex;flex-wrap:wrap;gap:4px}
+.ft-profile-tags span{background:var(--pp-frame);padding:3px 7px;border-radius:99px;font-size:11px}
+.ft-profile-modal{position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;background:#0008;padding:16px}
+.ft-profile-sheet,.ft-profile-ribbon{background:var(--pp-bg);color:var(--pp-text);border:1px solid var(--pp-border);border-radius:16px;padding:14px;box-shadow:0 8px 32px #0004}
+.ft-profile-sheet{width:min(100%,440px);max-height:80vh;overflow-y:auto}
+.ft-profile-sheet header,.ft-profile-ribbon header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.ft-profile-sheet button,.ft-profile-ribbon button{color:inherit;background:none;border:0;cursor:pointer}
+.ft-profile-sheet .ft-profile-primary,.ft-profile-ribbon .ft-profile-primary{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--pp-accent);color:var(--pp-on);padding:9px 12px;border-radius:9px;font-weight:700}
+.ft-profile-sheet h3{margin-top:14px}
+.ft-profile-calendar-row{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:9px 0;border-bottom:1px solid var(--pp-border);font-size:13px}
+.ft-profile-calendar-row span{color:var(--pp-muted);font-size:11px}
+.ft-profile-ribbon-backdrop{position:fixed;inset:0;z-index:198;background:transparent}
+.ft-profile-ribbon{position:fixed;z-index:205;bottom:calc(64px + env(safe-area-inset-bottom,0px));left:8px;right:8px;max-width:500px;margin:auto}
+.ft-profile-ribbon-icons{display:flex;gap:5px;overflow-x:auto;justify-content:space-between}
+.ft-profile-ribbon-icons button{flex:1;min-width:52px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 3px;background:var(--pp-frame);border-radius:9px;color:var(--pp-accent)}
+.ft-profile-ribbon-icons small{font-size:9px;color:var(--pp-text);text-align:center}
+.ft-profile-ribbon form label{display:grid;gap:5px;font-size:12px}
+.ft-profile-ribbon-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:10px}
+.ft-person-panel .ft-profile-social button{color:var(--ft-person-accent)}
