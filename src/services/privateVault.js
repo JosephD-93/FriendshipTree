@@ -73,7 +73,7 @@ export async function installVaultConfig(config){
   }));
 }
 export const getVaultRecords=owner=>useDB(db=>{const store=db.transaction("encryptedPhotos","readonly").objectStore("encryptedPhotos");return req(owner===undefined?store.getAll():store.index("owner").getAll(owner))});
-export const getVaultIds=()=>useDB(db=>req(db.transaction("encryptedPhotos","readonly").objectStore("encryptedPhotos").getAllKeys()));
+export const getVaultIds=owner=>useDB(db=>{const store=db.transaction("encryptedPhotos","readonly").objectStore("encryptedPhotos");return req(owner===undefined?store.getAllKeys():store.index("owner").getAllKeys(owner))});
 export const getVaultRecord=id=>useDB(db=>req(db.transaction("encryptedPhotos","readonly").objectStore("encryptedPhotos").get(id)));
 export async function storeVaultRecord(record){
   return useDB(db=>new Promise((resolve,reject)=>{
