@@ -8,12 +8,13 @@
 .ft-profile-ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .ft-profile-age{position:absolute;transform:translate(-50%,-50%);border:2px solid var(--pp-accent);border-radius:50%;width:27px;height:27px;background:var(--pp-bg);color:var(--pp-text);font-size:11px;font-weight:800;z-index:3;cursor:pointer}
 .ft-profile-relationship{position:absolute;right:9%;top:8%;color:var(--pp-accent);background:var(--pp-bg);border-radius:100%;padding:3px}
-.ft-profile-header-right{min-width:0;position:relative;display:flex;flex-direction:column;gap:4px;padding-top:2px;padding-bottom:47px}
+.ft-profile-header-right{min-width:0;position:relative;display:flex;flex-direction:column;gap:4px;padding-top:2px;padding-bottom:max(58px,38%)}
 .ft-profile-name-row{display:flex;align-items:center;gap:4px;min-width:0}
 .ft-profile-birthday-setup{display:grid;place-items:center;border:0;background:none;padding:4px;color:var(--pp-muted);cursor:pointer}
 .ft-profile-initials{font-size:clamp(24px,7vw,42px);font-weight:700;color:var(--pp-muted)}
 .ft-profile-name{font-size:19px;font-weight:750;line-height:1.15;border:0;background:none;color:var(--pp-text);width:100%;min-width:0;padding:0}
 .ft-profile-muted,.ft-profile-header small{color:var(--pp-muted)}
+.ft-profile-header-right>.ft-profile-muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
 .ft-profile-calendar-preview{display:flex;align-items:center;gap:5px;background:var(--pp-frame);border:1px solid var(--pp-border);border-radius:8px;color:var(--pp-text);padding:6px 5px;text-align:left;cursor:pointer;min-height:32px}
 .ft-profile-plan-label{font-size:12px;line-height:1.1}
 .ft-profile-calendar-preview>svg{flex-shrink:0;color:var(--pp-accent)}
@@ -76,4 +77,4 @@
 .ft-profile-phonebook-trigger[aria-expanded="true"]{border-color:var(--ft-person-accent)}
 .ft-profile-phonebook-pop{position:absolute;bottom:calc(100% + 6px);left:0;z-index:8;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:136px;padding:5px;border:1px solid var(--ft-person-border);background:var(--ft-person-surface);border-radius:12px;box-shadow:0 4px 16px #0004}
 .ft-profile-phonebook-pop>button{width:100%;min-height:44px}
-@media(max-width:340px){.ft-profile-social-four>button>span:last-child,.ft-profile-phonebook-trigger>span{font-size:9px!important}.ft-profile-header-right{padding-bottom:42px}.ft-profile-name{font-size:17px}}
+@media(max-width:340px){.ft-profile-social-four>button>span:last-child,.ft-profile-phonebook-trigger>span{font-size:9px!important}.ft-profile-header-right{padding-bottom:55px}.ft-profile-name{font-size:17px}}
