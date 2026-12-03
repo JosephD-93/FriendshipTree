@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {birthdayRing,tierProgress,personEvents,PROFILE_ACTIVITIES,localDateTime} from "./profileModel.js";
+import {birthdayRing,tierProgress,profileScoreProgress,personEvents,PROFILE_ACTIVITIES,localDateTime} from "./profileModel.js";
 const day=(y,m,d)=>new Date(y,m-1,d,12);
 test("birthday border resets on the birthday and wraps clockwise across December",()=>{
   const start=birthdayRing("11th Mar 1993",day(2026,3,11));
@@ -62,4 +62,38 @@ test("phone book pop-up uses local state, closes on outside interaction and does
   const css=await readFile(new URL("./ProfileRedesign.css",import.meta.url),"utf8");
   assert.match(css,/\.ft-profile-social-four\{[^}]*grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(css,/\.ft-profile-phonebook-pop\{[^}]*bottom:calc\(100% \+ 6px\)/);
+});
+
+test("profile bar fills for permanent relationships without changing their tier",()=>{
+  assert.equal(profileScoreProgress(50,"partner"),.05);
+  assert.equal(profileScoreProgress(500,"partner"),.5);
+  assert.equal(profileScoreProgress(1000,"partner"),1);
+  assert.equal(profileScoreProgress(800,"family"),.8);
+  assert.equal(profileScoreProgress(800,4),.5);
+  assert.equal(profileScoreProgress(-10,"partner"),0);
+  assert.equal(profileScoreProgress(1500,"partner"),1);
+  assert.equal(profileScoreProgress(NaN,"partner"),0);
+});
+test("contact information has one editor and portrait overlays the score bar",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const app=await readFile(new URL("../App.jsx",import.meta.url),"utf8");
+  const src=await readFile(new URL("./ProfileRedesign.jsx",import.meta.url),"utf8");
+  const css=await readFile(new URL("./ProfileRedesign.css",import.meta.url),"utf8");
+  const details=src.slice(src.indexOf("export function ProfileDetails"),src.indexOf("export function ProfileActivityRibbon"));
+  assert.ok(!details.includes("Contact details"));
+  assert.ok(!details.includes("socialHandles"));
+  assert.ok(!details.includes("onContactEdit"));
+  assert.equal((app.match(/className:"ft-profile-contact-editor"/g)||[]).length,1);
+  assert.ok(app.includes('title:"Contact details","aria-label":"Contact details","aria-expanded":showContactDetails},React.createElement(BookUser'));
+  const portrait=src.indexOf('<div className="ft-profile-portrait">');
+  const bar=src.indexOf('<button className="ft-profile-score"',portrait);
+  const avatar=src.indexOf('<button className="ft-profile-avatar"',bar);
+  assert.ok(portrait>=0&&bar>portrait&&avatar>bar);
+  assert.ok(src.includes("profileScoreProgress(node.interactionScore,level.tier,maxScore)"));
+  assert.ok(src.includes("[[27,12,13,-22],[52,7,18,5],[76,16,14,22]]"));
+  assert.match(css,/\.ft-profile-score\{[^}]*z-index:1/);
+  assert.match(css,/\.ft-profile-portrait::before\{[^}]*z-index:2/);
+  assert.match(css,/\.ft-profile-avatar\{[^}]*z-index:3/);
+  assert.match(css,/\.ft-profile-ring\{[^}]*z-index:4/);
+  assert.match(css,/\.ft-profile-partner-hearts\{[^}]*z-index:5/);
 });
