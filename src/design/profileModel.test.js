@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {birthdayRing,tierProgress,profileScoreProgress,personEvents,PROFILE_ACTIVITIES,localDateTime} from "./profileModel.js";
+import {birthdayRing,tierProgress,profileScoreProgress,facebookContactLabel,personEvents,PROFILE_ACTIVITIES,localDateTime} from "./profileModel.js";
 const day=(y,m,d)=>new Date(y,m-1,d,12);
 test("birthday border resets on the birthday and wraps clockwise across December",()=>{
   const start=birthdayRing("11th Mar 1993",day(2026,3,11));
@@ -96,4 +96,32 @@ test("contact information has one editor and portrait overlays the score bar",as
   assert.match(css,/\.ft-profile-avatar\{[^}]*z-index:3/);
   assert.match(css,/\.ft-profile-ring\{[^}]*z-index:4/);
   assert.match(css,/\.ft-profile-partner-hearts\{[^}]*z-index:5/);
+});
+
+test("Facebook display label preserves the destination and uses a confirmed name when available",()=>{
+  const link="https://facebook.com/share/example/";
+  const node={label:"Alex",contactName:"Alex Example",socialHandles:{messenger:link}};
+  assert.equal(facebookContactLabel(node),"Alex Example");
+  assert.equal(node.socialHandles.messenger,link);
+  assert.equal(facebookContactLabel({...node,socialHandles:{messenger:link,messengerName:"Alex Morgan",messengerNameFor:link}}),"Alex Morgan");
+  assert.equal(facebookContactLabel({...node,socialHandles:{messenger:"different.account",messengerName:"Alex Morgan",messengerNameFor:link}}),"Alex Example");
+  assert.equal(facebookContactLabel({socialHandles:{messenger:link}}),"Facebook profile");
+  assert.equal(facebookContactLabel({label:"New Friend",socialHandles:{messenger:"123456"}}),"Facebook profile");
+  assert.equal(facebookContactLabel({label:"Alex",socialHandles:{}}),"");
+});
+test("the original contact editor displays three new field icons and one editable Facebook name",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const app=await readFile(new URL("../App.jsx",import.meta.url),"utf8");
+  const src=await readFile(new URL("./ProfileRedesign.jsx",import.meta.url),"utf8");
+  const start=app.indexOf('className:"ft-profile-contact-editor"');
+  const end=app.indexOf('selectedNode.type==="hub"&&(()=>{',start);
+  assert.ok(start>=0&&end>start);
+  const editor=app.slice(start,end);
+  assert.equal((editor.match(/className:"ft-contact-field-icon"/g)||[]).length,3);
+  for(const icon of ["Phone","Mail","MapPin"])assert.ok(editor.includes('React.createElement('+icon+',{size:14})'));
+  assert.equal((editor.match(/React\.createElement\(FacebookContactRow,/g)||[]).length,1);
+  assert.ok(editor.includes('messenger:destination,messengerName:destination?name:"",messengerNameFor:destination'));
+  assert.ok(editor.includes('onOpen:()=>openMessage(selectedNode,"messenger")'));
+  assert.ok(src.includes('Facebook account name'));
+  assert.ok(src.includes('Profile link or username'));
 });

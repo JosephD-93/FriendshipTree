@@ -80,3 +80,19 @@
 .ft-profile-phonebook-pop{position:absolute;bottom:calc(100% + 6px);left:0;z-index:8;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;width:136px;padding:5px;border:1px solid var(--ft-person-border);background:var(--ft-person-surface);border-radius:12px;box-shadow:0 4px 16px #0004}
 .ft-profile-phonebook-pop>button{width:100%;min-height:44px}
 @media(max-width:340px){.ft-profile-social-four>button>span:last-child,.ft-profile-phonebook-trigger>span{font-size:9px!important}.ft-profile-header-right{padding-bottom:60px}.ft-profile-name{font-size:17px}}
+
+/* Contact details share the same compact icon column as existing social links. */
+.ft-contact-field-icon{width:20px;height:20px;flex:0 0 20px;display:grid;place-items:center;border-radius:50%;background:var(--ft-person-frame);color:var(--ft-person-accent)}
+.ft-profile-contact-editor .ft-contact-value{min-width:0;width:0}
+.ft-facebook-contact{border-top:1px solid var(--pp-border);color:var(--pp-text)}
+.ft-facebook-contact-row{display:flex;align-items:center;gap:8px;padding:8px 12px}
+.ft-facebook-brand{width:20px;height:20px;flex:0 0 20px;display:grid;place-items:center;background:#0084ff;color:white;border-radius:50%;font-size:11px;font-weight:800}
+.ft-facebook-name{min-width:0;flex:1;background:none;border:0;padding:0;text-align:left;color:var(--pp-text);font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.ft-facebook-edit{border:0;background:none;display:grid;place-items:center;flex:0 0 28px;min-height:30px;color:var(--pp-accent);cursor:pointer}
+.ft-facebook-contact-form{padding:4px 12px 12px;display:grid;gap:8px}
+.ft-facebook-contact-form label{display:grid;gap:3px;font-size:11px;color:var(--pp-muted)}
+.ft-facebook-contact-form input{min-width:0;width:100%;padding:7px 8px;border:1px solid var(--pp-border);border-radius:7px;background:var(--pp-cell);color:var(--pp-text);font-size:13px}
+.ft-facebook-contact-form small{color:var(--pp-muted);font-size:10px}
+.ft-facebook-contact-form>div{display:flex;justify-content:flex-end;gap:8px}
+.ft-facebook-contact-form button{border:1px solid var(--pp-border);background:var(--pp-frame);color:var(--pp-text);border-radius:7px;padding:6px 12px;font-size:12px}
+.ft-facebook-contact-form button[type="submit"]{background:var(--pp-accent);color:var(--pp-on)}
