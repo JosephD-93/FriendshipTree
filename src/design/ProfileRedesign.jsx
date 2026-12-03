@@ -3,7 +3,7 @@ import {createPortal} from "react-dom";
 import {CalendarDays,ChevronRight,Heart,Users,UserRound,MessageCircle,Coffee,PartyPopper,Plane,HeartHandshake,Camera,Plus,X,Phone,Mail,MapPin,BookUser,Cake,Pencil} from "lucide-react";
 import {birthdayRing,profileScoreProgress,personEvents,PROFILE_ACTIVITIES,localDateTime,facebookContactLabel} from "./profileModel.js";
 import {loadProfileGalleryPreview,PROFILE_PREVIEW_LIMIT} from "../services/photoDatabase.js";
-import {displayPhoto} from "../services/photoThumbnails.js";
+import {displayPhoto,createThumbnail} from "../services/photoThumbnails.js";
 import "./ProfileRedesign.css";
 
 const tokens=p=>({"--pp-bg":p.bg,"--pp-frame":p.headerBg,"--pp-cell":p.cellBg,"--pp-border":p.border,"--pp-text":p.bodyText,"--pp-muted":p.secondText,"--pp-accent":p.accent,"--pp-on":p.accentText||p.bg});
@@ -90,27 +90,43 @@ export function ProfileHeader({node,level,maxScore,palette,events,onPhoto,onBirt
     {calendar&&createPortal(<div className="ft-profile-modal" style={tokens(palette)} onClick={e=>{if(e.target===e.currentTarget)setCalendar(false)}}><section className="ft-profile-sheet" role="dialog" aria-modal="true" aria-label={"Calendar for "+node.label}><header><b>{node.label} · Calendar</b><button onClick={()=>setCalendar(false)} aria-label="Close"><X size={20}/></button></header><button className="ft-profile-primary" onClick={()=>{setCalendar(false);onPlan()}}><Plus size={18}/> Plan an event</button>{[["Upcoming",upcoming],["Past events",past]].map(([label,list])=><div key={label}><h3>{label}</h3>{list.length?list.map((e,i)=><div className="ft-profile-calendar-row" key={e.id||i}><b>{eventName(e)}</b><span>{eventDate(e)}</span></div>):<p className="ft-profile-muted">No events</p>}</div>)}</section></div>,document.body)}
   </div>;
 }
-// Profile preview is intentionally separate from the full gallery loader.
-// No full-size decode, thumbnail generation, or gallery scan on profile open.
+// The profile only displays four small derivatives; repair missing previews sequentially.
 export function ProfileGalleryStrip({node,palette,onOpen,revision}){
   const [items,setItems]=useState([]),[loading,setLoading]=useState(true);
+  const profilePhotos=useRef(node.photos);
+  profilePhotos.current=node.photos;
   useEffect(()=>{
     let cancelled=false;
     setItems([]);setLoading(true);
-    const timer=setTimeout(()=>{cancelled=true;setLoading(false);},8000);
-    loadProfileGalleryPreview(node.id,{cancelled:()=>cancelled}).then(records=>{
-      if(!cancelled)setItems(records);
-    }).catch(()=>{}).finally(()=>{
+    const timer=setTimeout(()=>{cancelled=true;setLoading(false);},35000);
+    const fallback=async()=>{
+      const photos=(Array.isArray(profilePhotos.current)?profilePhotos.current:[]).slice(0,PROFILE_PREVIEW_LIMIT);
+      const previews=photos.map((p,i)=>{
+        const src=displayPhoto(p?.cropped||p?.orig);
+        return {key:"profile-"+i,displayThumbnail:typeof src==="string"&&src.startsWith("data:image/")&&src.length<=350000?src:null};
+      });
+      if(cancelled)return;
+      setItems([...previews]);
+      for(let i=0;i<previews.length&&!cancelled;i++){
+        if(previews[i].displayThumbnail)continue;
+        const src=photos[i]?.cropped||photos[i]?.orig;
+        const thumb=await createThumbnail(src);
+        if(!cancelled&&thumb&&thumb.length<=350000){
+          previews[i]={...previews[i],displayThumbnail:thumb};
+          setItems([...previews]);
+        }
+      }
+    };
+    loadProfileGalleryPreview(node.id,{cancelled:()=>cancelled,onUpdate:records=>{if(!cancelled)setItems(records)}}).then(async records=>{
+      if(!cancelled&&!records.length)await fallback();
+    }).catch(()=>{if(!cancelled)return fallback()}).finally(()=>{
       clearTimeout(timer);
       if(!cancelled)setLoading(false);
     });
     return()=>{cancelled=true;clearTimeout(timer);};
-  },[node.id,revision]);
-  const pics=items.length?items:(Array.isArray(node.photos)?node.photos:[]).slice(0,PROFILE_PREVIEW_LIMIT).map((p,i)=>{
-    const src=displayPhoto(p?.cropped||p?.orig);
-    return {key:"profile-"+i,displayThumbnail:typeof src==="string"&&src.startsWith("data:image/")&&src.length<=350000?src:null};
-  });
-  return <section className="ft-profile-photos" style={tokens(palette)}><button className="ft-profile-section-heading" onClick={onOpen}><span><Camera size={16}/> Photos</span><ChevronRight size={16}/></button><div className="ft-profile-photo-strip">{pics.map(p=><button type="button" key={p.key} className="ft-profile-thumb" onClick={onOpen} aria-label="Open gallery photo">{p.displayThumbnail?<PreviewThumbnail src={p.displayThumbnail}/>:<Camera size={18}/>}</button>)}{pics.length<PROFILE_PREVIEW_LIMIT&&<button type="button" className="ft-profile-thumb ft-profile-photo-add" onClick={onOpen} aria-label="Open gallery"><Plus size={20}/>{!pics.length&&<small>{loading?"Loading…":"Photos"}</small>}</button>}</div></section>;
+  },[node.id,revision,node.photos?.length,node.img]);
+  const pics=items;
+  return <section className="ft-profile-photos" style={tokens(palette)}><button className="ft-profile-section-heading" onClick={onOpen}><span><Camera size={16}/> Photos</span><ChevronRight size={16}/></button><div className="ft-profile-photo-strip">{pics.map(p=><button type="button" key={p.key} className="ft-profile-thumb" onClick={onOpen} aria-label="Open gallery photo">{p.displayThumbnail?<PreviewThumbnail src={p.displayThumbnail}/>:loading?<span className="ft-profile-thumb-pending" aria-label="Preparing photo preview"/>:<Camera size={18}/>}</button>)}{pics.length<PROFILE_PREVIEW_LIMIT&&<button type="button" className="ft-profile-thumb ft-profile-photo-add" onClick={onOpen} aria-label="Open gallery"><Plus size={20}/>{!pics.length&&<small>{loading?"Loading…":"Photos"}</small>}</button>}</div></section>;
 }
 function PreviewThumbnail({src}){
   const [failed,setFailed]=useState(false);
