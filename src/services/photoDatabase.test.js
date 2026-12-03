@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {queryGalleryPhotos,queryProfilePhotos,openPhotoDatabase,PHOTO_DB_VERSION,queryGalleryPreview,PROFILE_PREVIEW_LIMIT,PROFILE_PREVIEW_SCAN_LIMIT} from "./photoDatabase.js";
+import {queryGalleryPhotos,queryProfilePhotos,openPhotoDatabase,PHOTO_DB_VERSION,queryGalleryPreview,repairGalleryPreviewThumbnail,PROFILE_PREVIEW_LIMIT,PROFILE_PREVIEW_SCAN_LIMIT} from "./photoDatabase.js";
 import {pendingPhotoThumbnails,fillPhotoThumbnails} from "./photoThumbnails.js";
 const records=[
   {key:"1",nodeId:"a",dataUrl:"data:image/png;base64,AAE="},
@@ -119,4 +119,26 @@ test("profile children use unique stable React keys and mount one preview only",
   assert.ok(preview.includes("loadProfileGalleryPreview(node.id"));
   assert.ok(!preview.includes("loadGallery("));
   assert.ok(preview.includes("clearTimeout(timer)"));
+});
+
+test("missing synced preview repairs only its own original and returns a small derivative",async()=>{
+  const record={key:"1",dataUrl:"data:image/png;base64,AAE=",nodeId:"a"};
+  const item={key:"1",displayThumbnail:null};
+  const thumb="data:image/webp;base64,AAA=",calls=[];
+  const db={transaction(store,mode){
+    assert.equal(store,"gallery");assert.equal(mode,"readonly");
+    const tx={objectStore(){return {get(key){calls.push(key);return {result:record}}}}};
+    queueMicrotask(()=>tx.oncomplete());return tx;
+  }};
+  const opts={makeThumbnail:async src=>{assert.equal(src,record.dataUrl);return thumb},persist:async(database,store,updated)=>{assert.equal(database,db);assert.equal(store,"gallery");assert.equal(updated.dataUrl,record.dataUrl);assert.equal(updated.displayThumbnail,thumb)}};
+  assert.deepEqual(await repairGalleryPreviewThumbnail(db,item,opts),{key:"1",displayThumbnail:thumb});
+  assert.deepEqual(calls,["1"]);
+  await repairGalleryPreviewThumbnail(db,{...item,displayThumbnail:thumb},opts);
+  await repairGalleryPreviewThumbnail(db,item,{...opts,cancelled:()=>true});
+  assert.deepEqual(calls,["1"],"Cached or cancelled previews must not read originals");
+});
+test("failed thumbnail generation leaves the original and preview unchanged",async()=>{
+  const item={key:"1",displayThumbnail:null};
+  const db={transaction(){const tx={objectStore(){return {get(){return {result:{key:"1",dataUrl:"unreadable"}}}}}};queueMicrotask(()=>tx.oncomplete());return tx}};
+  assert.deepEqual(await repairGalleryPreviewThumbnail(db,item,{makeThumbnail:async()=>null,persist:async()=>assert.fail("Do not persist failed thumbnails")}),item);
 });
