@@ -19,3 +19,18 @@ test("timetable taps select ordered boundaries, restart across days and support 
  assert.deepEqual(tap({day:2,start:540,end:1080},2,1200),{day:2,start:1200,end:null});
  assert.equal(tap(first,2,1441),first);
 });
+
+test("availability timetable wake cut uses median observed wake times and safe fallback",async()=>{
+ const {availabilityWakeCut,timetablePercent}=await import("./availabilityModel.js");
+ assert.equal(availabilityWakeCut([420,480,430]),420);assert.equal(availabilityWakeCut([]),420);assert.equal(availabilityWakeCut([NaN,1440]),420);
+ assert.equal(timetablePercent(420,420),0);assert.equal(timetablePercent(1440,420),100);assert.equal(timetablePercent(0,420),0);
+});
+test("selected event can extend or shorten by tapping an edge, without touching another day",async()=>{
+ const {resizeAvailabilityRange:resize}=await import("./availabilityModel.js");
+ const rule={day:2,start:600,end:720,kind:"join",id:"x"};
+ assert.deepEqual(resize(rule,2,540),{...rule,start:540});
+ assert.deepEqual(resize(rule,2,780),{...rule,end:780});
+ assert.deepEqual(resize(rule,2,630),{...rule,start:630});
+ assert.deepEqual(resize(rule,2,690),{...rule,end:690});
+ assert.equal(resize(rule,1,540),rule);assert.equal(resize(rule,2,721),rule);assert.equal(resize(rule,2,720),rule);
+});
