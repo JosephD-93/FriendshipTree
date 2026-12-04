@@ -40,3 +40,11 @@ export function opportunity(segment){
   if(joins.length===1)return "join";
   return states.every(s=>s.certainty==="confirmed")?"confirmed":"typical";
 }
+
+/** Select two half-hour boundaries on the same day, in either order. */
+export function selectAvailabilityBoundary(selection,day,minute){
+  if(!Number.isInteger(day)||day<0||day>6||!Number.isInteger(minute)||minute<0||minute>1440||minute%30!==0)return selection;
+  if(!selection||selection.end!==null||selection.day!==day)return {day,start:minute,end:null};
+  if(minute===selection.start)return selection;
+  return {day,start:Math.min(selection.start,minute),end:Math.max(selection.start,minute)};
+}
