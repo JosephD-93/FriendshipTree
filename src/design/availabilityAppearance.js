@@ -1,15 +1,15 @@
 import {personColor,TYPES} from "./availabilityModel.js";
 const hex=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v)?v:null;
 const opacity=(v,fallback)=>typeof v==="number"&&Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):fallback;
-const defaults={busy:{color:"#34383d",opacity:75},free:{color:null,opacity:30},join:{color:"#45bfa6",opacity:49}};
+const defaults={busy:{color:"#111111",opacity:75},free:{color:"#43875c",opacity:30},join:{color:"#d99a23",opacity:49}};
 export const STARTER_REASONS=[
- {id:"work",kind:"busy",label:"Work",color:"#64748b",opacity:75},
- {id:"appointment",kind:"busy",label:"Appointment",color:"#d97706",opacity:55},
- {id:"family",kind:"busy",label:"Family commitment",color:"#b45379",opacity:55},
- {id:"travel",kind:"busy",label:"Travel",color:"#6b7280",opacity:60},
- {id:"climbing",kind:"join",label:"Climbing",color:"#0d9488",opacity:60},
- {id:"gym",kind:"join",label:"Gym",color:"#2563eb",opacity:55},
- {id:"walk",kind:"join",label:"Walk",color:"#65a30d",opacity:55}
+ {id:"work",kind:"busy",label:"Work",color:null,opacity:null},
+ {id:"appointment",kind:"busy",label:"Appointment",color:null,opacity:null},
+ {id:"family",kind:"busy",label:"Family commitment",color:null,opacity:null},
+ {id:"travel",kind:"busy",label:"Travel",color:null,opacity:null},
+ {id:"climbing",kind:"join",label:"Climbing",color:null,opacity:null},
+ {id:"gym",kind:"join",label:"Gym",color:null,opacity:null},
+ {id:"walk",kind:"join",label:"Walk",color:null,opacity:null}
 ];
 export function readAvailabilityAppearance(raw){
  let value;
@@ -29,11 +29,21 @@ export function readAvailabilityAppearance(raw){
 export function reasonFor(rule,catalog){
  return catalog.reasons.find(r=>r.id===rule?.reasonId&&r.kind===rule.kind)||null;
 }
+// Inherited subcategories use a stable tint of the parent colour, not independent defaults.
+export function reasonTint(color,id){
+ let hash=0;for(const c of String(id||""))hash=(hash*31+c.charCodeAt(0))>>>0;
+ const amount=[0.08,0.16,0.24,0.32,0.40][hash%5];
+ return "#"+[1,3,5].map(i=>Math.round(parseInt(color.slice(i,i+2),16)*(1-amount)+255*amount).toString(16).padStart(2,"0")).join("");
+}
+export function updateAvailabilityGroup(catalog,kind,style,{allOpacity=false,allColours=false}={}){
+ if(!Object.hasOwn(TYPES,kind))return catalog;
+ return {...catalog,types:{...catalog.types,[kind]:{...catalog.types[kind],...style}},reasons:catalog.reasons.map(r=>r.kind===kind?{...r,...(allOpacity?{opacity:null}:{}),...(allColours?{color:null}:{})}:r)};
+}
 export function availabilityPaint(rule,person,catalog,identity=false){
  const type=catalog.types[rule.kind];
  if(!type)return {color:personColor(person),opacity:0};
  const reason=reasonFor(rule,catalog);
- return {color:identity?personColor(person):(reason?.color||type.color||personColor(person)),opacity:reason?.opacity??type.opacity};
+ const base=type.color||personColor(person);return {color:identity?personColor(person):(reason?reason.color||reasonTint(base,reason.id):base),opacity:reason?.opacity??type.opacity};
 }
 export function availabilityStyle(rule,person,catalog,identity=false){
  const p=availabilityPaint(rule,person,catalog,identity);
