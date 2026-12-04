@@ -61,7 +61,7 @@ const dailyGridSource=readFileSync(new URL("./DailyActivityGrid.jsx",import.meta
 test("calendar task editor stays in a single Add portal until saved or cancelled",()=>{assert.match(addMenuSource,/task\?<TaskEditorBoundary key=\{task.id\} onBack=\{backToMenu\}><TaskDetails embedded/);assert.match(addMenuSource,/else if\(id==="task"\)\{startTask\(\)\}/);assert.match(addMenuSource,/await onTaskSave\(task,details\);onClose\(\)/);assert.match(source,/onTaskSave:\(task,details\)=>setTasks/);assert.equal((addMenuSource.match(/createPortal\(/g)||[]).length,1);assert.doesNotMatch(addMenuSource,/if\(task\)return/);});
 test("shopping batch and daily sleep refresh are wired",()=>{assert.match(source,/onShopping:\(date,texts\)=>\{const items=texts\.map/);assert.match(addMenuSource,/onShopping\(date,shoppingTexts\)/);assert.match(source,/healthData,healthLoading,onRefreshHealth,gestures:gestureMap/);assert.match(dailyGridSource,/await onRefreshHealth\(\)/);});
 test("daily hour preferences persist independently and both daily grids receive them",()=>{assert.match(source,/localStorage\.setItem\("ft_daily_hour_format_v1",value\)/);assert.match(source,/localStorage\.setItem\("ft_daily_hour_position_v1",value\)/);assert.match(source,/HourLabelSettings,\{value:hourFormat,onChange:changeHourFormat,position:hourPosition,onPosition:changeHourPosition,palette\}/);assert.match(source,/gestures:gestureMap,hourFormat,hourPosition,onOpenHealth,onCreate:/);assert.match(dailyGridSource,/hourLabelMinute\(m,hourPosition\)/);});
-test("sleep is a timed card with a single arrow control, inline progress and separate details/refresh actions",()=>{assert.match(dailyGridSource,/blocks\.filter\(b=>b\.kind!=="sleep"\)\.map/);assert.match(dailyGridSource,/\.\.\.workouts,sleepCard\]/);assert.match(dailyGridSource,/onClick=\{\(\)=>setExpanded\(v=>!v\)\}/);assert.match(dailyGridSource,/onClick=\{openSleep\}/);assert.match(dailyGridSource,/hasSleep\?setShowSleepDetails\(true\):requestSleep\(\)/);assert.match(dailyGridSource,/onClick=\{requestSleep\}/);assert.match(dailyGridSource,/mainSleep\.hours/);assert.match(dailyGridSource,/className="ft-daily-sleep-shimmer" role="status"/);assert.equal((dailyGridSource.match(/Syncing health data/g)||[]).length,1);const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/translateY\(-50%\)/);assert.match(css,/prefers-reduced-motion/);});
+test("sleep is a timed card with a single arrow control, inline progress and separate details/refresh actions",()=>{assert.match(dailyGridSource,/blocks\.filter\(b=>b\.kind!=="sleep"\)\.map/);assert.match(dailyGridSource,/\.\.\.workouts,sleepCard\],\{condensed,hasSleep,cut\}\)/);assert.match(dailyGridSource,/const cards=visibleDailyCards\(/);assert.match(dailyGridSource,/onClick=\{\(\)=>setExpanded\(v=>!v\)\}/);assert.match(dailyGridSource,/onClick=\{openSleep\}/);assert.match(dailyGridSource,/hasSleep\?setShowSleepDetails\(true\):requestSleep\(\)/);assert.match(dailyGridSource,/onClick=\{requestSleep\}/);assert.match(dailyGridSource,/mainSleep\.hours/);assert.match(dailyGridSource,/className="ft-daily-sleep-shimmer" role="status"/);assert.equal((dailyGridSource.match(/Syncing health data/g)||[]).length,1);const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/translateY\(-50%\)/);assert.match(css,/prefers-reduced-motion/);});
 
 test("advanced Wellbeing shortcut is off by default and controlled from settings; daily labels are bold",()=>{const root=readFileSync(new URL("../main.jsx",import.meta.url),"utf8");assert.match(root,/localStorage\.getItem\("ft_wellbeing_shortcut_v1"\)==="true"/);assert.match(root,/showWellbeingShortcut&&!plannerOpen&&<button/);assert.match(source,/Show advanced Wellbeing shortcut/);assert.match(source,/onWellbeingShortcutChange\(e.target.checked\)/);const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/\.ft-daily-hour-label\{[^}]*font-size:16px;font-weight:700/);assert.match(css,/\.ft-daily-early-button\{[^}]*font-size:16px;font-weight:700/);assert.match(addMenuSource,/class TaskEditorBoundary extends React.Component/);});
 
@@ -99,7 +99,7 @@ test("daily long press opens the shared activity editor without range dragging",
  assert.doesNotMatch(source,/\.ft-app-shell\{top:0!important;bottom:0!important;left:0!important;right:calc/);
  assert.match(source,/className:"ft-calendar-page",style:\{background:palette.background/);
  assert.match(source,/className:"ft-daily-planner-timetable"\},Timeline/);
- assert.match(source,/className:"ft-daily-planner-options"\},sidebar/);
+ assert.match(source,/className:"ft-daily-planner-options"\},React\.createElement\(DailyPlannerTools/);
  assert.match(css,/\.ft-app-shell > \.ft-calendar-page \{inset:0!important/);
  assert.match(css,/\.ft-daily-planner-layout \{grid-template-columns:minmax\(0,2fr\) minmax\(0,1fr\)/);
  });
@@ -117,4 +117,13 @@ test("daily long press opens the shared activity editor without range dragging",
  assert.match(landscape,/\[data-view="daily"\] \{overflow:hidden!important/);
  assert.match(landscape,/\.ft-daily-planner-layout \{height:100%;min-height:0;grid-template-rows:minmax\(0,1fr\)/);
  assert.match(landscape,/\.ft-daily-planner-timetable,\.ft-daily-planner-options \{[^}]*overflow-y:auto[^}]*overscroll-behavior-y:contain/);
+ });
+
+ test("daily toolbar opens real feature panels and condenses without altering activity records",()=>{
+ const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8");
+ assert.match(tools,/\["condense","Condensed timeline"/);assert.match(tools,/\["tasks","Tasks"/);assert.match(tools,/\["settings","Calendar settings"/);
+ assert.match(source,/onAppearance:onAvailabilityAppearance,condensed/);assert.match(dailyGridSource,/condensed\?<div className="ft-daily-condensed-list"/);
+ assert.match(source,/const settingsContents=React.createElement\("div",[^\n]+,connection,/);
+ assert.match(source,/dailyPanel:true/);assert.match(source,/mode:"legacy"/);
+ const task=readFileSync(new URL("./TaskOrganiser.jsx",import.meta.url),"utf8");assert.match(task,/plan:"Later",sort:"With"/);
  });

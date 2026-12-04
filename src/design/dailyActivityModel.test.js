@@ -44,3 +44,13 @@ test("collapsed sleep begins at its precise start, without a stray hour",()=>{co
 
 import {visibleHourLabels} from "./dailyActivityModel.js";
 test("sleep does not replace or reposition hour labels, even with an off-hour wake time",()=>{for(const pos of ["center","boundary"]){const expanded=visibleHourLabels(0,pos);assert.deepEqual(expanded.slice(0,8),[0,60,120,180,240,300,360,420]);const collapsed=visibleHourLabels(265,pos);assert.equal(collapsed[0],pos==="center"?240:300);assert.ok(collapsed.every((m,i)=>i===0||hourLabelMinute(m,pos)-hourLabelMinute(collapsed[i-1],pos)===60));}});
+
+import {visibleDailyCards} from "./dailyActivityModel.js";
+test("condensed activities retain recorded sleep and early events but omit a placeholder and empty intervals",()=>{
+ const sleep={id:"sleep",kind:"main-sleep",start:300,end:360},early={id:"early",start:60,end:90},work={id:"work",start:540,end:600},empty={id:"empty",start:800,end:800};
+ const cards=[work,sleep,early];
+ assert.deepEqual(visibleDailyCards(cards,{cut:300}).map(c=>c.id),["sleep","work"]);
+ assert.deepEqual(visibleDailyCards([...cards,empty],{condensed:true,hasSleep:false,cut:300}).map(c=>c.id),["early","work"]);
+ assert.deepEqual(visibleDailyCards(cards,{condensed:true,hasSleep:true,cut:300}).map(c=>c.id),["early","sleep","work"]);
+ assert.deepEqual(cards.map(c=>c.id),["work","sleep","early"]);
+});
