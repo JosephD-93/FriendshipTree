@@ -3,7 +3,7 @@ import {lifeTimeline,timelineCategories} from "./lifeTimeline.js";
 import {weekTime} from "./calendarWeek.js";
 import {CalendarPhotoTile} from "./CalendarPhotoView.jsx";
 const colors={calendar:"#60a5fa",social:"#a78bfa",fitness:"#f59e0b",health:"#34d399",tasks:"#94a3b8",journal:"#f472b6"};
-export default function LifeTimeline({day,palette,healthData,healthLoading,onRefreshHealth,onEvent,showPhotoImages=false,...data}){
+export default function LifeTimeline({day,palette,healthData,healthLoading,onRefreshHealth,onEvent,showPhotoImages=false,photoSettings,...data}){
   const [filters,setFilters]=useState(()=>timelineCategories.map(([key])=>key));
   const photoById=new Map((data.photos||[]).map(p=>["photo:"+String(p.key??p.id??p.captureDate??p.date),p]));
   const rows=lifeTimeline({day,healthData,...data}).filter(row=>filters.includes(row.category));
@@ -11,7 +11,7 @@ export default function LifeTimeline({day,palette,healthData,healthLoading,onRef
   const group=(title,items)=>items.length>0&&<section aria-label={title}><h3 style={{fontSize:13,color:palette.muted,margin:"16px 0 8px"}}>{title}</h3>{items.map(row=><article key={row.id} style={{display:"grid",gridTemplateColumns:"52px minmax(0,1fr)",gap:8,marginBottom:8}}>
     <span style={{color:palette.muted,fontSize:12,paddingTop:12}}>{row.minute===null?"":weekTime(row.minute)}</span>
     <div style={{border:"1px solid "+palette.grid,borderLeft:"4px solid "+colors[row.category],borderRadius:9,background:palette.surface,padding:10,overflowWrap:"anywhere"}}>
-      <strong style={{fontSize:14}}>{row.title}</strong>{showPhotoImages&&photoById.has(row.id)&&<CalendarPhotoTile photo={photoById.get(row.id)} style={{width:104,height:104,marginTop:6}}/>}
+      <strong style={{fontSize:14}}>{row.title}</strong>{showPhotoImages&&photoById.has(row.id)&&<CalendarPhotoTile photo={photoById.get(row.id)} photoSettings={photoSettings} style={{width:104,height:104,marginTop:6}}/>}
       {row.detail&&<p style={{margin:"4px 0",fontSize:12}}>{row.detail}</p>}
       <div style={{fontSize:11,color:palette.muted}}>{row.source} · {row.status}</div>
       {row.category==="calendar"&&<button type="button" style={{...chip,marginTop:6}} onClick={onEvent}>Open daily planner</button>}

@@ -1,12 +1,14 @@
 import React,{useEffect,useState} from "react";
 import {CalendarPhotoRail} from "./CalendarPhotoView.jsx";
+import {photoLayout} from "./calendarPhotoModel.js";
 import {AvailabilityLayer} from "./AvailabilityOverlay.jsx";
 import {Plus} from "lucide-react";
 import {NowDot,NowLine} from "./CalendarNow.jsx";
 import {calendarDateKey,weekDates,weekTime,weekTimelineEvents} from "./calendarWeek.js";
-export default function WeeklyTimeline({day,events,birthdays,onDay,onAdd,palette,now,availabilityPeople=[],availabilityMode="blocked",appearance,activityColours=false,photos={},showPhotos=false}){
+export default function WeeklyTimeline({day,events,birthdays,onDay,onAdd,palette,now,availabilityPeople=[],availabilityMode="blocked",appearance,activityColours=false,photos={},showPhotos=false,photoSettings}){
   const dates=weekDates(day),today=now.date,[selected,setSelected]=useState(null);
   useEffect(()=>setSelected(null),[dates[0]]);
+  const collage=photoLayout(photoSettings).placement==="overlap";
   const hours=Array.from({length:24},(_,i)=>i),slots=Array.from({length:48},(_,i)=>i);
   return <div className="ft-week-timeline-scroll" aria-label="Full week timeline">
     <div className={"ft-week-timeline-grid"+(showPhotos?" with-photos":"")}>
@@ -18,12 +20,12 @@ export default function WeeklyTimeline({day,events,birthdays,onDay,onAdd,palette
         {(events[key]||[]).filter(e=>!e.startTime).map((e,i)=><div key={(e.id||e.title)+i} className="ft-week-all-item" style={{borderLeftColor:e.color||palette.accent}}>{e.title}</div>)}
       </div>)}
       <div className="ft-week-hour-axis">{hours.map(h=><span key={h} style={{top:h*48}}>{weekTime(h*60)}</span>)}</div>
-      {dates.map(key=><div key={key} className={"ft-week-time-column"+(showPhotos&&photos[key]?.length?" with-photos":"")} data-today={key===today||undefined}>
+      {dates.map(key=><div key={key} className={"ft-week-time-column"+(showPhotos&&photos[key]?.length?collage?" with-photos photo-overlap":" with-photos":"")} data-today={key===today||undefined}>
         {!!availabilityPeople.length&&<AvailabilityLayer people={availabilityPeople} date={key} events={events[key]} mode={availabilityMode} appearance={appearance} activityColours={activityColours}/>}
         {slots.map(n=><button key={n} type="button" aria-label={key+" "+weekTime(n*30)} aria-pressed={selected?.key===key&&selected?.slot===n} className="ft-week-slot" style={{top:n*24}} onClick={()=>setSelected({key,slot:n})}/>)}
         {key===now.date&&<><NowLine minute={now.minute} color={palette.accent}/><NowDot minute={now.minute} color={palette.accent}/></>}
-        {weekTimelineEvents(events[key]).map(({event,start,end,lane,lanes},i)=><div key={(event.id||event.title)+i} className="ft-week-timed-item" style={{top:start*.8,height:Math.max(8,(end-start)*.8),left:showPhotos&&photos[key]?.length?"calc((100% - 88px) * "+lane/lanes+")":(lane/lanes*100)+"%",width:showPhotos&&photos[key]?.length?"calc((100% - 88px) / "+lanes+")":(100/lanes)+"%","--event-color":event.color||(event.device?"#4285f4":palette.accent)}} title={event.startTime+" "+event.title}><span>{event.startTime}</span><strong>{event.title}</strong>{showPhotos&&event.endTime&&<span>{event.endTime}</span>}</div>)}
-        {showPhotos&&photos[key]?.length>0&&<CalendarPhotoRail photos={photos[key]} scale={.8} size={80} height={1152}/>}
+        {weekTimelineEvents(events[key]).map(({event,start,end,lane,lanes},i)=><div key={(event.id||event.title)+i} className="ft-week-timed-item" style={{top:start*.8,height:Math.max(8,(end-start)*.8),left:showPhotos&&photos[key]?.length&&!collage?"calc((100% - 88px) * "+lane/lanes+")":(lane/lanes*100)+"%",width:showPhotos&&photos[key]?.length&&!collage?"calc((100% - 88px) / "+lanes+")":(100/lanes)+"%","--event-color":event.color||(event.device?"#4285f4":palette.accent)}} title={event.startTime+" "+event.title}><span>{event.startTime}</span><strong>{event.title}</strong>{showPhotos&&event.endTime&&<span>{event.endTime}</span>}</div>)}
+        {showPhotos&&photos[key]?.length>0&&<CalendarPhotoRail photos={photos[key]} photoSettings={photoSettings} overlay={collage} scale={.8} size={80} height={1152}/>}
         {selected?.key===key&&<div className="ft-week-slot-selected" style={{top:selected.slot*24}}><button type="button" aria-label={"Add event "+key+" "+weekTime(selected.slot*30)} onClick={()=>{const start=selected.slot*30;onAdd(key,weekTime(start),weekTime(Math.min(1439,start+30)));setSelected(null)}}><Plus size={18}/></button></div>}
       </div>)}
     </div>
