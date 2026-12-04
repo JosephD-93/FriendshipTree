@@ -1,5 +1,5 @@
 // Deliberately sync only user-edited text fields. Missing keys never mean deletion.
-export const DETAIL_FIELDS=["label","contactName","phone","email","notes","birthday","address","homeLocation","personalColor"];
+export const DETAIL_FIELDS=["label","contactName","phone","email","notes","birthday","address","homeLocation","personalColor","availabilitySchedule"];
 const validId=id=>typeof id==="string"&&/^[A-Za-z0-9_-]{1,160}$/.test(id);
 const eligible=n=>n?.id==="me"||n?.type==="friend"||n?.type==="hub";
 const validValue=v=>typeof v==="string"&&v.length<=100000&&!/^data:image\//i.test(v);

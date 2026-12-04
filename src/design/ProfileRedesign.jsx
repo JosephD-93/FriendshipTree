@@ -6,6 +6,7 @@ import {loadProfileGalleryPreview,PROFILE_PREVIEW_LIMIT} from "../services/photo
 import {displayPhoto,createThumbnail} from "../services/photoThumbnails.js";
 import "./ProfileRedesign.css";
 import PrivateGallery from "./PrivateGallery.jsx";
+import ProfileAvailability from "./ProfileAvailability.jsx";
 
 const tokens=p=>({"--pp-bg":p.bg,"--pp-frame":p.headerBg,"--pp-cell":p.cellBg,"--pp-border":p.border,"--pp-text":p.bodyText,"--pp-muted":p.secondText,"--pp-accent":p.accent,"--pp-on":p.accentText||p.bg});
 const Icons=[MessageCircle,Coffee,PartyPopper,Plane,HeartHandshake];
@@ -141,7 +142,7 @@ export function ProfileDetails({node,palette,onUpdate,onBirthday}){
   const has=(key)=>typeof node[key]==="string"&&node[key].trim();
   return <><section className="ft-profile-details" style={tokens(palette)}><header className="ft-profile-section-heading"><b>Information</b><button onClick={()=>setEditing(v=>!v)}>{editing?"Done":"Edit"}</button></header>
   {fields.map(([heading,rows])=>{const shown=rows.filter(([,key])=>editing||has(key));const special=heading==="Personal information"&&(node.birthday||editing)||heading==="Interests and preferences"&&node.tags?.length;if(!shown.length&&!special)return null;return <div className="ft-profile-info-group" key={heading}><h3>{heading}</h3>{shown.map(([label,key])=><label key={key} className="ft-profile-info-row"><small>{label}</small>{editing?<textarea rows={key==="notes"?3:1} value={typeof node[key]==="string"?node[key]:""} onChange={e=>onUpdate(key,e.target.value)}/>:<span>{node[key]}</span>}</label>)}{heading==="Personal information"&&(node.birthday||editing)&&<button className="ft-profile-link" onClick={onBirthday}>{node.birthday||"Set birthday"}</button>}{heading==="Interests and preferences"&&!!node.tags?.length&&<div className="ft-profile-tags">{node.tags.map(t=><span key={t}>{t}</span>)}</div>}</div>})}
-  </section><PrivateGallery key={node.id} node={node} palette={palette}/></>;
+  </section><div style={tokens(palette)}><ProfileAvailability key={node.id} node={node} onUpdate={onUpdate}/></div><PrivateGallery key={node.id} node={node} palette={palette}/></>;
 }
 export function ProfileActivityRibbon({node,palette,onClose,onLog}){
   const [choice,setChoice]=useState(null),[date,setDate]=useState(()=>localDateTime());
