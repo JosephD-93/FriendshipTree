@@ -89,6 +89,10 @@
   .ft-planner-card {padding:8px;gap:6px;}
 }
 
+
+.ft-daily-tools{display:grid;gap:8px;min-width:0;color:var(--cal-text)}.ft-daily-tool-row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:2px}.ft-daily-tool-row button{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border:1px solid var(--cal-grid);border-radius:10px;background:var(--cal-surface);color:var(--cal-accent);padding:0}.ft-daily-tool-row button[aria-pressed=true]{background:color-mix(in srgb,var(--cal-accent) 24%,var(--cal-surface));border-color:var(--cal-accent)}.ft-daily-tool-panel{display:grid;gap:8px;min-width:0;background:var(--cal-surface);border:1px solid var(--cal-grid);border-radius:10px;padding:8px}.ft-daily-tool-panel>header{display:flex;justify-content:space-between;align-items:center;gap:6px}.ft-daily-tool-panel>header button,.ft-daily-journal-form button{border:1px solid var(--cal-grid);background:var(--cal-frame);color:var(--cal-text);border-radius:7px;padding:6px}.ft-daily-journal-form{display:grid;gap:6px}.ft-daily-journal-form textarea{width:100%;min-width:0;box-sizing:border-box;background:var(--cal-frame);color:var(--cal-text);border:1px solid var(--cal-grid);border-radius:7px;padding:8px}.ft-daily-task-panel{padding:0!important}.ft-daily-task-panel .ft-task-sections{grid-template-columns:minmax(0,1fr)}.ft-daily-task-panel .ft-task-section{grid-column:auto}.ft-daily-task-category{display:flex;align-items:center;gap:6px;flex:1;min-width:0;text-align:left;background:transparent!important;border:0!important}.ft-daily-task-category strong{flex:1}.ft-daily-task-panel .ft-task-section header{min-width:0}.ft-daily-planner-options{order:-1}
+@media (orientation:landscape){.ft-daily-planner-options{order:0}.ft-daily-tool-row{justify-content:flex-start}.ft-cal-notebook .ft-cal-nav-row{grid-column:1/-1}}
+
 /* Daily landscape: the header stays fixed and each column owns its scroll position. */
 @media (orientation:landscape) {
   .ft-calendar-page .ft-calendar-scroll[data-view="daily"] {overflow:hidden!important;min-height:0;}

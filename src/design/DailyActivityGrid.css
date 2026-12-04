@@ -76,3 +76,5 @@
 .ft-daily-timed-card.compact{grid-template-rows:1fr;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;padding:0 3px;text-align:left}
 .ft-daily-timed-card.compact .ft-daily-card-end,.ft-daily-timed-card.compact .ft-daily-card-detail{display:none}
 @container(max-width:100px){.ft-daily-timed-card.compact .ft-daily-card-start{display:none}}
+
+.ft-daily-condensed-list{display:grid;gap:5px;padding:8px;min-width:0}.ft-condensed-row{display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);align-items:stretch;gap:6px;min-width:0;background:none;border:0;padding:0;text-align:left;font:inherit}.ft-condensed-times{align-self:center;font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}.ft-condensed-title{display:grid;align-content:center;gap:3px;min-height:38px;padding:7px;border-radius:7px;font-size:12px;overflow-wrap:anywhere}.ft-condensed-title small{font-size:10px;font-weight:400}

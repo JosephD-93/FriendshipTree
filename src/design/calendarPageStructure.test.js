@@ -99,7 +99,7 @@ test("daily long press opens the shared activity editor without range dragging",
  assert.doesNotMatch(source,/\.ft-app-shell\{top:0!important;bottom:0!important;left:0!important;right:calc/);
  assert.match(source,/className:"ft-calendar-page",style:\{background:palette.background/);
  assert.match(source,/className:"ft-daily-planner-timetable"\},Timeline/);
- assert.match(source,/className:"ft-daily-planner-options"\},sidebar/);
+ assert.match(source,/className:"ft-daily-planner-options"\},React\.createElement\(DailyPlannerTools/);
  assert.match(css,/\.ft-app-shell > \.ft-calendar-page \{inset:0!important/);
  assert.match(css,/\.ft-daily-planner-layout \{grid-template-columns:minmax\(0,2fr\) minmax\(0,1fr\)/);
  });
@@ -117,4 +117,13 @@ test("daily long press opens the shared activity editor without range dragging",
  assert.match(landscape,/\[data-view="daily"\] \{overflow:hidden!important/);
  assert.match(landscape,/\.ft-daily-planner-layout \{height:100%;min-height:0;grid-template-rows:minmax\(0,1fr\)/);
  assert.match(landscape,/\.ft-daily-planner-timetable,\.ft-daily-planner-options \{[^}]*overflow-y:auto[^}]*overscroll-behavior-y:contain/);
+ });
+
+ test("daily toolbar opens real feature panels and condenses without altering activity records",()=>{
+ const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8");
+ assert.match(tools,/\["condense","Condensed timeline"/);assert.match(tools,/\["tasks","Tasks"/);assert.match(tools,/\["settings","Calendar settings"/);
+ assert.match(source,/onAppearance:onAvailabilityAppearance,condensed/);assert.match(dailyGridSource,/condensed\?<div className="ft-daily-condensed-list"/);
+ assert.match(source,/const settingsContents=React.createElement\("div",[^\n]+,connection,/);
+ assert.match(source,/dailyPanel:true/);assert.match(source,/mode:"legacy"/);
+ const task=readFileSync(new URL("./TaskOrganiser.jsx",import.meta.url),"utf8");assert.match(task,/plan:"Later",sort:"With"/);
  });
