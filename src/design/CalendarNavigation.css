@@ -88,3 +88,11 @@
   .ft-cal-week-mode,.ft-cal-month-format {grid-column:1/-1;}
   .ft-planner-card {padding:8px;gap:6px;}
 }
+
+/* Daily landscape: the header stays fixed and each column owns its scroll position. */
+@media (orientation:landscape) {
+  .ft-calendar-page .ft-calendar-scroll[data-view="daily"] {overflow:hidden!important;min-height:0;}
+  .ft-daily-planner-layout {height:100%;min-height:0;grid-template-rows:minmax(0,1fr);overflow:hidden;}
+  .ft-daily-planner-timetable,.ft-daily-planner-options {min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;align-self:stretch;}
+  .ft-daily-planner-timetable > *,.ft-daily-planner-options > * {flex-shrink:0;}
+}

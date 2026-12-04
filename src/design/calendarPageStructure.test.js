@@ -103,3 +103,18 @@ test("daily long press opens the shared activity editor without range dragging",
  assert.match(css,/\.ft-app-shell > \.ft-calendar-page \{inset:0!important/);
  assert.match(css,/\.ft-daily-planner-layout \{grid-template-columns:minmax\(0,2fr\) minmax\(0,1fr\)/);
  });
+
+ test("daily landscape owns two independent scroll panes without a priorities card",()=>{
+ const css=readFileSync(new URL("./CalendarNavigation.css",import.meta.url),"utf8");
+ const extras=readFileSync(new URL("./PlannerExtras.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(extras,/Top priorities|Add a priority/);
+ assert.doesNotMatch(addMenuSource,/\["priority","Priority"/);
+ assert.match(source,/ref:timetableScrollRef,className:"ft-daily-planner-timetable"/);
+ assert.match(source,/ref:optionsScrollRef,className:"ft-daily-planner-options"/);
+ assert.match(source,/timetableScrollRef\.current\?\.scrollTo/);
+ assert.match(source,/optionsScrollRef\.current\?\.scrollTo/);
+ const landscape=css.slice(css.lastIndexOf("@media (orientation:landscape)"));
+ assert.match(landscape,/\[data-view="daily"\] \{overflow:hidden!important/);
+ assert.match(landscape,/\.ft-daily-planner-layout \{height:100%;min-height:0;grid-template-rows:minmax\(0,1fr\)/);
+ assert.match(landscape,/\.ft-daily-planner-timetable,\.ft-daily-planner-options \{[^}]*overflow-y:auto[^}]*overscroll-behavior-y:contain/);
+ });

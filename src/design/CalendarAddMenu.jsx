@@ -1,6 +1,6 @@
 import React,{useState} from "react";
 import {createPortal} from "react-dom";
-import {CalendarPlus,ListTodo,Flag,BookOpen,Camera,ShoppingCart,X,Plus} from "lucide-react";
+import {CalendarPlus,ListTodo,BookOpen,Camera,ShoppingCart,X,Plus} from "lucide-react";
 import {TaskDetails} from "./TaskOrganiser.jsx";
 import {newTask,shoppingTaskTexts,taskDay} from "./taskOrganiser.js";
 import "./TaskOrganiser.css";
@@ -10,7 +10,7 @@ class TaskEditorBoundary extends React.Component{
  componentDidCatch(error){console.error("Calendar task editor failed",error)}
  render(){return this.state.error?<div role="alert" className="ft-task-editor-fields"><strong>Could not open the task editor</strong><small>{this.state.error?.message||String(this.state.error)}</small><button type="button" onClick={this.props.onBack}>Back to Add menu</button></div>:this.props.children}
 }
-const options=[["event","Event",CalendarPlus],["task","Task",ListTodo],["priority","Priority",Flag],["journal","Journal entry",BookOpen],["photo","Photo journal",Camera],["shopping","Shopping item",ShoppingCart]];
+const options=[["event","Event",CalendarPlus],["task","Task",ListTodo],["journal","Journal entry",BookOpen],["photo","Photo journal",Camera],["shopping","Shopping item",ShoppingCart]];
 export default function CalendarAddMenu({day,onClose,onEvent,onTaskSave,onShopping,onText,onPhoto,palette}){
  const [kind,setKind]=useState(null),[text,setText]=useState(""),[date,setDate]=useState(day||taskDay()),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [task,setTask]=useState(null),[rows,setRows]=useState([{name:"",amount:""}]);
