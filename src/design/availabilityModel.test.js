@@ -79,8 +79,19 @@ test("activity chooser and precise dial are outside the scrollable timetable",as
  const source=readFileSync(new URL("./ProfileAvailability.jsx",import.meta.url),"utf8");
  assert.match(source,/setDetails\(false\);setMenu\(true\)/);
  assert.match(source,/ft-av-footer-choose/);
- assert.match(source,/<\/footer>\s*\{chooser\}/);
+ assert.match(source,/<\/footer>\s*\{!wide&&chooser\}/);
  assert.match(source,/role="listbox"/);
  assert.match(source,/count=\{60\}/);
  assert.doesNotMatch(source,/ft-av-time-arrows/);
+});
+
+test("wide availability editor docks the same controls without a modal backdrop",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("./ProfileAvailability.jsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("./Availability.css",import.meta.url),"utf8");
+ assert.match(source,/wide\?"ft-av-inline-panel":"ft-av-editor-overlay"/);
+ assert.match(source,/inline=\{wide\}/);
+ assert.match(source,/\{wide&&dial\}\s*\{wide&&chooser\}/);
+ assert.match(source,/\{!wide&&dial\}/);
+ assert.match(css,/\.ft-av-wide \.ft-av-fit-footer\{[^}]*grid-column:2/);
 });
