@@ -1,7 +1,7 @@
 import React,{useState,useRef,useEffect,useLayoutEffect} from "react";
 import {createPortal} from "react-dom";
 import {CalendarDays,Plus,X,ChevronRight,Settings,Check,ChevronDown,MoreHorizontal} from "lucide-react";
-import AvailabilityAppearanceEditor from "./AvailabilityAppearanceEditor.jsx";
+import AvailabilityAppearanceEditor,{CompactAvailabilityStyle} from "./AvailabilityAppearanceEditor.jsx";
 import {readAvailabilityAppearance,availabilityStyle,availabilityPaint,applyReason,changeAvailabilityKind} from "./availabilityAppearance.js";
 import {DAYS,TYPES,CERTAINTY,readRules,validRule,personColor,selectAvailabilityBoundary,availabilityWakeCut,resizeAvailabilityRange,timetablePercent,dragAvailabilityRange} from "./availabilityModel.js";
 import {weekMinutes,weekTime,weekDates,calendarDateKey,weekLabel} from "./calendarWeek.js";
@@ -64,16 +64,16 @@ function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
  const wide=useWideAvailability();
  const [dated,setDated]=useState(false),[anchor,setAnchor]=useState(()=>calendarDateKey(new Date()));
  const [selection,setSelection]=useState(null),[draft,setDraft]=useState(null),[error,setError]=useState("");
- const [appearanceOpen,setAppearanceOpen]=useState(false),[presetKind,setPresetKind]=useState("busy"),[timeDial,setTimeDial]=useState(null);
+ const [appearanceOpen,setAppearanceOpen]=useState(false),[styleTarget,setStyleTarget]=useState(null),[timeDial,setTimeDial]=useState(null);
  const [menu,setMenu]=useState(false),[details,setDetails]=useState(false),[picking,setPicking]=useState(false),[expanded,setExpanded]=useState(false),[chooseWeek,setChooseWeek]=useState(false);
  const [wakeCut]=useState(cachedWakeCut),[prefs]=useState(dailyPreferences),cut=expanded?0:wakeCut;
  const pct=m=>timetablePercent(m,cut)+"%";
  const rules=readRules(node.availabilitySchedule),color=personColor(node),dates=weekDates(anchor);
  const scroll=useRef(null),closeButton=useRef(null),gesture=useRef(null),suppressClick=useRef(false);
  useEffect(()=>{closeButton.current?.focus({preventScroll:true});},[]);
- const clear=()=>{setSelection(null);setDraft(null);setError("");setDetails(false);setMenu(false);setTimeDial(null);setPicking(false)};
+ const clear=()=>{setSelection(null);setDraft(null);setError("");setDetails(false);setMenu(false);setTimeDial(null);setStyleTarget(null);setPicking(false)};
  const close=()=>{if((draft||selection)&&!window.confirm("Discard unsaved timetable selection?"))return;onClose()};
- useEffect(()=>{const key=e=>{if(e.key==="Escape"){e.stopPropagation();if(appearanceOpen)setAppearanceOpen(false);else if(timeDial)setTimeDial(null);else if(menu)setMenu(false);else if(draft||selection)clear();else close()}};document.addEventListener("keydown",key,true);return()=>document.removeEventListener("keydown",key,true)},[draft,selection,appearanceOpen,menu,timeDial]);
+ useEffect(()=>{const key=e=>{if(e.key==="Escape"){e.stopPropagation();if(styleTarget)setStyleTarget(null);else if(appearanceOpen)setAppearanceOpen(false);else if(timeDial)setTimeDial(null);else if(menu)setMenu(false);else if(draft||selection)clear();else close()}};document.addEventListener("keydown",key,true);return()=>document.removeEventListener("keydown",key,true)},[draft,selection,appearanceOpen,menu,timeDial,styleTarget]);
  const set=(k,v)=>{setError("");setDraft(d=>({...d,[k]:v}))};
  function tap(day,minute){
    if(draft&&selection?.day===day){
@@ -121,10 +121,19 @@ function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
  function dragProps(mode){return {onPointerDown:e=>startDrag(e,mode),onPointerMove:drag,onPointerUp:e=>finishDrag(e),onPointerCancel:e=>finishDrag(e,true)}}
  function duplicate(day){if(!draft)return;updateRange({...draft,id:"",day,date:draft.date?dates[day]:""});setMenu(wide);setDetails(false);}
  function selectReason(reason){setDraft(d=>applyReason(changeAvailabilityKind(d,reason.kind,catalog),reason));setMenu(wide);}
- const chooser=draft&&menu?<div className={wide?"ft-av-inline-panel":"ft-av-editor-overlay"} role={wide?"region":"dialog"} aria-modal={wide?undefined:true} aria-label="Choose activity type and subcategory" onClick={wide?undefined:()=>setMenu(false)}><section className="ft-av-inline-menu ft-av-grouped-chooser" onClick={e=>e.stopPropagation()}>
-   <div className="ft-av-inline-menu-head"><b>Activity type &amp; subcategory</b><button type="button" aria-label="Close activity options" onClick={()=>setMenu(false)}><X size={20}/></button></div>
-   {Object.entries(TYPES).map(([v,l])=><div className="ft-av-preset-group" key={v}><button type="button" className="ft-av-preset-parent" aria-pressed={draft.kind===v&&!draft.reasonId} onClick={()=>{setDraft(d=>{const next=changeAvailabilityKind(d,v,catalog);return {...applyReason(next,null),title:next.reasonId?"":next.title}});setMenu(wide)}}><i className="ft-av-type-dot" style={{background:availabilityPaint({kind:v},node,catalog).color}}/>{l}<small>General</small></button>
-   <div className="ft-av-inline-reasons">{catalog.reasons.filter(r=>r.kind===v&&(!r.archived||r.id===draft.reasonId)).map(r=><button type="button" className="ft-av-reason-choice" key={r.id} aria-pressed={draft.reasonId===r.id&&draft.kind===v} style={availabilityStyle({kind:v,reasonId:r.id},node,catalog)} onClick={()=>selectReason(r)}><i className="ft-av-type-dot" style={{background:"var(--person)"}}/>{r.label}{r.archived?" (archived)":""}</button>)}<button type="button" onClick={()=>{setPresetKind(v);setAppearanceOpen(true)}}><Plus size={13}/> Add / edit</button></div></div>)}
+ const popupPosition=draft?((draft.day<3?" ft-av-away-right":draft.day>3?" ft-av-away-left":" ft-av-away-"+(draft.day<4?"right":"left"))+((draft.start+draft.end)/2>(cut+1440)/2?" ft-av-away-top":" ft-av-away-bottom")):" ft-av-away-right ft-av-away-top";
+ function selectParent(v){setDraft(d=>{const next=changeAvailabilityKind(d,v,catalog);return {...applyReason(next,null),title:next.reasonId?"":next.title}});setMenu(wide);}
+ function paletteRow(v,label,reason){
+   const rule={kind:v,reasonId:reason?.id},paint=availabilityPaint(rule,node,catalog),selected=draft.kind===v&&(reason?draft.reasonId===reason.id:!draft.reasonId);
+   return <div key={reason?.id||v} className={"ft-av-palette-row"+(reason?" subtype":" parent")}>
+    <button type="button" className={"ft-av-paint-bar ft-av-custom-style ft-av-"+v+" ft-av-"+draft.certainty} aria-pressed={selected} style={availabilityStyle(rule,node,catalog)} onClick={()=>reason?selectReason(reason):selectParent(v)}><span>{label}{reason?.archived?" (archived)":""}</span>{selected&&<Check size={13}/>}</button>
+    <button type="button" className="ft-av-palette-circle" aria-label={"Customise "+label} title={"Customise "+label} style={{background:paint.color}} onClick={()=>setStyleTarget({kind:v,id:reason?.id})}/>
+   </div>
+ }
+ const chooser=draft&&menu?<div className={wide?"ft-av-inline-panel":"ft-av-editor-overlay ft-av-compact-overlay"+popupPosition} role="region" aria-label="Choose activity type and subcategory"><section className="ft-av-inline-menu ft-av-grouped-chooser ft-av-palette-chooser">
+   <div className="ft-av-inline-menu-head"><b>Activity</b><button type="button" aria-label="Close activity options" onClick={()=>setMenu(false)}><X size={17}/></button></div>
+   {Object.entries(TYPES).map(([v,l])=><div className="ft-av-preset-group" key={v}>{paletteRow(v,l)}
+   <div className="ft-av-palette-subtypes">{catalog.reasons.filter(r=>r.kind===v&&(!r.archived||r.id===draft.reasonId)).map(r=>paletteRow(v,r.label,r))}<button type="button" className="ft-av-palette-add" onClick={()=>setStyleTarget({kind:v,add:true})}><Plus size={13}/> Add preset</button></div></div>)}
    <button type="button" onClick={()=>{setDraft(d=>({...applyReason(d,null),title:""}));setDetails(true)}}>One-off custom reason</button>
    <button type="button" aria-expanded={details} onClick={()=>setDetails(v=>!v)}><MoreHorizontal size={16}/> {details?"Less":"More options"}</button>
    {details&&<div className="ft-av-full-details"><label>Activity / note<input maxLength={120} value={draft.title} onChange={e=>set("title",e.target.value)} placeholder="e.g. Climbing"/></label><label>Reliability<select value={draft.certainty} onChange={e=>set("certainty",e.target.value)}>{Object.entries(CERTAINTY).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><button type="button" onClick={()=>{setExpanded(true);updateRange({...draft,start:0,end:1440,certainty:draft.kind==="busy"?draft.certainty:"possible"})}}>Whole day</button>{draft.id&&<><button type="button" onClick={()=>duplicate(draft.day)}>Duplicate</button><label>Copy to day<select value="" onChange={e=>{if(e.target.value!=="")duplicate(Number(e.target.value))}}><option value="">Select day</option>{DAYS.map((d,i)=><option key={d} value={i}>{d}</option>)}</select></label><button type="button" onClick={()=>{if(window.confirm("Remove this timetable entry?")){onUpdate("availabilitySchedule",JSON.stringify(rules.filter(r=>r.id!==draft.id)));clear()}}}>Delete</button></>}</div>}
@@ -182,6 +191,7 @@ function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
   </footer>
   {!wide&&chooser}
   {!wide&&dial}
-  {appearanceOpen&&<AvailabilityAppearanceEditor initialKind={presetKind} catalog={catalog} person={node} onClose={()=>setAppearanceOpen(false)} onSave={value=>{onAppearance?.(value);setAppearanceOpen(false)}}/>}
+  {styleTarget&&<div className={"ft-av-compact-style-overlay"+popupPosition}><CompactAvailabilityStyle key={styleTarget.kind+"-"+(styleTarget.id|| (styleTarget.add?"add":"group"))} catalog={catalog} person={node} target={styleTarget} onClose={()=>setStyleTarget(null)} onSave={(value,reason)=>{onAppearance?.(value);if(reason&&draft&&(styleTarget.add||draft.reasonId===reason.id)){setDraft(d=>applyReason(changeAvailabilityKind(d,reason.kind,readAvailabilityAppearance(value)),reason))}setStyleTarget(null)}}/></div>}
+  {appearanceOpen&&<AvailabilityAppearanceEditor catalog={catalog} person={node} onClose={()=>setAppearanceOpen(false)} onSave={value=>{onAppearance?.(value);setAppearanceOpen(false)}}/>}
  </div>;
 }
