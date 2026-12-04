@@ -62,3 +62,12 @@
 .ft-cal-tabs button:focus-visible {outline:2px solid var(--cal-accent);outline-offset:-3px;}
 .ft-bottom-tabs .ft-bottom-tab {border-top-color:transparent!important;border-right-color:transparent!important;}
 .ft-bottom-tab-active svg {stroke-width:2.5;}
+
+/* Shared navigation rail: override legacy short-landscape right rail. */
+@media (orientation:landscape) {
+  .ft-bottom-tabs {top:0!important;bottom:0!important;left:0!important;right:auto!important;width:calc(72px + env(safe-area-inset-left,0px))!important;height:100dvh!important;flex-direction:column!important;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)!important;border:0!important;border-right:1px solid var(--ft-nav-border)!important;}
+  .ft-bottom-tabs .ft-bottom-tab {width:72px!important;min-height:0!important;flex:1 1 0!important;padding:4px!important;border:0!important;}
+  .ft-app-shell,.ft-calendar-page {left:calc(72px + env(safe-area-inset-left,0px))!important;right:0!important;bottom:0!important;width:auto!important;height:auto!important;}
+  .ft-calendar-page {padding-bottom:0!important;}
+  .ft-add-menu {left:calc(86px + env(safe-area-inset-left,0px))!important;right:auto!important;bottom:14px!important;}
+}
