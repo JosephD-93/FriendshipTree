@@ -133,6 +133,11 @@ test("daily long press opens the shared activity editor without range dragging",
  const css=readFileSync(new URL("./CalendarNavigation.css",import.meta.url),"utf8");
  assert.match(tools,/id==="detection"\?unavailable\(\)/);assert.doesNotMatch(tools,/contents=\{journal,photos,detection/);assert.match(css,/18%,68%/);
  assert.match(source,/photoMode\?React.createElement\(CalendarPhotoView/);assert.match(source,/photoMode\?\[\]:evs\[k\]/);assert.match(source,/captureDate/);
- const nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8");assert.match(nav,/aria-pressed=\{photoMode\}/);
+ const nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8");assert.match(nav,/aria-pressed=\{contentMode!=="activities"\}/);
  const importer=readFileSync(new URL("./CalendarPhotoImport.jsx",import.meta.url),"utf8");assert.match(importer,/jpegCaptureStamp/);assert.match(importer,/datetime-local/);
+ });
+
+ test("combined calendar keeps photos separate from activity text in each view",()=>{
+ const grid=readFileSync(new URL("./DailyActivityGrid.jsx",import.meta.url),"utf8");const week=readFileSync(new URL("./WeeklyCalendar.jsx",import.meta.url),"utf8");const weekTime=readFileSync(new URL("./WeeklyTimeline.jsx",import.meta.url),"utf8");const life=readFileSync(new URL("./LifeTimeline.jsx",import.meta.url),"utf8");const css=readFileSync(new URL("./CalendarPhotoView.css",import.meta.url),"utf8");
+ assert.match(source,/v==="activities"\?"combined":v==="combined"\?"photos":"activities"/);assert.match(source,/calendarPhotos:combinedMode\?pics\[date\]/);assert.match(grid,/<\/main>\{shownPhotos.length>0&&<CalendarPhotoRail/);assert.match(grid,/ft-daily-condensed-photo/);assert.match(week,/<CalendarPhotoStrip photos=\{photos\[key\]\}/);assert.match(weekTime,/100% - 88px/);assert.match(weekTime,/<CalendarPhotoRail photos=\{photos\[key\]\}/);assert.match(source,/ft-month-photo-cell-events/);assert.match(life,/<CalendarPhotoTile photo=\{photoById.get\(row.id\)\}/);assert.match(css,/\.ft-cal-photo-tile\{border-radius:12px\}/);
  });
