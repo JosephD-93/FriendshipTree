@@ -2,6 +2,8 @@ import React,{useState} from "react";
 import {Plus,Camera,Check,ListTodo,BookOpen} from "lucide-react";
 import {onColour} from "./appearance.js";
 import "./CalendarNavigation.css";
+import CalendarPhotoImport from "./CalendarPhotoImport.jsx";
+import {displayPhoto} from "../services/photoThumbnails.js";
 
 export default function PlannerExtras({day,notes,setNotes,photos,onPhoto,palette,mode="legacy"}){
   const [journal,setJournal]=useState("");
@@ -14,8 +16,8 @@ export default function PlannerExtras({day,notes,setNotes,photos,onPhoto,palette
     {mode==="journal"&&<section className="ft-planner-card"><h3><BookOpen size={17}/>Journal</h3>{(d.journal||[]).length?(d.journal||[]).map(entry=><p key={entry.id} style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",margin:0,fontSize:13}}>{entry.text}</p>):<p className="ft-planner-empty">No journal entries yet.</p>}<form className="ft-daily-journal-form" onSubmit={addJournal}><textarea aria-label="Journal entry" placeholder="What happened today?" rows={4} value={journal} onChange={e=>setJournal(e.target.value)}/><button type="submit" disabled={!journal.trim()}>Save entry</button></form></section>}
     {mode==="photos"&&<section className="ft-planner-card">
       <h3><Camera size={17}/>My photo journal</h3>
-      {photos.length>0&&<div className="ft-planner-journal">{photos.map(photo=><img key={photo.key} src={photo.dataUrl} alt="" loading="lazy"/>)}</div>}
-      <label className="ft-planner-photo-add"><Plus size={18}/> Add photo<input type="file" accept="image/*" aria-label="Add journal photo" onChange={e=>{const file=e.target.files?.[0];if(file){const reader=new FileReader();reader.onload=()=>onPhoto(day,reader.result);reader.readAsDataURL(file);}e.target.value="";}}/></label>
+      {photos.length>0&&<div className="ft-planner-journal">{photos.map(photo=><img key={photo.key} src={photo.displayThumbnail||displayPhoto(photo.dataUrl)} alt="" loading="lazy"/>)}</div>}
+      <CalendarPhotoImport day={day} onPhoto={onPhoto}/>
     </section>}
   </aside>;
 }

@@ -1,0 +1,16 @@
+// A capture date is preferred; a journal date is an explicit fallback, never an inferred EXIF timestamp.
+export function photoTimestamp(photo){const value=photo.captureDate||photo.takenAt||photo.dateTaken||(photo.sourceType==="daily-journal"?photo.date:"");const d=new Date(value);return value&&!Number.isNaN(d.getTime())?d:null}
+export function localStamp(d){const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())}
+export function photoDay(photo){const d=photoTimestamp(photo);return d?localStamp(d).slice(0,10):null}
+export function photoMinute(photo){const d=photoTimestamp(photo);return d?d.getHours()*60+d.getMinutes():null}
+export function sortedPhotos(photos){return photos.filter(p=>p.dataUrl&&photoTimestamp(p)).slice().sort((a,b)=>photoTimestamp(a)-photoTimestamp(b))}
+export function photoLanes(photos){const ends=[];return sortedPhotos(photos).map(photo=>{const minute=photoMinute(photo),end=minute+120;let lane=ends.findIndex(v=>v<=minute);if(lane<0)lane=ends.length;ends[lane]=end;return {photo,minute,lane}})}
+// Read JPEG APP1 EXIF DateTimeOriginal, with bounds checks and either TIFF byte order.
+export function jpegCaptureStamp(buffer){
+ try{const v=new DataView(buffer);if(v.byteLength<4||v.getUint16(0)!==0xffd8)return "";
+ let pos=2;while(pos+4<=v.byteLength){if(v.getUint8(pos)!==255)return "";const marker=v.getUint8(pos+1);if(marker===0xda||marker===0xd9)return "";const len=v.getUint16(pos+2),end=pos+2+len;if(len<2||end>v.byteLength)return "";
+ if(marker===0xe1&&len>=16&&v.getUint32(pos+4)===0x45786966&&v.getUint16(pos+8)===0){const base=pos+10,little=v.getUint16(base)===0x4949;if(!little&&v.getUint16(base)!==0x4d4d)return "";const u16=o=>v.getUint16(o,little),u32=o=>v.getUint32(o,little);if(u16(base+2)!==42)return "";
+ const find=(offset,tag)=>{const start=base+offset;if(start<base||start+2>end)return null;const n=u16(start);if(start+2+n*12>end)return null;for(let i=0;i<n;i++){const e=start+2+i*12;if(u16(e)===tag)return e}return null};
+ const exif=find(u32(base+4),0x8769);if(exif===null)return "";const tag=find(u32(exif+8),0x9003);if(tag===null||u16(tag+2)!==2)return "";const count=u32(tag+4),at=base+u32(tag+8);if(count<19||count>64||at<base||at+count>end)return "";let raw="";for(let i=0;i<19;i++)raw+=String.fromCharCode(v.getUint8(at+i));if(!/^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$/.test(raw))return "";const stamp=raw.slice(0,10).replaceAll(":","-")+"T"+raw.slice(11);const date=new Date(stamp);return Number.isNaN(date.getTime())||localStamp(date)!==stamp.slice(0,16)?"":stamp;
+ }pos=end;}return "";}catch{return ""}
+}
