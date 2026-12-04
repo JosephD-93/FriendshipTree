@@ -50,3 +50,5 @@
 .ft-daily-activity-preview{position:absolute;z-index:6;left:2px;right:2px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;border:1px solid;border-radius:8px;box-sizing:border-box;overflow:hidden;pointer-events:none;font-size:10px;padding:1px 4px}
 .ft-daily-activity-preview b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 @media(max-height:500px){.ft-daily-activity-floating{bottom:10px}.ft-daily-activity-floating .ft-daily-activity-editor{max-height:calc(100dvh - 20px)}}
+
+.ft-daily-activity-floating.above{top:8px;bottom:auto}
