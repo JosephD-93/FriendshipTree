@@ -16,3 +16,13 @@ export default function CalendarPhotoView({day,photos,palette,mode="daily",conde
  {selected&&createPortal(<div className="ft-cal-photo-overlay" role="dialog" aria-modal="true" aria-label="Calendar photo" style={theme} onClick={()=>setSelected(null)}><button type="button" aria-label="Close photo" onClick={()=>setSelected(null)}><X/></button><img src={selected.dataUrl} alt="Journal photo" onClick={e=>e.stopPropagation()}/><span>{weekTime(photoMinute(selected))}</span></div>,document.body)}
  </section>
 }
+
+export function CalendarPhotoTile({photo,style={},className=""}){
+ const [open,setOpen]=useState(false);const stamp=weekTime(photoMinute(photo));
+ return <><button type="button" className={"ft-cal-photo-tile "+className} style={style} aria-label={"Open photo at "+stamp} onClick={e=>{e.stopPropagation();setOpen(true)}}><img src={thumb(photo)} alt="" loading="lazy" decoding="async"/><small>{stamp}</small></button>{open&&createPortal(<div className="ft-cal-photo-overlay" role="dialog" aria-modal="true" aria-label="Calendar photo" onClick={e=>{e.stopPropagation();setOpen(false)}}><button type="button" aria-label="Close photo" onClick={()=>setOpen(false)}><X/></button><img src={photo.dataUrl} alt="Journal photo" onClick={e=>e.stopPropagation()}/><span>{stamp}</span></div>,document.body)}</>
+}
+export function CalendarPhotoRail({photos=[],cut=0,scale=52/60,height,size=104,style={}}){
+ const lanes=photoLanes(photos),count=Math.max(1,...lanes.map(c=>c.lane+1)),trackHeight=Math.max(height||0,...lanes.map(c=>(c.minute-cut)*scale+size));
+ return <div className="ft-cal-photo-rail" style={{...style,height:trackHeight}}><div style={{position:"relative",height:trackHeight,minWidth:count*(size+6)}}>{lanes.map(({photo,minute,lane})=><CalendarPhotoTile key={photo.key} photo={photo} style={{position:"absolute",top:(minute-cut)*scale,left:lane*(size+6)+3,width:size,height:size}}/>)}</div></div>
+}
+export function CalendarPhotoStrip({photos=[]}){return <div className="ft-cal-photo-strip">{sortedPhotos(photos).map(photo=><CalendarPhotoTile key={photo.key} photo={photo}/>)}</div>}
