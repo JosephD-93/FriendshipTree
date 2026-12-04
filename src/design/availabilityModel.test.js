@@ -7,3 +7,15 @@ test("exact boundaries and own commitments prevent opportunity",()=>{const s=day
 test("group overlap and competing activities",()=>{const a=p("a",[r("join")]),b=p("b",[r("free")]);assert.equal(opportunity(daySegments([a,b],date).find(x=>x.start===1080)),"join");assert.equal(opportunity(daySegments([a,p("b",[r("join")])],date).find(x=>x.start===1080)),"possible");assert.equal(opportunity(daySegments([a,p("b",[r("busy")])],date).find(x=>x.start===1080)),"blocked");});
 test("all day own event blocks, malformed rules ignored, personal color stable",()=>{assert.equal(opportunity(daySegments([p("a",[r("free")])],date,[{title:"Work"}])[0]),"blocked");assert.deepEqual(readRules("bad"),[]);assert.deepEqual(readRules(JSON.stringify([r("invalid")])),[]);assert.equal(personColor({personalColor:"#aabbcc"}),"#aabbcc");});
 test("confirmed free overlap and partial positive cannot imply full slot",()=>{const a=p("a",[r("free",1080,1260,{certainty:"confirmed"})]);assert.equal(opportunity(daySegments([a],date).find(x=>x.start===1080)),"confirmed");assert.equal(stateAt([r("free")],date,1070,1090).kind,"unknown");});
+
+test("timetable taps select ordered boundaries, restart across days and support midnight",async()=>{
+ const {selectAvailabilityBoundary:tap}=await import("./availabilityModel.js");
+ const first=tap(null,2,1080);
+ assert.deepEqual(first,{day:2,start:1080,end:null});
+ assert.equal(tap(first,2,1080),first);
+ assert.deepEqual(tap(first,2,540),{day:2,start:540,end:1080});
+ assert.deepEqual(tap(first,3,1200),{day:3,start:1200,end:null});
+ assert.deepEqual(tap(tap(null,6,1410),6,1440),{day:6,start:1410,end:1440});
+ assert.deepEqual(tap({day:2,start:540,end:1080},2,1200),{day:2,start:1200,end:null});
+ assert.equal(tap(first,2,1441),first);
+});
