@@ -38,7 +38,8 @@ test("selected event can extend or shorten by tapping an edge, without touching 
 test("availability type and reusable reason appearance preserve schedule semantics",async()=>{
  const {readAvailabilityAppearance,availabilityPaint,applyReason,changeAvailabilityKind}=await import("./availabilityAppearance.js");
  const person={id:"a",personalColor:"#aabbcc"},d=readAvailabilityAppearance();
- assert.equal(availabilityPaint({kind:"free"},person,d).color,"#aabbcc");
+ assert.equal(availabilityPaint({kind:"free"},person,d).color,"#43875c");
+ assert.equal(availabilityPaint({kind:"free"},person,d,true).color,"#aabbcc");
  assert.notEqual(availabilityPaint({kind:"join"},person,d).color,availabilityPaint({kind:"free"},person,d).color);
  const catalog=readAvailabilityAppearance({types:{busy:{color:"#123456",opacity:12}},reasons:[{id:"work",kind:"busy",label:"Work",color:"#abcdef",opacity:0}]});
  const rule=applyReason({id:"x",kind:"busy",title:"",start:540,end:720,day:0,certainty:"typical"},catalog.reasons[0]);
@@ -89,9 +90,34 @@ test("wide availability editor docks the same controls without a modal backdrop"
  const {readFileSync}=await import("node:fs");
  const source=readFileSync(new URL("./ProfileAvailability.jsx",import.meta.url),"utf8");
  const css=readFileSync(new URL("./Availability.css",import.meta.url),"utf8");
- assert.match(source,/wide\?"ft-av-inline-panel":"ft-av-editor-overlay"/);
+ assert.match(source,/wide\?"ft-av-inline-panel":"ft-av-editor-overlay ft-av-compact-overlay"/);
  assert.match(source,/inline=\{wide\}/);
  assert.match(source,/\{wide&&dial\}\s*\{wide&&chooser\}/);
  assert.match(source,/\{!wide&&dial\}/);
  assert.match(css,/\.ft-av-wide \.ft-av-fit-footer\{[^}]*grid-column:2/);
+});
+
+test("parent styles tint inherited reasons and group edits preserve explicit overrides unless requested",async()=>{
+ const {readAvailabilityAppearance,availabilityPaint,updateAvailabilityGroup,reasonTint}=await import("./availabilityAppearance.js");
+ const base=readAvailabilityAppearance();
+ assert.equal(base.types.busy.color,"#111111");assert.equal(base.types.join.color,"#d99a23");
+ assert.equal(availabilityPaint({kind:"busy",reasonId:"work"},{},base).color,reasonTint("#111111","work"));
+ const catalog=readAvailabilityAppearance({types:base.types,reasons:[{id:"a",kind:"busy",label:"A",color:null,opacity:null},{id:"b",kind:"busy",label:"B",color:"#123456",opacity:0},{id:"c",kind:"join",label:"C",color:"#abcdef",opacity:25}]});
+ const next=updateAvailabilityGroup(catalog,"busy",{color:"#884400",opacity:80});
+ assert.deepEqual(availabilityPaint({kind:"busy",reasonId:"a"},{},next),{color:reasonTint("#884400","a"),opacity:80});
+ assert.deepEqual(availabilityPaint({kind:"busy",reasonId:"b"},{},next),{color:"#123456",opacity:0});
+ const all=updateAvailabilityGroup(next,"busy",{opacity:40},{allOpacity:true});
+ assert.equal(availabilityPaint({kind:"busy",reasonId:"b"},{},all).opacity,40);
+ assert.equal(all.reasons[1].color,"#123456");assert.deepEqual(all.reasons[2],catalog.reasons[2]);
+ const reset=updateAvailabilityGroup(all,"busy",{},{allColours:true});
+ assert.equal(reset.reasons[1].color,null);
+ assert.equal(readAvailabilityAppearance(JSON.stringify(reset)).reasons[1].opacity,null);
+});
+test("compact chooser separates preview selection from customisation and anchors away from draft",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("./ProfileAvailability.jsx",import.meta.url),"utf8");
+ assert.match(source,/ft-av-paint-bar ft-av-custom-style/);
+ assert.match(source,/ft-av-palette-circle/);
+ assert.match(source,/setStyleTarget\(\{kind:v,add:true\}\)/);
+ assert.match(source,/ft-av-away-right/);assert.match(source,/ft-av-away-bottom/);
 });
