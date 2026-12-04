@@ -48,3 +48,19 @@ export function selectAvailabilityBoundary(selection,day,minute){
   if(minute===selection.start)return selection;
   return {day,start:Math.min(selection.start,minute),end:Math.max(selection.start,minute)};
 }
+
+/** Cached sleep sessions are preferred; never manufacture a wake-time history from duration totals. */
+export function availabilityWakeCut(wakeTimes=[],fallback=420){
+ const valid=wakeTimes.filter(m=>Number.isFinite(m)&&m>=60&&m<=720).sort((a,b)=>a-b);
+ if(!valid.length)return fallback;
+ const mid=Math.floor(valid.length/2),median=valid.length%2?valid[mid]:(valid[mid-1]+valid[mid])/2;
+ return Math.max(60,Math.min(720,Math.floor(median/60)*60));
+}
+export function resizeAvailabilityRange(rule,day,minute){
+ if(!rule||day!==rule.day||!Number.isInteger(minute)||minute<0||minute>1440||minute%30!==0)return rule;
+ if(minute<rule.start)return {...rule,start:minute};
+ if(minute>rule.end)return {...rule,end:minute};
+ if(minute===rule.start||minute===rule.end)return rule;
+ return minute-rule.start<=rule.end-minute?{...rule,start:minute}:{...rule,end:minute};
+}
+export function timetablePercent(minute,cut=0){return Math.max(0,Math.min(100,(minute-cut)/(1440-cut)*100));}
