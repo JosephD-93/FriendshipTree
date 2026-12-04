@@ -1,0 +1,42 @@
+import {weekMinutes} from "./calendarWeek.js";
+export const DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+export const TYPES={busy:"Unavailable",join:"Joinable activity",free:"Available"};
+export const CERTAINTY={confirmed:"Confirmed",typical:"Typical",possible:"Possible"};
+const colors=["#b995e9","#69b9ef","#e6a0bd","#e6b875","#92c69d","#e48989"];
+export function personColor(p){if(/^#[0-9a-f]{6}$/i.test(p?.personalColor||""))return p.personalColor;let h=0;for(const c of String(p?.id||""))h=(h*31+c.charCodeAt(0))>>>0;return colors[h%colors.length];}
+export function validRule(r){return !!r&&typeof r.id==="string"&&Object.hasOwn(TYPES,r.kind)&&Object.hasOwn(CERTAINTY,r.certainty)&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start>=0&&r.end<=1440&&r.end>r.start&&(r.date?/^\d{4}-\d{2}-\d{2}$/.test(r.date):Number.isInteger(r.day)&&r.day>=0&&r.day<7)&&typeof r.title==="string"&&r.title.length<=120;}
+export function readRules(value){try{const a=JSON.parse(value||"[]");return Array.isArray(a)?a.filter(validRule).slice(0,200):[];}catch{return [];}}
+export function rulesForDate(rules,date){const day=(new Date(date+"T12:00:00").getDay()+6)%7;return rules.filter(r=>r.date===date||(!r.date&&r.day===day));}
+const touches=(r,a,b)=>r.start<b&&r.end>a;
+const unknown={kind:"unknown",certainty:"possible",title:""};
+export function stateAt(rules,date,a,b){
+  const applicable=rulesForDate(rules,date).filter(r=>touches(r,a,b));
+  const dated=applicable.filter(r=>r.date);
+  // A date-specific entry overrides a weekly rule only over the time it covers.
+  // Split at boundaries before calling this function; partial positive slots are not assumed free.
+  const chosen=dated.length?dated:applicable;
+  const busy=chosen.find(r=>r.kind==="busy");if(busy)return busy;
+  const full=chosen.filter(r=>r.start<=a&&r.end>=b);
+  const order={confirmed:0,typical:1,possible:2};
+  return full.sort((x,y)=>(x.kind==="join"?0:1)-(y.kind==="join"?0:1)||order[x.certainty]-order[y.certainty])[0]||unknown;
+}
+export function ownBusy(events,a,b){return (events||[]).some(e=>{if(e.plannerStatus==="scrapped"||e.transparent===true||e.showAs==="free")return false;const start=weekMinutes(e.startTime),end=weekMinutes(e.endTime);if(start===null)return true;return start<b&&Math.min(1440,end!==null&&end>start?end:start+30)>a;});}
+export function daySegments(people,date,events=[]){
+  const rules=people.map(p=>rulesForDate(readRules(p.availabilitySchedule),date));
+  const cuts=new Set([0,1440]);
+  for(const list of rules)for(const r of list){cuts.add(r.start);cuts.add(r.end);}
+  for(const e of events){const a=weekMinutes(e.startTime),b=weekMinutes(e.endTime);if(a!==null){cuts.add(a);cuts.add(Math.min(1440,b!==null&&b>a?b:a+30));}}
+  const points=[...cuts].sort((a,b)=>a-b);
+  return points.slice(0,-1).map((start,i)=>{const end=points[i+1];return {start,end,ownBusy:ownBusy(events,start,end),states:rules.map((list,j)=>({...stateAt(list,date,start,end),person:people[j]}))};});
+}
+export function opportunity(segment){
+  const {states,ownBusy:busy}=segment;
+  if(!states.length)return "none";
+  if(busy||states.some(s=>s.kind==="busy"))return "blocked";
+  if(states.some(s=>s.kind==="unknown"||s.certainty==="possible"))return "possible";
+  // Multiple simultaneous independent activities do not prove a shared opportunity.
+  const joins=states.filter(s=>s.kind==="join");
+  if(joins.length>1)return "possible";
+  if(joins.length===1)return "join";
+  return states.every(s=>s.certainty==="confirmed")?"confirmed":"typical";
+}
