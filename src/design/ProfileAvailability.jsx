@@ -72,6 +72,7 @@ function AvailabilityEditor({node,onUpdate,theme,onClose}){
  function changeWeek(delta){if((draft||selection)&&!window.confirm("Discard unsaved timetable selection?"))return;moveWeek(delta);setChooseWeek(false);}
  const visible=rules.filter(r=>dated?(r.date?dates.includes(r.date):true):!r.date);
  const active=selection&&selection.day;
+ const displayed=visible.filter(r=>!draft?.id||r.id!==draft.id).concat(draft?[draft]:[]);
  const stop=e=>e.stopPropagation();
  return <div className="ft-av-fullscreen" style={{...theme,"--person":color}} role="dialog" aria-modal="true" aria-label={node.label+" availability timetable"} onPointerDown={stop} onPointerUp={stop} onTouchStart={stop} onTouchEnd={stop} onClick={stop}>
   <header className="ft-av-full-head ft-av-compact-head">
@@ -84,16 +85,16 @@ function AvailabilityEditor({node,onUpdate,theme,onClose}){
     <div className="ft-av-full-grid ft-av-fit-grid" style={{"--hours":(1440-cut)/60}}>
       <div className="ft-av-full-axis-head"><button type="button" className="ft-av-early-toggle" aria-label={expanded?"Hide earlier hours":"Show earlier hours"} aria-expanded={expanded} onClick={()=>{if(expanded&&selection&&selection.start<wakeCut){setError("Finish or cancel this selection before hiding earlier hours.");return;}setExpanded(v=>!v);if(scroll.current)scroll.current.scrollTop=0;}}>{hourLabel(wakeCut,prefs.format)}{expanded?" ▲":" ▾"}</button></div>
       {DAYS.map((day,i)=><div key={day} className={"ft-av-full-day"+(active===i?" selected":"")}><b>{day}</b>{dated&&<small>{dates[i].slice(8)}</small>}</div>)}
-      <div className="ft-av-full-axis">{visibleHourLabels(cut,prefs.position).map(m=><span key={m} className="ft-av-fit-hour" style={{top:pct(hourLabelMinute(m,prefs.position))}}>{hourLabel(m,prefs.format)}</span>)}</div>
+      <div className="ft-av-full-axis">{visibleHourLabels(cut,prefs.position).map(m=><span key={m} className={"ft-av-fit-hour"+(m%120?" ft-av-odd-hour":"")} style={{top:pct(hourLabelMinute(m,prefs.position))}}>{hourLabel(m,prefs.format)}</span>)}</div>
       {DAYS.map((day,i)=><div className="ft-av-full-column" key={day}>
         {boundaries.filter(m=>m>=cut).map(m=><button key={m} type="button" className={"ft-av-boundary ft-av-fit-boundary"+(m%60?" half":"")+(m===1440?" last":"")} style={{top:pct(m),height:30/(1440-cut)*100+"%"}} aria-label={day+" "+weekTime(m)} onClick={()=>tap(i,m)}/>)}
-        {visible.filter(r=>(r.date?r.date===dates[i]:r.day===i)&&r.end>cut).map(r=><button type="button" key={r.id} title={ruleLabel(r)+" · "+timeRange(r)} disabled={picking||!!draft} aria-label={"Edit "+ruleLabel(r)+" "+day+" "+timeRange(r)} className={"ft-av-full-rule ft-av-"+r.kind+" ft-av-"+r.certainty+(dated&&!r.date?" inherited":"")+((picking||draft)?" selecting":"")+(draft?.id===r.id?" editing":"")} style={{top:pct(r.start),height:(timetablePercent(r.end,cut)-timetablePercent(r.start,cut))+"%"}} onClick={()=>edit(r)}><b>{r.kind==="join"?"☆ ":""}{r.title||(r.kind==="join"?"Join":r.kind==="busy"?"Busy":"Free")}</b><small>{timeRange(r)}</small></button>)}
+        {displayed.filter(r=>(r.date?r.date===dates[i]:r.day===i)&&r.end>cut).map(r=><button type="button" key={r.id||"draft"} title={ruleLabel(r)+" · "+timeRange(r)} disabled={picking||!!draft} aria-label={"Edit "+ruleLabel(r)+" "+day+" "+timeRange(r)} className={"ft-av-full-rule ft-av-"+r.kind+" ft-av-"+r.certainty+(dated&&!r.date?" inherited":"")+((picking||draft)?" selecting":"")+(draft&&r===draft?" editing":"")} style={{top:pct(r.start),height:(timetablePercent(r.end,cut)-timetablePercent(r.start,cut))+"%"}} onClick={()=>edit(r)}><small className="ft-av-rule-start">{weekTime(r.start)}</small><b className="ft-av-rule-name">{r.kind==="join"?"☆ ":""}{r.title||(r.kind==="join"?"Join":r.kind==="busy"?"Busy":"Free")}</b><small className="ft-av-rule-end">{weekTime(r.end)}</small></button>)}
         {selection?.day===i&&(selection.end??selection.start)>=cut&&<div className="ft-av-full-selection" style={{top:pct(selection.start),height:selection.end===null?"3px":(timetablePercent(selection.end,cut)-timetablePercent(selection.start,cut))+"%"}}/>}
       </div>)}
     </div>
   </div>
   <footer className="ft-av-full-footer ft-av-fit-footer">
-    <div className="ft-av-bottom-line"><div className="ft-av-full-status" aria-live="polite">{selection?.end===null?DAYS[selection.day]+" "+weekTime(selection.start)+" · Tap end":draft?DAYS[draft.day]+" · "+timeRange(draft)+(draft.date?" · "+draft.date:""):picking?"Tap start time":"Tap a time or entry"}</div>
+    <div className="ft-av-bottom-line"><div className="ft-av-full-status" aria-live="polite">{selection?.end===null?DAYS[selection.day]+" "+weekTime(selection.start)+" · Tap end":draft?DAYS[draft.day]+" · "+timeRange(draft)+(draft.date?" · "+draft.date:""):picking?"Tap start time":""}</div>
     {!draft&&<button type="button" className="ft-av-add-circle" aria-label="New availability entry" onClick={begin}><Plus size={24}/></button>}
     <label className="ft-av-color-circle" title="Personal calendar colour" style={{background:color}}><input aria-label="Personal calendar colour" type="color" value={color} onChange={e=>onUpdate("personalColor",e.target.value)}/></label></div>
     {draft&&<form className="ft-av-full-form" onSubmit={save}>
@@ -102,7 +103,7 @@ function AvailabilityEditor({node,onUpdate,theme,onClose}){
       {error&&<small role="alert">{error}</small>}
       <div className="ft-av-full-actions"><button type="button" aria-expanded={details} onClick={()=>setDetails(v=>!v)}>{details?"Less":"Details"}</button>{draft.id&&<button type="button" onClick={()=>{if(window.confirm("Remove this timetable entry?")){onUpdate("availabilitySchedule",JSON.stringify(rules.filter(r=>r.id!==draft.id)));clear()}}}>Delete</button>}<button type="button" onClick={clear}>Cancel</button><button type="submit" className="ft-av-full-save">Save</button></div>
     </form>}
-    {!draft&&error&&<small role="alert">{error}</small>}<small className="ft-av-full-legend">Grey busy · ☆ joinable · Stripes typical · Dots possible · Blank unknown</small>
+    {!draft&&error&&<small role="alert">{error}</small>}<div className="ft-av-full-legend" aria-label="Timetable key"><span><i className="ft-av-key-swatch ft-av-busy"/>Busy</span><span><i className="ft-av-key-swatch ft-av-free"/>Free</span><span><i className="ft-av-key-swatch ft-av-join">☆</i>Joinable</span><span><i className="ft-av-key-swatch ft-av-free ft-av-typical"/>Typical</span><span><i className="ft-av-key-swatch ft-av-free ft-av-possible"/>Possible</span><span><i className="ft-av-key-swatch ft-av-key-blank"/>Unknown</span></div>
   </footer>
  </div>;
 }
