@@ -54,3 +54,12 @@ test("condensed activities retain recorded sleep and early events but omit a pla
  assert.deepEqual(visibleDailyCards(cards,{condensed:true,hasSleep:true,cut:300}).map(c=>c.id),["early","sleep","work"]);
  assert.deepEqual(cards.map(c=>c.id),["work","sleep","early"]);
 });
+
+import {photoDay,photoMinute,photoLanes,jpegCaptureStamp} from "./calendarPhotoModel.js";
+test("photo calendar uses capture dates and allocates separate lanes for two-hour squares",()=>{
+ const a={key:"a",dataUrl:"a",captureDate:"2026-12-04T09:30:00",date:"2026-12-05T12:00:00",sourceType:"daily-journal"},b={key:"b",dataUrl:"b",date:"2026-12-04T10:00:00",sourceType:"daily-journal"},c={key:"c",dataUrl:"c",date:"2026-12-04T11:30:00",sourceType:"daily-journal"};
+ assert.equal(photoDay(a),"2026-12-04");assert.equal(photoMinute(a),570);assert.deepEqual(photoLanes([c,b,a]).map(x=>[x.photo.key,x.lane]),[["a",0],["b",1],["c",0]]);assert.equal(photoDay({date:"2026-12-04T12:00:00"}),null);
+});
+test("JPEG capture timestamp reads bounded EXIF and rejects incomplete data",()=>{
+ const buf=new ArrayBuffer(82),v=new DataView(buf);v.setUint16(0,0xffd8);v.setUint16(2,0xffe1);v.setUint16(4,76);v.setUint32(6,0x45786966);v.setUint16(10,0);const b=12;v.setUint16(b,0x4949);v.setUint16(b+2,42,true);v.setUint32(b+4,8,true);v.setUint16(b+8,1,true);v.setUint16(b+10,0x8769,true);v.setUint16(b+12,4,true);v.setUint32(b+14,1,true);v.setUint32(b+18,26,true);v.setUint16(b+26,1,true);v.setUint16(b+28,0x9003,true);v.setUint16(b+30,2,true);v.setUint32(b+32,20,true);v.setUint32(b+36,44,true);const stamp="2026:12:04 09:30:20";for(let i=0;i<stamp.length;i++)v.setUint8(b+44+i,stamp.charCodeAt(i));assert.equal(jpegCaptureStamp(buf),"2026-12-04T09:30:20");assert.equal(jpegCaptureStamp(buf.slice(0,20)),"");
+});

@@ -100,3 +100,6 @@
   .ft-daily-planner-timetable,.ft-daily-planner-options {min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;align-self:stretch;}
   .ft-daily-planner-timetable > *,.ft-daily-planner-options > * {flex-shrink:0;}
 }
+
+/* Exactly two short red pulses; the placeholder never opens a panel. */
+@keyframes ft-detection-unavailable{0%,50%,100%{background:var(--cal-surface);color:var(--cal-accent);border-color:var(--cal-grid)}18%,68%{background:#b91c1c;color:#fff;border-color:#ef4444}36%,86%{background:var(--cal-surface);color:var(--cal-accent);border-color:var(--cal-grid)}}.ft-daily-tool-row button.ft-detection-unavailable{animation:ft-detection-unavailable .7s ease-in-out 1}@media(prefers-reduced-motion:reduce){.ft-daily-tool-row button.ft-detection-unavailable{animation:none;background:#b91c1c;color:white;border-color:#ef4444}}

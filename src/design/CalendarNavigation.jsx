@@ -1,10 +1,10 @@
 import React,{useState,useEffect,useRef} from "react";
-import {ChevronLeft,ChevronRight,CalendarDays,LayoutList,Columns2} from "lucide-react";
+import {ChevronLeft,ChevronRight,CalendarDays,LayoutList,Columns2,Camera} from "lucide-react";
 import {weekLabel} from "./calendarWeek.js";
 import {onColour} from "./appearance.js";
 import "./CalendarNavigation.css";
 
-export function CalendarNotebookHeader({view,onView,date,onDateStep,onToday,year,onYearStep,layout,onLayout,palette,connection,weekMode,onWeekMode}){
+export function CalendarNotebookHeader({view,onView,date,onDateStep,onToday,year,onYearStep,layout,onLayout,palette,connection,weekMode,onWeekMode,photoMode=false,onPhotoMode}){
   const [shownLabel,setShownLabel]=useState(null),labelTimer=useRef(null);
   useEffect(()=>()=>clearTimeout(labelTimer.current),[]);
   const switchWeek=id=>{clearTimeout(labelTimer.current);setShownLabel(id);onWeekMode(id);labelTimer.current=setTimeout(()=>setShownLabel(null),1100)};
@@ -17,9 +17,9 @@ export function CalendarNotebookHeader({view,onView,date,onDateStep,onToday,year
       <button className="ft-cal-arrow" type="button" aria-label={(view==="daily"||view==="timeline")?"Previous day":view==="weekly"?"Previous week":"Previous year"} onClick={()=>view==="monthly"?onYearStep(-1):onDateStep(view==="weekly"?-7:-1)}><ChevronLeft size={20}/></button>
       <div className="ft-cal-date-label">{(view==="daily"||view==="timeline")?dateLabel:view==="weekly"?weekLabel(date):year}</div>
       <button className="ft-cal-arrow" type="button" aria-label={(view==="daily"||view==="timeline")?"Next day":view==="weekly"?"Next week":"Next year"} onClick={()=>view==="monthly"?onYearStep(1):onDateStep(view==="weekly"?7:1)}><ChevronRight size={20}/></button>
-      <button className="ft-cal-today" type="button" onClick={onToday}>Today</button>
+      <button className="ft-cal-today" type="button" onClick={onToday}>Today</button>{onPhotoMode&&<button type="button" className="ft-cal-photo-toggle" aria-label="Photo calendar" title={photoMode?"Show activities":"Show photos"} aria-pressed={photoMode} onClick={onPhotoMode}><Camera size={19}/></button>}
     </div>}
-    {view==="weekly"&&<div className="ft-cal-week-mode" role="group" aria-label="Weekly view style">{[["day","Day"],["events","Events"]].map(([id,label])=><button key={id} type="button" aria-pressed={weekMode===id} aria-label={label+" view"} title={label+" view"} onClick={()=>switchWeek(id)}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">{(id==="day"?[4,12,20]:[8,12,16]).map(y=><path key={y} d={"M4 "+y+"H20"} stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>)}</svg><span className={"ft-cal-week-label"+(shownLabel===id?" ft-cal-week-label-visible":"")} aria-hidden="true">{label}</span></button>)}</div>}
+    {view==="weekly"&&!photoMode&&<div className="ft-cal-week-mode" role="group" aria-label="Weekly view style">{[["day","Day"],["events","Events"]].map(([id,label])=><button key={id} type="button" aria-pressed={weekMode===id} aria-label={label+" view"} title={label+" view"} onClick={()=>switchWeek(id)}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">{(id==="day"?[4,12,20]:[8,12,16]).map(y=><path key={y} d={"M4 "+y+"H20"} stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>)}</svg><span className={"ft-cal-week-label"+(shownLabel===id?" ft-cal-week-label-visible":"")} aria-hidden="true">{label}</span></button>)}</div>}
     {connection}
     {view==="monthly"&&<div className="ft-cal-month-format" role="group" aria-label="Monthly layout">
       {[["stack","Stack"],["row","Row"]].map(([id,label])=><button key={id} type="button" aria-pressed={layout===id} onClick={()=>onLayout(id)}>{label}</button>)}
