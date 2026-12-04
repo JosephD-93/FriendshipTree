@@ -47,9 +47,6 @@
 .ft-planner-photo-add input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
 .ft-calendar-month-day[aria-current=date]::after {content:"";position:absolute;inset:0;border:2px solid var(--today-outline);border-radius:6px;pointer-events:none;z-index:8;box-shadow:inset 0 0 0 1px var(--today-outline);}
 
-@media (orientation:landscape) and (max-height:600px) {
-  .ft-calendar-page {right:calc(72px + env(safe-area-inset-right,0px));}
-}
 
 .ft-cal-week-mode{display:flex;justify-content:flex-end;gap:4px;margin-top:6px}.ft-cal-week-mode button{display:flex;align-items:center;gap:4px;padding:4px 8px;min-height:34px;background:var(--cal-surface);color:var(--cal-muted);border:1px solid var(--cal-grid);border-radius:8px;font:inherit;font-size:12px}.ft-cal-week-mode button[aria-pressed=true]{background:var(--cal-accent);border-color:var(--cal-accent);color:var(--cal-on-accent)}
 
@@ -63,11 +60,31 @@
 .ft-bottom-tabs .ft-bottom-tab {border-top-color:transparent!important;border-right-color:transparent!important;}
 .ft-bottom-tab-active svg {stroke-width:2.5;}
 
-/* Shared navigation rail: override legacy short-landscape right rail. */
+/* One owner of the landscape insets. The page is local to the shell, never offset a second time. */
+.ft-app-shell > .ft-calendar-page {position:absolute;inset:0;width:auto;height:auto;min-width:0;min-height:0;}
+.ft-calendar-scroll {min-width:0;width:100%;}
+.ft-cal-notebook {min-width:0;width:100%;}
+.ft-daily-planner-layout {display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px;min-width:0;box-sizing:border-box;}
+.ft-daily-planner-timetable,.ft-daily-planner-options {display:flex;flex-direction:column;gap:10px;min-width:0;max-width:100%;}
+.ft-daily-planner-options > * {min-width:0;max-width:100%;box-sizing:border-box;}
+@media (orientation:portrait) and (min-width:700px) {
+  .ft-daily-planner-layout[data-format="horizontal"] {grid-template-columns:minmax(0,2fr) minmax(0,1fr);}
+}
 @media (orientation:landscape) {
-  .ft-bottom-tabs {top:0!important;bottom:0!important;left:0!important;right:auto!important;width:calc(72px + env(safe-area-inset-left,0px))!important;height:100dvh!important;flex-direction:column!important;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)!important;border:0!important;border-right:1px solid var(--ft-nav-border)!important;}
-  .ft-bottom-tabs .ft-bottom-tab {width:72px!important;min-height:0!important;flex:1 1 0!important;padding:4px!important;border:0!important;}
-  .ft-app-shell,.ft-calendar-page {left:calc(72px + env(safe-area-inset-left,0px))!important;right:0!important;bottom:0!important;width:auto!important;height:auto!important;}
-  .ft-calendar-page {padding-bottom:0!important;}
-  .ft-add-menu {left:calc(86px + env(safe-area-inset-left,0px))!important;right:auto!important;bottom:14px!important;}
+  .ft-app-shell.fixed {top:0!important;bottom:0!important;left:calc(64px + env(safe-area-inset-left,0px))!important;right:env(safe-area-inset-right,0px)!important;width:auto!important;height:auto!important;}
+  .ft-app-shell > .ft-calendar-page {inset:0!important;padding-bottom:env(safe-area-inset-bottom,0px)!important;}
+  .ft-app-shell > .ft-bottom-tabs {position:fixed!important;top:0!important;bottom:0!important;left:0!important;right:auto!important;width:calc(64px + env(safe-area-inset-left,0px))!important;height:auto!important;box-sizing:border-box;flex-direction:column!important;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)!important;border:0!important;border-right:1px solid var(--ft-nav-border)!important;}
+  .ft-bottom-tabs .ft-bottom-tab {width:64px!important;min-height:0!important;flex:1 1 0!important;padding:4px!important;border:0!important;}
+  .ft-daily-planner-layout {grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;padding:8px;}
+  .ft-add-menu {left:calc(78px + env(safe-area-inset-left,0px))!important;right:auto!important;bottom:14px!important;}
+}
+@media (orientation:landscape) and (max-height:600px) {
+  .ft-cal-notebook {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;padding-bottom:5px;}
+  .ft-cal-tabs {grid-column:1/-1;}
+  .ft-cal-tabs button {min-height:30px;padding-block:4px;}
+  .ft-cal-nav-row {min-width:0;padding-top:5px;}
+  .ft-cal-arrow,.ft-cal-today {min-height:32px;min-width:32px;}
+  .ft-cal-connection {align-self:end;min-width:0;}
+  .ft-cal-week-mode,.ft-cal-month-format {grid-column:1/-1;}
+  .ft-planner-card {padding:8px;gap:6px;}
 }

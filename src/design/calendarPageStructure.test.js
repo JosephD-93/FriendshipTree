@@ -93,3 +93,13 @@ test("daily long press opens the shared activity editor without range dragging",
  assert.match(dailyGridSource,/ft-daily-card-start/);assert.match(dailyGridSource,/ft-daily-card-end/);
  const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/\.ft-daily-timed-card\.compact\{/);
  });
+
+ test("landscape navigation has one inset owner and daily planner retains its two columns",()=>{
+ const css=readFileSync(new URL("./CalendarNavigation.css",import.meta.url),"utf8");
+ assert.doesNotMatch(source,/\.ft-app-shell\{top:0!important;bottom:0!important;left:0!important;right:calc/);
+ assert.match(source,/className:"ft-calendar-page",style:\{background:palette.background/);
+ assert.match(source,/className:"ft-daily-planner-timetable"\},Timeline/);
+ assert.match(source,/className:"ft-daily-planner-options"\},sidebar/);
+ assert.match(css,/\.ft-app-shell > \.ft-calendar-page \{inset:0!important/);
+ assert.match(css,/\.ft-daily-planner-layout \{grid-template-columns:minmax\(0,2fr\) minmax\(0,1fr\)/);
+ });
