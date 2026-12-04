@@ -63,3 +63,24 @@ test("inline activity drag preserves exact minutes, duration and bounds",async()
  assert.equal(drag(rule,"move",NaN),rule);
  assert.equal(drag({...rule,start:120},"start",0,420).start,120);
 });
+
+test("same named reusable subcategory can have independent appearance under each type",async()=>{
+ const {readAvailabilityAppearance,availabilityPaint,applyReason,changeAvailabilityKind}=await import("./availabilityAppearance.js");
+ const catalog=readAvailabilityAppearance({reasons:[{id:"gym-busy",kind:"busy",label:"Gym",color:"#ff0000",opacity:25},{id:"gym-join",kind:"join",label:"Gym",color:"#00ff00",opacity:80}]});
+ const old=applyReason(r("busy"),catalog.reasons[0]);
+ const next=applyReason(changeAvailabilityKind(old,"join",catalog),catalog.reasons[1]);
+ assert.equal(next.kind,"join");assert.equal(next.reasonId,"gym-join");
+ assert.equal(next.start,old.start);assert.equal(next.end,old.end);
+ assert.deepEqual(availabilityPaint(old,{},catalog),{color:"#ff0000",opacity:25});
+ assert.deepEqual(availabilityPaint(next,{},catalog),{color:"#00ff00",opacity:80});
+});
+test("activity chooser and precise dial are outside the scrollable timetable",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("./ProfileAvailability.jsx",import.meta.url),"utf8");
+ assert.match(source,/setDetails\(false\);setMenu\(true\)/);
+ assert.match(source,/ft-av-footer-choose/);
+ assert.match(source,/<\/footer>\s*\{chooser\}/);
+ assert.match(source,/role="listbox"/);
+ assert.match(source,/count=\{60\}/);
+ assert.doesNotMatch(source,/ft-av-time-arrows/);
+});
