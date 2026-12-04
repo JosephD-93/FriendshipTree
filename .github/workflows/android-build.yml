@@ -9,7 +9,7 @@ on:
 
 concurrency:
   group: android-apk-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-debug-apk:
@@ -30,6 +30,16 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+
+      - name: Calculate release version before web and Android builds
+        id: release_version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/ft-releases.json"
+          node scripts/release-version.mjs "$RUNNER_TEMP/ft-releases.json" "$GITHUB_SHA"
 
       - name: Restore trusted FriendshipTree signing key
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -131,13 +141,14 @@ jobs:
           retention-days: 30
 
       - name: Publish phone-downloadable APK release
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.release_version.outputs.published != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           APK_NAME: ${{ steps.package.outputs.apk_name }}
           VERSION_NAME: ${{ steps.package.outputs.version }}
         shell: bash
         run: |
+          set -euo pipefail
           TAG="android-v${VERSION_NAME}-build-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" \
             "$APK_NAME" \

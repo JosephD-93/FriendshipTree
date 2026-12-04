@@ -24,6 +24,7 @@
         <data android:mimeType="vnd.android.cursor.item/contact" />
     </intent>
     <package android:name="com.whatsapp" />
+    <package android:name="com.github.android" />
 
 	<package android:name="com.google.android.apps.healthdata"/>
     	<package android:name="com.android.healthconnect.controller"/>
