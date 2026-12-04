@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createVaultConfig,unlockVault,sealPrivatePhoto,openPrivatePhoto,validateVaultConfig,validateVaultRecord,validSecret} from "./privateVault.js";
+const sample="data:image/png;base64,iVBORw0KGgo=";
+test("private gallery uses authenticated encryption and never stores a plaintext image or credential",async()=>{
+  const {config,key}=await createVaultConfig("123456");
+  assert.ok(validateVaultConfig(config));
+  assert.equal(key.extractable,false);
+  const record=await sealPrivatePhoto(config,key,"person_a",sample);
+  assert.ok(validateVaultRecord(record,config.vaultId));
+  assert.ok(!JSON.stringify(config).includes("123456"));
+  assert.ok(!JSON.stringify(record).includes("data:image"));
+  assert.ok(!JSON.stringify(record).includes("iVBORw0KGgo="));
+  assert.equal(await openPrivatePhoto(config,key,record),sample);
+  const again=await sealPrivatePhoto(config,key,"person_a",sample);
+  assert.notEqual(record.iv,again.iv);
+  assert.notEqual(record.cipher,again.cipher);
+  const transferred=JSON.parse(JSON.stringify({config,record}));
+  const otherDevice=await unlockVault(transferred.config,"123456");
+  assert.equal(await openPrivatePhoto(transferred.config,otherDevice,transferred.record),sample);
+  await assert.rejects(unlockVault(config,"654321"),/Incorrect/);
+  await assert.rejects(openPrivatePhoto(config,key,{...record,owner:"person_b"}));
+  const corrupt={...record,cipher:(record.cipher[0]==="A"?"B":"A")+record.cipher.slice(1)};
+  await assert.rejects(openPrivatePhoto(config,key,corrupt));
+  await assert.rejects(sealPrivatePhoto(config,key,"person_a","data:text/html;base64,AAAA"));
+});
+test("reject weak credentials and unexpected plaintext fields",async()=>{
+  assert.equal(validSecret("12345"),false);
+  assert.equal(validSecret("123456"),true);
+  assert.equal(validSecret("longer passphrase"),true);
+  const {config,key}=await createVaultConfig("longer passphrase");
+  assert.throws(()=>validateVaultConfig({...config,pin:"123456"}));
+  const record=await sealPrivatePhoto(config,key,"person_a",sample);
+  assert.throws(()=>validateVaultRecord({...record,dataUrl:sample},config.vaultId));
+});

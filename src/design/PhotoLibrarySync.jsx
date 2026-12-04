@@ -1,5 +1,6 @@
 import {SYNC_GROUPS,useSyncActivity,startSyncActivity,updateSyncActivity,reportSyncStage} from "./SyncActivity.jsx";
 import {exchangeLocations} from "../services/locationDriveSync.js";
+import {exchangePrivateVault} from "../services/privateVaultDrive.js";
 import {photoNetworkAllowed,runCombinedSync,completionLabel} from "../services/combinedSync.js";
 import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import {photoIssueLabel} from "../services/nativePhotoAccess.js";
@@ -82,6 +83,21 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     }catch(e){onDownloadProgress(null);setStatus((e?.message||String(e))+" Successfully saved photos remain intact. Reconnect and retry or resume any unfinished exchange.");if(didDownload)setReload(true);return {ok:false,message:e?.message||String(e)};}
     finally{lock.current=false;setBusy(false);}
   };
+  const [vaultBusy,setVaultBusy]=useState(false),[vaultStatus,setVaultStatus]=useState("");
+  const syncVault=async()=>{
+    if(!account||!linked||sharedBusy||busy||vaultBusy||lock.current||nativeBlocked)return;
+    if(!window.confirm("Synchronise encrypted private photos with "+(account.email||"the connected Google account")+"? Only encrypted files are exchanged. Use the same PIN or passphrase on both devices."))return;
+    if(!beginSession()){setVaultStatus("Another data operation is running.");return;}
+    lock.current=true;setVaultBusy(true);setBusy(true);setVaultStatus("Checking encrypted gallery…");
+    try{
+      const args=makeArgs();
+      const network=async()=>{if(!await allowPhotos())throw Error("Private photo sync paused — check your network setting.")};
+      await network();
+      const result=await exchangePrivateVault({...args,account:account.permissionId,storage:localStorage,request:async(...values)=>{await network();return args.request(...values)},uploadNamed:async(...values)=>{await network();return args.uploadNamed(...values)},progress:setVaultStatus});
+      setVaultStatus(result.configured?"Encrypted gallery synced: "+result.uploaded+" uploaded · "+result.downloaded+" downloaded.":"No private gallery configured on either device.");
+    }catch(e){setVaultStatus(e.message||"Private gallery sync failed. Retry; saved files are retained.")}
+    finally{lock.current=false;setVaultBusy(false);setBusy(false);endSession()}
+  };
   const syncNow=async()=>{
     if(sharedBusy||combinedLock.current||lock.current||!sync?.ready||!account||!selection.length)return;
     if(!beginSession()){finish({ok:false,message:"Another data operation is running. Retry when it finishes."});return;}
@@ -147,6 +163,12 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     <button style={button} disabled={!linked||busy||nativeBlocked||!stores.length} onClick={()=>run("upload")}>Upload missing photos</button>
     <button style={button} disabled={!linked||busy||nativeBlocked||!stores.length} onClick={()=>run("download")}>Download missing photos</button>
     <button style={button} disabled={!linked||busy||nativeBlocked||!stores.length} onClick={()=>run("both")}>Sync photos both ways</button>
+    <div style={{borderTop:"1px solid #64748b",marginTop:10,paddingTop:8}}>
+      <strong>Encrypted private gallery</strong>
+      <p>Separate from ordinary photos and backups. Sync here before creating a vault on another device. A PIN or passphrase is needed to view photos, not to transfer them.</p>
+      <button type="button" style={button} disabled={!account||!linked||sharedBusy||busy||vaultBusy||nativeBlocked} onClick={syncVault}>{vaultBusy?"Syncing encrypted photos…":"Sync private gallery"}</button>
+      {vaultStatus&&<p role="status">{vaultStatus}</p>}
+    </div>
     {preview&&<div style={{padding:8,marginTop:8,border:"1px solid #64748b",borderRadius:8}}>
       <p>Device: {preview.localUnique} unique images / {preview.localRefs} associations</p>
       <p>Drive: {preview.cloudUnique} unique images / {preview.cloudRefs} associations</p>
