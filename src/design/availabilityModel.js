@@ -64,3 +64,14 @@ export function resizeAvailabilityRange(rule,day,minute){
  return minute-rule.start<=rule.end-minute?{...rule,start:minute}:{...rule,end:minute};
 }
 export function timetablePercent(minute,cut=0){return Math.max(0,Math.min(100,(minute-cut)/(1440-cut)*100));}
+
+/** Snap the drag displacement, not the existing exact time, and keep a valid same-day range. */
+export function dragAvailabilityRange(rule,mode,delta,cut=0){
+ if(!rule||!Number.isFinite(delta)||!["start","end","move"].includes(mode))return rule;
+ const step=Math.round(delta/5)*5,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ const lower=Math.min(rule.start,Math.max(0,cut));
+ if(mode==="start")return {...rule,start:clamp(rule.start+step,lower,rule.end-1)};
+ if(mode==="end")return {...rule,end:clamp(rule.end+step,rule.start+1,1440)};
+ const offset=clamp(step,lower-rule.start,1440-rule.end);
+ return {...rule,start:rule.start+offset,end:rule.end+offset};
+}

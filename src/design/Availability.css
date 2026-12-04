@@ -86,3 +86,33 @@
 @media(orientation:landscape){.ft-av-preset-select{flex-direction:column;align-items:stretch}.ft-av-style-sheet{width:min(100%,620px)}}
 
 .ft-av-custom-style.ft-av-busy.ft-av-owner-edge{box-shadow:inset 3px 0 var(--av-owner,var(--person))!important}
+
+/* Inline editor: only the active block exposes controls; saved entries keep their compact labels. */
+.ft-av-inline-draft{position:absolute;left:1px;right:1px;min-height:1px;z-index:8;outline:2px solid var(--pp-accent);outline-offset:-1px;border-radius:5px;display:flex;align-items:center;justify-content:center;overflow:visible;touch-action:none}
+.ft-av-inline-draft button{padding:0;border:0;display:grid;place-items:center;color:var(--pp-text);touch-action:none}
+.ft-av-inline-draft .ft-av-inline-save,.ft-av-inline-draft .ft-av-inline-cancel{position:absolute;top:0;z-index:4;width:26px;height:26px;border-radius:50%;background:var(--pp-frame);border:1px solid var(--pp-border);box-shadow:0 1px 4px #0005}
+.ft-av-inline-draft .ft-av-inline-save{right:0;transform:translate(35%,-70%);background:var(--pp-accent);color:var(--pp-on);border-color:var(--pp-accent)}
+.ft-av-inline-draft .ft-av-inline-cancel{left:0;transform:translate(-35%,-70%)}
+.ft-av-inline-handle{position:absolute;z-index:3;left:50%;width:24px;height:22px;transform:translateX(-50%);background:none;cursor:ns-resize}
+.ft-av-inline-handle:after{content:"";width:19px;height:5px;border-radius:3px;background:var(--pp-accent);box-shadow:0 0 0 1px var(--pp-bg)}
+.ft-av-inline-handle.top{top:-11px}.ft-av-inline-handle.bottom{bottom:-11px}
+.ft-av-inline-draft .ft-av-inline-centre{position:relative;min-width:0;width:100%;min-height:18px;display:flex;align-items:center;justify-content:center;gap:1px;font-size:10px;line-height:1.05;overflow-wrap:anywhere;text-align:center;background:none;cursor:grab}
+.ft-av-inline-centre svg{flex:none}.ft-av-inline-centre:active{cursor:grabbing}
+.ft-av-inline-side{position:absolute;z-index:12;width:112px;display:grid;gap:4px;padding:5px;background:var(--pp-bg);border:1px solid var(--pp-accent);border-radius:8px;box-shadow:0 3px 10px #0005}
+.ft-av-inline-side.right{left:calc(100% + 8px)}.ft-av-inline-side.left{right:calc(100% + 8px)}
+.ft-av-inline-side:before{content:"";position:absolute;top:50%;width:8px;border-top:1px solid var(--pp-accent)}.ft-av-inline-side.right:before{right:100%}.ft-av-inline-side.left:before{left:100%}
+.ft-av-inline-time{display:flex;gap:3px;align-items:stretch}.ft-av-inline-time label{min-width:0;flex:1;display:grid;gap:1px}.ft-av-inline-time label span{font-size:10px;color:var(--pp-muted)}
+.ft-av-inline-time input{width:100%;min-width:0;background:var(--pp-frame);border:1px solid var(--pp-border);border-radius:4px;padding:4px 2px;font-variant-numeric:tabular-nums;font-size:14px;text-align:center}
+.ft-av-time-arrows{display:grid;touch-action:none}.ft-av-time-arrows button{display:grid;place-items:center;border:0;background:var(--pp-frame);padding:2px 4px;min-height:20px;touch-action:none}
+.ft-av-inline-duration{text-align:center;color:var(--pp-muted);font-size:10px}
+.ft-av-inline-menu{background:var(--pp-bg);border:1px solid var(--pp-border);border-radius:8px;box-shadow:0 4px 14px #0006;padding:7px;display:grid;gap:6px;max-height:45dvh;overflow:auto;overscroll-behavior:contain}
+.ft-av-inline-menu button{min-height:32px;background:var(--pp-frame);border:1px solid var(--pp-border);border-radius:5px;padding:4px 5px;display:flex;align-items:center;justify-content:center;gap:3px;font-size:11px}
+.ft-av-inline-menu-head{display:flex;justify-content:space-between;align-items:center}.ft-av-inline-menu-head button{min-height:24px}
+.ft-av-inline-menu .ft-av-full-kinds{display:grid;grid-template-columns:1fr}.ft-av-inline-reasons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.ft-av-inline-menu .ft-av-full-details{grid-template-columns:1fr}
+.ft-av-portrait-chooser:empty,.ft-av-landscape-chooser:empty{display:none}
+.ft-av-portrait-chooser{position:absolute;top:calc(100% + 4px);width:min(205px,62vw);z-index:20}
+.ft-av-inline-side.right .ft-av-portrait-chooser{right:0}.ft-av-inline-side.left .ft-av-portrait-chooser{left:0}
+.ft-av-inline-side.upper-menu .ft-av-portrait-chooser{top:auto;bottom:calc(100% + 4px)}
+.ft-av-landscape-chooser{display:none}
+@media(orientation:landscape){.ft-av-portrait-chooser{display:none}.ft-av-landscape-chooser{display:block}.ft-av-inline-menu{max-height:none;box-shadow:none;padding:4px}.ft-av-inline-reasons{grid-template-columns:1fr}}

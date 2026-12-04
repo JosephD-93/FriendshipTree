@@ -50,3 +50,16 @@ test("availability type and reusable reason appearance preserve schedule semanti
  assert.equal(applyReason({kind:"free"},catalog.reasons[0]).kind,"free");
  assert.equal(readAvailabilityAppearance(JSON.stringify({...catalog,reasons:[{...catalog.reasons[0],archived:true}]})).reasons[0].archived,true);
 });
+
+test("inline activity drag preserves exact minutes, duration and bounds",async()=>{
+ const {dragAvailabilityRange:drag}=await import("./availabilityModel.js");
+ const rule=r("busy",513,673,{reasonId:"work"});
+ assert.deepEqual(drag(rule,"move",12,420),{...rule,start:523,end:683});
+ assert.deepEqual(drag(rule,"move",-999,420),{...rule,start:420,end:580});
+ assert.deepEqual(drag(rule,"move",9999,420),{...rule,start:1280,end:1440});
+ assert.deepEqual(drag(rule,"start",999),{...rule,start:672});
+ assert.deepEqual(drag(rule,"end",-999),{...rule,end:514});
+ assert.equal(drag(rule,"invalid",20),rule);
+ assert.equal(drag(rule,"move",NaN),rule);
+ assert.equal(drag({...rule,start:120},"start",0,420).start,120);
+});
