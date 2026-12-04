@@ -1,6 +1,6 @@
 import React,{useState,useRef,useEffect} from "react";
 import {createPortal} from "react-dom";
-import {CalendarDays,Plus,X,ChevronRight,Settings,Check,ChevronUp,ChevronDown,MoreHorizontal} from "lucide-react";
+import {CalendarDays,Plus,X,ChevronRight,Settings,Check,ChevronDown,MoreHorizontal} from "lucide-react";
 import AvailabilityAppearanceEditor from "./AvailabilityAppearanceEditor.jsx";
 import {readAvailabilityAppearance,availabilityStyle,availabilityPaint,applyReason,changeAvailabilityKind} from "./availabilityAppearance.js";
 import {DAYS,TYPES,CERTAINTY,readRules,validRule,personColor,selectAvailabilityBoundary,availabilityWakeCut,resizeAvailabilityRange,timetablePercent,dragAvailabilityRange} from "./availabilityModel.js";
@@ -35,26 +35,38 @@ export default function ProfileAvailability({node,onUpdate,theme,appearance,onAp
    {open&&createPortal(<AvailabilityEditor node={node} onUpdate={onUpdate} theme={theme} catalog={catalog} onAppearance={onAppearance} onClose={()=>setOpen(false)}/>,document.body)}
  </section>;
 }
-function ExactTime({label,minute,onCommit,onStep}){
- const [value,setValue]=useState(weekTime(minute));const wheelRef=useRef(null),stepRef=useRef(onStep),swipe=useRef(null);stepRef.current=onStep;
- useEffect(()=>{const el=wheelRef.current;if(!el)return;const wheel=e=>{if(!e.deltaY)return;e.preventDefault();stepRef.current(e.deltaY<0?5:-5)};el.addEventListener("wheel",wheel,{passive:false});return()=>el.removeEventListener("wheel",wheel)},[]);
- useEffect(()=>setValue(weekTime(minute)),[minute]);
- function commit(){const m=weekMinutes(value);if(m===null){setValue(weekTime(minute));return;}if(!onCommit(m))setValue(weekTime(minute));}
- return <div className="ft-av-inline-time" ref={wheelRef}><label><span>{label}</span><input aria-label={"Exact "+label.toLowerCase()+" time (HH:MM)"} inputMode="text" value={value} onChange={e=>setValue(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();e.currentTarget.blur() }else if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();onStep(e.key==="ArrowUp"?5:-5)}}}/></label><div className="ft-av-time-arrows" onPointerDown={e=>{swipe.current={y:e.clientY,id:e.pointerId};}} onPointerMove={e=>{const g=swipe.current;if(!g||g.id!==e.pointerId)return;const delta=g.y-e.clientY;if(Math.abs(delta)>=18){g.y=e.clientY;onStep(delta>0?5:-5)}}} onPointerUp={()=>{swipe.current=null}} onPointerCancel={()=>{swipe.current=null}}><button type="button" aria-label={label+" five minutes later"} onClick={()=>onStep(5)}><ChevronUp size={13}/></button><button type="button" aria-label={label+" five minutes earlier"} onClick={()=>onStep(-5)}><ChevronDown size={13}/></button></div></div>;
+function TimeWheel({label,count,value,onChange}){
+ const ref=useRef(null),initial=useRef(value),rowHeight=42;
+ useEffect(()=>{if(ref.current)ref.current.scrollTop=initial.current*rowHeight},[]);
+ function choose(i){onChange(i);ref.current?.scrollTo({top:i*rowHeight,behavior:"auto"})}
+ return <div className="ft-av-wheel-column"><small>{label}</small><div className="ft-av-wheel-window"><div className="ft-av-wheel-highlight"/><div className="ft-av-wheel" ref={ref} role="listbox" aria-label={label} tabIndex={0} onScroll={e=>onChange(Math.max(0,Math.min(count-1,Math.round(e.currentTarget.scrollTop/rowHeight))))} onKeyDown={e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();choose(Math.max(0,Math.min(count-1,value+(e.key==="ArrowUp"?-1:1))))}}}>{Array.from({length:count},(_,i)=><button type="button" key={i} role="option" aria-selected={i===value} className={i===value?"selected":""} onClick={()=>choose(i)}>{String(i).padStart(2,"0")}</button>)}</div></div></div>;
+}
+function TimeDial({label,minute,min,max,onCommit,onClose}){
+ const [hour,setHour]=useState(Math.floor(minute/60)),[mins,setMins]=useState(minute%60),[typed,setTyped]=useState(null),[revision,setRevision]=useState(0);
+ const chosen=hour*60+(hour===24?0:mins),parsed=typed===null?chosen:weekMinutes(typed),valid=parsed!==null&&parsed>=min&&parsed<=max;
+ const syncTyped=()=>{if(typed===null)return;const m=weekMinutes(typed);if(m!==null){setHour(Math.floor(m/60));setMins(m%60);setTyped(null);setRevision(v=>v+1)}};
+ return <div className="ft-av-editor-overlay" role="dialog" aria-modal="true" aria-label={label+" time"} onClick={onClose}><section className="ft-av-dial-sheet" onClick={e=>e.stopPropagation()}>
+  <header><b>{label} time</b><button type="button" aria-label="Cancel time adjustment" onClick={onClose}><X size={20}/></button></header>
+  <div className="ft-av-dial-wheels"><TimeWheel key={"h"+revision} label="Hours" count={25} value={hour} onChange={v=>{setHour(v);setTyped(null)}}/><span>:</span><div className={hour===24?"ft-av-midnight-minutes":""}><TimeWheel key={"m"+revision} label="Minutes" count={60} value={hour===24?0:mins} onChange={v=>{setMins(v);setTyped(null)}}/></div></div>
+  <label className="ft-av-dial-exact">Exact time <input aria-label="Type exact time" inputMode="text" value={typed??weekTime(chosen)} onChange={e=>setTyped(e.target.value)} onBlur={syncTyped}/></label>
+  <small>Swipe the wheels or enter HH:MM. Range: {weekTime(min)} – {weekTime(max)}</small>
+  {!valid&&<small role="alert">Choose a time within the range.</small>}
+  <button type="button" className="ft-av-dial-done" disabled={!valid} onClick={()=>{if(valid&&onCommit(parsed))onClose()}}><Check size={20}/> Confirm time</button>
+ </section></div>;
 }
 function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
  const [dated,setDated]=useState(false),[anchor,setAnchor]=useState(()=>calendarDateKey(new Date()));
  const [selection,setSelection]=useState(null),[draft,setDraft]=useState(null),[error,setError]=useState("");
- const [appearanceOpen,setAppearanceOpen]=useState(false);
+ const [appearanceOpen,setAppearanceOpen]=useState(false),[presetKind,setPresetKind]=useState("busy"),[timeDial,setTimeDial]=useState(null);
  const [menu,setMenu]=useState(false),[details,setDetails]=useState(false),[picking,setPicking]=useState(false),[expanded,setExpanded]=useState(false),[chooseWeek,setChooseWeek]=useState(false);
  const [wakeCut]=useState(cachedWakeCut),[prefs]=useState(dailyPreferences),cut=expanded?0:wakeCut;
  const pct=m=>timetablePercent(m,cut)+"%";
  const rules=readRules(node.availabilitySchedule),color=personColor(node),dates=weekDates(anchor);
  const scroll=useRef(null),closeButton=useRef(null),gesture=useRef(null),suppressClick=useRef(false);
  useEffect(()=>{closeButton.current?.focus({preventScroll:true});},[]);
- const clear=()=>{setSelection(null);setDraft(null);setError("");setDetails(false);setMenu(false);setPicking(false)};
+ const clear=()=>{setSelection(null);setDraft(null);setError("");setDetails(false);setMenu(false);setTimeDial(null);setPicking(false)};
  const close=()=>{if((draft||selection)&&!window.confirm("Discard unsaved timetable selection?"))return;onClose()};
- useEffect(()=>{const key=e=>{if(e.key==="Escape"){e.stopPropagation();if(appearanceOpen)setAppearanceOpen(false);else if(menu)setMenu(false);else if(draft||selection)clear();else close()}};document.addEventListener("keydown",key,true);return()=>document.removeEventListener("keydown",key,true)},[draft,selection,appearanceOpen,menu]);
+ useEffect(()=>{const key=e=>{if(e.key==="Escape"){e.stopPropagation();if(appearanceOpen)setAppearanceOpen(false);else if(timeDial)setTimeDial(null);else if(menu)setMenu(false);else if(draft||selection)clear();else close()}};document.addEventListener("keydown",key,true);return()=>document.removeEventListener("keydown",key,true)},[draft,selection,appearanceOpen,menu,timeDial]);
  const set=(k,v)=>{setError("");setDraft(d=>({...d,[k]:v}))};
  function tap(day,minute){
    if(draft&&selection?.day===day){
@@ -65,7 +77,7 @@ function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
    if(draft)return;
    const next=selectAvailabilityBoundary(selection,day,minute);
    if(!next)return;setSelection(next);setError("");setPicking(next.end===null);
-   if(next.end!==null){setDraft(d=>({...initial(),kind:d?.kind||"free",certainty:d?.certainty||"typical",title:d?.id?"":d?.title||"",day:next.day,date:dated?dates[next.day]:"",start:next.start,end:next.end}));setDetails(false);}
+   if(next.end!==null){setDraft(d=>({...initial(),kind:d?.kind||"free",certainty:d?.certainty||"typical",title:d?.id?"":d?.title||"",day:next.day,date:dated?dates[next.day]:"",start:next.start,end:next.end}));setDetails(false);setMenu(true);}
    else setDraft(null);
  }
  function edit(r){setMenu(false);setPicking(false);const day=r.date?dateDay(r.date):r.day;if(r.date){setDated(true);setAnchor(r.date);}setDraft({...r,day});setSelection({day,start:r.start,end:r.end});setDetails(false);setError("");if(r.start<wakeCut)setExpanded(true);}
@@ -102,13 +114,14 @@ function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
  function dragProps(mode){return {onPointerDown:e=>startDrag(e,mode),onPointerMove:drag,onPointerUp:e=>finishDrag(e),onPointerCancel:e=>finishDrag(e,true)}}
  function duplicate(day){if(!draft)return;updateRange({...draft,id:"",day,date:draft.date?dates[day]:""});setMenu(false);setDetails(false);}
  function selectReason(reason){setDraft(d=>applyReason(changeAvailabilityKind(d,reason.kind,catalog),reason));setMenu(false);}
- const chooser=draft&&menu?<div className="ft-av-inline-menu" role="group" aria-label="Activity type and reason">
-   <div className="ft-av-inline-menu-head"><b>Activity</b><button type="button" aria-label="Close activity options" onClick={()=>setMenu(false)}><X size={16}/></button></div>
-   <div className="ft-av-full-kinds">{Object.entries(TYPES).map(([v,l])=><button type="button" key={v} aria-pressed={draft.kind===v} onClick={()=>setDraft(d=>changeAvailabilityKind(d,v,catalog))}><i className="ft-av-type-dot" style={{background:availabilityPaint({kind:v},node,catalog).color}}/>{l}</button>)}</div>
-   <div className="ft-av-inline-reasons">{catalog.reasons.filter(r=>!r.archived||r.id===draft.reasonId).map(r=><button type="button" key={r.id} aria-pressed={draft.reasonId===r.id} onClick={()=>selectReason(r)}><i className="ft-av-type-dot" style={{background:availabilityPaint({kind:r.kind,reasonId:r.id},node,catalog).color}}/>{r.label}</button>)}<button type="button" onClick={()=>{setDraft(d=>({...applyReason(d,null),title:""}));setDetails(true)}}>Custom reason</button><button type="button" onClick={()=>setAppearanceOpen(true)}>Manage presets</button></div>
+ const chooser=draft&&menu?<div className="ft-av-editor-overlay" role="dialog" aria-modal="true" aria-label="Choose activity type and subcategory" onClick={()=>setMenu(false)}><section className="ft-av-inline-menu ft-av-grouped-chooser" onClick={e=>e.stopPropagation()}>
+   <div className="ft-av-inline-menu-head"><b>Activity type &amp; subcategory</b><button type="button" aria-label="Close activity options" onClick={()=>setMenu(false)}><X size={20}/></button></div>
+   {Object.entries(TYPES).map(([v,l])=><div className="ft-av-preset-group" key={v}><button type="button" className="ft-av-preset-parent" aria-pressed={draft.kind===v&&!draft.reasonId} onClick={()=>{setDraft(d=>{const next=changeAvailabilityKind(d,v,catalog);return {...applyReason(next,null),title:next.reasonId?"":next.title}});setMenu(false)}}><i className="ft-av-type-dot" style={{background:availabilityPaint({kind:v},node,catalog).color}}/>{l}<small>General</small></button>
+   <div className="ft-av-inline-reasons">{catalog.reasons.filter(r=>r.kind===v&&(!r.archived||r.id===draft.reasonId)).map(r=><button type="button" className="ft-av-reason-choice" key={r.id} aria-pressed={draft.reasonId===r.id&&draft.kind===v} style={availabilityStyle({kind:v,reasonId:r.id},node,catalog)} onClick={()=>selectReason(r)}><i className="ft-av-type-dot" style={{background:"var(--person)"}}/>{r.label}{r.archived?" (archived)":""}</button>)}<button type="button" onClick={()=>{setPresetKind(v);setAppearanceOpen(true)}}><Plus size={13}/> Add / edit</button></div></div>)}
+   <button type="button" onClick={()=>{setDraft(d=>({...applyReason(d,null),title:""}));setDetails(true)}}>One-off custom reason</button>
    <button type="button" aria-expanded={details} onClick={()=>setDetails(v=>!v)}><MoreHorizontal size={16}/> {details?"Less":"More options"}</button>
    {details&&<div className="ft-av-full-details"><label>Activity / note<input maxLength={120} value={draft.title} onChange={e=>set("title",e.target.value)} placeholder="e.g. Climbing"/></label><label>Reliability<select value={draft.certainty} onChange={e=>set("certainty",e.target.value)}>{Object.entries(CERTAINTY).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><button type="button" onClick={()=>{setExpanded(true);updateRange({...draft,start:0,end:1440,certainty:draft.kind==="busy"?draft.certainty:"possible"})}}>Whole day</button>{draft.id&&<><button type="button" onClick={()=>duplicate(draft.day)}>Duplicate</button><label>Copy to day<select value="" onChange={e=>{if(e.target.value!=="")duplicate(Number(e.target.value))}}><option value="">Select day</option>{DAYS.map((d,i)=><option key={d} value={i}>{d}</option>)}</select></label><button type="button" onClick={()=>{if(window.confirm("Remove this timetable entry?")){onUpdate("availabilitySchedule",JSON.stringify(rules.filter(r=>r.id!==draft.id)));clear()}}}>Delete</button></>}</div>}
- </div>:null;
+ </section></div>:null;
  function moveWeek(delta){const d=new Date(anchor+"T12:00:00");d.setDate(d.getDate()+delta*7);setAnchor(calendarDateKey(d));clear();}
  const thisWeek=dates[0]===weekDates(calendarDateKey(new Date()))[0];
  function switchView(next){if((draft||selection)&&!window.confirm("Discard unsaved timetable selection?"))return;clear();setDated(next);setChooseWeek(false);if(next)setAnchor(calendarDateKey(new Date()));}
@@ -139,10 +152,10 @@ function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
           <button type="button" className="ft-av-inline-centre" aria-label="Change activity type or drag to move" {...dragProps("move")} onClick={()=>{if(suppressClick.current){suppressClick.current=false;return;}setMenu(v=>!v)}}>{draft.title||TYPES[draft.kind]} <ChevronDown size={10}/></button>
           <button type="button" className="ft-av-inline-handle bottom" aria-label="Drag end time" {...dragProps("end")}/>
         </div><div className={"ft-av-inline-side "+(i<4?"right":"left")+((draft.start+draft.end)/2>(cut+1440)/2?" upper-menu":"")} style={{top:"clamp(0px, calc("+pct((draft.start+draft.end)/2)+" - 50px), calc(100% - 100px))"}}>
-          <ExactTime label="Start" minute={draft.start} onCommit={m=>changeTime("start",m)} onStep={delta=>changeTime("start",draft.start+delta)}/>
-          <ExactTime label="End" minute={draft.end} onCommit={m=>changeTime("end",m)} onStep={delta=>changeTime("end",draft.end+delta)}/>
+          <button type="button" className="ft-av-dial-trigger" onClick={()=>setTimeDial("start")}><small>Start</small><b>{weekTime(draft.start)}</b></button>
+          <button type="button" className="ft-av-dial-trigger" onClick={()=>setTimeDial("end")}><small>End</small><b>{weekTime(draft.end)}</b></button>
           <small className="ft-av-inline-duration">{Math.floor((draft.end-draft.start)/60)}h {(draft.end-draft.start)%60}m</small>
-          <div className="ft-av-portrait-chooser">{chooser}</div>
+          <button type="button" className="ft-av-choose-trigger" onClick={()=>setMenu(true)}><small>{TYPES[draft.kind]}</small><b>{draft.title||"Choose activity"} <ChevronDown size={12}/></b></button>
         </div></>}
         {!draft&&selection?.day===i&&(selection.end??selection.start)>=cut&&<div className="ft-av-full-selection" style={{top:pct(selection.start),height:selection.end===null?"3px":(timetablePercent(selection.end,cut)-timetablePercent(selection.start,cut))+"%"}}/>}
       </div>)}
@@ -152,10 +165,12 @@ function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
     <div className="ft-av-bottom-line"><div className="ft-av-full-status" aria-live="polite">{selection?.end===null?DAYS[selection.day]+" "+weekTime(selection.start)+" · Tap end":draft?DAYS[draft.day]+" · "+timeRange(draft)+(draft.date?" · "+draft.date:""):picking?"Tap start time":""}</div>
     {!draft&&<button type="button" className="ft-av-add-circle" aria-label="New availability entry" onClick={begin}><Plus size={24}/></button>}
     <button type="button" className="ft-av-style-button" aria-label="Colours and reusable reasons" title="Colours and reusable reasons" onClick={()=>setAppearanceOpen(true)}><Settings size={19}/></button><label className="ft-av-color-circle" title="Personal calendar colour" style={{background:color}}><input aria-label="Personal calendar colour" type="color" value={color} onChange={e=>onUpdate("personalColor",e.target.value)}/></label></div>
-    <div className="ft-av-landscape-chooser">{chooser}</div>
+    {draft&&<button type="button" className="ft-av-footer-choose" onClick={()=>setMenu(true)}>Activity type &amp; reason <ChevronDown size={14}/></button>}
     {draft&&error&&<small role="alert">{error}</small>}
     {!draft&&error&&<small role="alert">{error}</small>}<div className="ft-av-full-legend" aria-label="Timetable key"><span><i className="ft-av-key-swatch ft-av-custom-style ft-av-busy" style={availabilityStyle({kind:"busy"},node,catalog)}/>Busy</span><span><i className="ft-av-key-swatch ft-av-custom-style ft-av-free" style={availabilityStyle({kind:"free"},node,catalog)}/>Free</span><span><i className="ft-av-key-swatch ft-av-custom-style ft-av-join" style={availabilityStyle({kind:"join"},node,catalog)}>☆</i>Joinable</span><span><i className="ft-av-key-swatch ft-av-custom-style ft-av-free ft-av-typical" style={availabilityStyle({kind:"free"},node,catalog)}/>Typical</span><span><i className="ft-av-key-swatch ft-av-custom-style ft-av-free ft-av-possible" style={availabilityStyle({kind:"free"},node,catalog)}/>Possible</span><span><i className="ft-av-key-swatch ft-av-key-blank"/>Unknown</span></div>
   </footer>
-  {appearanceOpen&&<AvailabilityAppearanceEditor catalog={catalog} person={node} onClose={()=>setAppearanceOpen(false)} onSave={value=>{onAppearance?.(value);setAppearanceOpen(false)}}/>}
+  {chooser}
+  {draft&&timeDial&&<TimeDial key={timeDial} label={timeDial==="start"?"Start":"End"} minute={draft[timeDial]} min={timeDial==="start"?0:draft.start+1} max={timeDial==="start"?draft.end-1:1440} onCommit={m=>changeTime(timeDial,m)} onClose={()=>setTimeDial(null)}/>}
+  {appearanceOpen&&<AvailabilityAppearanceEditor initialKind={presetKind} catalog={catalog} person={node} onClose={()=>setAppearanceOpen(false)} onSave={value=>{onAppearance?.(value);setAppearanceOpen(false)}}/>}
  </div>;
 }
