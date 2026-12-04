@@ -1,8 +1,8 @@
 .ft-cal-notebook {flex:0 0 auto;background:var(--cal-frame);color:var(--cal-text);padding:calc(env(safe-area-inset-top,0px) + 7px) 10px 8px;border-bottom:1px solid var(--cal-grid);box-sizing:border-box;}
 .ft-cal-notebook *,.ft-cal-format * {box-sizing:border-box;}
-.ft-cal-tabs {display:flex;align-items:flex-end;gap:4px;padding:0 2px;border-bottom:2px solid var(--cal-accent);}
-.ft-cal-tabs button {position:relative;min-height:38px;flex:0 1 145px;padding:9px 20px;border:1px solid var(--cal-grid);border-bottom:0;border-radius:10px 10px 0 0;background:var(--cal-surface);color:var(--cal-muted);font:inherit;font-size:14px;font-weight:650;}
-.ft-cal-tabs button[aria-current=page] {background:var(--cal-accent);color:var(--cal-on-accent);border-color:var(--cal-accent);}
+.ft-cal-tabs {display:flex;align-items:flex-end;gap:4px;padding:0 2px;border-bottom:1px solid var(--cal-grid);}
+.ft-cal-tabs button {position:relative;min-height:38px;flex:0 1 145px;padding:9px 20px;border:1px solid var(--cal-grid);border-bottom:0;border-radius:10px 10px 0 0;background:var(--cal-surface);color:var(--cal-muted);font:inherit;font-size:14px;font-weight:500;}
+.ft-cal-tabs button[aria-current=page] {background:var(--cal-bg);color:var(--cal-accent);border-color:var(--cal-grid);font-weight:750;}
 .ft-cal-nav-row {display:flex;align-items:center;gap:6px;padding:9px 0 0;}
 .ft-cal-date-label {flex:1;min-width:0;text-align:center;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ft-cal-arrow,.ft-cal-today {display:grid;place-items:center;min-height:38px;min-width:38px;border:1px solid var(--cal-grid);border-radius:9px;background:var(--cal-surface);color:var(--cal-text);font:inherit;}
@@ -56,5 +56,9 @@
 .ft-cal-week-mode button{position:relative;width:38px;justify-content:center;padding:4px;min-height:36px}.ft-cal-week-label{position:absolute;right:0;top:calc(100% + 5px);z-index:30;border-radius:6px;padding:5px 8px;white-space:nowrap;background:var(--cal-frame);color:var(--cal-accent);text-shadow:0 0 7px var(--cal-accent);box-shadow:0 0 8px var(--cal-accent);font-size:12px;opacity:0;pointer-events:none;transition:opacity .45s ease}.ft-cal-week-label-visible{opacity:1;transition:opacity .15s ease}@media(prefers-reduced-motion:reduce){.ft-cal-week-label{transition:none}}
 
 /* Five notebook tabs remain readable on phone screens. */
-.ft-cal-tabs { grid-template-columns: repeat(5,minmax(0,1fr)); }
+.ft-cal-tabs { display:grid; grid-template-columns: repeat(5,minmax(0,1fr)); }
 .ft-cal-tabs button { min-width:0; padding-inline:4px; font-size:clamp(10px,2.8vw,13px); }
+
+.ft-cal-tabs button:focus-visible {outline:2px solid var(--cal-accent);outline-offset:-3px;}
+.ft-bottom-tabs .ft-bottom-tab {border-top-color:transparent!important;border-right-color:transparent!important;}
+.ft-bottom-tab-active svg {stroke-width:2.5;}
