@@ -116,3 +116,41 @@
 .ft-av-inline-side.upper-menu .ft-av-portrait-chooser{top:auto;bottom:calc(100% + 4px)}
 .ft-av-landscape-chooser{display:none}
 @media(orientation:landscape){.ft-av-portrait-chooser{display:none}.ft-av-landscape-chooser{display:block}.ft-av-inline-menu{max-height:none;box-shadow:none;padding:4px}.ft-av-inline-reasons{grid-template-columns:1fr}}
+
+/* Root-level overlays escape the clipping and stacking contexts of the seven-day grid. */
+.ft-av-editor-overlay{position:absolute;inset:0;z-index:40;background:#0007;display:grid;place-items:center;padding:12px;overscroll-behavior:contain}
+.ft-av-style-backdrop{z-index:60}
+.ft-av-grouped-chooser,.ft-av-dial-sheet{width:min(100%,420px);max-height:100%;overflow:auto;overscroll-behavior:contain;background:var(--pp-bg);color:var(--pp-text);border:1px solid var(--pp-border);border-radius:14px;padding:12px;box-shadow:0 8px 32px #0005}
+.ft-av-grouped-chooser{display:grid;gap:10px;max-height:min(88dvh,100%);padding:12px}
+.ft-av-grouped-chooser .ft-av-inline-menu-head{position:sticky;top:-12px;background:var(--pp-bg);padding:5px 0;z-index:2}
+.ft-av-preset-group{display:grid;gap:5px;border:1px solid var(--pp-border);border-radius:8px;padding:6px}
+.ft-av-grouped-chooser .ft-av-preset-parent{justify-content:flex-start;font-size:13px;font-weight:700;min-height:38px}
+.ft-av-preset-parent small{margin-left:auto;font-weight:400;color:var(--pp-muted)}
+.ft-av-grouped-chooser .ft-av-inline-reasons{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.ft-av-grouped-chooser .ft-av-reason-choice{background:color-mix(in srgb,var(--person) var(--av-fill),var(--pp-bg));border-color:var(--person);min-height:40px;overflow-wrap:anywhere}
+.ft-av-settings-group{display:grid;gap:6px;padding:4px 0}
+.ft-av-inline-side .ft-av-dial-trigger,.ft-av-inline-side .ft-av-choose-trigger{display:grid;gap:2px;min-height:39px;background:var(--pp-frame);border:1px solid var(--pp-border);border-radius:6px;padding:4px;text-align:center;line-height:1.15}
+.ft-av-inline-side .ft-av-dial-trigger small,.ft-av-inline-side .ft-av-choose-trigger small{font-size:10px;color:var(--pp-muted)}
+.ft-av-inline-side .ft-av-dial-trigger b{font-size:16px;font-variant-numeric:tabular-nums}
+.ft-av-inline-side .ft-av-choose-trigger b{font-size:11px;overflow-wrap:anywhere}.ft-av-choose-trigger svg{vertical-align:middle}
+.ft-av-footer-choose{display:flex;align-items:center;justify-content:center;gap:5px;min-height:34px}
+.ft-av-dial-sheet{display:grid;gap:10px;width:min(100%,300px)}
+.ft-av-dial-sheet header{display:flex;align-items:center;justify-content:space-between}
+.ft-av-dial-sheet button{border:1px solid var(--pp-border);background:var(--pp-frame);border-radius:6px;padding:6px;display:flex;align-items:center;justify-content:center;gap:6px}
+.ft-av-dial-wheels{display:flex;justify-content:center;align-items:center;gap:12px}
+.ft-av-dial-wheels>span{font-size:22px;font-weight:700}
+.ft-av-wheel-column{width:90px;text-align:center;min-width:0}
+.ft-av-wheel-column>small{display:block;color:var(--pp-muted);margin-bottom:4px}
+.ft-av-wheel-window{position:relative;height:210px;overflow:hidden;border-radius:9px;background:var(--pp-frame)}
+.ft-av-wheel-highlight{position:absolute;top:84px;left:4px;right:4px;height:42px;background:color-mix(in srgb,var(--pp-accent) 18%,transparent);border-top:1px solid var(--pp-accent);border-bottom:1px solid var(--pp-accent);pointer-events:none}
+.ft-av-wheel{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none;padding:84px 0;touch-action:pan-y}
+.ft-av-wheel::-webkit-scrollbar{display:none}
+.ft-av-wheel button{height:42px;width:100%;padding:0;background:none;border:0;border-radius:0;scroll-snap-align:center;font-size:21px;line-height:1;font-variant-numeric:tabular-nums;color:var(--pp-muted)}
+.ft-av-wheel button.selected{color:var(--pp-text);font-weight:800}
+.ft-av-midnight-minutes{opacity:.4;pointer-events:none}
+.ft-av-dial-exact{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px}
+.ft-av-dial-exact input{width:85px;min-width:0;background:var(--pp-frame);border:1px solid var(--pp-border);border-radius:6px;padding:6px;text-align:center}
+.ft-av-dial-sheet>small{text-align:center;color:var(--pp-muted)}
+.ft-av-dial-sheet .ft-av-dial-done{background:var(--pp-accent);color:var(--pp-on);min-height:40px;font-weight:700}
+.ft-av-dial-sheet .ft-av-dial-done:disabled{opacity:.4}
+@media(orientation:landscape){.ft-av-grouped-chooser{max-height:100%;width:min(100%,520px)}.ft-av-dial-sheet{max-height:100%}}
