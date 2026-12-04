@@ -84,3 +84,5 @@
 .ft-av-reason-head input,.ft-av-reason-add input,.ft-av-reason-add select{min-width:0;flex:1;color:var(--pp-text);background:var(--pp-frame);border:1px solid var(--pp-border);padding:6px;border-radius:5px}
 .ft-av-reason-head small{color:var(--pp-muted)}.ft-av-reason-actions{display:flex;gap:5px;justify-content:flex-end}
 @media(orientation:landscape){.ft-av-preset-select{flex-direction:column;align-items:stretch}.ft-av-style-sheet{width:min(100%,620px)}}
+
+.ft-av-custom-style.ft-av-busy.ft-av-owner-edge{box-shadow:inset 3px 0 var(--av-owner,var(--person))!important}
