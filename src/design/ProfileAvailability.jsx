@@ -24,28 +24,28 @@ export default function ProfileAvailability({node,onUpdate,theme}){
 function AvailabilityEditor({node,onUpdate,theme,onClose}){
  const [dated,setDated]=useState(false),[anchor,setAnchor]=useState(()=>calendarDateKey(new Date()));
  const [selection,setSelection]=useState(null),[draft,setDraft]=useState(null),[error,setError]=useState("");
- const [details,setDetails]=useState(false),[list,setList]=useState(false);
+ const [details,setDetails]=useState(false),[list,setList]=useState(false),[picking,setPicking]=useState(false);
  const rules=readRules(node.availabilitySchedule),color=personColor(node),dates=weekDates(anchor);
  const scroll=useRef(null),firstHour=useRef(null),closeButton=useRef(null);
  useEffect(()=>{if(scroll.current&&firstHour.current)scroll.current.scrollTop=firstHour.current.offsetTop-40;closeButton.current?.focus({preventScroll:true});},[]);
- const clear=()=>{setSelection(null);setDraft(null);setError("");setDetails(false)};
+ const clear=()=>{setSelection(null);setDraft(null);setError("");setDetails(false);setPicking(false)};
  const close=()=>{if((draft||selection)&&!window.confirm("Discard unsaved timetable selection?"))return;onClose()};
  useEffect(()=>{const key=e=>{if(e.key==="Escape"){e.stopPropagation();close()}};document.addEventListener("keydown",key,true);return()=>document.removeEventListener("keydown",key,true)},[draft,selection]);
- const set=(k,v)=>setDraft(d=>({...d,[k]:v}));
+ const set=(k,v)=>{setError("");setDraft(d=>({...d,[k]:v}))};
  function tap(day,minute){
    const next=selectAvailabilityBoundary(selection,day,minute);
-   setSelection(next);setError("");setList(false);
+   setSelection(next);setError("");setList(false);setPicking(next.end===null);
    if(next.end!==null){setDraft(d=>({...initial(),kind:d?.kind||"free",certainty:d?.certainty||"typical",title:d?.id?"":d?.title||"",day:next.day,date:dated?dates[next.day]:"",start:next.start,end:next.end}));setDetails(false);}
    else setDraft(null);
  }
- function edit(r){const day=r.date?dateDay(r.date):r.day;setDated(!!r.date);if(r.date)setAnchor(r.date);setDraft({...r,day});setSelection({day,start:r.start,end:r.end});setDetails(true);setList(false);setError("");}
- function begin(){clear();setList(false);}
+ function edit(r){setPicking(false);const day=r.date?dateDay(r.date):r.day;setDated(!!r.date);if(r.date)setAnchor(r.date);setDraft({...r,day});setSelection({day,start:r.start,end:r.end});setDetails(true);setList(false);setError("");}
+ function begin(){clear();setList(false);setPicking(true);}
  function save(e){e.preventDefault();if(!draft)return;const r={...draft,id:draft.id||("av-"+Date.now()+"-"+Math.random().toString(36).slice(2)),title:draft.title.trim()};
    if(!validRule(r)){setError("Choose a valid start and end on the same day.");return;}
    if(!draft.id&&rules.length>=200){setError("Schedule limit reached.");return;}
    onUpdate("availabilitySchedule",JSON.stringify([...rules.filter(x=>x.id!==r.id),r]));clear();
  }
- function changeTime(k,value){const m=weekMinutes(value);if(m===null)return;const next={...draft,[k]:m};setDraft(next);setSelection({day:next.day,start:next.start,end:next.end});}
+ function changeTime(k,value){const m=weekMinutes(value);if(m===null){setError("Enter a time as HH:MM.");return;}setError("");const next={...draft,[k]:m};setDraft(next);setSelection({day:next.day,start:next.start,end:next.end});}
  function moveWeek(delta){const d=new Date(anchor+"T12:00:00");d.setDate(d.getDate()+delta*7);setAnchor(calendarDateKey(d));clear();}
  const visible=rules.filter(r=>dated?(r.date?dates.includes(r.date):true):!r.date);
  const active=selection&&selection.day;
@@ -60,18 +60,18 @@ function AvailabilityEditor({node,onUpdate,theme,onClose}){
       <div className="ft-av-full-axis">{boundaries.map(m=><div key={m} ref={m===480?firstHour:null} className="ft-av-time-label" style={{top:m/30*100/49+"%"}}>{m%60===0?weekTime(m):""}</div>)}</div>
       {DAYS.map((day,i)=><div className="ft-av-full-column" key={day}>
         {boundaries.map(m=><button key={m} type="button" className={"ft-av-boundary"+(m%60?" half":"")} style={{top:m/30*100/49+"%"}} aria-label={day+" "+weekTime(m)} onClick={()=>tap(i,m)}/>)}
-        {visible.filter(r=>(r.date?r.date===dates[i]:r.day===i)).map(r=><button type="button" key={r.id} title={ruleLabel(r)+" · "+timeRange(r)} aria-label={"Edit "+ruleLabel(r)+" "+day+" "+timeRange(r)} className={"ft-av-full-rule ft-av-"+r.kind+" ft-av-"+r.certainty+(dated&&!r.date?" inherited":"")+(selection&&!draft?" selecting":"")} style={{top:r.start/30*100/49+"%",height:(r.end-r.start)/30*100/49+"%"}} onClick={()=>edit(r)}><b>{r.kind==="join"?"☆ ":""}{ruleLabel(r)}</b><small>{timeRange(r)}</small></button>)}
+        {visible.filter(r=>(r.date?r.date===dates[i]:r.day===i)).map(r=><button type="button" key={r.id} title={ruleLabel(r)+" · "+timeRange(r)} disabled={picking} aria-label={"Edit "+ruleLabel(r)+" "+day+" "+timeRange(r)} className={"ft-av-full-rule ft-av-"+r.kind+" ft-av-"+r.certainty+(dated&&!r.date?" inherited":"")+(picking?" selecting":"")} style={{top:r.start/30*100/49+"%",height:(r.end-r.start)/30*100/49+"%"}} onClick={()=>edit(r)}><b>{r.kind==="join"?"☆ ":""}{ruleLabel(r)}</b><small>{timeRange(r)}</small></button>)}
         {selection?.day===i&&<div className="ft-av-full-selection" style={{top:Math.min(selection.start,selection.end??selection.start)/30*100/49+"%",height:selection.end===null?"3px":Math.abs(selection.end-selection.start)/30*100/49+"%"}}/>}
       </div>)}
     </div>
   </div>
   <footer className="ft-av-full-footer">
-    <div className="ft-av-full-status" aria-live="polite">{selection?.end===null?DAYS[selection.day]+" "+weekTime(selection.start)+" selected · Tap the end time":draft?DAYS[draft.day]+" · "+timeRange(draft)+(draft.date?" · "+draft.date:""):"Tap a start time, then an end time. Tap an existing block to edit."}</div>
+    <div className="ft-av-full-status" aria-live="polite">{selection?.end===null?DAYS[selection.day]+" "+weekTime(selection.start)+" selected · Tap the end time":draft?DAYS[draft.day]+" · "+timeRange(draft)+(draft.date?" · "+draft.date:""):picking?"Tap a start time anywhere in the timetable.":"Tap a start time, then an end time. Tap an existing block to edit."}</div>
     {!draft&&<div className="ft-av-full-actions"><button type="button" onClick={begin}><Plus size={16}/> New selection</button><button type="button" onClick={()=>setList(v=>!v)}>{list?"Hide entries":"Edit entries"}</button><label className="ft-av-full-color">Colour <input aria-label="Personal calendar colour" type="color" value={color} onChange={e=>onUpdate("personalColor",e.target.value)}/></label></div>}
     {list&&!draft&&<div className="ft-av-full-list">{visible.length?visible.map(r=><button type="button" key={r.id} onClick={()=>edit(r)}>{r.date||DAYS[r.day]} · {timeRange(r)} · {ruleLabel(r)}</button>):<small>No entries yet.</small>}</div>}
     {draft&&<form className="ft-av-full-form" onSubmit={save}>
       <div className="ft-av-full-kinds" role="group" aria-label="Availability type">{Object.entries(TYPES).map(([v,l])=><button type="button" key={v} aria-pressed={draft.kind===v} onClick={()=>set("kind",v)}>{l}</button>)}</div>
-      {details&&<div className="ft-av-full-details"><label>Activity / note<input maxLength={120} value={draft.title} onChange={e=>set("title",e.target.value)} placeholder="e.g. Climbing"/></label><label>Reliability<select value={draft.certainty} onChange={e=>set("certainty",e.target.value)}>{Object.entries(CERTAINTY).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>From<input type="text" inputMode="numeric" key={draft.id+"-start-"+draft.day} defaultValue={weekTime(draft.start)} onBlur={e=>{changeTime("start",e.target.value);e.target.value=weekTime(weekMinutes(e.target.value)??draft.start)}} aria-label="Exact start time (HH:MM)"/></label><label>To<input type="text" inputMode="numeric" key={draft.id+"-end-"+draft.day} defaultValue={weekTime(draft.end)} onBlur={e=>{changeTime("end",e.target.value);e.target.value=weekTime(weekMinutes(e.target.value)??draft.end)}} aria-label="Exact end time (HH:MM)"/></label><button type="button" onClick={()=>{setDraft(d=>({...d,start:0,end:1440,certainty:d.kind==="busy"?d.certainty:"possible"}));setSelection({day:draft.day,start:0,end:1440})}}>Whole day / no exact time</button></div>}
+      {details&&<div className="ft-av-full-details"><label>Activity / note<input maxLength={120} value={draft.title} onChange={e=>set("title",e.target.value)} placeholder="e.g. Climbing"/></label><label>Reliability<select value={draft.certainty} onChange={e=>set("certainty",e.target.value)}>{Object.entries(CERTAINTY).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>From<input type="text" inputMode="text" key={draft.id+"-start-"+draft.day+"-"+draft.start} defaultValue={weekTime(draft.start)} onBlur={e=>{changeTime("start",e.target.value);e.target.value=weekTime(weekMinutes(e.target.value)??draft.start)}} aria-label="Exact start time (HH:MM)"/></label><label>To<input type="text" inputMode="text" key={draft.id+"-end-"+draft.day+"-"+draft.end} defaultValue={weekTime(draft.end)} onBlur={e=>{changeTime("end",e.target.value);e.target.value=weekTime(weekMinutes(e.target.value)??draft.end)}} aria-label="Exact end time (HH:MM)"/></label><button type="button" onClick={()=>{setDraft(d=>({...d,start:0,end:1440,certainty:d.kind==="busy"?d.certainty:"possible"}));setSelection({day:draft.day,start:0,end:1440})}}>Whole day / no exact time</button></div>}
       {error&&<small role="alert">{error}</small>}
       <div className="ft-av-full-actions"><button type="button" aria-expanded={details} onClick={()=>setDetails(v=>!v)}>{details?"Less":"Details"}</button>{draft.id&&<button type="button" onClick={()=>{if(window.confirm("Remove this timetable entry?")){onUpdate("availabilitySchedule",JSON.stringify(rules.filter(r=>r.id!==draft.id)));clear()}}}>Delete</button>}<button type="button" onClick={clear}>Cancel</button><button type="submit" className="ft-av-full-save">Save</button></div>
     </form>}
