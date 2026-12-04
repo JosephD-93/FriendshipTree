@@ -29,3 +29,24 @@
 .ft-daily-early-button{left:3px;right:3px;z-index:1;align-items:flex-end;justify-content:center}
 .ft-daily-early-chevron{position:absolute;right:1px;top:50%;transform:translateY(-50%);display:grid;place-items:center;pointer-events:none}
 .ft-daily-now-dot{position:absolute;right:-4px;width:8px;height:8px;border-radius:50%;transform:translateY(-50%);z-index:4;pointer-events:none}
+
+
+/* The daily activity editor uses the same palette and dial as the weekly editor. */
+.ft-daily-editor-layout{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:8px}
+.ft-daily-editor-layout.editing{grid-template-columns:minmax(0,1fr) minmax(180px,235px)}
+.ft-daily-activity-editor{position:sticky;top:8px;display:grid;gap:8px;min-width:0;max-height:calc(100dvh - 96px);overflow:auto;overscroll-behavior:contain;padding:9px;border:1px solid var(--pp-border);border-radius:10px;background:var(--pp-bg);font-size:12px;box-sizing:border-box}
+.ft-daily-activity-editor header,.ft-daily-editor-times{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ft-daily-activity-editor button{color:inherit;border:1px solid var(--pp-border);border-radius:6px;background:var(--pp-cell);padding:5px;cursor:pointer}
+.ft-daily-editor-times button{flex:1;display:grid;gap:3px;text-align:center}
+.ft-daily-activity-editor .ft-av-inline-menu{width:100%;min-width:0;box-sizing:border-box;max-height:none;overflow:visible}
+.ft-daily-activity-editor .ft-av-compact-style{width:100%;box-sizing:border-box;max-height:none;box-shadow:none}
+.ft-daily-activity-editor .ft-av-inline-panel{min-width:0}
+.ft-daily-activity-editor .ft-av-dial-sheet{width:100%;min-width:0;box-sizing:border-box}
+.ft-daily-editor-label{display:grid;gap:4px}
+.ft-daily-editor-label input{min-width:0;border:1px solid var(--pp-border);border-radius:6px;padding:7px;background:var(--pp-cell);color:var(--pp-text)}
+.ft-daily-activity-editor .ft-daily-editor-save{display:flex;justify-content:center;align-items:center;gap:6px;background:var(--pp-accent);color:var(--pp-on);font-weight:700}
+.ft-daily-activity-floating{position:fixed;z-index:950;bottom:70px;right:8px;width:min(260px,calc(100vw - 16px));pointer-events:none}
+.ft-daily-activity-floating .ft-daily-activity-editor{position:relative;top:auto;max-height:min(72dvh,calc(100dvh - 90px));pointer-events:auto;box-shadow:0 4px 18px #0005}
+.ft-daily-activity-preview{position:absolute;z-index:6;left:2px;right:2px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;border:1px solid;border-radius:8px;box-sizing:border-box;overflow:hidden;pointer-events:none;font-size:10px;padding:1px 4px}
+.ft-daily-activity-preview b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+@media(max-height:500px){.ft-daily-activity-floating{bottom:10px}.ft-daily-activity-floating .ft-daily-activity-editor{max-height:calc(100dvh - 20px)}}
