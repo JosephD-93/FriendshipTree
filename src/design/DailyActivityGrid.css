@@ -52,3 +52,27 @@
 @media(max-height:500px){.ft-daily-activity-floating{bottom:10px}.ft-daily-activity-floating .ft-daily-activity-editor{max-height:calc(100dvh - 20px)}}
 
 .ft-daily-activity-floating.above{top:8px;bottom:auto}
+
+/* Confirmation, postponement and move share the activity time wheels. */
+.ft-daily-actions-overlay{position:fixed;inset:0;z-index:11000;background:#0008;display:grid;place-items:center;padding:12px;box-sizing:border-box}
+.ft-daily-actions{display:grid;grid-template-columns:minmax(0,1fr);width:min(100%,420px);max-height:calc(100dvh - 24px);overflow:auto;box-sizing:border-box;gap:10px}
+.ft-daily-actions.editing{width:min(100%,720px);grid-template-columns:minmax(0,1fr) minmax(240px,300px);align-items:start}
+.ft-daily-actions-body,.ft-daily-action-fields{display:grid;gap:10px;min-width:0}
+.ft-daily-actions-head,.ft-daily-action-buttons{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ft-daily-actions-head{justify-content:space-between}
+.ft-daily-action-fields input{max-width:100%;background:var(--pp-cell);color:var(--pp-text);border:1px solid var(--pp-border);border-radius:6px;padding:6px}
+.ft-daily-actions .ft-av-dial-trigger b{font-size:16px;font-variant-numeric:tabular-nums}
+.ft-daily-action-save:disabled{opacity:.4}
+.ft-daily-action-picker{position:absolute;inset:0;z-index:2;min-height:0}
+.ft-daily-action-picker .ft-av-editor-overlay{box-sizing:border-box}
+.ft-daily-action-picker .ft-av-dial-sheet{box-sizing:border-box}
+.ft-daily-actions .ft-av-inline-panel{min-width:0}
+.ft-daily-actions .ft-av-dial-sheet{box-sizing:border-box}
+/* Long activities have start/end at the edges and centred content; short lanes stay readable. */
+.ft-daily-timed-card{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:0;padding:2px 4px;text-align:center;line-height:1.05}
+.ft-daily-card-start,.ft-daily-card-end{font-size:9px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ft-daily-card-title{align-self:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ft-daily-card-detail{display:block;font-size:9px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ft-daily-timed-card.compact{grid-template-rows:1fr;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;padding:0 3px;text-align:left}
+.ft-daily-timed-card.compact .ft-daily-card-end,.ft-daily-timed-card.compact .ft-daily-card-detail{display:none}
+@container(max-width:100px){.ft-daily-timed-card.compact .ft-daily-card-start{display:none}}
