@@ -83,3 +83,13 @@ test("daily long press opens the shared activity editor without range dragging",
  assert.match(weekly,/export function ActivityPalette/);
  assert.match(weekly,/<ActivityPalette draft=\{draft\}/);
 });
+
+ test("daily activity actions reuse the time wheels and compact cards retain their title",()=>{
+ const actions=dailyGridSource.slice(dailyGridSource.indexOf("function Actions("),dailyGridSource.indexOf("function DailyActivityEditor("));
+ assert.doesNotMatch(actions,/type="time"/);
+ assert.match(actions,/<TimeDial key=\{dial\} inline=\{wide\}/);
+ assert.match(actions,/onClose=\{\(\)=>setDial\(null\)\}/);
+ assert.match(actions,/endMinute>startMinute/);
+ assert.match(dailyGridSource,/ft-daily-card-start/);assert.match(dailyGridSource,/ft-daily-card-end/);
+ const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/\.ft-daily-timed-card\.compact\{/);
+ });
