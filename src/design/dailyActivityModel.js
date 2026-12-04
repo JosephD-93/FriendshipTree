@@ -66,3 +66,8 @@ export function sleepControlHour(start,end,position="center"){
 export function visibleHourLabels(cut,position="center"){
  return Array.from({length:25},(_,i)=>i*60).filter(m=>hourLabelMinute(m,position)>=cut&&hourLabelMinute(m,position)<=1440);
 }
+
+// The hourly timetable retains the sleep-sync placeholder; a condensed log shows recorded activities only.
+export function visibleDailyCards(cards,{condensed=false,hasSleep=false,cut=0}={}){
+ return cards.filter(c=>condensed?c.end>c.start&&(c.kind!=="main-sleep"||hasSleep):c.end>cut).sort((a,b)=>a.start-b.start||a.end-b.end);
+}
