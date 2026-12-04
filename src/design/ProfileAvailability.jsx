@@ -1,4 +1,4 @@
-import React,{useState,useRef,useEffect} from "react";
+import React,{useState,useRef,useEffect,useLayoutEffect} from "react";
 import {createPortal} from "react-dom";
 import {CalendarDays,Plus,X,ChevronRight,Settings,Check,ChevronDown,MoreHorizontal} from "lucide-react";
 import AvailabilityAppearanceEditor from "./AvailabilityAppearanceEditor.jsx";
@@ -37,7 +37,7 @@ export default function ProfileAvailability({node,onUpdate,theme,appearance,onAp
 }
 function TimeWheel({label,count,value,onChange}){
  const ref=useRef(null),initial=useRef(value),rowHeight=42;
- useEffect(()=>{if(ref.current)ref.current.scrollTop=initial.current*rowHeight},[]);
+ useLayoutEffect(()=>{if(ref.current)ref.current.scrollTop=initial.current*rowHeight},[]);
  function choose(i){onChange(i);ref.current?.scrollTo({top:i*rowHeight,behavior:"auto"})}
  return <div className="ft-av-wheel-column"><small>{label}</small><div className="ft-av-wheel-window"><div className="ft-av-wheel-highlight"/><div className="ft-av-wheel" ref={ref} role="listbox" aria-label={label} tabIndex={0} onScroll={e=>onChange(Math.max(0,Math.min(count-1,Math.round(e.currentTarget.scrollTop/rowHeight))))} onKeyDown={e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();choose(Math.max(0,Math.min(count-1,value+(e.key==="ArrowUp"?-1:1))))}}}>{Array.from({length:count},(_,i)=><button type="button" key={i} role="option" aria-selected={i===value} className={i===value?"selected":""} onClick={()=>choose(i)}>{String(i).padStart(2,"0")}</button>)}</div></div></div>;
 }
@@ -47,8 +47,8 @@ function TimeDial({label,minute,min,max,onCommit,onClose}){
  const syncTyped=()=>{if(typed===null)return;const m=weekMinutes(typed);if(m!==null){setHour(Math.floor(m/60));setMins(m%60);setTyped(null);setRevision(v=>v+1)}};
  return <div className="ft-av-editor-overlay" role="dialog" aria-modal="true" aria-label={label+" time"} onClick={onClose}><section className="ft-av-dial-sheet" onClick={e=>e.stopPropagation()}>
   <header><b>{label} time</b><button type="button" aria-label="Cancel time adjustment" onClick={onClose}><X size={20}/></button></header>
-  <div className="ft-av-dial-wheels"><TimeWheel key={"h"+revision} label="Hours" count={25} value={hour} onChange={v=>{setHour(v);setTyped(null)}}/><span>:</span><div className={hour===24?"ft-av-midnight-minutes":""}><TimeWheel key={"m"+revision} label="Minutes" count={60} value={hour===24?0:mins} onChange={v=>{setMins(v);setTyped(null)}}/></div></div>
-  <label className="ft-av-dial-exact">Exact time <input aria-label="Type exact time" inputMode="text" value={typed??weekTime(chosen)} onChange={e=>setTyped(e.target.value)} onBlur={syncTyped}/></label>
+  <div className="ft-av-dial-wheels"><TimeWheel key={"h"+revision} label="Hours" count={25} value={hour} onChange={v=>{setHour(v);setTyped(null);if(v===24)setMins(0)}}/><span>:</span><div className={hour===24?"ft-av-midnight-minutes":""}><TimeWheel key={"m"+revision+(hour===24?"midnight":"normal")} label="Minutes" count={60} value={hour===24?0:mins} onChange={v=>{setMins(v);setTyped(null)}}/></div></div>
+  <label className="ft-av-dial-exact">Exact time <input aria-label="Type exact time" inputMode="text" value={typed??weekTime(chosen)} onChange={e=>setTyped(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();syncTyped()}}}/></label>
   <small>Swipe the wheels or enter HH:MM. Range: {weekTime(min)} – {weekTime(max)}</small>
   {!valid&&<small role="alert">Choose a time within the range.</small>}
   <button type="button" className="ft-av-dial-done" disabled={!valid} onClick={()=>{if(valid&&onCommit(parsed))onClose()}}><Check size={20}/> Confirm time</button>
@@ -151,7 +151,7 @@ function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
           <button type="button" className="ft-av-inline-cancel" aria-label="Cancel activity" onClick={clear}><X size={15}/></button>
           <button type="button" className="ft-av-inline-centre" aria-label="Change activity type or drag to move" {...dragProps("move")} onClick={()=>{if(suppressClick.current){suppressClick.current=false;return;}setMenu(v=>!v)}}>{draft.title||TYPES[draft.kind]} <ChevronDown size={10}/></button>
           <button type="button" className="ft-av-inline-handle bottom" aria-label="Drag end time" {...dragProps("end")}/>
-        </div><div className={"ft-av-inline-side "+(i<4?"right":"left")+((draft.start+draft.end)/2>(cut+1440)/2?" upper-menu":"")} style={{top:"clamp(0px, calc("+pct((draft.start+draft.end)/2)+" - 50px), calc(100% - 100px))"}}>
+        </div><div className={"ft-av-inline-side "+(i<4?"right":"left")+((draft.start+draft.end)/2>(cut+1440)/2?" upper-menu":"")} style={{top:"clamp(0px, calc("+pct((draft.start+draft.end)/2)+" - 78px), calc(100% - 156px))"}}>
           <button type="button" className="ft-av-dial-trigger" onClick={()=>setTimeDial("start")}><small>Start</small><b>{weekTime(draft.start)}</b></button>
           <button type="button" className="ft-av-dial-trigger" onClick={()=>setTimeDial("end")}><small>End</small><b>{weekTime(draft.end)}</b></button>
           <small className="ft-av-inline-duration">{Math.floor((draft.end-draft.start)/60)}h {(draft.end-draft.start)%60}m</small>
