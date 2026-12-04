@@ -41,7 +41,7 @@ function TimeWheel({label,count,value,onChange}){
  function choose(i){onChange(i);ref.current?.scrollTo({top:i*rowHeight,behavior:"auto"})}
  return <div className="ft-av-wheel-column"><small>{label}</small><div className="ft-av-wheel-window"><div className="ft-av-wheel-highlight"/><div className="ft-av-wheel" ref={ref} role="listbox" aria-label={label} tabIndex={0} onScroll={e=>onChange(Math.max(0,Math.min(count-1,Math.round(e.currentTarget.scrollTop/rowHeight))))} onKeyDown={e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();choose(Math.max(0,Math.min(count-1,value+(e.key==="ArrowUp"?-1:1))))}}}>{Array.from({length:count},(_,i)=><button type="button" key={i} role="option" aria-selected={i===value} className={i===value?"selected":""} onClick={()=>choose(i)}>{String(i).padStart(2,"0")}</button>)}</div></div></div>;
 }
-function TimeDial({label,minute,min,max,onCommit,onClose,inline=false}){
+export function TimeDial({label,minute,min,max,onCommit,onClose,inline=false}){
  const [hour,setHour]=useState(Math.floor(minute/60)),[mins,setMins]=useState(minute%60),[typed,setTyped]=useState(null),[revision,setRevision]=useState(0);
  const chosen=hour*60+(hour===24?0:mins),parsed=typed===null?chosen:weekMinutes(typed),valid=parsed!==null&&parsed>=min&&parsed<=max;
  const syncTyped=()=>{if(typed===null)return;const m=weekMinutes(typed);if(m!==null){setHour(Math.floor(m/60));setMins(m%60);setTyped(null);setRevision(v=>v+1)}};
@@ -55,10 +55,22 @@ function TimeDial({label,minute,min,max,onCommit,onClose,inline=false}){
  </section></div>;
 }
 const WIDE_AVAILABILITY_QUERY="(min-width: 700px) and (min-height: 500px), (min-width: 1000px)";
-function useWideAvailability(){
+export function useWideAvailability(){
  const [wide,setWide]=useState(()=>window.matchMedia(WIDE_AVAILABILITY_QUERY).matches);
  useEffect(()=>{const query=window.matchMedia(WIDE_AVAILABILITY_QUERY);const update=()=>setWide(query.matches);update();query.addEventListener("change",update);return()=>query.removeEventListener("change",update)},[]);
  return wide;
+}
+export function ActivityPalette({draft,node,catalog,selectReason,selectParent,setStyleTarget}){
+ function paletteRow(v,label,reason){
+   const rule={kind:v,reasonId:reason?.id},paint=availabilityPaint(rule,node,catalog),selected=draft.kind===v&&(reason?draft.reasonId===reason.id:!draft.reasonId);
+   return <div key={reason?.id||v} className={"ft-av-palette-row"+(reason?" subtype":" parent")}>
+    <button type="button" className={"ft-av-paint-bar ft-av-custom-style ft-av-"+v+" ft-av-"+draft.certainty} aria-pressed={selected} style={availabilityStyle(rule,node,catalog)} onClick={()=>reason?selectReason(reason):selectParent(v)}><span>{label}{reason?.archived?" (archived)":""}</span>{selected&&<Check size={13}/>}</button>
+    <button type="button" className="ft-av-palette-circle" aria-label={"Customise "+label} title={"Customise "+label} style={{background:paint.color}} onClick={()=>setStyleTarget({kind:v,id:reason?.id})}/>
+   </div>
+ }
+ return <>   {Object.entries(TYPES).map(([v,l])=><div className="ft-av-preset-group" key={v}>{paletteRow(v,l)}
+   <div className="ft-av-palette-subtypes">{catalog.reasons.filter(r=>r.kind===v&&(!r.archived||r.id===draft.reasonId)).map(r=>paletteRow(v,r.label,r))}<button type="button" className="ft-av-palette-add" onClick={()=>setStyleTarget({kind:v,add:true})}><Plus size={13}/> Add preset</button></div></div>)}
+</>;
 }
 function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
  const wide=useWideAvailability();
@@ -123,17 +135,9 @@ function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
  function selectReason(reason){setDraft(d=>applyReason(changeAvailabilityKind(d,reason.kind,catalog),reason));setMenu(wide);}
  const popupPosition=draft?((draft.day<3?" ft-av-away-right":draft.day>3?" ft-av-away-left":" ft-av-away-"+(draft.day<4?"right":"left"))+((draft.start+draft.end)/2>(cut+1440)/2?" ft-av-away-top":" ft-av-away-bottom")):" ft-av-away-right ft-av-away-top";
  function selectParent(v){setDraft(d=>{const next=changeAvailabilityKind(d,v,catalog);return {...applyReason(next,null),title:next.reasonId?"":next.title}});setMenu(wide);}
- function paletteRow(v,label,reason){
-   const rule={kind:v,reasonId:reason?.id},paint=availabilityPaint(rule,node,catalog),selected=draft.kind===v&&(reason?draft.reasonId===reason.id:!draft.reasonId);
-   return <div key={reason?.id||v} className={"ft-av-palette-row"+(reason?" subtype":" parent")}>
-    <button type="button" className={"ft-av-paint-bar ft-av-custom-style ft-av-"+v+" ft-av-"+draft.certainty} aria-pressed={selected} style={availabilityStyle(rule,node,catalog)} onClick={()=>reason?selectReason(reason):selectParent(v)}><span>{label}{reason?.archived?" (archived)":""}</span>{selected&&<Check size={13}/>}</button>
-    <button type="button" className="ft-av-palette-circle" aria-label={"Customise "+label} title={"Customise "+label} style={{background:paint.color}} onClick={()=>setStyleTarget({kind:v,id:reason?.id})}/>
-   </div>
- }
  const chooser=draft&&menu?<div className={wide?"ft-av-inline-panel":"ft-av-editor-overlay ft-av-compact-overlay"+popupPosition} role="region" aria-label="Choose activity type and subcategory"><section className="ft-av-inline-menu ft-av-grouped-chooser ft-av-palette-chooser">
    <div className="ft-av-inline-menu-head"><b>Activity</b><button type="button" aria-label="Close activity options" onClick={()=>setMenu(false)}><X size={17}/></button></div>
-   {Object.entries(TYPES).map(([v,l])=><div className="ft-av-preset-group" key={v}>{paletteRow(v,l)}
-   <div className="ft-av-palette-subtypes">{catalog.reasons.filter(r=>r.kind===v&&(!r.archived||r.id===draft.reasonId)).map(r=>paletteRow(v,r.label,r))}<button type="button" className="ft-av-palette-add" onClick={()=>setStyleTarget({kind:v,add:true})}><Plus size={13}/> Add preset</button></div></div>)}
+   <ActivityPalette draft={draft} node={node} catalog={catalog} selectReason={selectReason} selectParent={selectParent} setStyleTarget={setStyleTarget}/>
    <button type="button" onClick={()=>{setDraft(d=>({...applyReason(d,null),title:""}));setDetails(true)}}>One-off custom reason</button>
    <button type="button" aria-expanded={details} onClick={()=>setDetails(v=>!v)}><MoreHorizontal size={16}/> {details?"Less":"More options"}</button>
    {details&&<div className="ft-av-full-details"><label>Activity / note<input maxLength={120} value={draft.title} onChange={e=>set("title",e.target.value)} placeholder="e.g. Climbing"/></label><label>Reliability<select value={draft.certainty} onChange={e=>set("certainty",e.target.value)}>{Object.entries(CERTAINTY).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><button type="button" onClick={()=>{setExpanded(true);updateRange({...draft,start:0,end:1440,certainty:draft.kind==="busy"?draft.certainty:"possible"})}}>Whole day</button>{draft.id&&<><button type="button" onClick={()=>duplicate(draft.day)}>Duplicate</button><label>Copy to day<select value="" onChange={e=>{if(e.target.value!=="")duplicate(Number(e.target.value))}}><option value="">Select day</option>{DAYS.map((d,i)=><option key={d} value={i}>{d}</option>)}</select></label><button type="button" onClick={()=>{if(window.confirm("Remove this timetable entry?")){onUpdate("availabilitySchedule",JSON.stringify(rules.filter(r=>r.id!==draft.id)));clear()}}}>Delete</button></>}</div>}

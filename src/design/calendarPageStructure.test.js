@@ -67,3 +67,19 @@ test("advanced Wellbeing shortcut is off by default and controlled from settings
 
 // Portals bubble through React ancestors even when their DOM is outside Settings.
 test("Settings dismisses only on its own backdrop and location portals isolate taps",()=>{assert.match(source,/settingsOpen&&React\.createElement\("div",\{onPointerDown:e=>\{if\(e\.target===e\.currentTarget&&Date\.now\(\)-settingsOpenTime\.current>400\)/);for(const path of ["./LocationManager.jsx","./AdventureViewer.jsx"]){const dialog=readFileSync(new URL(path,import.meta.url),"utf8");assert.match(dialog,/className="ft-location-overlay"[^\n]+onPointerDown=\{e=>e\.stopPropagation\(\)\}/);assert.match(dialog,/onPointerUp=\{e=>e\.stopPropagation\(\)\}/);assert.match(dialog,/onTouchStart=\{e=>e\.stopPropagation\(\)\}/);assert.match(dialog,/onTouchEnd=\{e=>e\.stopPropagation\(\)\}/);assert.match(dialog,/onClick=\{e=>e\.stopPropagation\(\)\}/);assert.match(dialog,/<button onClick=\{onClose\}>Close<\/button>/);}});
+
+test("daily long press opens the shared activity editor without range dragging",()=>{
+ assert.doesNotMatch(dailyGridSource,/createDailyPlannerGestureController|setDrag\(/);
+ assert.match(dailyGridSource,/current\.held=true;openActivity\(current\.start/);
+ assert.match(dailyGridSource,/Math\.hypot\(e\.clientX-current\.x,e\.clientY-current\.y\)>12\)cancelPress\(\)/);
+ assert.match(dailyGridSource,/if\(!current\.held\)setSelection\(current\.start\)/);
+ assert.match(dailyGridSource,/<ActivityPalette draft=\{draft\}/);
+ assert.match(dailyGridSource,/<TimeDial key=\{dial\} inline/);
+ assert.match(dailyGridSource,/<CompactAvailabilityStyle/);
+ assert.match(dailyGridSource,/save=\{onCreate\} wide=\{wide\}/);
+ assert.match(source,/onCreate:\(startTime,endTime,activity\)=>onEvent\(\{date/);
+ assert.match(source,/onAvailabilityAppearance:value=>setNodes/);
+ const weekly=readFileSync(new URL("./ProfileAvailability.jsx",import.meta.url),"utf8");
+ assert.match(weekly,/export function ActivityPalette/);
+ assert.match(weekly,/<ActivityPalette draft=\{draft\}/);
+});
