@@ -1,7 +1,7 @@
 import React,{useState} from "react";
 import {Plus,X} from "lucide-react";
 import {TYPES,personColor} from "./availabilityModel.js";
-import {readAvailabilityAppearance,availabilityPaint} from "./availabilityAppearance.js";
+import {readAvailabilityAppearance,availabilityPaint,updateAvailabilityGroup} from "./availabilityAppearance.js";
 
 function StyleFields({value,fallback,onChange,label}){
  return <div className="ft-av-style-fields">
@@ -34,4 +34,35 @@ export default function AvailabilityAppearanceEditor({catalog,person,onSave,onCl
    <footer><button type="button" onClick={onClose}>Cancel</button><button type="button" className="ft-av-full-save" onClick={()=>{if(value.reasons.some(r=>!r.label.trim())){setError("Give every reason a name.");return;}onSave(JSON.stringify(readAvailabilityAppearance(value)));}}>Save</button></footer>
   </section>
  </div>;
+}
+
+/** Focused editor for exactly one parent, subtype or new subtype. No full-screen backdrop. */
+export function CompactAvailabilityStyle({catalog,person,target,onSave,onClose}){
+ const {kind,id,add}=target,original=catalog.reasons.find(r=>r.id===id&&r.kind===kind),group=!id&&!add;
+ const [name,setName]=useState(original?.label||""),[colour,setColour]=useState(group?catalog.types[kind].color:original?.color??null),[opacity,setOpacity]=useState(group?catalog.types[kind].opacity:original?.opacity??null),[allOpacity,setAllOpacity]=useState(false),[allColours,setAllColours]=useState(false),[archived,setArchived]=useState(original?.archived||false),[error,setError]=useState("");
+ const reasonId=useState(()=>id||"reason-"+Date.now()+"-"+Math.random().toString(36).slice(2))[0];
+ const reason={id:reasonId,kind,label:name,color:colour,opacity,archived};
+ const previewCatalog=group?updateAvailabilityGroup(catalog,kind,{color:colour,opacity},{allOpacity,allColours}):{...catalog,reasons:[...catalog.reasons.filter(r=>r.id!==reasonId),reason]};
+ const paint=availabilityPaint({kind,reasonId:group?undefined:reasonId},person,previewCatalog);
+ const label=group?TYPES[kind]:add?"New "+TYPES[kind].toLowerCase()+" preset":original?.label||"Preset";
+ function save(){
+  if(!group){
+   if(!name.trim()){setError("Enter a name.");return;}
+   if(catalog.reasons.some(r=>r.id!==reasonId&&r.kind===kind&&r.label.toLowerCase()===name.trim().toLowerCase())){setError("A preset with this name already exists.");return;}
+   if(add&&catalog.reasons.length>=100){setError("Preset limit reached.");return;}
+  }
+  onSave(JSON.stringify(readAvailabilityAppearance(previewCatalog)),group?null:{...reason,label:name.trim()});
+ }
+ return <section className="ft-av-compact-style" aria-label={label+" settings"}>
+  <header><b>{label}</b><button type="button" aria-label="Cancel style changes" onClick={onClose}><X size={17}/></button></header>
+  {!group&&<input aria-label="Preset name" placeholder="Name" maxLength={80} value={name} onChange={e=>{setName(e.target.value);setError("")}}/>}
+  <div className={"ft-av-paint-preview ft-av-custom-style ft-av-"+kind+" ft-av-typical"} style={{"--person":paint.color,"--av-fill":paint.opacity+"%"}}>{group?TYPES[kind]:name||"Preview"}</div>
+  <div className="ft-av-compact-style-row"><label className="ft-av-color-circle" style={{background:paint.color}}><input type="color" value={paint.color} aria-label="Colour" onChange={e=>setColour(e.target.value)}/></label><button type="button" onClick={()=>setColour(null)}>{group?"Person colour":"Inherit group tint"}</button></div>
+  <label className="ft-av-style-opacity">Opacity <b>{paint.opacity}%</b><input type="range" min="0" max="100" step="5" aria-label="Opacity" value={paint.opacity} onChange={e=>setOpacity(Number(e.target.value))}/></label>
+  {!group&&<button type="button" onClick={()=>setOpacity(null)}>Inherit group opacity</button>}
+  {group&&<><label className="ft-av-style-check"><input type="checkbox" checked={allOpacity} onChange={e=>setAllOpacity(e.target.checked)}/> Apply opacity to all subcategories</label><label className="ft-av-style-check"><input type="checkbox" checked={allColours} onChange={e=>setAllColours(e.target.checked)}/> Reset all subcategory colours to group tints</label></>}
+  {!group&&!add&&<label className="ft-av-style-check"><input type="checkbox" checked={archived} onChange={e=>setArchived(e.target.checked)}/> Archive preset</label>}
+  {error&&<small role="alert">{error}</small>}
+  <footer><button type="button" onClick={onClose}>Cancel</button><button type="button" className="ft-av-style-confirm" onClick={save}>✓ Save</button></footer>
+ </section>
 }
