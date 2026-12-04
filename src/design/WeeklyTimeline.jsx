@@ -3,7 +3,7 @@ import {AvailabilityLayer} from "./AvailabilityOverlay.jsx";
 import {Plus} from "lucide-react";
 import {NowDot,NowLine} from "./CalendarNow.jsx";
 import {calendarDateKey,weekDates,weekTime,weekTimelineEvents} from "./calendarWeek.js";
-export default function WeeklyTimeline({day,events,birthdays,onDay,onAdd,palette,now,availabilityPeople=[],availabilityMode="blocked"}){
+export default function WeeklyTimeline({day,events,birthdays,onDay,onAdd,palette,now,availabilityPeople=[],availabilityMode="blocked",appearance,activityColours=false}){
   const dates=weekDates(day),today=now.date,[selected,setSelected]=useState(null);
   useEffect(()=>setSelected(null),[dates[0]]);
   const hours=Array.from({length:24},(_,i)=>i),slots=Array.from({length:48},(_,i)=>i);
@@ -18,7 +18,7 @@ export default function WeeklyTimeline({day,events,birthdays,onDay,onAdd,palette
       </div>)}
       <div className="ft-week-hour-axis">{hours.map(h=><span key={h} style={{top:h*48}}>{weekTime(h*60)}</span>)}</div>
       {dates.map(key=><div key={key} className="ft-week-time-column" data-today={key===today||undefined}>
-        {!!availabilityPeople.length&&<AvailabilityLayer people={availabilityPeople} date={key} events={events[key]} mode={availabilityMode}/>}
+        {!!availabilityPeople.length&&<AvailabilityLayer people={availabilityPeople} date={key} events={events[key]} mode={availabilityMode} appearance={appearance} activityColours={activityColours}/>}
         {slots.map(n=><button key={n} type="button" aria-label={key+" "+weekTime(n*30)} aria-pressed={selected?.key===key&&selected?.slot===n} className="ft-week-slot" style={{top:n*24}} onClick={()=>setSelected({key,slot:n})}/>)}
         {key===now.date&&<><NowLine minute={now.minute} color={palette.accent}/><NowDot minute={now.minute} color={palette.accent}/></>}
         {weekTimelineEvents(events[key]).map(({event,start,end,lane,lanes},i)=><div key={(event.id||event.title)+i} className="ft-week-timed-item" style={{top:start*.8,height:Math.max(8,(end-start)*.8),left:(lane/lanes*100)+"%",width:(100/lanes)+"%","--event-color":event.color||(event.device?"#4285f4":palette.accent)}} title={event.startTime+" "+event.title}><span>{event.startTime}</span><strong>{event.title}</strong></div>)}

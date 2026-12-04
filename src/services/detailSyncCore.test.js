@@ -24,3 +24,9 @@ test("confirmed home coordinates are syncable profile details and unlinking is e
  const p=planDetails({nodes:[{...node,homeLocation:""}],ids,journal,baseline});
  assert.deepEqual(p.changes.find(x=>x.key==="a:homeLocation"),{key:"a:homeLocation",value:"",parents:["home"]});
 });
+
+test("shared availability reason and type styles are synced on the me node",()=>{
+ const value=JSON.stringify({types:{free:{color:"#123456",opacity:25}},reasons:[]}),me={id:"me",type:"me",availabilityAppearance:value};
+ assert.equal(detailSnapshot([me])["me:availabilityAppearance"],value);
+ assert.equal(applyDetailPatches([{id:"me",type:"me"}],[{key:"me:availabilityAppearance",value,previous:undefined}])[0].availabilityAppearance,value);
+});

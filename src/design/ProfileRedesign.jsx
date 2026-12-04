@@ -135,14 +135,14 @@ function PreviewThumbnail({src}){
   useEffect(()=>setFailed(false),[src]);
   return failed?<Camera size={18}/>:<img src={src} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)} style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>;
 }
-export function ProfileDetails({node,palette,onUpdate,onBirthday}){
+export function ProfileDetails({node,palette,onUpdate,onBirthday,availabilityAppearance,onAvailabilityAppearance}){
   const [editing,setEditing]=useState(false);
   useEffect(()=>setEditing(false),[node.id]);
   const fields=[["Interests and preferences",[["Likes","likes"],["Dislikes","dislikes"],["Hobbies","hobbies"]]],["Personal information",[["Occupation","occupation"]]],["Things to remember",[["Notes","notes"]]]];
   const has=(key)=>typeof node[key]==="string"&&node[key].trim();
   return <><section className="ft-profile-details" style={tokens(palette)}><header className="ft-profile-section-heading"><b>Information</b><button onClick={()=>setEditing(v=>!v)}>{editing?"Done":"Edit"}</button></header>
   {fields.map(([heading,rows])=>{const shown=rows.filter(([,key])=>editing||has(key));const special=heading==="Personal information"&&(node.birthday||editing)||heading==="Interests and preferences"&&node.tags?.length;if(!shown.length&&!special)return null;return <div className="ft-profile-info-group" key={heading}><h3>{heading}</h3>{shown.map(([label,key])=><label key={key} className="ft-profile-info-row"><small>{label}</small>{editing?<textarea rows={key==="notes"?3:1} value={typeof node[key]==="string"?node[key]:""} onChange={e=>onUpdate(key,e.target.value)}/>:<span>{node[key]}</span>}</label>)}{heading==="Personal information"&&(node.birthday||editing)&&<button className="ft-profile-link" onClick={onBirthday}>{node.birthday||"Set birthday"}</button>}{heading==="Interests and preferences"&&!!node.tags?.length&&<div className="ft-profile-tags">{node.tags.map(t=><span key={t}>{t}</span>)}</div>}</div>})}
-  </section><div style={tokens(palette)}><ProfileAvailability key={node.id} node={node} onUpdate={onUpdate} theme={tokens(palette)}/></div><PrivateGallery key={node.id} node={node} palette={palette}/></>;
+  </section><div style={tokens(palette)}><ProfileAvailability key={node.id} node={node} onUpdate={onUpdate} theme={tokens(palette)} appearance={availabilityAppearance} onAppearance={onAvailabilityAppearance}/></div><PrivateGallery key={node.id} node={node} palette={palette}/></>;
 }
 export function ProfileActivityRibbon({node,palette,onClose,onLog}){
   const [choice,setChoice]=useState(null),[date,setDate]=useState(()=>localDateTime());
