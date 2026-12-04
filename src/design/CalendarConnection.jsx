@@ -4,7 +4,7 @@ export default function CalendarConnection({connected,target,onTarget,onConnect,
   const [expanded,setExpanded]=useState(false),[calendars,setCalendars]=useState([]),[listError,setListError]=useState("");
   useEffect(()=>{if(!expanded||!connected)return;let cancelled=false;setListError("");(async()=>{try{const plugin=window.Capacitor?.Plugins?.CapacitorCalendar;const response=await plugin.listCalendars();if(!cancelled)setCalendars((response?.result||[]).filter(c=>c.allowsContentModifications!==false&&!c.isImmutable));}catch(e){if(!cancelled)setListError(e.message||String(e));}})();return()=>{cancelled=true}},[expanded,connected]);
   const button={background:"var(--cal-surface)",border:"1px solid var(--cal-grid)",color:"var(--cal-text)",borderRadius:7,padding:"7px 9px",fontSize:12,minHeight:34};
-  return <div style={{marginTop:6}}>
+  return <div className="ft-cal-connection" style={{marginTop:6}}>
     <div style={{display:"flex",justifyContent:"flex-end",gap:5}}>
       <button type="button" style={{...button,display:"flex",alignItems:"center",gap:5}} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}><CalendarDays size={15}/> {connected?(target?"Calendar linked":"Choose calendar"):"Connect calendar"}</button>
       {connected&&<button type="button" style={button} disabled={busy} onClick={()=>onRefresh()} aria-label="Refresh device calendar" title="Refresh device calendar"><RefreshCw size={15}/></button>}
