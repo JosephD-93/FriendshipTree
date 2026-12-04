@@ -34,3 +34,19 @@ test("selected event can extend or shorten by tapping an edge, without touching 
  assert.deepEqual(resize(rule,2,690),{...rule,end:690});
  assert.equal(resize(rule,1,540),rule);assert.equal(resize(rule,2,721),rule);assert.equal(resize(rule,2,720),rule);
 });
+
+test("availability type and reusable reason appearance preserve schedule semantics",async()=>{
+ const {readAvailabilityAppearance,availabilityPaint,applyReason,changeAvailabilityKind}=await import("./availabilityAppearance.js");
+ const person={id:"a",personalColor:"#aabbcc"},d=readAvailabilityAppearance();
+ assert.equal(availabilityPaint({kind:"free"},person,d).color,"#aabbcc");
+ assert.notEqual(availabilityPaint({kind:"join"},person,d).color,availabilityPaint({kind:"free"},person,d).color);
+ const catalog=readAvailabilityAppearance({types:{busy:{color:"#123456",opacity:12}},reasons:[{id:"work",kind:"busy",label:"Work",color:"#abcdef",opacity:0}]});
+ const rule=applyReason({id:"x",kind:"busy",title:"",start:540,end:720,day:0,certainty:"typical"},catalog.reasons[0]);
+ assert.equal(rule.title,"Work");assert.equal(rule.kind,"busy");
+ assert.deepEqual(availabilityPaint(rule,person,catalog),{color:"#abcdef",opacity:0});
+ assert.deepEqual(availabilityPaint(rule,person,catalog,true),{color:"#aabbcc",opacity:0});
+ assert.deepEqual(availabilityPaint({kind:"busy"},person,catalog),{color:"#123456",opacity:12});
+ assert.equal(changeAvailabilityKind(rule,"free",catalog).reasonId,"");
+ assert.equal(applyReason({kind:"free"},catalog.reasons[0]).kind,"free");
+ assert.equal(readAvailabilityAppearance(JSON.stringify({...catalog,reasons:[{...catalog.reasons[0],archived:true}]})).reasons[0].archived,true);
+});
