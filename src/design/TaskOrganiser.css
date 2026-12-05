@@ -106,3 +106,13 @@
 @keyframes ftDetectionUnavailable{0%,100%{background:transparent}15%,35%,55%,75%{background:#a92331;color:white}}
 .ft-calendar-top-tools .ft-detection-flash{animation:ftDetectionUnavailable .65s ease-in-out}
 .ft-calendar-top-tools button{min-width:38px;min-height:38px}
+
+
+/* Someday is a full-width category, below the other priority tiles. */
+.ft-task-sections.ft-task-layout-grid .ft-task-section-whenever,
+.ft-daily-task-panel .ft-task-sections.ft-task-layout-grid .ft-task-section-whenever{
+ grid-column:1/-1;grid-row:auto;min-height:0
+}
+/* Settings are now provided by the original Daily tools, not duplicated. */
+.ft-task-settings [role="group"]{display:flex;gap:8px;flex-wrap:wrap}
+.ft-task-settings [role="group"] button[aria-pressed="true"]{border-color:var(--task-text);font-weight:700}
