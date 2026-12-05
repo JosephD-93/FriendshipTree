@@ -145,3 +145,9 @@
 .ft-monthly-layout-setting>div{display:flex;gap:8px}
 .ft-monthly-layout-setting button{border:1px solid var(--cal-grid,#466755);border-radius:9px;background:var(--cal-frame,#102019);color:inherit;padding:9px 15px;font:inherit}
 .ft-monthly-layout-setting button[aria-pressed="true"]{border-color:var(--cal-accent,#85d4a4);font-weight:750}
+
+
+.ft-weekly-layout-setting{display:grid;gap:9px;padding:12px;border:1px solid var(--cal-grid,#466755);border-radius:12px;background:var(--cal-surface,#263e31)}
+.ft-weekly-layout-setting>div{display:flex;gap:8px}
+.ft-weekly-layout-setting button{padding:9px 15px;border:1px solid var(--cal-grid,#466755);border-radius:9px;background:var(--cal-frame,#102019);color:inherit;font:inherit}
+.ft-weekly-layout-setting button[aria-pressed="true"]{border-color:var(--cal-accent,#85d4a4);font-weight:750}
