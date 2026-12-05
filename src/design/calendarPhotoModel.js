@@ -18,5 +18,5 @@ export function jpegCaptureStamp(buffer){
 // Visual preferences only: no mutation of photo records or capture times.
 export const PHOTO_LAYOUT_DEFAULTS={placement:"overlap",overlap:35,angle:6};
 export function photoLayout(value){const number=(v,f,max)=>typeof v==="number"&&Number.isFinite(v)?Math.min(max,Math.max(0,v)):f;return {placement:value?.placement==="beside"?"beside":"overlap",overlap:number(value?.overlap,35,75),angle:number(value?.angle,6,12)}}
-export function photoAngle(photo,settings){const {angle}=photoLayout(settings);let hash=0;for(const c of String(photo.key??photo.id??photoTimestamp(photo)))hash=(Math.imul(hash,31)+c.charCodeAt(0))|0;return Math.round(((Math.abs(hash)%201)/100-1)*angle*10)/10}
+export function photoAngle(photo,settings){const {angle}=photoLayout(settings);let hash=0;for(const c of String(photo.key??photo.id??photoTimestamp(photo)))hash=(Math.imul(hash,31)+c.charCodeAt(0))|0;return Math.round(((Math.abs(hash)%201)/100-1)*angle*10)/10||0}
 export function collageLanes(photos,settings){const {overlap}=photoLayout(settings);const step=1-overlap/100;const ends=[];return sortedPhotos(photos).map(photo=>{const minute=photoMinute(photo);let lane=ends.findIndex(end=>end<=minute);if(lane<0)lane=ends.length;ends[lane]=minute+120*step;return {photo,minute,lane,angle:photoAngle(photo,settings)}})}

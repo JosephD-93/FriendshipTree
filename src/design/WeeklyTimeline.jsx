@@ -13,7 +13,7 @@ export default function WeeklyTimeline({day,events,birthdays,onDay,onAdd,palette
   return <div className="ft-week-timeline-scroll" aria-label="Full week timeline">
     <div className={"ft-week-timeline-grid"+(showPhotos?" with-photos":"")}>
       <div className="ft-week-axis-head">Time</div>
-      {dates.map(key=><button key={key} type="button" className="ft-week-timeline-date" aria-current={key===today?"date":undefined} onClick={()=>onDay(key)}><span>{new Date(key+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short"})}</span><strong>{Number(key.slice(-2))}</strong></button>)}
+      {dates.map((key,index)=><button key={key} type="button" className="ft-week-timeline-date" aria-current={key===today?"date":undefined} onClick={()=>onDay(key)}><span>{new Date(key+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short"})}</span><strong>{Number(key.slice(-2))}{(index===0||Number(key.slice(-2))===1)&&<small className="ft-week-month-label"> {new Date(key+"T12:00:00").toLocaleDateString("en-GB",{month:"short"})}</small>}</strong></button>)}
       <div className="ft-week-axis-head">All day</div>
       {dates.map(key=><div key={key} className="ft-week-all-day" data-today={key===today||undefined}>
         {(birthdays[key]||[]).map(p=><div key={"b-"+p.id} className="ft-week-all-item">{p.label} · Birthday</div>)}
