@@ -10,3 +10,12 @@
 .ft-cal-photo-overlay>button{position:fixed;top:calc(env(safe-area-inset-top,0px) + 58px);right:16px;width:48px;height:48px;display:grid;place-items:center;z-index:2;border-radius:14px;background:#25392e;border:1px solid #77917f;box-shadow:0 2px 12px #0008;touch-action:manipulation}
 .ft-cal-photo-overlay>img{max-height:min(70dvh,calc(100dvh - 190px));width:auto;max-width:100%;object-fit:contain}
 @media(max-height:640px){.ft-cal-photo-overlay>button{top:calc(env(safe-area-inset-top,0px) + 38px)}.ft-cal-photo-overlay>img{max-height:60dvh}}
+
+
+.ft-cal-photo-people{width:min(100%,440px);max-height:25dvh;overflow:auto;background:#20382b;border:1px solid #587260;border-radius:12px;padding:10px 12px;box-sizing:border-box}
+.ft-cal-photo-people strong{display:flex;align-items:center;gap:8px;font-size:14px}
+.ft-cal-photo-people-options{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.ft-cal-photo-people-options label{display:flex;align-items:center;gap:5px;background:#304d3a;border-radius:8px;padding:6px 9px;font-size:13px}
+.ft-cal-photo-people-options input{accent-color:#86d5a4;width:18px;height:18px}
+.ft-cal-photo-people small{color:#ffb9b9}
+.ft-cal-photo-overlay:has(.ft-cal-photo-people)>img{max-height:min(56dvh,calc(100dvh - 260px))}
