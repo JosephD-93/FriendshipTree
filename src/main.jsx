@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 
 import App from './App.jsx';
+import {installLocationRecorder} from './design/locationRecorder.js';
 import {applyPendingRestore} from './services/restoreJournal.js';
 import WellbeingStack from './wellbeing/WellbeingStack.jsx';
 import './index.css';
@@ -109,6 +110,7 @@ async function boot(){
   try{
     const message=await applyPendingRestore();
     if(message)window.alert(message);
+    installLocationRecorder();
     ReactDOM.createRoot(root).render(<FriendshipTreeRoot />);
     confirmAppReady();
   }catch(error){

@@ -7,15 +7,15 @@ export function shiftDay(day,n){const d=new Date(day+"T12:00:00");d.setDate(d.ge
 export function editable(e){return !e.device&&e.nativeCalendarEventId==null&&e.id!=null;}
 export function changeEvent(e,action,values={},stamp=new Date().toISOString()){
  if(!editable(e))return e;
- const snapshot=x=>({date:x.date,startTime:x.startTime,endTime:x.endTime,plannerStatus:x.plannerStatus||"planned"});
+ const snapshot=x=>({date:x.date,startTime:x.startTime,endTime:x.endTime,plannerStatus:x.plannerStatus||"planned",...(x.title!==undefined?{title:x.title}:{})});
  const before=snapshot(e),next={...e};
  if(action==="restore"){const prior=e.plannerHistory?.at(-1)?.before;if(!prior)return e;Object.assign(next,prior);}
  else if(action==="scrap")next.plannerStatus="scrapped";
- else if(["confirm","move","postpone"].includes(action)){for(const k of ["date","startTime","endTime"])if(values[k]!=null)next[k]=values[k];next.plannerStatus=action==="confirm"?"completed":"planned";if(next.startTime||next.endTime){const a=weekMinutes(next.startTime),b=weekMinutes(next.endTime);if(a===null||b===null||b<=a)return e;}}
+ else if(["confirm","move","postpone"].includes(action)){for(const k of ["date","startTime","endTime"])if(values[k]!=null)next[k]=values[k];if(typeof values.title==="string"&&values.title.trim())next.title=values.title.trim();next.plannerStatus=action==="confirm"?"completed":"planned";if(next.startTime||next.endTime){const a=weekMinutes(next.startTime),b=weekMinutes(next.endTime);if(a===null||b===null||b<=a)return e;}}
  else return e;
  return {...next,plannerHistory:[...(e.plannerHistory||[]),{action,before,after:snapshot(next),stamp}]};
 }
-export function historyForDay(events,day){return events.flatMap(e=>(e.plannerHistory||[]).map((h,i)=>({...h,e,i})).filter(h=>h.before.date===day&&(h.action!=="confirm"||["date","startTime","endTime"].some(k=>h.before[k]!==h.after[k])))).sort((a,b)=>b.stamp.localeCompare(a.stamp));}
+export function historyForDay(events,day){return events.flatMap(e=>(e.plannerHistory||[]).map((h,i)=>({...h,e,i})).filter(h=>h.before.date===day&&(h.action!=="confirm"||["date","startTime","endTime","title"].some(k=>h.before[k]!==h.after[k])))).sort((a,b)=>b.stamp.localeCompare(a.stamp));}
 const minute=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
 const dayOf=t=>calendarDateKey(new Date(t));
 function duration(segs){let sum=0,end=-Infinity;for(const s of [...segs].sort((a,b)=>a.start-b.start)){sum+=Math.max(0,s.end-Math.max(end,s.start));end=Math.max(end,s.end);}return sum/60000;}

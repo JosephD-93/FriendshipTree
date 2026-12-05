@@ -128,10 +128,10 @@ test("daily long press opens the shared activity editor without range dragging",
  const task=readFileSync(new URL("./TaskOrganiser.jsx",import.meta.url),"utf8");assert.match(task,/plan:"Later",sort:"Today",whenever:"Someday"/);assert.match(task,/ft-task-layout-/);
  });
 
- test("photo mode replaces activity content and detection is a two-pulse placeholder",()=>{
+ test("photo mode replaces activity content and detection opens the review panel",()=>{
  const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8");
  const css=readFileSync(new URL("./CalendarNavigation.css",import.meta.url),"utf8");
- assert.match(tools,/id==="detection"\?unavailable\(\)/);assert.doesNotMatch(tools,/contents=\{journal,photos,detection/);assert.match(css,/18%,68%/);
+ assert.match(tools,/id==="detection"&&!detection\?unavailable\(\)/);assert.match(tools,/contents=\{journal,photos,detection/);assert.match(source,/detection:detectionPanel/);assert.match(css,/18%,68%/);
  assert.match(source,/photoMode\?React.createElement\(CalendarPhotoView/);assert.match(source,/photoMode\?\[\]:evs\[k\]/);assert.match(source,/captureDate/);
  const nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8");assert.doesNotMatch(nav,/ft-cal-photo-toggle/);assert.match(source,/ft-photo-journal-view-toggle/);
  const importer=readFileSync(new URL("./CalendarPhotoImport.jsx",import.meta.url),"utf8");assert.match(importer,/jpegCaptureStamp/);assert.match(importer,/datetime-local/);
