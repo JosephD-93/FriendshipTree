@@ -23,7 +23,11 @@ export function TaskIcon({category,level=1,size=30}){
  const short=<><path d="M10 18 H26" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round"/><path d="M25 11 Q23.7 10.2 23.7 12 V24 Q23.7 25.8 25 25 L33 19.4 Q34.6 18 33 16.6 Z" fill="currentColor"/></>;
  return <svg width={size} height={size} viewBox="0 0 44 44" style={{color:c}} aria-hidden="true">{category==="now"?<>{circle}{down}</>:category==="plan"?<>{circle}{right}</>:category==="sort"?circle:short}</svg>;
 }
-export function TaskSettings({method,onMethod}){return <div className="ft-task-settings"><strong>Task sorting method</strong><div role="group" aria-label="Task sorting method">{[["swipe","Swipe"],["tap","Tap"],["both","Both"]].map(([id,label])=><button key={id} type="button" aria-pressed={method===id} onClick={()=>onMethod(id)}>{label}</button>)}</div><small>Swipe left: Now · right: Plan · down-left: Sort · down-right: Whenever. Shopping is selected directly.</small></div>}
+export function TaskSettings({method,onMethod}){
+ const [mode,setMode]=useState(()=>{try{return localStorage.getItem("ft-task-completed-mode")||"hide"}catch{return "hide"}});
+ const change=v=>{setMode(v);try{localStorage.setItem("ft-task-completed-mode",v);window.dispatchEvent(new Event("ft-task-settings-changed"))}catch{}};
+ return <div className="ft-task-settings"><strong>Task settings</strong><strong>Completed tasks</strong><div role="group" aria-label="Completed task visibility">{[["hide","Disappear"],["grey","Greyed out"],["strike","Crossed out"]].map(([v,label])=><label key={v}><input type="radio" name="calendar-task-completed" checked={mode===v} onChange={()=>change(v)}/>{label}</label>)}</div><strong>Task sorting method</strong><div role="group" aria-label="Task sorting method">{[["swipe","Swipe"],["tap","Tap"],["both","Both"]].map(([id,label])=><button key={id} type="button" aria-pressed={method===id} onClick={()=>onMethod(id)}>{label}</button>)}</div></div>
+}
 export function TaskDetails({task,onCancel,onSave,palette,embedded=false}){
  const [form,setForm]=useState({text:task.text,assignedDay:task.assignedDay||taskDay(),preferred:task.preferred||"",deadline:task.deadline||"",time:task.time||"",notes:task.notes||"",durationMinutes:task.durationMinutes||30,templateId:task.templateId||null,dimensionId:task.dimensionId||null,scheduledDay:task.scheduledDay||task.preferred||task.assignedDay||taskDay(),location:task.location||"",color:task.color,peopleIds:task.peopleIds||[],calendarKeywords:"",workoutKeywords:"",placeId:""});
  const [month,setMonth]=useState(()=>new Date((task.preferred||task.deadline||taskDay())+"T12:00:00"));
@@ -65,7 +69,8 @@ export default function TaskOrganiser({tasks,setTasks,method,palette,day,compact
  const [text,setText]=useState(""),[editing,setEditing]=useState(null),[showDone,setShowDone]=useState(false),[openCategory,setOpenCategory]=useState(null);
  const [completedMode,setCompletedMode]=useState(()=>{try{return ["hide","grey","strike"].includes(localStorage.getItem("ft-task-completed-mode"))?localStorage.getItem("ft-task-completed-mode"):"hide"}catch{return "hide"}});
  const [taskSettingsOpen,setTaskSettingsOpen]=useState(false);
- const changeCompletedMode=next=>{setCompletedMode(next);try{localStorage.setItem("ft-task-completed-mode",next)}catch{}};
+ useEffect(()=>{const sync=()=>{try{setCompletedMode(localStorage.getItem("ft-task-completed-mode")||"hide")}catch{}};window.addEventListener("ft-task-settings-changed",sync);return()=>window.removeEventListener("ft-task-settings-changed",sync)},[]);
+ const changeCompletedMode=next=>{setCompletedMode(next);try{localStorage.setItem("ft-task-completed-mode",next);window.dispatchEvent(new Event("ft-task-settings-changed"))}catch{}};
  const [layout,setLayout]=useState(()=>{try{return localStorage.getItem("ft-task-layout")==="list"?"list":"grid"}catch{return "grid"}});
  const changeLayout=next=>{setLayout(next);try{localStorage.setItem("ft-task-layout",next)}catch{}};
  const today=taskDay();
