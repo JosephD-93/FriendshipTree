@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {locationSuggestions,saveLocationReview,readLocationReviews} from "./locationTaskSuggestions.js";
+const day="2026-12-05";
+const place={id:"gym",name:"Gym",status:"recognised",aliases:["gym"],radius:75};
+const template={id:"gym-task",kind:"task",title:"Gym workout",detection:{placeId:"gym"}};
+const visit={placeId:"gym",day,start:600,end:660,label:"Gym",visitId:"visit-1"};
+const input={visits:[visit],places:[place],templates:[template],day,now:new Date(day+"T18:00:00").getTime()};
+test("recognised place produces a potential task, not an automatically completed task",()=>{const result=locationSuggestions(input);assert.equal(result.length,1);assert.equal(result[0].template.title,"Gym workout");assert.equal(result[0].start,600);assert.equal(result[0].end,660)});
+test("unrecognised and hidden places never generate task suggestions",()=>{assert.equal(locationSuggestions({...input,places:[{...place,status:"hidden"}]}).length,0);assert.equal(locationSuggestions({...input,places:[]}).length,0)});
+test("ongoing visits are not suggested",()=>{assert.equal(locationSuggestions({...input,now:new Date(day+"T10:30:00").getTime()}).length,0)});
+test("reviewed and already confirmed evidence is not suggested again",()=>{const suggestion=locationSuggestions(input)[0];assert.equal(locationSuggestions({...input,reviews:[{id:suggestion.id,decision:"dismissed"}]}).length,0);assert.equal(locationSuggestions({...input,tasks:[{activityEvidence:[{id:suggestion.id}]}]}).length,0)});
+test("review decisions persist without duplicates",()=>{const m=new Map(),storage={getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)};saveLocationReview(storage,"a","dismissed");saveLocationReview(storage,"a","confirmed");assert.equal(readLocationReviews(storage).length,1);assert.equal(readLocationReviews(storage)[0].decision,"dismissed")});
