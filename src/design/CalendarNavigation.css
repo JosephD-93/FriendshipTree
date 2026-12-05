@@ -117,3 +117,12 @@
 .ft-cal-notebook{border-bottom:0}
 .ft-cal-tabs{border-bottom:0}
 .ft-cal-tabs button[aria-current=page]{border-bottom:1px solid var(--cal-bg);margin-bottom:-1px;z-index:1}
+
+
+/* Date stays centred, with the Today shortcut appearing to its right only when needed. */
+.ft-cal-nav-row{position:relative;justify-content:center;min-height:50px;padding:7px 0 0}
+.ft-cal-date-centre{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0}
+.ft-cal-date-centre-label{font-size:13px;font-weight:650;white-space:nowrap;text-align:center;min-width:100px}
+.ft-cal-nav-row>.ft-cal-today{position:absolute;right:0;top:7px;min-width:0;padding:0 9px}
+.ft-cal-nav-row>.ft-cal-week-mode{position:absolute;left:0;top:7px}
+@media(max-width:390px){.ft-cal-date-centre-label{min-width:76px;font-size:12px}.ft-cal-date-centre{gap:3px}.ft-cal-nav-row>.ft-cal-today{font-size:11px;padding:0 6px}}
