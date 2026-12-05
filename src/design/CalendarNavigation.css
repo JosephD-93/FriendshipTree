@@ -106,3 +106,9 @@
 
 /* Dates live in their day headings; navigation remains a single compact row. */
 .ft-cal-nav-spacer{flex:1;min-width:0}.ft-cal-nav-row>.ft-cal-week-mode{margin:0;flex-shrink:0;gap:4px}.ft-cal-nav-row>.ft-cal-week-mode button{width:34px;min-height:34px}.ft-cal-nav-row>.ft-cal-photo-toggle{flex-shrink:0}.ft-cal-nav-row>.ft-cal-today{flex-shrink:0}.ft-cal-nav-row{padding-top:5px;gap:5px}@media(max-width:360px){.ft-cal-nav-row{gap:3px}.ft-cal-nav-row>.ft-cal-arrow{min-width:30px}.ft-cal-nav-row>.ft-cal-today{padding-inline:7px}.ft-cal-nav-row>.ft-cal-week-mode button{width:30px}}
+
+/* Notebook tabs visually join the currently selected calendar page. */
+.ft-cal-tabs{position:relative}
+.ft-cal-tabs button[aria-current="page"]{z-index:2;border-bottom:0;box-shadow:0 2px 0 0 var(--cal-bg)}
+.ft-cal-notebook:has(.ft-cal-tabs button[aria-current="page"]){border-bottom-color:transparent}
+.ft-cal-notebook:has(.ft-cal-tabs button[aria-current="page"]):has(+ .ft-calendar-scroll){padding-bottom:0}
