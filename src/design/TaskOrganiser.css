@@ -56,3 +56,24 @@
 .ft-task-edit-content{border:0!important;background:transparent!important;text-align:left;min-width:0;flex:1;display:grid;gap:3px;padding:3px!important;white-space:normal;overflow-wrap:anywhere}
 .ft-task-edit-content small{text-align:left}
 .ft-task-row .ft-task-handle{margin-left:auto}
+
+
+/* The unsorted inbox replaces quick-add and spans the full page above the 2×2 grid. */
+.ft-task-sections.ft-task-layout-grid .ft-task-section-inbox,
+.ft-task-sections.ft-task-layout-grid .ft-task-section-shopping{grid-column:1/-1;min-height:0}
+.ft-task-sections.ft-task-layout-grid .ft-task-section-inbox{grid-row:1}
+.ft-task-sections.ft-task-layout-grid .ft-task-section-shopping{grid-row:auto}
+.ft-task-sections.ft-task-layout-grid .ft-task-section:nth-last-child(1){grid-column:1/-1}
+.ft-task-score{display:flex;justify-content:flex-end}
+.ft-task-score small{font-size:12px}
+.ft-daily-task-panel{background:#102019;border-radius:12px;color:var(--task-text)}
+.ft-daily-task-panel .ft-task-sections .ft-task-section{background:#263e31}
+.ft-daily-task-panel .ft-task-category-tab{background:#102019}
+.ft-daily-task-panel .ft-task-row{background:#263e31}
+.ft-daily-task-panel .ft-task-layout-grid .ft-task-section-inbox,
+.ft-daily-task-panel .ft-task-layout-grid .ft-task-section-shopping{grid-column:1/-1;min-height:0}
+
+/* Override the former position-based rule: Someday is the fourth priority tile. */
+.ft-task-sections.ft-task-layout-grid .ft-task-section:nth-child(5){grid-column:auto;min-height:132px}
+.ft-task-sections.ft-task-layout-grid .ft-task-section-inbox,
+.ft-task-sections.ft-task-layout-grid .ft-task-section-shopping{grid-column:1/-1;min-height:0}
