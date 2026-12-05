@@ -133,7 +133,7 @@ test("daily long press opens the shared activity editor without range dragging",
  const css=readFileSync(new URL("./CalendarNavigation.css",import.meta.url),"utf8");
  assert.match(tools,/id==="detection"\?unavailable\(\)/);assert.doesNotMatch(tools,/contents=\{journal,photos,detection/);assert.match(css,/18%,68%/);
  assert.match(source,/photoMode\?React.createElement\(CalendarPhotoView/);assert.match(source,/photoMode\?\[\]:evs\[k\]/);assert.match(source,/captureDate/);
- const nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8");assert.match(nav,/aria-pressed=\{contentMode!=="activities"\}/);
+ const nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8");assert.doesNotMatch(nav,/ft-cal-photo-toggle/);assert.match(source,/ft-photo-journal-view-toggle/);
  const importer=readFileSync(new URL("./CalendarPhotoImport.jsx",import.meta.url),"utf8");assert.match(importer,/jpegCaptureStamp/);assert.match(importer,/datetime-local/);
  });
 
@@ -144,4 +144,4 @@ test("daily long press opens the shared activity editor without range dragging",
 
  test("calendar photo preferences persist and apply to the photo rails and monthly collage",()=>{const view=readFileSync(new URL("./CalendarPhotoView.jsx",import.meta.url),"utf8");assert.match(source,/ft_calendar_photo_layout_v1/);assert.match(source,/React.createElement\(CalendarPhotoSettings/);assert.match(source,/React.createElement\(MonthPhotoCollage/);assert.match(view,/collageLanes\(photos,settings\)/);assert.match(view,/max="75"/);assert.match(view,/max="12"/);});
 
- test("calendar navigation avoids repeated daily and weekly dates and removes weekly per-day add buttons",()=>{const nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8"),week=readFileSync(new URL("./WeeklyCalendar.jsx",import.meta.url),"utf8");assert.match(nav,/\(view==="timeline"\|\|view==="monthly"\)&&<div className="ft-cal-date-label"/);assert.match(nav,/ft-cal-nav-spacer/);assert.ok(nav.indexOf('className="ft-cal-week-mode"')<nav.indexOf('className="ft-cal-today"'));assert.doesNotMatch(week,/className="ft-week-add"/);assert.match(week,/onClick=\{\(\)=>onDay\(key\)\}/);});
+ test("calendar navigation avoids repeated daily and weekly dates and removes weekly per-day add buttons",()=>{const nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8"),week=readFileSync(new URL("./WeeklyCalendar.jsx",import.meta.url),"utf8");assert.match(nav,/ft-cal-date-centre-label/);assert.match(nav,/ft-cal-date-centre/);assert.match(nav,/!isToday/);assert.ok(nav.indexOf('className="ft-cal-date-centre"')<nav.indexOf('className="ft-cal-today"'));assert.doesNotMatch(week,/className="ft-week-add"/);assert.match(week,/onClick=\{\(\)=>onDay\(key\)\}/);});
