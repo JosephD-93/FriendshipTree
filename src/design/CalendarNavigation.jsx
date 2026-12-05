@@ -13,14 +13,14 @@ export function CalendarNotebookHeader({view,onView,date,onDateStep,onToday,year
     <nav className="ft-cal-tabs" aria-label="Calendar views">
       {[["daily","Daily"],["weekly","Weekly"],["monthly","Monthly"],["timeline","Timeline"],["tasks","Tasks"]].map(([id,label])=><button key={id} type="button" aria-current={view===id?"page":undefined} onClick={()=>onView(id)}>{label}</button>)}
     </nav>
-    {view!=="tasks"&&<div className="ft-cal-nav-row">
+    {view!=="tasks"&&view!=="daily"&&<div className="ft-cal-nav-row">
       <div className="ft-cal-date-centre">
         <button className="ft-cal-arrow" type="button" aria-label={view==="weekly"?"Previous week":view==="monthly"?"Previous year":"Previous day"} onClick={()=>view==="monthly"?onYearStep(-1):onDateStep(view==="weekly"?-7:-1)}><ChevronLeft size={20}/></button>
         <span className="ft-cal-date-centre-label">{view==="monthly"?year:dateLabel}</span>
         <button className="ft-cal-arrow" type="button" aria-label={view==="weekly"?"Next week":view==="monthly"?"Next year":"Next day"} onClick={()=>view==="monthly"?onYearStep(1):onDateStep(view==="weekly"?7:1)}><ChevronRight size={20}/></button>
       </div>
       {(view==="monthly"||!isToday)&&<button className="ft-cal-today" type="button" onClick={onToday}>Today</button>}
-      {view==="weekly"&&!photoMode&&<div className="ft-cal-week-mode" role="group" aria-label="Weekly view style">{[["day","Day"],["events","Events"]].map(([id,label])=><button key={id} type="button" aria-pressed={weekMode===id} aria-label={label+" view"} title={label+" view"} onClick={()=>switchWeek(id)}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">{(id==="day"?[4,12,20]:[8,12,16]).map(y=><path key={y} d={"M4 "+y+"H20"} stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>)}</svg><span className={"ft-cal-week-label"+(shownLabel===id?" ft-cal-week-label-visible":"")} aria-hidden="true">{label}</span></button>)}</div>}
+
     </div>}
 
     {connection}
