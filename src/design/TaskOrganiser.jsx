@@ -1,7 +1,7 @@
 import React,{useState,useRef,useEffect} from "react";
 import {createPortal} from "react-dom";
 import {Plus,ChevronLeft,ChevronRight,Settings,X,Check,ShoppingCart,Inbox,Pencil} from "lucide-react";
-import {TASK_CATEGORIES,newTask,assignTask,completeTask,effectiveCategory,severity,taskScore,togglePlanDate,swipeCategory,taskDay,tasksForDay,updateTaskDetails} from "./taskOrganiser.js";
+import {TASK_CATEGORIES,newTask,assignTask,completeTask,effectiveCategory,severity,taskScore,togglePlanDate,swipeCategory,taskDay,tasksForDay,updateTaskDetails,taskQueueItems} from "./taskOrganiser.js";
 import {calendarDateKey} from "./calendarWeek.js";
 import {TaskTemplateFields,RoutinesPanel} from "./TaskRoutines.jsx";
 import LifeSectionField from "./LifeSectionField.jsx";
@@ -78,7 +78,7 @@ export default function TaskOrganiser({tasks,setTasks,method,palette,day,compact
  const add=(e)=>{e.preventDefault();if(!text.trim())return;setTasks(p=>[newTask(text,"inbox",today),...p]);setText("")};
  const assign=(task,category)=>{const next=assignTask(task,category,today,category==="plan"&&task.category==="plan"?[task.preferred,task.deadline].filter(Boolean):[]);setTasks(p=>p.map(t=>t.id===task.id?next:t));if(["now","sort","plan"].includes(category))setEditing(next)};
  const complete=task=>setTasks(p=>p.map(t=>t.id===task.id?completeTask(t,today):t));
- const visible=(compact?tasksForDay(tasks,day,today):tasks).filter(t=>!t.scrapped),sections=[{id:"inbox",label:"Tasks",color:"#94a3b8"},...TASK_CATEGORIES.filter(c=>c.id!=="shopping"&&(!compact||["now","plan","sort"].includes(c.id))).map(c=>({...c,label:({plan:"Later",sort:"Today",whenever:"Someday"})[c.id]||c.label})),...(!compact?[TASK_CATEGORIES.find(c=>c.id==="shopping")]:[])];
+ const visible=taskQueueItems(compact?tasksForDay(tasks,day,today):tasks),sections=[{id:"inbox",label:"Tasks",color:"#94a3b8"},...TASK_CATEGORIES.filter(c=>c.id!=="shopping"&&(!compact||["now","plan","sort"].includes(c.id))).map(c=>({...c,label:({plan:"Later",sort:"Today",whenever:"Someday"})[c.id]||c.label})),...(!compact?[TASK_CATEGORIES.find(c=>c.id==="shopping")]:[])];
  return <section className={"ft-task-organiser"+(dailyPanel?" ft-daily-task-panel":"")} style={{"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}>
 
  <div className={"ft-task-sections"+(!compact?" ft-task-layout-"+layout:"")}>{sections.map(c=>{const items=visible.filter(t=>(completedMode!=="hide"||!t.done)&&effectiveCategory(t,today)===c.id).sort((a,b)=>c.id==="inbox"||c.id==="shopping"?b.createdAt.localeCompare(a.createdAt):severity(b,today)-severity(a,today)||a.createdAt.localeCompare(b.createdAt));return <section key={c.id} className={"ft-task-section ft-task-section-"+c.id} style={{"--category-color":c.color}}><header><div className="ft-task-category-tab"><TaskIcon category={c.id} size={26}/><strong>{c.label}</strong></div><button className="ft-task-category-add" aria-label={"Add to "+c.label} onClick={()=>{const task=newTask("",c.id,compact?day:today);setEditing({...task,isNew:true})}}><Plus size={16}/></button></header>{(items.length?items.map(t=><TaskRow key={t.id} task={t} today={today} method={method} completedMode={completedMode} onAssign={category=>assign(t,category)} onComplete={()=>complete(t)} onEdit={()=>setEditing(t)}/>):null)}</section>})}</div>

@@ -13,6 +13,9 @@ export function completeTask(task,today){if(task.done)return {...task,done:false
 export function taskScore(tasks){const base=tasks.reduce((sum,t)=>sum+Object.values(t.awards||{}).reduce((s,n)=>s+n,0),0);const days=new Set(tasks.filter(t=>t.category==="now"&&t.done&&t.completedDay).map(t=>t.completedDay));let bonus=0;for(const day of days){const due=tasks.filter(t=>t.category==="now"&&t.assignedDay<=day&&(!t.done||t.completedDay>=day));if(due.length&&due.every(t=>t.done&&t.completedDay===day))bonus+=TASK_POINTS.allNow;}return base+bonus;}
 export function togglePlanDate(dates,date){return dates.includes(date)?dates.filter(d=>d!==date):dates.length<2?[...dates,date].sort():dates;}
 export function swipeCategory(dx,dy){if(Math.abs(dx)<42||dy< -30)return null;return dy>30&&dy>Math.abs(dx)*.45?(dx<0?"sort":"whenever"):(dx<0?"now":"plan");}
+// Location evidence is a record of something that happened, not an outstanding to-do.
+export function isLocationActivity(t){return !!(t.locationDetected||t.activityEvidence?.some(e=>e.source==="visit"));}
+export function taskQueueItems(tasks){return tasks.filter(t=>!t.scrapped&&!isLocationActivity(t));}
 export function tasksForDay(tasks,day,today){return tasks.filter(t=>{if(t.scrapped)return false;if(t.done)return t.completedDay===day;if(t.scheduledDay&&t.time)return t.scheduledDay===day;const cat=effectiveCategory(t,today);if(cat==="now"||cat==="sort"){const assigned=t.category==="plan"?t.deadline:t.assignedDay;return day===(assigned>today?assigned:today);}return cat==="inbox"?day===today:cat==="plan"&&(t.preferred===day||t.deadline===day||day===today&&(!t.preferred&&!t.deadline||!!t.preferred&&t.preferred<today));});}
 
 export function updateTaskDetails(task,details,today=taskDay()){

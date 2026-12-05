@@ -1,4 +1,5 @@
 import {calendarDateKey,weekMinutes,weekTime} from "./calendarWeek.js";
+import {isLocationActivity} from "./taskOrganiser.js";
 
 export const timelineCategories=[["calendar","Calendar"],["social","Social"],["fitness","Fitness"],["health","Health"],["tasks","Tasks"],["journal","Journal"]];
 const list=value=>Array.isArray(value)?value:[];
@@ -19,9 +20,17 @@ export function lifeTimeline({day,events=[],birthdays=[],people=[],photos=[],not
     add("event:"+String(e.id??[title,e.startTime,e.endTime,e.location].join("|")),"calendar",title,minute,[end!==null?"Until "+weekTime(end):"",e.location,names(e.peopleIds||e.nodeIds),e.notes].filter(Boolean).join(" · "),e.device?"Device calendar":"FriendshipTree calendar",e.plannerStatus==="completed"?"Completed":"Scheduled");
   }
   for(const p of birthdays)add("birthday:"+p.id,"social",(p.label||"Someone")+"'s birthday",null,"","FriendshipTree","Occasion");
-  for(const t of tasks)if(t.done&&t.completedDay===day){
-    const stamp=localStamp(t.completedAt);
-    add("task:"+t.id,"tasks",t.text||"Completed task",stamp?.day===day?stamp.minute:null,t.notes||"","FriendshipTree","Completed");
+  for(const t of tasks){
+    if(t.scrapped)continue;
+    if(isLocationActivity(t)){
+      const date=t.done?t.completedDay:t.scheduledDay||t.preferred||t.assignedDay;
+      if(date!==day)continue;
+      const start=weekMinutes(t.time),end=start===null?null:Math.min(1439,start+(Number(t.durationMinutes)||30));
+      add("task:"+t.id,"calendar",t.text||"Detected activity",start,[end!==null?"Until "+weekTime(end):"",t.notes].filter(Boolean).join(" · "),"Location detection",t.done?"Completed":"Awaiting confirmation");
+    }else if(t.done&&t.completedDay===day){
+      const stamp=localStamp(t.completedAt);
+      add("task:"+t.id,"tasks",t.text||"Completed task",stamp?.day===day?stamp.minute:null,t.notes||"","FriendshipTree","Completed");
+    }
   }
   for(const n of list(notes?.journal)){
     const stamp=localStamp(n.createdAt);

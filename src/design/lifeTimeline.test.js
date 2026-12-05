@@ -14,3 +14,5 @@ test("uses sleep wake date, and shows tracker totals separately",()=>{
  const rows=lifeTimeline({day,healthData:{lastFetched:day+"T12:00:00",sleep:420,sleepWaketime:day+"T07:00:00"},healthLists:[{id:"l",name:"Daily Dozen",categories:[{id:"b",label:"Beans",target:3}]}],habits:{l:{b:2}}});
  assert.equal(rows[0].title,"Sleep");assert.equal(rows[0].minute,420);assert.equal(rows[1].detail,"Beans: 2/3");
 });
+
+test("unconfirmed and confirmed location activities appear on their original date at their start time",()=>{const day="2026-08-03",t={id:"visit",text:"Gym",scheduledDay:day,time:"12:25",durationMinutes:43,locationDetected:true};let rows=lifeTimeline({day,tasks:[t]});assert.equal(rows[0].minute,745);assert.equal(rows[0].status,"Awaiting confirmation");assert.equal(lifeTimeline({day:"2026-12-05",tasks:[t]}).length,0);rows=lifeTimeline({day,tasks:[{...t,done:true,completedDay:day}]});assert.equal(rows.length,1);assert.equal(rows[0].status,"Completed");assert.equal(lifeTimeline({day,tasks:[{...t,scrapped:true}]}).length,0);});
