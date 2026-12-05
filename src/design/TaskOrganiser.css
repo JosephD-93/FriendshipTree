@@ -87,3 +87,17 @@
 .ft-task-organiser .ft-routines-category-tab svg{flex-shrink:0}
 .ft-task-organiser .ft-routines-count{margin:10px 12px;color:var(--task-muted)}
 .ft-task-organiser .ft-routines-card>.ft-routine-row,.ft-task-organiser .ft-routines-card>.ft-routine-form,.ft-task-organiser .ft-routines-card>.ft-routines-add{margin:8px 12px}
+
+/* Priority grid: one full-width inbox, four priority tiles, full-width shopping. */
+.ft-task-sections.ft-task-layout-grid .ft-task-section-inbox{grid-column:1/-1;grid-row:auto;min-height:0}
+.ft-task-sections.ft-task-layout-grid .ft-task-section:nth-child(2),
+.ft-task-sections.ft-task-layout-grid .ft-task-section:nth-child(3),
+.ft-task-sections.ft-task-layout-grid .ft-task-section:nth-child(4),
+.ft-task-sections.ft-task-layout-grid .ft-task-section:nth-child(5){grid-column:auto;grid-row:auto;min-height:120px}
+.ft-task-sections.ft-task-layout-grid .ft-task-section-shopping{grid-column:1/-1;grid-row:auto;min-height:0}
+.ft-task-organiser .ft-task-completed-grey{opacity:.42;filter:grayscale(1)}
+.ft-task-settings-top{display:flex;justify-content:flex-end}
+.ft-task-settings-top button{display:grid;place-items:center;padding:9px;border:1px solid var(--task-grid);border-radius:9px;background:var(--task-surface);color:var(--task-text)}
+.ft-task-completed-settings{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px;background:var(--task-surface);border-radius:12px;color:var(--task-text)}
+.ft-task-completed-settings label{display:flex;align-items:center;gap:5px;font-size:13px}
+.ft-daily-task-panel,.ft-daily-task-panel .ft-task-sections{background:#102019}
