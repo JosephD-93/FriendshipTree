@@ -72,3 +72,8 @@
 .ft-daily-task-panel .ft-task-row{background:#263e31}
 .ft-daily-task-panel .ft-task-layout-grid .ft-task-section-inbox,
 .ft-daily-task-panel .ft-task-layout-grid .ft-task-section-shopping{grid-column:1/-1;min-height:0}
+
+/* Override the former position-based rule: Someday is the fourth priority tile. */
+.ft-task-sections.ft-task-layout-grid .ft-task-section:nth-child(5){grid-column:auto;min-height:132px}
+.ft-task-sections.ft-task-layout-grid .ft-task-section-inbox,
+.ft-task-sections.ft-task-layout-grid .ft-task-section-shopping{grid-column:1/-1;min-height:0}
