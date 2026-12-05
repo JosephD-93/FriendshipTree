@@ -116,3 +116,10 @@
 /* Settings are now provided by the original Daily tools, not duplicated. */
 .ft-task-settings [role="group"]{display:flex;gap:8px;flex-wrap:wrap}
 .ft-task-settings [role="group"] button[aria-pressed="true"]{border-color:var(--task-text);font-weight:700}
+
+
+/* Ensure unsorted tasks always span both grid columns, including phone widths. */
+.ft-task-organiser .ft-task-sections.ft-task-layout-grid>.ft-task-section-inbox{
+ grid-column:1/-1!important;grid-row:auto!important;width:100%;box-sizing:border-box;min-height:0
+}
+.ft-photo-journal-view-toggle{display:flex;align-items:center;gap:8px;margin:8px 12px;padding:9px 12px;border:1px solid var(--cal-grid,#486656);border-radius:10px;background:#263e31;color:#b5dfc4;font:inherit}
