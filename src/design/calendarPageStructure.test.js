@@ -125,7 +125,7 @@ test("daily long press opens the shared activity editor without range dragging",
  assert.match(source,/onAppearance:onAvailabilityAppearance,condensed/);assert.match(dailyGridSource,/condensed\?<div className="ft-daily-condensed-list"/);
  assert.match(source,/const settingsContents=React.createElement\("div",[^\n]+,connection,/);
  assert.match(source,/dailyPanel:true/);assert.match(source,/mode:"legacy"/);
- const task=readFileSync(new URL("./TaskOrganiser.jsx",import.meta.url),"utf8");assert.match(task,/plan:"Later",sort:"With"/);
+ const task=readFileSync(new URL("./TaskOrganiser.jsx",import.meta.url),"utf8");assert.match(task,/plan:"Later",sort:"Today",whenever:"Someday"/);assert.match(task,/ft-task-layout-/);
  });
 
  test("photo mode replaces activity content and detection is a two-pulse placeholder",()=>{

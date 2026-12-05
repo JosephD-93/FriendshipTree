@@ -40,3 +40,19 @@
 .ft-task-layout-grid .ft-task-section>small,
 .ft-task-layout-list .ft-task-section>small{padding:4px 10px 12px}
 @media(max-width:540px){.ft-task-sections.ft-task-layout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ft-task-category-tab{gap:4px;padding:8px 7px}.ft-task-category-tab strong{font-size:12px}.ft-task-category-tab svg{width:22px;height:22px}.ft-task-organiser .ft-task-category-add{width:30px;height:30px;margin:5px}.ft-task-layout-grid .ft-task-section{min-height:120px}}
+
+
+/* Keep the four priority categories in the grid; shopping and unsorted tasks
+   are independent full-width rows underneath, in that order. */
+.ft-task-sections.ft-task-layout-grid .ft-task-section:nth-child(5),
+.ft-task-sections.ft-task-layout-grid .ft-task-section:nth-child(6){grid-column:1/-1;min-height:0}
+.ft-task-sections.ft-task-layout-grid .ft-task-section:nth-child(5) .ft-task-row-wrap,
+.ft-task-sections.ft-task-layout-grid .ft-task-section:nth-child(6) .ft-task-row-wrap{max-width:100%}
+/* Daily calendar task panels use the same task-card presentation. */
+.ft-daily-task-panel .ft-task-sections{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ft-daily-task-panel .ft-task-sections.ft-task-layout-list{grid-template-columns:minmax(0,1fr)}
+.ft-daily-task-panel .ft-task-sections.ft-task-layout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ft-task-organiser .ft-task-row .ft-task-check{width:32px;height:32px;min-width:32px;border-radius:50%;padding:0;flex-shrink:0}
+.ft-task-edit-content{border:0!important;background:transparent!important;text-align:left;min-width:0;flex:1;display:grid;gap:3px;padding:3px!important;white-space:normal;overflow-wrap:anywhere}
+.ft-task-edit-content small{text-align:left}
+.ft-task-row .ft-task-handle{margin-left:auto}
