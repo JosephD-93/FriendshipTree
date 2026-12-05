@@ -11,3 +11,32 @@
 
 /* Let native WebView taps reach the modal buttons without initiating calendar gestures. */
 .ft-task-overlay .ft-calendar-add-option,.ft-task-overlay button{touch-action:manipulation}
+
+
+/* Task organiser: user-selectable list/grid with integrated rounded category tabs. */
+.ft-task-layout-toggle{display:flex;justify-content:flex-end;gap:4px}
+.ft-task-organiser .ft-task-layout-toggle button{min-width:64px;padding:7px 12px;border-radius:9px}
+.ft-task-layout-toggle button[aria-pressed="true"]{border-color:var(--task-text);background:var(--task-grid)}
+.ft-task-sections.ft-task-layout-list{grid-template-columns:minmax(0,1fr)}
+.ft-task-sections.ft-task-layout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ft-task-sections.ft-task-layout-grid .ft-task-section:first-child,
+.ft-task-sections.ft-task-layout-grid .ft-task-section:last-child,
+.ft-task-sections.ft-task-layout-list .ft-task-section:first-child,
+.ft-task-sections.ft-task-layout-list .ft-task-section:last-child{grid-column:auto}
+.ft-task-sections.ft-task-layout-list .ft-task-section{grid-column:1/-1}
+.ft-task-layout-grid .ft-task-section{min-height:132px}
+.ft-task-layout-grid .ft-task-section:nth-last-child(1){grid-column:1/-1}
+.ft-task-layout-grid .ft-task-section,
+.ft-task-layout-list .ft-task-section{padding:0;gap:6px;align-content:start;overflow:hidden;border:1px solid var(--task-grid);border-radius:13px;background:var(--task-surface)}
+.ft-task-layout-grid .ft-task-section>header,
+.ft-task-layout-list .ft-task-section>header{align-items:flex-start;min-width:0}
+.ft-task-category-tab{display:flex;align-items:center;gap:7px;min-width:0;padding:9px 12px 9px 9px;background:var(--task-bg);border-right:2px solid var(--category-color);border-bottom:2px solid var(--category-color);border-radius:0 0 12px 0}
+.ft-task-category-tab strong{font-size:13px;white-space:nowrap}
+.ft-task-category-tab svg{flex-shrink:0}
+.ft-task-organiser .ft-task-category-add{display:grid;place-items:center;margin:7px;width:36px;height:36px;flex-shrink:0;border-radius:10px;background:var(--task-surface);border:1px solid var(--task-grid)}
+.ft-task-category-add svg{width:23px;height:23px}
+.ft-task-layout-grid .ft-task-section>.ft-task-row-wrap,
+.ft-task-layout-list .ft-task-section>.ft-task-row-wrap{margin:0 8px 7px}
+.ft-task-layout-grid .ft-task-section>small,
+.ft-task-layout-list .ft-task-section>small{padding:4px 10px 12px}
+@media(max-width:540px){.ft-task-sections.ft-task-layout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ft-task-category-tab{gap:4px;padding:8px 7px}.ft-task-category-tab strong{font-size:12px}.ft-task-category-tab svg{width:22px;height:22px}.ft-task-organiser .ft-task-category-add{width:30px;height:30px;margin:5px}.ft-task-layout-grid .ft-task-section{min-height:120px}}
