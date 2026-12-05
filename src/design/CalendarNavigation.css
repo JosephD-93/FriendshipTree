@@ -112,3 +112,8 @@
 .ft-cal-tabs button[aria-current="page"]{z-index:2;border-bottom:0;box-shadow:0 2px 0 0 var(--cal-bg)}
 .ft-cal-notebook:has(.ft-cal-tabs button[aria-current="page"]){border-bottom-color:transparent}
 .ft-cal-notebook:has(.ft-cal-tabs button[aria-current="page"]):has(+ .ft-calendar-scroll){padding-bottom:0}
+
+/* Active notebook tab joins the calendar page without a dividing rule. */
+.ft-cal-notebook{border-bottom:0}
+.ft-cal-tabs{border-bottom:0}
+.ft-cal-tabs button[aria-current=page]{border-bottom:1px solid var(--cal-bg);margin-bottom:-1px;z-index:1}

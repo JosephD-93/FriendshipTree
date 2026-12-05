@@ -8,8 +8,8 @@ import LifeSectionField from "./LifeSectionField.jsx";
 import {sectionLabel} from "./lifeSections.js";
 import "./TaskOrganiser.css";
 export function RoutineIcon({size=30,color="#85d4a4"}){return <svg width={size} height={size} viewBox="0 0 64 64" fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
- <path d="M15 43 A22 22 0 0 1 51 18"/><path d="M44 17 L52 18 L51 9"/>
- <path d="M49 21 A22 22 0 0 1 13 46"/><path d="M14 37 L13 46 L22 45"/>
+ <path d="M11 32 A21 21 0 0 1 47 17"/><path d="M40 17 L49 18 L48 9"/>
+ <path d="M53 32 A21 21 0 0 1 17 47"/><path d="M24 47 L15 46 L16 55"/>
  <path d="M32 18 V32 L42 38"/><circle cx="32" cy="32" r="3" fill={color} stroke="none"/>
  </svg>}
 export function TaskIcon({category,level=1,size=30}){
@@ -23,7 +23,11 @@ export function TaskIcon({category,level=1,size=30}){
  const short=<><path d="M10 18 H26" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round"/><path d="M25 11 Q23.7 10.2 23.7 12 V24 Q23.7 25.8 25 25 L33 19.4 Q34.6 18 33 16.6 Z" fill="currentColor"/></>;
  return <svg width={size} height={size} viewBox="0 0 44 44" style={{color:c}} aria-hidden="true">{category==="now"?<>{circle}{down}</>:category==="plan"?<>{circle}{right}</>:category==="sort"?circle:short}</svg>;
 }
-export function TaskSettings({method,onMethod}){return <div className="ft-task-settings"><strong>Task sorting method</strong><div role="group" aria-label="Task sorting method">{[["swipe","Swipe"],["tap","Tap"],["both","Both"]].map(([id,label])=><button key={id} type="button" aria-pressed={method===id} onClick={()=>onMethod(id)}>{label}</button>)}</div><small>Swipe left: Now · right: Plan · down-left: Sort · down-right: Whenever. Shopping is selected directly.</small></div>}
+export function TaskSettings({method,onMethod}){
+ const [mode,setMode]=useState(()=>{try{return localStorage.getItem("ft-task-completed-mode")||"hide"}catch{return "hide"}});
+ const change=v=>{setMode(v);try{localStorage.setItem("ft-task-completed-mode",v);window.dispatchEvent(new Event("ft-task-settings-changed"))}catch{}};
+ return <div className="ft-task-settings"><strong>Task settings</strong><strong>Completed tasks</strong><div role="group" aria-label="Completed task visibility">{[["hide","Disappear"],["grey","Greyed out"],["strike","Crossed out"]].map(([v,label])=><label key={v}><input type="radio" name="calendar-task-completed" checked={mode===v} onChange={()=>change(v)}/>{label}</label>)}</div><strong>Task sorting method</strong><div role="group" aria-label="Task sorting method">{[["swipe","Swipe"],["tap","Tap"],["both","Both"]].map(([id,label])=><button key={id} type="button" aria-pressed={method===id} onClick={()=>onMethod(id)}>{label}</button>)}</div></div>
+}
 export function TaskDetails({task,onCancel,onSave,palette,embedded=false}){
  const [form,setForm]=useState({text:task.text,assignedDay:task.assignedDay||taskDay(),preferred:task.preferred||"",deadline:task.deadline||"",time:task.time||"",notes:task.notes||"",durationMinutes:task.durationMinutes||30,templateId:task.templateId||null,dimensionId:task.dimensionId||null,scheduledDay:task.scheduledDay||task.preferred||task.assignedDay||taskDay(),location:task.location||"",color:task.color,peopleIds:task.peopleIds||[],calendarKeywords:"",workoutKeywords:"",placeId:""});
  const [month,setMonth]=useState(()=>new Date((task.preferred||task.deadline||taskDay())+"T12:00:00"));
@@ -46,9 +50,9 @@ export function TaskDetails({task,onCancel,onSave,palette,embedded=false}){
  {timeInvalid&&<small role="alert">Choose a scheduled date and valid duration ending before midnight.</small>}
  <div className="ft-task-editor-actions">{embedded&&<button type="button" onClick={onCancel}>Back</button>}<button type="button" className="ft-task-primary" disabled={!form.text.trim()||invalid||timeInvalid} onClick={()=>onSave(form)}>{embedded?"Save task":"Save details"}</button></div></div>;
  if(embedded)return fields;
- return createPortal(<div className="ft-task-overlay" onClick={e=>e.stopPropagation()} style={{"--task-bg":dailyPanel?"#102019":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":dailyPanel?"#263e31":palette.surface,"--task-muted":palette.muted}}><section className="ft-task-dialog" role="dialog" aria-label="Task details"><header><strong>Task details</strong><button type="button" onClick={onCancel} aria-label="Cancel"><X size={20}/></button></header>{fields}</section></div>,document.body);
+ return createPortal(<div className="ft-task-overlay" onClick={e=>e.stopPropagation()} style={{"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}><section className="ft-task-dialog" role="dialog" aria-label="Task details"><header><strong>Task details</strong><button type="button" onClick={onCancel} aria-label="Cancel"><X size={20}/></button></header>{fields}</section></div>,document.body);
 }
-function TaskRow({task,today,method,onAssign,onComplete,onEdit}){
+function TaskRow({task,today,method,completedMode="hide",onAssign,onComplete,onEdit}){
  const [preview,setPreview]=useState(null),[shift,setShift]=useState([0,0]);const timer=useRef(null),gesture=useRef(null),current=useRef(null);
  const category=effectiveCategory(task,today),target=preview||category;
  useEffect(()=>()=>clearTimeout(timer.current),[]);
@@ -56,13 +60,17 @@ function TaskRow({task,today,method,onAssign,onComplete,onEdit}){
  const start=e=>{if(method==="tap"||task.done)return;e.currentTarget.setPointerCapture(e.pointerId);clearTimeout(timer.current);current.current=null;gesture.current={x:e.clientX,y:e.clientY};};
  const move=e=>{if(!gesture.current)return;const dx=e.clientX-gesture.current.x,dy=e.clientY-gesture.current.y;setShift([Math.max(-110,Math.min(110,dx)),Math.max(0,Math.min(65,dy))]);setPreview(swipeCategory(dx,dy))};
  const end=e=>{if(!gesture.current)return;const g=gesture.current;gesture.current=null;const next=swipeCategory(e.clientX-g.x,e.clientY-g.y);setShift([0,0]);setPreview(null);if(next)onAssign(next);else if(method==="both")cycle()};
- return <div className="ft-task-row-wrap"><div className="ft-task-row" style={{transform:`translate(${shift[0]}px,${shift[1]}px)`,"--target":TASK_CATEGORIES.find(c=>c.id===target)?.color||"#94a3b8"}} data-preview={!!preview||undefined}>
- <button className="ft-task-check" aria-label={task.done?"Reopen task":"Complete task"} aria-pressed={task.done} onClick={onComplete}>{task.done&&<Check size={17}/>}</button><button type="button" className="ft-task-text ft-task-edit-content" aria-label={"Edit "+task.text} onClick={onEdit}><span style={{textDecoration:task.done?"line-through":"none"}}>{task.text}</span><small>{task.category==="plan"?([task.preferred,task.deadline].filter(Boolean).join(" → ")||"Dates optional"):severity(task,today)>1&&!task.done?`${severity(task,today)-1} days carried forward`:task.createdDay}{task.time?" · "+task.time:""}{task.durationMinutes?" · "+task.durationMinutes+"m":""}{task.dimensionId?" · "+sectionLabel(task.dimensionId):""}</small></button>
+ return <div className="ft-task-row-wrap"><div className={"ft-task-row"+(task.done&&completedMode==="grey"?" ft-task-completed-grey":"")} style={{transform:`translate(${shift[0]}px,${shift[1]}px)`,"--target":TASK_CATEGORIES.find(c=>c.id===target)?.color||"#94a3b8"}} data-preview={!!preview||undefined}>
+ <button className="ft-task-check" aria-label={task.done?"Reopen task":"Complete task"} aria-pressed={task.done} onClick={onComplete}>{task.done&&<Check size={17}/>}</button><button type="button" className="ft-task-text ft-task-edit-content" aria-label={"Edit "+task.text} onClick={onEdit}><span style={{textDecoration:task.done&&completedMode==="strike"?"line-through":"none"}}>{task.text}</span><small>{task.category==="plan"?([task.preferred,task.deadline].filter(Boolean).join(" → ")||"Dates optional"):severity(task,today)>1&&!task.done?`${severity(task,today)-1} days carried forward`:task.createdDay}{task.time?" · "+task.time:""}{task.durationMinutes?" · "+task.durationMinutes+"m":""}{task.dimensionId?" · "+sectionLabel(task.dimensionId):""}</small></button>
  {!task.done&&task.category!=="shopping"&&<><button className="ft-task-handle" aria-label="Sort task" title="Sort task" onClick={method==="tap"?cycle:undefined} onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={()=>{gesture.current=null;setShift([0,0]);setPreview(null)}}><TaskIcon category={target} level={preview?1:severity(task,today)}/></button></>}
  </div></div>;
 }
 export default function TaskOrganiser({tasks,setTasks,method,palette,day,compact=false,dailyPanel=false}){
  const [text,setText]=useState(""),[editing,setEditing]=useState(null),[showDone,setShowDone]=useState(false),[openCategory,setOpenCategory]=useState(null);
+ const [completedMode,setCompletedMode]=useState(()=>{try{return ["hide","grey","strike"].includes(localStorage.getItem("ft-task-completed-mode"))?localStorage.getItem("ft-task-completed-mode"):"hide"}catch{return "hide"}});
+ const [taskSettingsOpen,setTaskSettingsOpen]=useState(false);
+ useEffect(()=>{const sync=()=>{try{setCompletedMode(localStorage.getItem("ft-task-completed-mode")||"hide")}catch{}};window.addEventListener("ft-task-settings-changed",sync);return()=>window.removeEventListener("ft-task-settings-changed",sync)},[]);
+ const changeCompletedMode=next=>{setCompletedMode(next);try{localStorage.setItem("ft-task-completed-mode",next);window.dispatchEvent(new Event("ft-task-settings-changed"))}catch{}};
  const [layout,setLayout]=useState(()=>{try{return localStorage.getItem("ft-task-layout")==="list"?"list":"grid"}catch{return "grid"}});
  const changeLayout=next=>{setLayout(next);try{localStorage.setItem("ft-task-layout",next)}catch{}};
  const today=taskDay();
@@ -71,11 +79,13 @@ export default function TaskOrganiser({tasks,setTasks,method,palette,day,compact
  const complete=task=>setTasks(p=>p.map(t=>t.id===task.id?completeTask(t,today):t));
  const visible=(compact?tasksForDay(tasks,day,today):tasks).filter(t=>!t.scrapped),sections=[{id:"inbox",label:"Tasks",color:"#94a3b8"},...TASK_CATEGORIES.filter(c=>c.id!=="shopping"&&(!compact||["now","plan","sort"].includes(c.id))).map(c=>({...c,label:({plan:"Later",sort:"Today",whenever:"Someday"})[c.id]||c.label})),...(!compact?[TASK_CATEGORIES.find(c=>c.id==="shopping")]:[])];
  return <section className={"ft-task-organiser"+(dailyPanel?" ft-daily-task-panel":"")} style={{"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}>
- {!dailyPanel&&!compact&&<div className="ft-task-score"><small>{taskScore(tasks)} points</small></div>}
+
+ {!compact&&<div className="ft-task-settings-top"><button type="button" aria-label="Task settings" onClick={()=>setTaskSettingsOpen(v=>!v)}><Settings size={19}/></button></div>}
+ {taskSettingsOpen&&<div className="ft-task-completed-settings"><strong>Completed tasks</strong>{[["hide","Disappear"],["grey","Greyed out"],["strike","Crossed out"]].map(([value,label])=><label key={value}><input type="radio" name="task-completed-mode" checked={completedMode===value} onChange={()=>changeCompletedMode(value)}/>{label}</label>)}</div>}
  {!compact&&<div className="ft-task-layout-toggle" role="group" aria-label="Task layout"><button type="button" aria-pressed={layout==="list"} onClick={()=>changeLayout("list")}>List</button><button type="button" aria-pressed={layout==="grid"} onClick={()=>changeLayout("grid")}>Grid</button></div>}
- <div className={"ft-task-sections"+(!compact?" ft-task-layout-"+layout:"")}>{sections.map(c=>{const items=visible.filter(t=>!t.done&&effectiveCategory(t,today)===c.id).sort((a,b)=>c.id==="inbox"||c.id==="shopping"?b.createdAt.localeCompare(a.createdAt):severity(b,today)-severity(a,today)||a.createdAt.localeCompare(b.createdAt));return <section key={c.id} className={"ft-task-section ft-task-section-"+c.id} style={{"--category-color":c.color}}><header><div className="ft-task-category-tab"><TaskIcon category={c.id} size={26}/><strong>{c.label}</strong></div><button className="ft-task-category-add" aria-label={"Add to "+c.label} onClick={()=>{const task=newTask("",c.id,compact?day:today);setEditing({...task,isNew:true})}}><Plus size={16}/></button></header>{(items.length?items.map(t=><TaskRow key={t.id} task={t} today={today} method={method} onAssign={category=>assign(t,category)} onComplete={()=>complete(t)} onEdit={()=>setEditing(t)}/>):null)}</section>})}</div>
+ <div className={"ft-task-sections"+(!compact?" ft-task-layout-"+layout:"")}>{sections.map(c=>{const items=visible.filter(t=>(completedMode!=="hide"||!t.done)&&effectiveCategory(t,today)===c.id).sort((a,b)=>c.id==="inbox"||c.id==="shopping"?b.createdAt.localeCompare(a.createdAt):severity(b,today)-severity(a,today)||a.createdAt.localeCompare(b.createdAt));return <section key={c.id} className={"ft-task-section ft-task-section-"+c.id} style={{"--category-color":c.color}}><header><div className="ft-task-category-tab"><TaskIcon category={c.id} size={26}/><strong>{c.label}</strong></div><button className="ft-task-category-add" aria-label={"Add to "+c.label} onClick={()=>{const task=newTask("",c.id,compact?day:today);setEditing({...task,isNew:true})}}><Plus size={16}/></button></header>{(items.length?items.map(t=><TaskRow key={t.id} task={t} today={today} method={method} completedMode={completedMode} onAssign={category=>assign(t,category)} onComplete={()=>complete(t)} onEdit={()=>setEditing(t)}/>):null)}</section>})}</div>
  {!compact&&!dailyPanel&&<RoutinesPanel tasks={tasks} setTasks={setTasks} day={day||today} Icon={RoutineIcon}/>}
- <button className="ft-task-done-toggle" onClick={()=>setShowDone(v=>!v)}>{showDone?"Hide":"Show"} completed ({visible.filter(t=>t.done).length})</button>{showDone&&visible.filter(t=>t.done).map(t=><TaskRow key={t.id} task={t} today={today} method={method} onComplete={()=>complete(t)} onEdit={()=>setEditing(t)}/>)}
+
  {editing&&<TaskDetails task={editing} palette={palette} onCancel={()=>setEditing(null)} onSave={details=>{setTasks(p=>editing.isNew?[updateTaskDetails(newTask(details.text,editing.category,editing.createdDay,editing.id),details,today),...p]:p.map(t=>t.id===editing.id?updateTaskDetails(t,details,today):t));setEditing(null)}}/>}
  </section>;
 }
