@@ -8,7 +8,7 @@ export function CalendarNotebookHeader({view,onView,date,onDateStep,onToday,year
   useEffect(()=>()=>clearTimeout(labelTimer.current),[]);
   const switchWeek=id=>{clearTimeout(labelTimer.current);setShownLabel(id);onWeekMode(id);labelTimer.current=setTimeout(()=>setShownLabel(null),1100)};
   const dateLabel=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
-  const isToday=date===new Date().toLocaleDateString("en-CA");
+  const isToday=date===(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")})();
   return <header className="ft-cal-notebook" style={{"--cal-bg":palette.background,"--cal-frame":palette.frame,"--cal-surface":palette.surface,"--cal-grid":palette.grid,"--cal-text":palette.text,"--cal-muted":palette.muted,"--cal-accent":palette.accent,"--cal-on-accent":onColour(palette.accent)}}>
     <nav className="ft-cal-tabs" aria-label="Calendar views">
       {[["daily","Daily"],["weekly","Weekly"],["monthly","Monthly"],["timeline","Timeline"],["tasks","Tasks"]].map(([id,label])=><button key={id} type="button" aria-current={view===id?"page":undefined} onClick={()=>onView(id)}>{label}</button>)}
