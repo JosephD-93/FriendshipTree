@@ -134,3 +134,14 @@
 .ft-cal-tabs button[aria-current="page"]{position:relative;z-index:2;background:var(--cal-bg);border-bottom:0!important;border-color:var(--cal-grid);box-shadow:0 2px 0 0 var(--cal-bg)}
 .ft-cal-tabs button:not([aria-current="page"]){z-index:1}
 .ft-cal-nav-row{border-top:0!important}
+
+
+/* All selected calendar tabs flow directly into their page's dark canvas. */
+.ft-cal-notebook{background:var(--cal-bg)!important;border-bottom:0!important}
+.ft-cal-tabs{border-bottom:0!important}
+.ft-cal-tabs button[aria-current="page"]{background:var(--cal-bg)!important;border-bottom:0!important;box-shadow:0 3px 0 var(--cal-bg)!important}
+.ft-cal-nav-row{background:var(--cal-bg);border:0}
+.ft-monthly-layout-setting{display:grid;gap:9px;padding:12px;border:1px solid var(--cal-grid,#466755);border-radius:12px;background:var(--cal-surface,#263e31)}
+.ft-monthly-layout-setting>div{display:flex;gap:8px}
+.ft-monthly-layout-setting button{border:1px solid var(--cal-grid,#466755);border-radius:9px;background:var(--cal-frame,#102019);color:inherit;padding:9px 15px;font:inherit}
+.ft-monthly-layout-setting button[aria-pressed="true"]{border-color:var(--cal-accent,#85d4a4);font-weight:750}
