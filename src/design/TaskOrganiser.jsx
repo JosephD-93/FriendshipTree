@@ -7,8 +7,14 @@ import {TaskTemplateFields,RoutinesPanel} from "./TaskRoutines.jsx";
 import LifeSectionField from "./LifeSectionField.jsx";
 import {sectionLabel} from "./lifeSections.js";
 import "./TaskOrganiser.css";
+export function RoutineIcon({size=30,color="#85d4a4"}){return <svg width={size} height={size} viewBox="0 0 64 64" fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+ <path d="M15 43 A22 22 0 0 1 51 18"/><path d="M44 17 L52 18 L51 9"/>
+ <path d="M49 21 A22 22 0 0 1 13 46"/><path d="M14 37 L13 46 L22 45"/>
+ <path d="M32 18 V32 L42 38"/><circle cx="32" cy="32" r="3" fill={color} stroke="none"/>
+ </svg>}
 export function TaskIcon({category,level=1,size=30}){
  const c=TASK_CATEGORIES.find(item=>item.id===category)?.color||"#94a3b8";
+ if(category==="routines")return <RoutineIcon size={size}/>;
  if(category==="shopping")return <ShoppingCart size={size} color={c} strokeWidth={3}/>;
  if(category==="inbox")return <Inbox size={size} color={c}/>;
  const circle=<circle cx="18" cy="18" r="10.5" fill="none" stroke="currentColor" strokeWidth="4.5"/>;
@@ -67,8 +73,8 @@ export default function TaskOrganiser({tasks,setTasks,method,palette,day,compact
  return <section className={"ft-task-organiser"+(dailyPanel?" ft-daily-task-panel":"")} style={{"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}>
  {!dailyPanel&&!compact&&<div className="ft-task-score"><small>{taskScore(tasks)} points</small></div>}
  {!compact&&<div className="ft-task-layout-toggle" role="group" aria-label="Task layout"><button type="button" aria-pressed={layout==="list"} onClick={()=>changeLayout("list")}>List</button><button type="button" aria-pressed={layout==="grid"} onClick={()=>changeLayout("grid")}>Grid</button></div>}
- <div className={"ft-task-sections"+(!compact?" ft-task-layout-"+layout:"")}>{sections.map(c=>{const items=visible.filter(t=>!t.done&&effectiveCategory(t,today)===c.id).sort((a,b)=>c.id==="inbox"||c.id==="shopping"?b.createdAt.localeCompare(a.createdAt):severity(b,today)-severity(a,today)||a.createdAt.localeCompare(b.createdAt));return <section key={c.id} className={"ft-task-section ft-task-section-"+c.id} style={{"--category-color":c.color}}><header><div className="ft-task-category-tab"><TaskIcon category={c.id} size={26}/><strong>{c.label}</strong></div><button className="ft-task-category-add" aria-label={"Add to "+c.label} onClick={()=>{const task=newTask("",c.id,compact?day:today);setEditing({...task,isNew:true})}}><Plus size={16}/></button></header>{(items.length?items.map(t=><TaskRow key={t.id} task={t} today={today} method={method} onAssign={category=>assign(t,category)} onComplete={()=>complete(t)} onEdit={()=>setEditing(t)}/>):<small>No tasks</small>)}</section>})}</div>
- {!compact&&!dailyPanel&&<RoutinesPanel tasks={tasks} setTasks={setTasks} day={day||today}/>}
+ <div className={"ft-task-sections"+(!compact?" ft-task-layout-"+layout:"")}>{sections.map(c=>{const items=visible.filter(t=>!t.done&&effectiveCategory(t,today)===c.id).sort((a,b)=>c.id==="inbox"||c.id==="shopping"?b.createdAt.localeCompare(a.createdAt):severity(b,today)-severity(a,today)||a.createdAt.localeCompare(b.createdAt));return <section key={c.id} className={"ft-task-section ft-task-section-"+c.id} style={{"--category-color":c.color}}><header><div className="ft-task-category-tab"><TaskIcon category={c.id} size={26}/><strong>{c.label}</strong></div><button className="ft-task-category-add" aria-label={"Add to "+c.label} onClick={()=>{const task=newTask("",c.id,compact?day:today);setEditing({...task,isNew:true})}}><Plus size={16}/></button></header>{(items.length?items.map(t=><TaskRow key={t.id} task={t} today={today} method={method} onAssign={category=>assign(t,category)} onComplete={()=>complete(t)} onEdit={()=>setEditing(t)}/>):null)}</section>})}</div>
+ {!compact&&!dailyPanel&&<RoutinesPanel tasks={tasks} setTasks={setTasks} day={day||today} Icon={RoutineIcon}/>}
  <button className="ft-task-done-toggle" onClick={()=>setShowDone(v=>!v)}>{showDone?"Hide":"Show"} completed ({visible.filter(t=>t.done).length})</button>{showDone&&visible.filter(t=>t.done).map(t=><TaskRow key={t.id} task={t} today={today} method={method} onComplete={()=>complete(t)} onEdit={()=>setEditing(t)}/>)}
  {editing&&<TaskDetails task={editing} palette={palette} onCancel={()=>setEditing(null)} onSave={details=>{setTasks(p=>editing.isNew?[updateTaskDetails(newTask(details.text,editing.category,editing.createdDay,editing.id),details,today),...p]:p.map(t=>t.id===editing.id?updateTaskDetails(t,details,today):t));setEditing(null)}}/>}
  </section>;
