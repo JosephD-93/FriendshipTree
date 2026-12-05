@@ -77,3 +77,13 @@
 .ft-task-sections.ft-task-layout-grid .ft-task-section:nth-child(5){grid-column:auto;min-height:132px}
 .ft-task-sections.ft-task-layout-grid .ft-task-section-inbox,
 .ft-task-sections.ft-task-layout-grid .ft-task-section-shopping{grid-column:1/-1;min-height:0}
+
+
+/* Routines share the task category-card treatment and the 12px curved accent tab. */
+.ft-task-organiser .ft-routines-card{display:block;overflow:hidden;border:1px solid var(--task-grid);border-radius:13px;background:var(--task-surface);padding:0;min-height:0}
+.ft-task-organiser .ft-routines-card>summary{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:0;cursor:pointer;list-style:none;min-height:54px}
+.ft-task-organiser .ft-routines-card>summary::-webkit-details-marker{display:none}
+.ft-task-organiser .ft-routines-category-tab{display:flex;align-items:center;gap:7px;padding:9px 12px 9px 9px;background:var(--task-bg);border-right:2px solid #85d4a4;border-bottom:2px solid #85d4a4;border-radius:0 0 12px 0;color:var(--task-text)}
+.ft-task-organiser .ft-routines-category-tab svg{flex-shrink:0}
+.ft-task-organiser .ft-routines-count{margin:10px 12px;color:var(--task-muted)}
+.ft-task-organiser .ft-routines-card>.ft-routine-row,.ft-task-organiser .ft-routines-card>.ft-routine-form,.ft-task-organiser .ft-routines-card>.ft-routines-add{margin:8px 12px}
