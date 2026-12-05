@@ -103,3 +103,6 @@
 
 /* Exactly two short red pulses; the placeholder never opens a panel. */
 @keyframes ft-detection-unavailable{0%,50%,100%{background:var(--cal-surface);color:var(--cal-accent);border-color:var(--cal-grid)}18%,68%{background:#b91c1c;color:#fff;border-color:#ef4444}36%,86%{background:var(--cal-surface);color:var(--cal-accent);border-color:var(--cal-grid)}}.ft-daily-tool-row button.ft-detection-unavailable{animation:ft-detection-unavailable .7s ease-in-out 1}@media(prefers-reduced-motion:reduce){.ft-daily-tool-row button.ft-detection-unavailable{animation:none;background:#b91c1c;color:white;border-color:#ef4444}}
+
+/* Dates live in their day headings; navigation remains a single compact row. */
+.ft-cal-nav-spacer{flex:1;min-width:0}.ft-cal-nav-row>.ft-cal-week-mode{margin:0;flex-shrink:0;gap:4px}.ft-cal-nav-row>.ft-cal-week-mode button{width:34px;min-height:34px}.ft-cal-nav-row>.ft-cal-photo-toggle{flex-shrink:0}.ft-cal-nav-row>.ft-cal-today{flex-shrink:0}.ft-cal-nav-row{padding-top:5px;gap:5px}@media(max-width:360px){.ft-cal-nav-row{gap:3px}.ft-cal-nav-row>.ft-cal-arrow{min-width:30px}.ft-cal-nav-row>.ft-cal-today{padding-inline:7px}.ft-cal-nav-row>.ft-cal-week-mode button{width:30px}}
