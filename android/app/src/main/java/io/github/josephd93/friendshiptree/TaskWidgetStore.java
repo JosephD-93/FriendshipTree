@@ -32,6 +32,12 @@ final class TaskWidgetStore {
         JSONArray out=new JSONArray();for(JSONObject t:items.values())out.put(t);
         write(c,out,migrated);return out;
     }
+    static boolean isLocationActivity(JSONObject t){
+        if(t.optBoolean("locationDetected"))return true;
+        JSONArray evidence=t.optJSONArray("activityEvidence");
+        if(evidence!=null)for(int i=0;i<evidence.length();i++){JSONObject e=evidence.optJSONObject(i);if(e!=null&&"visit".equals(e.optString("source")))return true;}
+        return false;
+    }
     static String today(){return new SimpleDateFormat("yyyy-MM-dd",Locale.UK).format(new Date());}
     static String effective(JSONObject t,String day){
         String category=t.optString("category","inbox"),deadline=t.optString("deadline","");
@@ -54,7 +60,7 @@ final class TaskWidgetStore {
         JSONArray tasks=read(c);String day=today();
         for(int i=0;i<tasks.length();i++){
             JSONObject t=tasks.getJSONObject(i);
-            if(!id.equals(t.optString("id"))||t.optBoolean("done"))continue;
+            if(!id.equals(t.optString("id"))||t.optBoolean("done")||t.optBoolean("scrapped")||isLocationActivity(t))continue;
             String cat=t.optString("category");JSONObject awards=t.optJSONObject("awards");if(awards==null)awards=new JSONObject();
             int points="now".equals(cat)?20:"plan".equals(cat)?15:"sort".equals(cat)?10:"whenever".equals(cat)?5:0;
             awards.put("completion",points);

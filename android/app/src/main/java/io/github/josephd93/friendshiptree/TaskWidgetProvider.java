@@ -57,7 +57,7 @@ public class TaskWidgetProvider extends AppWidgetProvider {
         ArrayList<JSONObject> tasks=new ArrayList<>();
         boolean failed=false;
         try{JSONArray all=TaskWidgetStore.read(c);String day=TaskWidgetStore.today();
-            for(int i=0;i<all.length();i++){JSONObject t=all.getJSONObject(i);if(!t.optBoolean("done")&&IDS[s].equals(TaskWidgetStore.effective(t,day)))tasks.add(t);}
+            for(int i=0;i<all.length();i++){JSONObject t=all.getJSONObject(i);if(!t.optBoolean("done")&&!t.optBoolean("scrapped")&&!TaskWidgetStore.isLocationActivity(t)&&IDS[s].equals(TaskWidgetStore.effective(t,day)))tasks.add(t);}
         }catch(Exception e){failed=true;}
         Comparator<JSONObject> order=Comparator.comparing(t->t.optString("createdAt"));
         tasks.sort(s==0||s==5?order.reversed():order);

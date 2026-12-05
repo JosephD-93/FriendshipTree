@@ -22,3 +22,17 @@ test("a new calendar task using a gym template saves on the selected date and ap
 
 import {makeTaskId} from "./taskOrganiser.js";
 test("task creation survives unavailable or throwing WebView crypto",()=>{assert.equal(makeTaskId({randomUUID:()=>"test-id"}),"test-id");assert.ok(makeTaskId(null));assert.ok(makeTaskId({randomUUID(){throw Error("unavailable")}}));});
+
+import {taskQueueItems} from "./taskOrganiser.js";
+import {stageDetectedTask} from "./activityDetection.js";
+import {changeScheduledTask} from "./taskRoutines.js";
+import {changeEvent} from "./dailyActivityModel.js";
+test("historical detected visits stay on their original days and never fill the Later queue",()=>{
+ const today="2026-12-05",day="2026-08-03",manual=newTask("Gym","inbox",today,"manual");
+ const c={id:"gym:visit:place:"+day+":745:788",template:{id:"gym",title:"Gym",durationMinutes:60},source:"visit",day,start:745,end:788,evidence:[{id:"old-visit",source:"visit"}]};
+ const all=stageDetectedTask([manual],c),activity=all.find(t=>t.locationDetected);
+ assert.deepEqual(taskQueueItems(all),[manual]);assert.equal(scheduledTasks(all,today).length,0);
+ const [e]=scheduledTasks(all,day);assert.equal(e.startTime,"12:25");assert.equal(e.endTime,"13:08");assert.equal(e.plannerStatus,"planned");
+ const confirmed=changeScheduledTask(activity,event=>changeEvent(event,"confirm"),today);assert.equal(confirmed.completedDay,day);assert.equal(taskQueueItems([confirmed]).length,0);assert.equal(scheduledTasks([confirmed],day)[0].plannerStatus,"completed");
+ assert.equal(taskQueueItems([{...activity,locationDetected:undefined}]).length,0);
+});
