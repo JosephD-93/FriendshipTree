@@ -1,0 +1,56 @@
+name: Auto-merge verified FriendshipTree PRs
+
+# The Android PR build runs the full prebuild test suite before compiling.
+# Only its successful completion can initiate a merge.
+on:
+  workflow_run:
+    workflows: ["Build Android APK"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+
+jobs:
+  merge:
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Squash merge verified repository-owned PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # workflow_run is privileged: NEVER check out or execute PR code here.
+          # Identify PRs from the completed run, not a user-supplied PR number.
+          gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.pull_requests[].number' | sort -u | while read -r PR; do
+            [ -n "$PR" ] || continue
+            data="$(gh api "repos/$REPO/pulls/$PR")"
+            get(){ jq -r "$1" <<< "$data"; }
+            [ "$(get '.state')" = "open" ] || continue
+            [ "$(get '.draft')" = "false" ] || continue
+            [ "$(get '.base.ref')" = "main" ] || continue
+            [ "$(get '.head.repo.full_name')" = "$REPO" ] || continue
+            [ "$(get '.user.login' | ascii_downcase)" = "josephd-93" ] || continue
+            head="$(get '.head.ref')"
+            case "$head" in feature/*|fix/*|bugfix/*) ;; *) echo "PR #$PR: branch $head is not opted in"; continue;; esac
+            sha="$(get '.head.sha')"
+            [ "$sha" = "$RUN_SHA" ] || { echo "PR #$PR: head changed since successful build"; continue; }
+            [ "$(get '.mergeable')" = "true" ] || { echo "PR #$PR: merge conflict or mergeability not confirmed"; continue; }
+
+            # Check every check-run on the exact tested commit; do not merge
+            # while other checks are pending, failing, or cancelled.
+            checks="$(gh api --paginate "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | [.name,.status,.conclusion] | @tsv')"
+            if [ -z "$checks" ] || ! awk -F '\t' '$2!="completed" || ($3!="success" && $3!="neutral" && $3!="skipped"){bad=1} END{exit bad}' <<< "$checks"; then
+              echo "PR #$PR: not all checks passed"
+              continue
+            fi
+            # Respect branch protections and avoid merging a new untested commit.
+            gh pr merge "$PR" --repo "$REPO" --squash --match-head-commit "$sha"
+          done
