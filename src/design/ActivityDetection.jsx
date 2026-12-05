@@ -2,7 +2,8 @@ import React,{useEffect,useState} from "react";
 import {LocationManagerButton,useLocationHistory} from "./LocationManager.jsx";
 import {readTemplates} from "./eventTemplates.js";
 import {TEMPLATE_EVENT} from "./taskRoutines.js";
-import {visitRule} from "./activityDetection.js";
+import {visitRule,groupPendingLocationActivities,confirmPendingLocationActivities} from "./activityDetection.js";
+import {weekMinutes,weekTime} from "./calendarWeek.js";
 import {isLocationRecorderAvailable,startLocationRecorder,stopLocationRecorder,recorderRunning,collectLocationVisits} from "./locationRecorder.js";
 const getTemplates=()=>{try{return readTemplates(localStorage)}catch{return []}};
 export default function ActivityDetection({tasks,setTasks,palette}){
@@ -12,7 +13,10 @@ export default function ActivityDetection({tasks,setTasks,palette}){
  useEffect(()=>{let active=true;const refresh=()=>recorderRunning().then(v=>{if(active)setRunning(!!v)}).catch(e=>{if(active)setStatus(e.message)});refresh();const timer=setInterval(refresh,3000);collectLocationVisits().catch(e=>{if(active)setStatus(e.message)});return()=>{active=false;clearInterval(timer)}},[]);
  const {places}=useLocationHistory();
  const linked=templates.filter(t=>t.kind==="task"&&places.some(p=>p.status==="recognised"&&visitRule(p).enabled&&(p.id===t.detection?.placeId||(p.aliases||[]).includes(t.detection?.placeId))));
- const pending=tasks.filter(t=>t.locationDetected&&!t.done&&!t.scrapped);
+ const groups=groupPendingLocationActivities(tasks,templates);
+ const pending=groups.flatMap(g=>g.tasks);
+ const [excluded,setExcluded]=useState({});
+ const confirmGroup=g=>{const ids=g.tasks.filter(t=>!excluded[t.id]).map(t=>t.id);if(!ids.length||!window.confirm("Confirm "+ids.length+" "+g.title+" activities on their recorded dates?"))return;setTasks(p=>confirmPendingLocationActivities(p,ids));setStatus("Confirmed "+ids.length+" "+g.title+" activities on their original dates.");};
  const btn={background:palette.surface,color:palette.text,border:"1px solid "+palette.grid,borderRadius:7,padding:"7px 9px"},label={fontSize:12,color:palette.muted};
  const toggle=async()=>{setBusy(true);setStatus("");try{if(running)await stopLocationRecorder();else await startLocationRecorder();setRunning(!!(await recorderRunning()));}catch(e){setStatus(e.message||String(e))}finally{setBusy(false)}};
  return <section style={{color:palette.text,display:"grid",gap:10}}>
@@ -20,6 +24,7 @@ export default function ActivityDetection({tasks,setTasks,palette}){
  <small style={label}>{!available?"Requires the updated Android app.":running?"Recording in the background while the Android notification is active.":"Off. Enable on the phone you carry with you."} Detected tasks are placed on the original day's timeline, unconfirmed.</small>
  <small style={label}>{linked.length} linked task templates · {pending.length} detected activities awaiting confirmation</small>
  <small style={label}>Tap the corner tick on a calendar activity to confirm it, or tap its body to edit the name, date or times. Set visit duration and review historical activities in the location manager.</small>
+ {groups.length>0&&<section style={{display:"grid",gap:8,borderTop:"1px solid "+palette.grid,paddingTop:8}}><strong>Bulk confirm recorded activities</strong><small style={label}>Review by activity type. Confirming uses the existing calendar dates, edited times and task records.</small>{groups.map(g=>{const selected=g.tasks.filter(t=>!excluded[t.id]);return <details key={g.key} style={{border:"1px solid "+palette.grid,borderRadius:8,padding:8}}><summary>{g.title} · {g.tasks.length} awaiting confirmation</summary><div style={{display:"grid",gap:8,marginTop:8}}><div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button type="button" style={btn} onClick={()=>setExcluded(p=>({...p,...Object.fromEntries(g.tasks.map(t=>[t.id,false]))}))}>Select all</button><button type="button" style={btn} onClick={()=>setExcluded(p=>({...p,...Object.fromEntries(g.tasks.map(t=>[t.id,true]))}))}>Clear selection</button></div><div style={{maxHeight:260,overflowY:"auto",display:"grid",gap:5}}>{g.tasks.map(t=><label key={t.id} style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={!excluded[t.id]} onChange={e=>setExcluded(p=>({...p,[t.id]:!e.target.checked}))}/><span>{t.scheduledDay||t.preferred||t.assignedDay} · {t.time}–{weekTime(Math.min(1440,weekMinutes(t.time)+Number(t.durationMinutes)))}{t.text!==g.title?" · "+t.text:""}</span></label>)}</div><button type="button" style={btn} disabled={!selected.length} onClick={()=>confirmGroup(g)}>Confirm selected ({selected.length})</button></div></details>})}</section>}
  <LocationManagerButton palette={palette} tasks={tasks} setTasks={setTasks}/>
  {status&&<p role="status" style={label}>{status}</p>}</section>;
 }
