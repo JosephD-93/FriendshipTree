@@ -1,6 +1,6 @@
 import {calendarDateKey,weekMinutes,weekTime} from "./calendarWeek.js";
 import {newTask,completeTask,tasksForDay} from "./taskOrganiser.js";
-import {importVisits,VISITS_KEY,detectedVisits} from "./locationHistory.js";
+import {importVisits,VISITS_KEY,detectedVisits,matchPlace,unionVisits} from "./locationHistory.js";
 export {VISITS_KEY};
 export const DISMISSED_KEY="ft_activity_dismissed_v1";
 const norm=s=>String(s||"").toLowerCase().replace(/[_-]/g," ").replace(/\s+/g," ").trim();
@@ -14,13 +14,38 @@ for(const e of events){if(!matches([e.summary||e.title,e.location,e.notes].join(
 for(const w of workouts){if(!matches(w.type,rules.workoutKeywords)||!(w.duration>0))continue;const s=new Date(w.date);add("workout",range(s,new Date(s.getTime()+w.duration*60000)),"workout:"+w.date+":"+w.type,w.type);}
 const linked=places.find(p=>(p.aliases||[p.id]).includes(rules.placeId)||p.id===rules.placeId);if(linked?.status!=="hidden")for(const v of detectedVisits(visits.filter(v=>v.day===day&&v.end<1440),places))if(rules.placeId&&v.placeId===(linked?.status==="recognised"?linked.id:rules.placeId))add("visit",v,v.placeId,v.label);}
 const rank={workout:3,visit:2,calendar:1},out=[];for(const c of candidates.sort((a,b)=>rank[b.source]-rank[a.source])){if(tasks.some(t=>!t.scrapped&&t.done&&t.completedDay===day&&same(t,c)&&(t.activityEvidence?.some(e=>e.id===c.id)||weekMinutes(t.time)!==null&&overlap(c,{start:weekMinutes(t.time),end:weekMinutes(t.time)+(Number(t.durationMinutes)||30)}))))continue;const evidence={id:c.id,source:c.source,sourceId:c.sourceId,label:c.label};const existing=out.find(o=>o.template.id===c.template.id&&overlap(o,c));if(existing){existing.evidence.push(evidence);continue;}out.push({...c,evidence:[evidence]});}return out.sort((a,b)=>a.start-b.start);}
-export function confirmDetectedTask(tasks,c){if(tasks.some(t=>!t.scrapped&&t.done&&t.activityEvidence?.some(e=>c.evidence.some(x=>x.id===e.id))))return tasks;const plans=tasks.filter(t=>!t.done&&!t.scrapped&&same(t,c)&&(t.scheduledDay||t.preferred||t.assignedDay)===c.day&&weekMinutes(t.time)!==null&&overlap(c,{start:weekMinutes(t.time),end:weekMinutes(t.time)+(Number(t.durationMinutes)||30)}));const old=plans.length===1?plans[0]:null;const base=old||{...newTask(c.template.title,"plan",c.day,"detected:"+c.id),templateId:c.template.id,dimensionId:c.template.dimensionId,preferred:c.day,color:c.template.color};const next={...completeTask(base,c.day),text:c.editedTitle||base.text,time:weekTime(c.start),scheduledDay:c.day,durationMinutes:c.end-c.start,plannedDurationMinutes:old?.durationMinutes??c.template.durationMinutes??null,plannedTime:old?.time??null,completedAt:new Date(c.day+"T"+weekTime(c.end)+":00").toISOString(),activityEvidence:c.evidence};return old?tasks.map(t=>t.id===old.id?next:t):[next,...tasks];}
+export function confirmDetectedTask(tasks,c){if(tasks.some(t=>t.activityEvidence?.some(e=>c.evidence.some(x=>x.id===e.id))&&(t.done||t.scrapped)))return tasks;const plans=tasks.filter(t=>!t.done&&!t.scrapped&&same(t,c)&&(t.scheduledDay||t.preferred||t.assignedDay)===c.day&&weekMinutes(t.time)!==null&&overlap(c,{start:weekMinutes(t.time),end:weekMinutes(t.time)+(Number(t.durationMinutes)||30)}));const evidenceMatch=tasks.find(t=>!t.done&&!t.scrapped&&t.activityEvidence?.some(e=>c.evidence.some(x=>x.id===e.id)));const old=evidenceMatch||(plans.length===1?plans[0]:null);const base=old||{...newTask(c.template.title,"plan",c.day,"detected:"+c.id),templateId:c.template.id,dimensionId:c.template.dimensionId,preferred:c.day,color:c.template.color};const next={...completeTask(base,c.day),text:c.editedTitle||base.text,time:weekTime(c.start),scheduledDay:c.day,durationMinutes:c.end-c.start,plannedDurationMinutes:old?.durationMinutes??c.template.durationMinutes??null,plannedTime:old?.time??null,completedAt:new Date(c.day+"T"+weekTime(c.end)+":00").toISOString(),activityEvidence:c.evidence};return old?tasks.map(t=>t.id===old.id?next:t):[next,...tasks];}
 export function awaitingSchedule(tasks,day,today){return tasksForDay(tasks,day,today).filter(t=>!t.done&&!t.scrapped&&!t.time&&t.category!=="shopping"&&Number(t.durationMinutes)>0);}
 
-// Live recording is a separate evidence source; historical imports remain manually reviewable.
-export function liveLocationSuggestions({templates=[],visits=[],places=[],tasks=[],dismissed=[],now=Date.now()}){
- const live=visits.filter(v=>v.source==="device-location"&&v.end-v.start>=10);
- const known=templates.filter(t=>t.kind==="task"&&places.some(p=>p.status==="recognised"&&(p.id===t.detection?.placeId||(p.aliases||[]).includes(t.detection?.placeId))));
- return [...new Set(live.map(v=>v.day))].sort().reverse().flatMap(day=>detectActivities({templates:known,visits:live,places,tasks,dismissed,day,now}));
+// A duration rule belongs to a recognised place and is used for live and historical visits.
+export function visitRule(place){const raw=place?.taskDetection||{};const min=Math.max(1,Math.min(1439,Math.round(Number(raw.minMinutes)||10)));const max=raw.maxMinutes==null||raw.maxMinutes===""?null:Math.max(min,Math.min(1440,Math.round(Number(raw.maxMinutes)||min)));return {minMinutes:min,maxMinutes:max,enabled:raw.enabled!==false};}
+function linkedPlace(t,places){return places.find(p=>p.status==="recognised"&&(p.id===t.detection?.placeId||(p.aliases||[]).includes(t.detection?.placeId)));}
+function taskMatchesVisit(t,c){return t.activityEvidence?.some(e=>e.id===c.id||e.source==="visit"&&e.sourceId===c.sourceId&&e.day===c.day&&Math.min(e.end,c.end)>Math.max(e.start,c.start)&&t.templateId===c.template.id);}
+export function locationSuggestions({templates=[],visits=[],places=[],tasks=[],dismissed=[],now=Date.now(),historical=false,from="",to=""}){
+ const buckets=new Map();
+ for(const v of visits){if(!historical&&v.source!=="device-location"||from&&v.day<from||to&&v.day>to)continue;const p=matchPlace(v,places);if(!p)continue;if(!buckets.has(p.id))buckets.set(p.id,[]);buckets.get(p.id).push({...v,placeId:p.id,label:p.name});}
+ const out=[];
+ for(const t of templates.filter(t=>t.kind==="task")){
+  const p=linkedPlace(t,places),rule=visitRule(p);if(!p||!rule.enabled)continue;
+  for(const v of unionVisits(buckets.get(p.id)||[])){
+   const end=Math.min(v.end,1439),duration=end-v.start;
+   if(duration<rule.minMinutes||rule.maxMinutes!==null&&duration>rule.maxMinutes||new Date(v.day+"T"+weekTime(end)+":00").getTime()>now)continue;
+   const c={id:[t.id,"visit",p.id,v.day,v.start,end].join(":"),template:t,source:"visit",sourceId:p.id,label:p.name,day:v.day,start:v.start,end};
+   c.evidence=[{id:c.id,source:"visit",sourceId:p.id,label:p.name,day:c.day,start:c.start,end:c.end}];
+   if(dismissed.includes(c.id)||tasks.some(task=>taskMatchesVisit(task,c)||!task.scrapped&&task.done&&task.completedDay===c.day&&same(task,c)&&weekMinutes(task.time)!==null&&overlap(c,{start:weekMinutes(task.time),end:weekMinutes(task.time)+(Number(task.durationMinutes)||30)})))continue;
+   out.push(c);
+  }
+ }
+ return out.sort((a,b)=>b.day.localeCompare(a.day)||a.start-b.start);
 }
+export const liveLocationSuggestions=input=>locationSuggestions(input);
+export function stageDetectedTask(tasks,c){
+ if(tasks.some(t=>taskMatchesVisit(t,c)||t.id==="detected:"+c.id))return tasks;
+ const plans=tasks.filter(t=>!t.done&&!t.scrapped&&!t.activityEvidence?.length&&same(t,c)&&(t.scheduledDay||t.preferred||t.assignedDay)===c.day&&weekMinutes(t.time)!==null&&overlap(c,{start:weekMinutes(t.time),end:weekMinutes(t.time)+(Number(t.durationMinutes)||30)}));
+ const old=plans.length===1?plans[0]:null;
+ const base=old||{...newTask(c.template.title,"plan",c.day,"detected:"+c.id),templateId:c.template.id,dimensionId:c.template.dimensionId,color:c.template.color,preferred:c.day,notes:c.template.notes||""};
+ const next={...base,scheduledDay:c.day,time:weekTime(c.start),durationMinutes:c.end-c.start,plannedTime:old?.time??null,plannedDurationMinutes:old?.durationMinutes??c.template.durationMinutes??null,activityEvidence:c.evidence,locationDetected:true};
+ return old?tasks.map(t=>t.id===old.id?next:t):[next,...tasks];
+}
+export function stageLiveLocationTasks(tasks,input){return liveLocationSuggestions({...input,tasks}).reduce(stageDetectedTask,tasks);}
 export function editLocationSuggestion(c,title,start,end){const a=weekMinutes(start),b=weekMinutes(end);if(!title.trim()||a===null||b===null||b<=a)throw Error("Enter a task name and an end time after the start.");return {...c,editedTitle:title.trim(),start:a,end:b};}

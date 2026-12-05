@@ -11,7 +11,7 @@ export function changeEvent(e,action,values={},stamp=new Date().toISOString()){
  const before=snapshot(e),next={...e};
  if(action==="restore"){const prior=e.plannerHistory?.at(-1)?.before;if(!prior)return e;Object.assign(next,prior);}
  else if(action==="scrap")next.plannerStatus="scrapped";
- else if(["confirm","move","postpone"].includes(action)){for(const k of ["date","startTime","endTime"])if(values[k]!=null)next[k]=values[k];next.plannerStatus=action==="confirm"?"completed":"planned";if(next.startTime||next.endTime){const a=weekMinutes(next.startTime),b=weekMinutes(next.endTime);if(a===null||b===null||b<=a)return e;}}
+ else if(["confirm","move","postpone"].includes(action)){for(const k of ["date","startTime","endTime"])if(values[k]!=null)next[k]=values[k];if(typeof values.title==="string"&&values.title.trim())next.title=values.title.trim();next.plannerStatus=action==="confirm"?"completed":"planned";if(next.startTime||next.endTime){const a=weekMinutes(next.startTime),b=weekMinutes(next.endTime);if(a===null||b===null||b<=a)return e;}}
  else return e;
  return {...next,plannerHistory:[...(e.plannerHistory||[]),{action,before,after:snapshot(next),stamp}]};
 }

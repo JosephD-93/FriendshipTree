@@ -10,7 +10,8 @@ public class LocationRecordingService extends Service implements LocationListene
     static final String PREFS="ft_native_location_recorder";
     static final Object LOCK=new Object();
     static volatile boolean running=false;
-    static final long MIN_STAY=10*60_000L,MAX_GAP=15*60_000L;
+    static final long MAX_GAP=3*60_000L;
+    private long minimumStay=10*60_000L;
     private LocationManager manager;
     private String current="",label="";
     private long first=0,last=0,latest=0;
@@ -27,7 +28,7 @@ public class LocationRecordingService extends Service implements LocationListene
         try{
             boolean requested=false;
             for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){
-                if(manager.isProviderEnabled(provider)){manager.requestLocationUpdates(provider,60_000L,0f,this,Looper.getMainLooper());requested=true;}
+                if(manager.isProviderEnabled(provider)){manager.requestLocationUpdates(provider,15_000L,0f,this,Looper.getMainLooper());requested=true;}
             }
             if(!requested){stopSelf();return START_NOT_STICKY;}
             running=true;
@@ -54,11 +55,11 @@ public class LocationRecordingService extends Service implements LocationListene
                 if(++outside<2)return;
                 finish();
             }
-            if(match!=null){current=id;label=match.optString("name",id);first=last=time;outside=0;}
+            if(match!=null){current=id;label=match.optString("name",id);first=last=time;minimumStay=Math.max(1,match.optInt("minMinutes",10))*60_000L;outside=0;}
         }catch(JSONException e){android.util.Log.w("FT-Location","Invalid place configuration",e);}
     }
     private void finish(){
-        if(!current.isEmpty()&&last-first>=MIN_STAY){
+        if(!current.isEmpty()&&last-first>=minimumStay){
             synchronized(LOCK){
                 try{
                     JSONArray queue=new JSONArray(prefs().getString("queue","[]"));
