@@ -126,3 +126,11 @@
 .ft-cal-nav-row>.ft-cal-today{position:absolute;right:0;top:7px;min-width:0;padding:0 9px}
 .ft-cal-nav-row>.ft-cal-week-mode{position:absolute;left:0;top:7px}
 @media(max-width:390px){.ft-cal-date-centre-label{min-width:76px;font-size:12px}.ft-cal-date-centre{gap:3px}.ft-cal-nav-row>.ft-cal-today{font-size:11px;padding:0 6px}}
+
+
+/* Seamless notebook: selected tab and its view share one uninterrupted surface. */
+.ft-cal-notebook{border-bottom:0!important;padding-bottom:0}
+.ft-cal-tabs{border-bottom:0!important;position:relative;isolation:isolate}
+.ft-cal-tabs button[aria-current="page"]{position:relative;z-index:2;background:var(--cal-bg);border-bottom:0!important;border-color:var(--cal-grid);box-shadow:0 2px 0 0 var(--cal-bg)}
+.ft-cal-tabs button:not([aria-current="page"]){z-index:1}
+.ft-cal-nav-row{border-top:0!important}
