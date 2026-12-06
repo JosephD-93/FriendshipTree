@@ -8,7 +8,7 @@ export function adventureReview({day,visits=[],places=[],templates=[],tasks=[],e
  const all=dayPlaces(visits,places,day).filter(v=>Number.isFinite(v.start)&&Number.isFinite(v.end)&&v.end>v.start);
  const observed=normaliseLocationVisits(visits.filter(v=>v.day===day),places,true);
  const stops=clumpLocationVisits(all,observed).map(v=>({...v,id:[v.placeId,day,v.start,v.end].join(":")}));
- const candidates=locationSuggestions({historical:true,from:day,to:day,visits:stops,places,templates,tasks,events,dismissed,now});
+ const candidates=locationSuggestions({historical:true,from:day,to:day,visits,places,templates,tasks,events,dismissed,now});
  const records=[...tasks.filter(t=>!t.scrapped&&(t.done?t.completedDay:t.scheduledDay||t.preferred||t.assignedDay)===day).map(t=>({id:t.id,title:t.text,start:weekMinutes(t.time),end:weekMinutes(t.time)===null?null:weekMinutes(t.time)+Number(t.durationMinutes||30),confirmed:!!t.done,evidence:t.activityEvidence||[]})),...events.filter(e=>e.date===day&&e.plannerStatus!=="scrapped").map(e=>({id:e.id,title:e.title,start:weekMinutes(e.startTime),end:weekMinutes(e.endTime),confirmed:e.plannerStatus==="completed",evidence:e.activityEvidence||[]}))].filter(r=>r.start!==null&&r.end!==null&&r.end>r.start);
  return stops.map(v=>({...v,finished:completed(day,v.end,now),ambiguous:stops.some(s=>s.id!==v.id&&s.placeId!==v.placeId&&overlaps(s,v)),suggestions:candidates.filter(c=>c.sourceId===v.placeId&&overlaps(c,v)),logged:records.filter(r=>r.evidence.some(e=>e.source==="visit"&&e.sourceId===v.placeId&&e.day===day&&overlaps(e,v))),overlapping:records.filter(r=>overlaps(r,v)&&!r.evidence.some(e=>e.source==="visit"&&e.sourceId===v.placeId&&e.day===day&&overlaps(e,v)))}));
 }
