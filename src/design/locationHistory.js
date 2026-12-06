@@ -13,7 +13,7 @@ export function placeIndex(visits,places=[]){const map=new Map();for(const v of 
 const aliases=new Set(places.flatMap(p=>(p.aliases||[p.id]).filter(x=>x!==p.id)));for(const p of places)map.set(p.id,{...map.get(p.id),...p,aliases:p.aliases||[p.id]});return [...map.values()].filter(p=>!aliases.has(p.id));}
 export function matchPlace(visit,places){const active=places.filter(p=>p.status==="recognised"),hidden=places.filter(p=>p.status==="hidden");if(hidden.some(p=>p.id===visit.placeId||(p.aliases||[]).includes(visit.placeId)))return null;const exact=active.filter(p=>p.id===visit.placeId||(p.aliases||[]).includes(visit.placeId));if(exact.length===1)return exact[0];if(exact.length>1)return null;const coords=Number.isFinite(visit.lat)?visit:parseCoords(visit.label);const nearby=active.filter(p=>distanceMetres(coords,p)<=Number(p.radius||75));return nearby.length===1?nearby[0]:null;}
 export function recordsForPlace(place,visits,places){if(!place)return [];if(place.status!=="recognised")return visits.filter(v=>place.id===v.placeId||(place.aliases||[]).includes(v.placeId));return visits.filter(v=>matchPlace(v,places)?.id===place.id);}
-export function unionVisits(records){const sorted=[...records].sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start||a.end-b.end),out=[];for(const v of sorted){const last=out.at(-1);if(last&&last.day===v.day&&v.start<=last.end){last.end=Math.max(last.end,v.end);last.ids=[...new Set([...last.ids,v.visitId||visitKey(v)])];last.endMs=Math.max(last.endMs||0,v.endMs||0)||undefined;last.startMs=Math.min(last.startMs||Infinity,v.startMs||Infinity);if(!Number.isFinite(last.startMs))delete last.startMs;}else out.push({...v,ids:[v.visitId||visitKey(v)]});}return out;}
+export function unionVisits(records){const sorted=[...records].sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start||a.end-b.end),out=[];for(const v of sorted){const last=out.at(-1);if(last&&last.day===v.day&&v.start<=last.end){last.end=Math.max(last.end,v.end);last.fragments=[...last.fragments,...visitFragments(v)];last.ids=[...new Set([...last.ids,v.visitId||visitKey(v)])];last.endMs=Math.max(last.endMs||0,v.endMs||0)||undefined;last.startMs=Math.min(last.startMs||Infinity,v.startMs||Infinity);if(!Number.isFinite(last.startMs))delete last.startMs;}else out.push({...v,fragments:visitFragments(v),ids:[v.visitId||visitKey(v)]});}return out;}
 export function placeStats(records){const intervals=unionVisits(records);let count=0,last=null;for(const v of intervals){const previousDay=last&&new Date(last.day+"T12:00:00");if(previousDay)previousDay.setDate(previousDay.getDate()+1);if(!last||!(last.day===v.day&&last.end>=v.start||last.end===1440&&v.start===0&&calendarDateKey(previousDay)===v.day))count++;last=v;}const minutes=intervals.reduce((n,v)=>n+(Number.isFinite(v.startMs)&&Number.isFinite(v.endMs)?(v.endMs-v.startMs)/60000:v.end-v.start),0);return {count,minutes,average:count?minutes/count:0,latest:intervals.at(-1)?.day||"",intervals};}
 export function detectedVisits(visits,places){const buckets=new Map(),out=[];for(const v of visits){const p=matchPlace(v,places);if(!p){if(!places.some(x=>x.status==="hidden"&&(x.id===v.placeId||(x.aliases||[]).includes(v.placeId))))out.push(v);continue;}if(!buckets.has(p.id))buckets.set(p.id,[]);buckets.get(p.id).push({...v,placeId:p.id,label:p.name});}for(const records of buckets.values())out.push(...unionVisits(records));return out;}
 
@@ -30,9 +30,17 @@ export function clumpLocationVisits(records,allRecords=records,maxGap=LOCATION_C
    const blocked=prev&&allRecords.some(o=>o.day===v.day&&o.placeId!==v.placeId&&o.start<v.start&&o.end>prev.end);
    if(prev&&prev.day===v.day&&prev.placeId===v.placeId&&gap>=0&&gap<=maxGap&&!blocked){
     prev.end=v.end;prev.endMs=v.endMs;prev.estimatedGapMinutes=(prev.estimatedGapMinutes||0)+gap;
-    prev.recordedMinutes+=v.end-v.start;prev.ids=[...new Set([...prev.ids,...v.ids])];
-   }else merged.push({...v,recordedMinutes:v.end-v.start,estimatedGapMinutes:0});
+    prev.fragments=[...prev.fragments,...visitFragments(v)];Object.assign(prev,locationVisitDetails(prev));prev.ids=[...new Set([...prev.ids,...v.ids])];
+   }else merged.push({...v,...locationVisitDetails(v)});
   }
  }
  return merged.sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start||a.end-b.end);
+}
+
+function visitFragments(v){return Array.isArray(v.fragments)&&v.fragments.length?v.fragments.map(f=>({...f})): [{start:v.start,end:v.end,source:v.source||"imported location history"}];}
+export function locationVisitDetails(v){
+ const fragments=visitFragments(v).filter(f=>Number.isFinite(f.start)&&Number.isFinite(f.end)&&f.end>f.start).sort((a,b)=>a.start-b.start||a.end-b.end);
+ const coverage=[];for(const f of fragments){const a=Math.max(v.start,f.start),b=Math.min(v.end,f.end);if(b<=a)continue;const last=coverage.at(-1);if(last&&a<=last.end)last.end=Math.max(last.end,b);else coverage.push({start:a,end:b})}
+ const recordedMinutes=coverage.reduce((n,f)=>n+f.end-f.start,0);
+ return {fragments,recordedMinutes,estimatedGapMinutes:Math.max(0,v.end-v.start-recordedMinutes)};
 }
