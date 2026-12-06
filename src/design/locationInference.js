@@ -35,22 +35,21 @@ function transition(a,b,dt){
  return 2.8+Math.max(0,speed-2)*.35+Math.max(0,1-dt/MIN);
 }
 export function decodeLocations(points,places){
- const states=[...places.filter(p=>p.status==="recognised"&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)),{id:"unknown"}];
+ const known=places.filter(p=>["recognised","hidden"].includes(p.status)&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)),unknown={id:"unknown"};
  const obs=points.filter(valid).sort((a,b)=>a.t-b.t);
  if(!obs.length)return [];
- // Viterbi in log-cost space. Restart on missing observations instead of
- // assuming a stay across a gap. The unknown state avoids forced matches.
+ // Sparse Viterbi: at most six plausible known places plus an unknown state.
  const out=[];let begin=0;
  while(begin<obs.length){
   let end=begin+1;while(end<obs.length&&obs[end].t-obs[end-1].t<=LOCATION_MODEL.maxGap)end++;
-  const rows=obs.slice(begin,end),back=[],emissions=rows.map(p=>states.map(s=>s.id==="unknown"?3.8:spatialCost(p,s)));
-  let costs=emissions[0].slice();
+  const rows=obs.slice(begin,end),back=[],options=rows.map(p=>[...known.map(s=>({state:s,cost:spatialCost(p,s)})).filter(o=>o.cost<=14).sort((a,b)=>a.cost-b.cost).slice(0,6),{state:unknown,cost:3.8}]);
+  let costs=options[0].map(o=>o.cost);
   for(let i=1;i<rows.length;i++){
    const dt=rows[i].t-rows[i-1].t,prev=costs,links=[];
-   costs=states.map((s,j)=>{let best=Infinity,kBest=0;for(let k=0;k<states.length;k++){const c=prev[k]+transition(states[k],s,dt);if(c<best){best=c;kBest=k}}links.push(kBest);return best+emissions[i][j]});back.push(links);
+   costs=options[i].map(o=>{let best=Infinity,kBest=0;for(let k=0;k<prev.length;k++){const c=prev[k]+transition(options[i-1][k].state,o.state,dt);if(c<best){best=c;kBest=k}}links.push(kBest);return best+o.cost});back.push(links);
   }
   let j=costs.indexOf(Math.min(...costs));const path=[j];for(let i=back.length-1;i>=0;i--){j=back[i][j];path.push(j)}path.reverse();
-  rows.forEach((p,i)=>{const state=states[path[i]],scores=emissions[i],alternatives=scores.filter((_,j)=>j!==path[i]),margin=alternatives.length?Math.min(...alternatives)-scores[path[i]]:0;out.push({...p,placeId:state.id,margin})});
+  rows.forEach((p,i)=>{const choice=options[i][path[i]],alternatives=options[i].filter((_,j)=>j!==path[i]).map(o=>o.cost),margin=alternatives.length?Math.min(...alternatives)-choice.cost:0;out.push({...p,placeId:choice.state.id,margin})});
   begin=end;
  }
  return out;
@@ -68,7 +67,7 @@ function splitStay(points,place,source){
 }
 export function inferLocationStays(points,places=[],source="inferred-route"){
  const rows=decodeLocations(points,places),out=[];let group=[];
- const flush=()=>{if(group.length>=3&&group.at(-1).t-group[0].t>=LOCATION_MODEL.minStay){const place=places.find(p=>p.id===group[0].placeId);out.push(...splitStay(group,place,source))}group=[]};
+ const flush=()=>{if(group.length>=3&&group.at(-1).t-group[0].t>=LOCATION_MODEL.minStay){const place=places.find(p=>p.id===group[0].placeId);if(place?.status!=="hidden")out.push(...splitStay(group,place,source))}group=[]};
  for(const p of rows){
   const first=group[0],last=group.at(-1);
   const same=first&&p.placeId===first.placeId&&p.t-last.t<=LOCATION_MODEL.maxGap;
