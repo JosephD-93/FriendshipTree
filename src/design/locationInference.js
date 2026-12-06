@@ -26,7 +26,7 @@ export function spatialCost(point,place){
  const shape=place.shape,center=shape||place,[x,y]=xy(point,center),noise=sq(accuracy(point));
  const spread=sq(Math.max(8,Math.min(35,(Number(place.radius)||50)/3)));
  const xx=(shape?.xx??spread)+noise,yy=(shape?.yy??spread)+noise,off=shape?.xy||0,det=Math.max(1,xx*yy-off*off);
- return .5*(yy*x*x-2*off*x*y+xx*y*y)/det+.5*Math.log(det/(noise*noise));
+ return .5*(yy*x*x-2*off*x*y+xx*y*y)/det+2.8+.5*Math.log(det/(2500*2500));
 }
 function transition(a,b,dt){
  if(a.id===b.id)return 0;
@@ -56,11 +56,12 @@ export function decodeLocations(points,places){
 }
 function splitStay(points,place,source){
  const start=points[0].t,end=points.at(-1).t,center=weightedLocation(points);
- const strong=points.filter(p=>p.margin>=LOCATION_MODEL.minMargin).length;
+ const strong=points.filter(p=>p.margin>=.35).length;
+ const totalMargin=points.reduce((sum,p)=>sum+Math.max(-3,Math.min(3,p.margin)),0);
  const confidence=place?strong/points.length:0;
  // Only strong matches can automatically associate a known place. We retain
  // ambiguous stays as review-only rather than asserting a calibrated probability.
- const assigned=place&&confidence>=.55, key=assigned?place.id:"inferred:"+center.lat.toFixed(4)+","+center.lng.toFixed(4);
+ const assigned=place&&confidence>=.6&&totalMargin>=4, key=assigned?place.id:"inferred:"+center.lat.toFixed(4)+","+center.lng.toFixed(4);
  const rows=[];let cursor=new Date(start);
  while(+cursor<end){const midnight=new Date(cursor);midnight.setHours(24,0,0,0);const until=new Date(Math.min(+midnight,end)),a=cursor.getHours()*60+cursor.getMinutes(),b=+until===+midnight?1440:until.getHours()*60+until.getMinutes();if(b>a)rows.push({day:calendarDateKey(cursor),start:a,end:b,startMs:+cursor,endMs:+until,placeId:key,label:assigned?place.name:"Unidentified stop",lat:center.lat,lng:center.lng,source,modelInferred:true,reviewOnly:!assigned,modelConfidence:confidence,sampleCount:points.length,meanAccuracy:Math.round(points.reduce((n,p)=>n+accuracy(p),0)/points.length)});cursor=until}
  return rows;
