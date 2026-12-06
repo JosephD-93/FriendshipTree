@@ -16,3 +16,23 @@ export function recordsForPlace(place,visits,places){if(!place)return [];if(plac
 export function unionVisits(records){const sorted=[...records].sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start||a.end-b.end),out=[];for(const v of sorted){const last=out.at(-1);if(last&&last.day===v.day&&v.start<=last.end){last.end=Math.max(last.end,v.end);last.ids=[...new Set([...last.ids,v.visitId||visitKey(v)])];last.endMs=Math.max(last.endMs||0,v.endMs||0)||undefined;last.startMs=Math.min(last.startMs||Infinity,v.startMs||Infinity);if(!Number.isFinite(last.startMs))delete last.startMs;}else out.push({...v,ids:[v.visitId||visitKey(v)]});}return out;}
 export function placeStats(records){const intervals=unionVisits(records);let count=0,last=null;for(const v of intervals){const previousDay=last&&new Date(last.day+"T12:00:00");if(previousDay)previousDay.setDate(previousDay.getDate()+1);if(!last||!(last.day===v.day&&last.end>=v.start||last.end===1440&&v.start===0&&calendarDateKey(previousDay)===v.day))count++;last=v;}const minutes=intervals.reduce((n,v)=>n+(Number.isFinite(v.startMs)&&Number.isFinite(v.endMs)?(v.endMs-v.startMs)/60000:v.end-v.start),0);return {count,minutes,average:count?minutes/count:0,latest:intervals.at(-1)?.day||"",intervals};}
 export function detectedVisits(visits,places){const buckets=new Map(),out=[];for(const v of visits){const p=matchPlace(v,places);if(!p){if(!places.some(x=>x.status==="hidden"&&(x.id===v.placeId||(x.aliases||[]).includes(v.placeId))))out.push(v);continue;}if(!buckets.has(p.id))buckets.set(p.id,[]);buckets.get(p.id).push({...v,placeId:p.id,label:p.name});}for(const records of buckets.values())out.push(...unionVisits(records));return out;}
+
+// Merge fragments only at the same place and on the same day. Short unobserved
+// gaps are estimated continuity, not extra recorded minutes. Never bridge another stay.
+export const LOCATION_CLUMP_GAP=5;
+export function clumpLocationVisits(records,allRecords=records,maxGap=LOCATION_CLUMP_GAP){
+ const merged=[];
+ const buckets=new Map();
+ for(const v of records){if(!Number.isFinite(v.start)||!Number.isFinite(v.end)||v.end<=v.start)continue;const key=v.day+"|"+v.placeId;if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(v)}
+ for(const group of buckets.values()){
+  for(const v of unionVisits(group)){
+   const prev=merged.at(-1),gap=prev?v.start-prev.end:Infinity;
+   const blocked=prev&&allRecords.some(o=>o.day===v.day&&o.placeId!==v.placeId&&o.start<v.start&&o.end>prev.end);
+   if(prev&&prev.day===v.day&&prev.placeId===v.placeId&&gap>=0&&gap<=maxGap&&!blocked){
+    prev.end=v.end;prev.endMs=v.endMs;prev.estimatedGapMinutes=(prev.estimatedGapMinutes||0)+gap;
+    prev.recordedMinutes+=v.end-v.start;prev.ids=[...new Set([...prev.ids,...v.ids])];
+   }else merged.push({...v,recordedMinutes:v.end-v.start,estimatedGapMinutes:0});
+  }
+ }
+ return merged.sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start||a.end-b.end);
+}
