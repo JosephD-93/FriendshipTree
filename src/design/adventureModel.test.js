@@ -127,3 +127,16 @@ test("nearby GPS fragments with different IDs form one stay, but departures and 
  const known=potentialLocationBlocks({...input,places:recognised,templates});
  assert.equal(known.length,2);assert.equal(known[0].suggestions.length,1);assert.equal(known[0].suggestions[0].end,660);
 });
+
+import {dailyLocationBlocks,placeLocationBlocks} from "./adventureReview.js";
+test("location lane remains visible after activities are added and permits multiple portions of one stay",()=>{
+ const day="2026-12-06",now=new Date(day+"T23:00:00").getTime(),places=[{id:"parents",name:"Parents",status:"recognised"}],visits=[{day,placeId:"parents",start:600,end:1020}];
+ const input={day,now,places,visits},stay=dailyLocationBlocks(input)[0];
+ assert.equal(stay.title,"Parents");assert.equal(stay.suggestions.length,0);assert.equal(stay.logged.length,0);
+ const first=adventureCandidate(stay,{title:"Lunch",kind:"task",start:"12:00",end:"13:00"},now);
+ const second=adventureCandidate(stay,{title:"Help with garden",kind:"task",start:"15:00",end:"16:00"},now);
+ const tasks=addAdventureTask(addAdventureTask([],first),second);
+ const result=dailyLocationBlocks({...input,tasks});assert.equal(result.length,1);assert.equal(result[0].logged.length,2);assert.equal(result[0].start,600);assert.equal(result[0].end,1020);
+ assert.equal(placeLocationBlocks(result)[0].lanes,1);
+ assert.equal(placeLocationBlocks([...result,{id:"overlap",start:700,end:800}]).every(v=>v.lanes===2),true);
+});
