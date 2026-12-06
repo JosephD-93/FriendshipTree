@@ -1,5 +1,5 @@
 import React,{useState} from "react";
-import {saveLocationActivity} from "./locationActivityCreator.js";
+import {saveLocationActivity,makeLocationActivity} from "./locationActivityCreator.js";
 import {TEMPLATE_EVENT} from "./taskRoutines.js";
 import {lifeSections} from "./lifeSections.js";
 import {visitRule} from "./activityDetection.js";
@@ -13,8 +13,10 @@ export default function LocationActivityCreator({place,palette,onCreated}){
  const all=getPlaces(localStorage),current=all.find(p=>p.id===place.id);
  if(current?.status!=="recognised")throw Error("Save the recognised place first.");
  const updated={...current,taskDetection:{enabled:true,minMinutes:Number(min),maxMinutes:max===""?null:Number(max)}};
+ const form={kind,title,durationMinutes:Number(duration),count,dimensionId:section||null,color:kind==="event"?palette.work:palette.routine};
+ makeLocationActivity(form,updated,id);
+ const result=saveLocationActivity(localStorage,form,updated,id);
  writeLocations(PLACES_KEY,all.map(p=>p.id===updated.id?updated:p));
- const result=saveLocationActivity(localStorage,{kind,title,durationMinutes:Number(duration),count,dimensionId:section||null,color:kind==="event"?palette.work:palette.routine},updated,id);
  window.dispatchEvent(new Event(TEMPLATE_EVENT));onCreated?.(result,updated);setOpen(false);setError("Created and linked "+result.template.title+".");
  }catch(e){setError(e.message||"Could not create activity")}};
  const button={background:palette.surface,color:palette.text,border:"1px solid "+palette.grid,borderRadius:8,padding:8};
