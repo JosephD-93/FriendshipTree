@@ -37,3 +37,23 @@ test("location activity creator saves a linked task, routine or real event witho
  const events=stageDetectedEvent([],e);assert.equal(events[0].date,day);assert.equal(events[0].plannerStatus,"planned");assert.equal(events[0].locationDetected,true);assert.equal(events[0].startTime,"16:40");assert.equal(stageDetectedEvent(events,e),events);assert.equal(stageDetectedEvent(events,e,true)[0].plannerStatus,"completed");assert.equal(locationSuggestions({...input,events}).filter(c=>c.template.kind==="event").length,0);
  assert.equal(liveLocationSuggestions(input).length,2);assert.equal(liveLocationSuggestions({...input,historical:false}).length,0);assert.equal(stageLiveLocationEvents([], {...input,templates:[{...event.template,locationCreatedAt:day+"T00:00:00"}],historical:false}).length,1);
 });
+
+import {defaultLocationConditions,conditionalVisitRange,validateLocationConditions} from "./locationConditions.js";
+test("per-activity IF rules match dates, weekdays and only the relevant part of a stay",()=>{
+ const day="2026-12-06",now=new Date(day+"T23:00:00").getTime(),p={id:"parents",name:"Parents",status:"recognised",taskDetection:{minMinutes:10}},visit={day,placeId:p.id,start:600,end:1020,source:"device-location"};
+ const condition={...defaultLocationConditions(),weekdays:[0],startTime:"12:00",endTime:"14:00",minMinutes:30,fromDate:day,toDate:day};
+ const rule={id:"lunch",kind:"task",title:"Sunday lunch",durationMinutes:60,detection:{placeId:p.id,conditions:condition}};
+ const input={places:[p],visits:[visit],templates:[rule],now};
+ assert.deepEqual(conditionalVisitRange(visit,condition),{start:720,end:840});
+ assert.equal(conditionalVisitRange({...visit,day:"2026-12-07"},condition),null);
+ assert.equal(conditionalVisitRange(visit,{...condition,weekdays:[1]}),null);
+ assert.equal(conditionalVisitRange(visit,{...condition,minMinutes:121}),null);
+ assert.equal(conditionalVisitRange(visit,{...condition,mode:"off"}),null);
+ assert.throws(()=>validateLocationConditions({...condition,startTime:"15:00",endTime:"12:00"}));
+ assert.equal(locationSuggestions({...input,historical:true}).length,1);
+ assert.equal(stageLiveLocationTasks([],input).length,0);
+ const auto={...rule,detection:{...rule.detection,conditions:{...condition,mode:"automatic"}}};
+ const tasks=stageLiveLocationTasks([],{...input,templates:[auto]});assert.equal(tasks.length,1);assert.equal(tasks[0].time,"12:00");assert.equal(tasks[0].durationMinutes,120);assert.equal(tasks[0].done,false);
+ assert.equal(tasks[0].activityEvidence[0].visitDetails.visitStart,600);assert.equal(tasks[0].activityEvidence[0].visitDetails.visitEnd,1020);
+ assert.equal(stageLiveLocationTasks(tasks,{...input,templates:[auto]}),tasks);
+});
