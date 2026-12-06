@@ -23,7 +23,7 @@ export function CalendarPhotoTile({photo,style={},className="",photoSettings,peo
 }
 export function CalendarPhotoRail({photos=[],cut=0,scale=52/60,height,size=104,style={},photoSettings,overlay=false,people=[],onTagPhoto}){
  const settings=photoLayout(photoSettings),lanes=collageLanes(photos,settings),step=size*(1-settings.overlap/100)+6,count=Math.max(1,...lanes.map(c=>c.lane+1)),trackHeight=Math.max(height||0,...lanes.map(c=>(c.minute-cut)*scale+size+8));
- return <div className={"ft-cal-photo-rail"+(overlay?" ft-photo-overlap-rail":"")} style={{...style,height:trackHeight}}><div style={{position:"relative",height:trackHeight,minWidth:size+(count-1)*step+16}}>{lanes.map(({photo,minute,lane})=><CalendarPhotoTile key={photo.key} photo={photo} photoSettings={settings} people={people} onTagPhoto={onTagPhoto} style={{position:"absolute",top:(minute-cut)*scale,left:lane*step+8,width:size,height:size}}/>)}</div></div>
+ return <div className={"ft-cal-photo-rail"+(overlay?" ft-photo-overlap-rail":"")} style={{...style,height:trackHeight}}><div style={{position:"relative",height:trackHeight,minWidth:size+(count-1)*step+28}}>{lanes.map(({photo,minute,lane})=><CalendarPhotoTile key={photo.key} photo={photo} photoSettings={settings} people={people} onTagPhoto={onTagPhoto} style={{position:"absolute",top:(minute-cut)*scale,left:lane*step+14,width:size,height:size}}/>)}</div></div>
 }
 export function CalendarPhotoStrip({photos=[],photoSettings}){const settings=photoLayout(photoSettings);return <div className="ft-cal-photo-strip">{sortedPhotos(photos).map((photo,i)=><CalendarPhotoTile key={photo.key} photo={photo} photoSettings={settings} style={{marginLeft:i?-64*settings.overlap/100:0}}/>)}</div>}
 

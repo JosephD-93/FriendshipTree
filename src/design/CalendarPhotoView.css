@@ -6,8 +6,9 @@
 .ft-daily-time-grid.photo-overlap.with-location-lane{grid-template-columns:50px minmax(0,1fr) 32px}
 @media(min-width:760px){.ft-daily-time-grid.photo-overlap.with-location-lane{grid-template-columns:50px minmax(0,1fr) 36px}}
 .ft-daily-time-grid.photo-overlap .ft-photo-overlap-rail{position:absolute;right:0;top:0;background:transparent;border:0;z-index:3;pointer-events:none;overflow-x:auto;overflow-y:hidden;container-type:inline-size}
-.ft-photo-overlap-rail .ft-cal-photo-tile{pointer-events:auto;max-width:calc(100cqw - 10px)}
-.ft-daily-time-grid .photo-shared .ft-daily-card-title{left:29%;max-width:calc(58% - 8px)!important;text-align:center}
+.ft-photo-overlap-rail .ft-cal-photo-tile{pointer-events:auto}
+.ft-daily-time-grid .ft-cal-photo-rail .ft-cal-photo-tile img{object-fit:contain;background:var(--cp-bg)}
+.ft-daily-time-grid .photo-shared .ft-daily-card-title{left:34%;max-width:calc(66% - 8px)!important;text-align:center}
 .ft-daily-time-grid .photo-shared .ft-daily-card-start,.ft-daily-time-grid .photo-shared .ft-daily-card-end{max-width:55%;overflow:hidden;text-overflow:ellipsis}
 .ft-daily-time-grid .photo-shared .ft-short-duration{right:43%}
 .ft-daily-time-grid .photo-shared .ft-daily-corner-tick{right:43%}
@@ -33,3 +34,8 @@
 
 /* Monthly overview is compact, never expands to fit a long event name. */
 .ft-calendar-month-photo-cell{justify-content:flex-start;align-self:stretch;box-sizing:border-box}.ft-month-day-number{font-size:10px;line-height:1.2}.ft-month-photo-cell-events{width:100%;grid-template-columns:minmax(0,1fr)}.ft-month-photo-cell-events .ft-month-event{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden;padding:3px 2px;line-height:1.15;font-size:9px;box-sizing:border-box;border-radius:4px}.ft-month-event-title{min-width:0;flex:1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;max-height:2.3em;text-align:left}.ft-month-birthday-avatar{width:13px;height:13px;object-fit:cover;border-radius:50%;flex-shrink:0}.ft-month-event-more{font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}.ft-calendar-month-photo-cell .ft-month-collage{flex-shrink:0;min-width:0}.ft-calendar-month-photo-cell .ft-month-collage img{max-width:100%;height:auto;max-height:60px}.ft-calendar-month-photo-cell[data-month-mode="photos"] .ft-month-collage img{max-height:100px}
+
+/* Reserve enough room for a complete photo and its rotation rather than clipping it. */
+.ft-daily-time-grid.with-location-lane.with-photos{grid-template-columns:50px minmax(0,1fr) minmax(132px,28%) 32px}
+@media(min-width:760px){.ft-daily-time-grid.with-location-lane.with-photos{grid-template-columns:50px minmax(0,1fr) minmax(132px,24%) 36px}}
+.ft-daily-time-grid.with-photos:not(.with-location-lane){grid-template-columns:50px minmax(0,1fr) minmax(132px,30%)}

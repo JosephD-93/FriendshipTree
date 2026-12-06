@@ -172,3 +172,12 @@ test("nearby unknown overlaps resolve to the recognised place, distant evidence 
  const corrected=resolvedAdventureZones([{...base,manualReview:true},{...unknown,lat:53.02}]);
  assert.equal(corrected.length,1);assert.equal(corrected[0].name,"Home");
 });
+
+test("daily location rail omits unidentified stays, while Adventure retains them and missing intervals",()=>{
+ const day="2026-12-01",now=new Date(day+"T23:00:00").getTime(),places=[{id:"home",name:"Home",status:"recognised"}],visits=[{day,placeId:"home",start:60,end:120},{day,placeId:"unknown",start:180,end:240,label:"Unidentified"}];
+ const input={day,now,places,visits};
+ assert.deepEqual(dailyLocationBlocks(input).map(v=>v.placeId),["home"]);
+ const zones=resolvedAdventureZones(adventureReview(input));
+ assert.equal(zones.length,2);assert.equal(zones[1].status,"unknown");
+ assert.ok(adventureTimelineRows(zones).some(r=>r.gap&&r.start===120&&r.end===180));
+});

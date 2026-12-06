@@ -27,7 +27,7 @@ export function potentialLocationBlocks(input){
 }
 
 export function dailyLocationBlocks(input){
- return resolvedAdventureZones(adventureReview(input)).filter(v=>v.finished).map(v=>({...v,title:v.name}));
+ return resolvedAdventureZones(adventureReview(input)).filter(v=>v.finished&&v.status==="recognised"&&!v.ambiguous&&!v.reviewOnly).map(v=>({...v,title:v.name}));
 }
 export function placeLocationBlocks(blocks,cut=0){
  const groups=[];let current=[],until=-1;
