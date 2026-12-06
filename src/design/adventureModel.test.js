@@ -115,3 +115,15 @@ test("location evidence retains original fragments and estimated gaps after regr
  const edited=adventureCandidate(stop,{title:"Gym",kind:"task",start:"10:05",end:"10:45"},now);
  assert.equal(edited.evidence[0].visitDetails.visitStart,600);assert.equal(edited.evidence[0].visitDetails.visitEnd,650);
 });
+
+test("nearby GPS fragments with different IDs form one stay, but departures and distinct recognised places do not",()=>{
+ const day="2026-12-01",now=new Date(day+"T23:00:00").getTime(),a={day,placeId:"a",label:"53.0, -2.0",lat:53,lng:-2,start:600,end:615},b={...a,placeId:"b",lat:53.0002,start:621,end:635},c={...a,placeId:"c",lat:53.0003,start:644,end:660},later={...a,placeId:"d",start:700,end:715};
+ const input={day,now,visits:[a,b,c,later],places:[]},blocks=potentialLocationBlocks(input);
+ assert.equal(blocks.length,2);assert.equal(blocks[0].start,600);assert.equal(blocks[0].end,660);assert.equal(blocks[0].estimatedGapMinutes,15);assert.equal(blocks[0].recordedMinutes,45);assert.equal(blocks[0].title,"Unidentified stop");
+ assert.equal(potentialLocationBlocks({...input,visits:[a,b,c,{day,placeId:"away",lat:53.01,lng:-2,start:616,end:620}]}).length,3);
+ const places=[{id:"a",name:"Gym",status:"recognised",lat:53,lng:-2},{id:"b",name:"Shop",status:"recognised",lat:53.0002,lng:-2}];
+ assert.equal(potentialLocationBlocks({...input,places,visits:[a,b]}).length,2);
+ const recognised=[{id:"a",name:"Gym",status:"recognised",lat:53,lng:-2}],templates=[{id:"t",kind:"task",title:"Gym",detection:{placeId:"a"}}];
+ const known=potentialLocationBlocks({...input,places:recognised,templates});
+ assert.equal(known.length,2);assert.equal(known[0].suggestions.length,1);assert.equal(known[0].suggestions[0].end,660);
+});
