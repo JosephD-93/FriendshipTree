@@ -2,7 +2,7 @@ import {calendarDateKey,weekMinutes,weekTime} from "./calendarWeek.js";
 import {newTask,completeTask,tasksForDay,isLocationActivity} from "./taskOrganiser.js";
 import {changeScheduledTask} from "./taskRoutines.js";
 import {changeEvent} from "./dailyActivityModel.js";
-import {importVisits,VISITS_KEY,detectedVisits,matchPlace,unionVisits,clumpLocationVisits} from "./locationHistory.js";
+import {importVisits,VISITS_KEY,detectedVisits,matchPlace,unionVisits,clumpLocationVisits,locationVisitDetails} from "./locationHistory.js";
 export {VISITS_KEY};
 export const DISMISSED_KEY="ft_activity_dismissed_v1";
 const norm=s=>String(s||"").toLowerCase().replace(/[_-]/g," ").replace(/\s+/g," ").trim();
@@ -34,7 +34,7 @@ export function locationSuggestions({templates=[],visits=[],places=[],tasks=[],e
    if(!historical&&t.locationCreatedAt&&new Date(v.day+"T"+weekTime(end)+":00").getTime()<Date.parse(t.locationCreatedAt))continue;
    if(duration<rule.minMinutes||rule.maxMinutes!==null&&duration>rule.maxMinutes||new Date(v.day+"T"+weekTime(end)+":00").getTime()>now)continue;
    const c={id:[t.id,"visit",p.id,v.day,v.start,end].join(":"),template:t,source:"visit",sourceId:p.id,label:p.name,day:v.day,start:v.start,end};
-   c.evidence=[{id:c.id,source:"visit",sourceId:p.id,label:p.name,day:c.day,start:c.start,end:c.end}];
+   c.evidence=[{id:c.id,source:"visit",sourceId:p.id,label:p.name,day:c.day,start:c.start,end:c.end,visitDetails:locationVisitDetails({...v,end})}];
    if(dismissed.includes(c.id)||(t.kind==="event"?events.some(event=>eventMatchesVisit(event,c)):tasks.some(task=>taskMatchesVisit(task,c)||!task.scrapped&&task.done&&task.completedDay===c.day&&same(task,c)&&weekMinutes(task.time)!==null&&overlap(c,{start:weekMinutes(task.time),end:weekMinutes(task.time)+(Number(task.durationMinutes)||30)}))))continue;
    out.push(c);
   }

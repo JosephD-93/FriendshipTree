@@ -104,3 +104,14 @@ test("location clumps join brief same-place gaps only, preserving separate visit
  const blocks=potentialLocationBlocks(input);assert.equal(blocks.length,2);assert.equal(blocks[0].suggestions.length,1);assert.equal(blocks[0].suggestions[0].end,650);
  const tasks=addAdventureTask([],blocks[0].suggestions[0]);assert.equal(potentialLocationBlocks({...input,tasks}).length,1);assert.equal(potentialLocationBlocks({...input,now:new Date(day+"T10:01:00").getTime()}).length,0);
 });
+
+test("location evidence retains original fragments and estimated gaps after regrouping and saving",()=>{
+ const day="2026-12-01",now=new Date(day+"T23:00:00").getTime(),visits=[{day,placeId:"gym",start:600,end:620},{day,placeId:"gym",start:623,end:650}],places=[{id:"gym",name:"Gym",status:"recognised"}],templates=[{id:"t",title:"Gym",kind:"task",detection:{placeId:"gym"}}];
+ const stop=potentialLocationBlocks({day,now,visits,places,templates})[0];
+ assert.equal(stop.recordedMinutes,47);assert.equal(stop.estimatedGapMinutes,3);
+ const evidence=stop.suggestions[0].evidence[0].visitDetails;
+ assert.equal(evidence.recordedMinutes,47);assert.equal(evidence.estimatedGapMinutes,3);assert.equal(evidence.fragments.length,2);
+ const saved=addAdventureTask([],stop.suggestions[0])[0];assert.deepEqual(saved.activityEvidence[0].visitDetails,evidence);
+ const edited=adventureCandidate(stop,{title:"Gym",kind:"task",start:"10:05",end:"10:45"},now);
+ assert.equal(edited.evidence[0].visitDetails.visitStart,600);assert.equal(edited.evidence[0].visitDetails.visitEnd,650);
+});
