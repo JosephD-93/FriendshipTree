@@ -76,3 +76,6 @@ test("phone fallback uses overnight inactivity, not a brief screen wake, and mea
  assert.equal(estimatePhoneSleep([event("on",d+"T07:15:00")],d,now),null);
  assert.equal(estimatePhoneSleep([events[0],event("restart",d+"T05:00:00"),events[3]],d,now).mins,null);
 });
+
+import {activityPointerAction} from "./dailyActivityModel.js";
+test("calendar activity taps and horizontal swipes do not steal vertical scrolling",()=>{assert.equal(activityPointerAction(3,4),"tap");assert.equal(activityPointerAction(0,12),null);assert.equal(activityPointerAction(4,90),null);assert.equal(activityPointerAction(-8,-80),null);assert.equal(activityPointerAction(28,28),null);assert.equal(activityPointerAction(80,10),"right");assert.equal(activityPointerAction(-80,10),"left");});
