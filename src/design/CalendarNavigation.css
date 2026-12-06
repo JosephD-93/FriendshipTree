@@ -163,3 +163,6 @@
 .ft-calendar-page .ft-calendar-scroll{background:var(--cal-page-bg);flex:1;min-height:0}
 .ft-calendar-page .ft-daily-planner-layout,.ft-calendar-page .ft-daily-planner-timetable,.ft-calendar-page .ft-daily-planner-options{background:transparent}
 @media(orientation:landscape) and (max-height:600px){.ft-cal-tabs button{min-height:30px}}
+
+/* Monthly photo mode has its own permanent left-hand control. */
+.ft-cal-nav-row.ft-cal-month-nav{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;align-items:center;padding:5px 8px 6px}.ft-cal-month-nav>.ft-cal-today{position:static;min-height:38px;white-space:nowrap}.ft-cal-month-photo-switch{width:40px;height:40px;border:1px solid var(--cal-grid);border-radius:9px;background:var(--cal-surface);color:var(--cal-muted);display:grid;place-items:center;padding:0}.ft-cal-month-photo-switch[data-content-mode="combined"],.ft-cal-month-photo-switch[data-content-mode="photos"]{color:var(--cal-accent);border-color:var(--cal-accent)}.ft-cal-month-nav .ft-cal-date-centre{gap:5px}.ft-cal-month-nav .ft-cal-date-centre-label{min-width:0;flex:1}.ft-cal-month-nav .ft-cal-arrow{min-width:34px}

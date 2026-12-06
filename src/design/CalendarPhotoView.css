@@ -19,3 +19,6 @@
 .ft-cal-photo-people-options input{accent-color:#86d5a4;width:18px;height:18px}
 .ft-cal-photo-people small{color:#ffb9b9}
 .ft-cal-photo-overlay:has(.ft-cal-photo-people)>img{max-height:min(56dvh,calc(100dvh - 260px))}
+
+/* Monthly overview is compact, never expands to fit a long event name. */
+.ft-calendar-month-photo-cell{justify-content:flex-start;align-self:stretch;box-sizing:border-box}.ft-month-day-number{font-size:10px;line-height:1.2}.ft-month-photo-cell-events{width:100%;grid-template-columns:minmax(0,1fr)}.ft-month-photo-cell-events .ft-month-event{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden;padding:3px 2px;line-height:1.15;font-size:9px;box-sizing:border-box;border-radius:4px}.ft-month-event-title{min-width:0;flex:1;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;max-height:2.3em;text-align:left}.ft-month-birthday-avatar{width:13px;height:13px;object-fit:cover;border-radius:50%;flex-shrink:0}.ft-month-event-more{font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}.ft-calendar-month-photo-cell .ft-month-collage{flex-shrink:0;min-width:0}.ft-calendar-month-photo-cell .ft-month-collage img{max-width:100%;height:auto;max-height:60px}.ft-calendar-month-photo-cell[data-month-mode="photos"] .ft-month-collage img{max-height:100px}
