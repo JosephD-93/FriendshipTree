@@ -40,7 +40,7 @@ export function usePhoneSleep(day){
     const value=estimate?.mins!=null?estimate:previous?.mins!=null?previous:estimate||previous;
     if(value)try{localStorage.setItem(cacheKey(day),JSON.stringify(value))}catch{}
     return finish(value,value?"":result.events?.length?"No morning unlock found. Tap to retry.":"No phone history available for this date.");
-   }catch(e){return finish(null,"Phone sleep unavailable: "+(e?.message||"read failed"))}
+   }catch(e){return finish(cached(day),"Phone sleep unavailable: "+(e?.message||"read failed"))}
   };
   refreshRef.current=refresh;refresh();
   const auto=()=>refresh();
