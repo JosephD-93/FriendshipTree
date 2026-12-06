@@ -66,3 +66,13 @@ test("JPEG capture timestamp reads bounded EXIF and rejects incomplete data",()=
 
 import {photoLayout,photoAngle,collageLanes} from "./calendarPhotoModel.js";
 test("photo layout controls bound rotation and overlap, with deterministic placement",()=>{const p={key:"a",dataUrl:"a",captureDate:"2026-12-04T09:00:00"},q={...p,key:"b",captureDate:"2026-12-04T10:00:00"};assert.deepEqual(photoLayout({placement:"beside",overlap:100,angle:-1}),{placement:"beside",overlap:75,angle:0});assert.equal(photoAngle(p,{angle:0}),0);assert.equal(photoAngle(p,{angle:6}),photoAngle(p,{angle:6}));assert.ok(Math.abs(photoAngle(p,{angle:6}))<=6);assert.deepEqual(collageLanes([q,p],{overlap:0}).map(x=>x.lane),[0,1]);assert.deepEqual(collageLanes([q,p],{overlap:75}).map(x=>x.lane),[0,0]);assert.equal(p.captureDate,"2026-12-04T09:00:00");});
+
+import {estimatePhoneSleep} from "./phoneSleepModel.js";
+test("phone fallback uses overnight inactivity, not a brief screen wake, and measured sleep always takes priority",()=>{
+ const d="2026-12-01",event=(type,stamp)=>({type,time:+new Date(stamp)}),events=[event("off","2026-11-30T23:00:00"),event("on",d+"T02:00:00"),event("off",d+"T02:01:00"),event("unlock",d+"T07:15:00")],now=+new Date(d+"T10:00:00");
+ const estimate=estimatePhoneSleep(events,d,now);assert.equal(estimate.mins,495);const blocks=sleepBlocks({},d,estimate);assert.equal(blocks[0].estimated,true);assert.equal(blocks[0].end,435);assert.equal(blocks[0].quality,null);
+ const measured=sleepBlocks({sleepSegments:[{start:"2026-11-30T23:30:00",end:d+"T06:40:00",state:"asleep"}]},d,estimate);assert.equal(measured.length,1);assert.equal(measured[0].estimated,undefined);assert.equal(measured[0].end,400);
+ const only=estimatePhoneSleep([event("unlock",d+"T07:15:00")],d,now);assert.equal(only.mins,null);assert.equal(sleepBlocks({},d,only)[0].bedtime,null);
+ assert.equal(estimatePhoneSleep([event("on",d+"T07:15:00")],d,now),null);
+ assert.equal(estimatePhoneSleep([events[0],event("restart",d+"T05:00:00"),events[3]],d,now).mins,null);
+});

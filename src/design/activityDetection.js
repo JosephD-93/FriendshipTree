@@ -1,5 +1,7 @@
 import {calendarDateKey,weekMinutes,weekTime} from "./calendarWeek.js";
-import {newTask,completeTask,tasksForDay} from "./taskOrganiser.js";
+import {newTask,completeTask,tasksForDay,isLocationActivity} from "./taskOrganiser.js";
+import {changeScheduledTask} from "./taskRoutines.js";
+import {changeEvent} from "./dailyActivityModel.js";
 import {importVisits,VISITS_KEY,detectedVisits,matchPlace,unionVisits} from "./locationHistory.js";
 export {VISITS_KEY};
 export const DISMISSED_KEY="ft_activity_dismissed_v1";
@@ -49,3 +51,26 @@ export function stageDetectedTask(tasks,c){
 }
 export function stageLiveLocationTasks(tasks,input){return liveLocationSuggestions({...input,tasks}).reduce(stageDetectedTask,tasks);}
 export function editLocationSuggestion(c,title,start,end){const a=weekMinutes(start),b=weekMinutes(end);if(!title.trim()||a===null||b===null||b<=a)throw Error("Enter a task name and an end time after the start.");return {...c,editedTitle:title.trim(),start:a,end:b};}
+
+export function pendingLocationActivities(tasks,now=Date.now()){
+ return tasks.filter(t=>{
+  if(!isLocationActivity(t)||t.done||t.scrapped)return false;
+  const day=t.scheduledDay||t.preferred||t.assignedDay,start=weekMinutes(t.time),duration=Number(t.durationMinutes);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day||"")||start===null||!Number.isFinite(duration)||duration<=0||start+duration>1440)return false;
+  const end=new Date(day+"T00:00:00");end.setMinutes(start+duration);return Number.isFinite(+end)&&+end<=now;
+ });
+}
+export function groupPendingLocationActivities(tasks,templates=[],now=Date.now()){
+ const groups=new Map();
+ for(const t of pendingLocationActivities(tasks,now)){
+  const key=t.templateId?"template:"+t.templateId:"name:"+norm(t.text);
+  if(!groups.has(key))groups.set(key,{key,title:templates.find(x=>x.id===t.templateId)?.title||t.text,tasks:[]});
+  groups.get(key).tasks.push(t);
+ }
+ return [...groups.values()].map(g=>({...g,tasks:g.tasks.sort((a,b)=>(b.scheduledDay||b.preferred||b.assignedDay).localeCompare(a.scheduledDay||a.preferred||a.assignedDay)||a.time.localeCompare(b.time))})).sort((a,b)=>a.title.localeCompare(b.title));
+}
+export function confirmPendingLocationActivities(tasks,ids,now=Date.now()){
+ const selected=new Set(ids),eligible=new Set(pendingLocationActivities(tasks,now).filter(t=>selected.has(t.id)).map(t=>t.id));
+ if(!eligible.size)return tasks;
+ return tasks.map(t=>eligible.has(t.id)?changeScheduledTask(t,e=>changeEvent(e,"confirm"),calendarDateKey(new Date(now))):t);
+}
