@@ -18,7 +18,8 @@ public class LocationRecordingService extends Service implements LocationListene
     private int outside=0;
     private android.content.SharedPreferences prefs(){return getSharedPreferences(PREFS,MODE_PRIVATE);}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        if(running)return START_NOT_STICKY;
+        if(!prefs().getBoolean("enabled",false)){stopSelf();return START_NOT_STICKY;}
+        if(running)return START_STICKY;
         NotificationManager nm=getSystemService(NotificationManager.class);
         if(Build.VERSION.SDK_INT>=26)nm.createNotificationChannel(new NotificationChannel("ft_location","Location task recording",NotificationManager.IMPORTANCE_LOW));
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
@@ -33,7 +34,7 @@ public class LocationRecordingService extends Service implements LocationListene
             if(!requested){stopSelf();return START_NOT_STICKY;}
             running=true;
         }catch(SecurityException|IllegalArgumentException e){stopSelf();}
-        return START_NOT_STICKY;
+        return running?START_STICKY:START_NOT_STICKY;
     }
     @Override public void onLocationChanged(Location fix){
         long time=fix.getTime();if(time<=latest||System.currentTimeMillis()-time>120_000L||!fix.hasAccuracy()||fix.getAccuracy()>100)return;
