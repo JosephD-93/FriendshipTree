@@ -1,5 +1,6 @@
 import React,{useState,useRef,useEffect} from "react";
 import {usePhoneSleep} from "./PhoneSleep.jsx";
+import {useMeasuredSleep} from "./useMeasuredSleep.js";
 import {CalendarPhotoTile,CalendarPhotoRail} from "./CalendarPhotoView.jsx";
 import {photoMinute,sortedPhotos,photoLayout} from "./calendarPhotoModel.js";
 import {ActivityPalette,TimeDial,useWideAvailability} from "./ProfileAvailability.jsx";
@@ -75,18 +76,20 @@ export default function DailyActivityGrid({day,palette:p,now,events=[],healthDat
  const [requestingSleep,setRequestingSleep]=useState(false),[requestedSleep,setRequestedSleep]=useState(false),[sleepError,setSleepError]=useState("");
  const shownPhotos=sortedPhotos(calendarPhotos),photoEvents=shownPhotos.map(photo=>({startTime:time(photoMinute(photo))}));
  const phoneSleep=usePhoneSleep(day);
- const blocks=sleepBlocks(healthData,day,phoneSleep.value),{mainSleep,start:sleepStart,end:sleepEnd,collapsedCut,cut}=dailySleepLayout(day,now,blocks,[...events,...photoEvents],expanded);
+ const measuredSleep=useMeasuredSleep(day,now.date,healthData?.sleepSegments);
+ const blocks=sleepBlocks({...healthData,sleepSegments:measuredSleep.segments.length?measuredSleep.segments:healthData?.sleepSegments},day,phoneSleep.value),{mainSleep,start:sleepStart,end:sleepEnd,collapsedCut,cut}=dailySleepLayout(day,now,blocks,[...events,...photoEvents],expanded);
  const scale=52/60,height=(1440-cut)*scale,at=m=>(m-cut)*scale;
  const canToggle=collapsedCut>0;
- const hasSleep=!!mainSleep,canHealthRefresh=day===now.date&&typeof onRefreshHealth==="function",canRefresh=canHealthRefresh||(phoneSleep.available&&day<=now.date),sleepBusy=requestingSleep||(canHealthRefresh&&!!healthLoading)||(!hasSleep&&phoneSleep.busy);
- const sleepStatus=(!hasSleep&&phoneSleep.status)||sleepError||(!hasSleep&&requestedSleep?"No sleep data received · tap to retry":"");
+ const hasSleep=!!mainSleep,canHealthRefresh=day===now.date&&typeof onRefreshHealth==="function",canRefresh=canHealthRefresh||((phoneSleep.available||measuredSleep.available)&&day<=now.date),sleepBusy=requestingSleep||(canHealthRefresh&&!!healthLoading)||(!hasSleep&&(phoneSleep.busy||measuredSleep.busy));
+ const sleepStatus=(!hasSleep&&(phoneSleep.status||measuredSleep.status))||sleepError||(!hasSleep&&requestedSleep?"No sleep data received · tap to retry":"");
  const sleepCard={id:"main-sleep:"+day,kind:"main-sleep",start:sleepStart,end:sleepEnd,title:mainSleep?.estimated?"Sleep*":"Sleep",color:hasSleep?p.health:p.surface};
  const openSleep=()=>hasSleep?setShowSleepDetails(true):requestSleep();
  async function requestSleep(){if(!canRefresh||sleepBusy||refreshLock.current)return;refreshLock.current=true;setRequestingSleep(true);setRequestedSleep(false);setSleepError("");try{
   // Phone permission / history is independent of Health Connect, including on past days.
+  const measuredRequest=measuredSleep.refresh({interactive:true});
   const phoneRequest=(!hasSleep||mainSleep?.estimated)?phoneSleep.refresh({interactive:true}):null;
   try{if(canHealthRefresh)await onRefreshHealth();}catch(e){setSleepError(e?.message||"Health data could not be refreshed");}
-  await phoneRequest;
+  await Promise.allSettled([measuredRequest,phoneRequest]);
  }finally{refreshLock.current=false;setRequestingSleep(false);setRequestedSleep(true);}}
  const slot=(el,y)=>Math.min(1410,Math.max(cut,Math.floor((cut+(y-el.getBoundingClientRect().top)/scale)/30)*30));
  const cancelPress=()=>{if(press.current?.timer)clearTimeout(press.current.timer);press.current=null;};
