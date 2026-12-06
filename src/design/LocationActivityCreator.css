@@ -13,3 +13,9 @@
 .ft-location-activity-creator small{font-size:12px;line-height:1.45;color:var(--lac-muted);opacity:1}
 .ft-location-activity-picker :is(input,select,button):focus-visible,.ft-location-activity-creator :is(input,select,button):focus-visible{outline:2px solid var(--lac-accent);outline-offset:2px}
 @media(max-width:300px){.ft-location-activity-creator .ft-lac-visit-grid{grid-template-columns:1fr}}
+
+.ft-lac-conditions,.ft-lac-existing-rule{display:grid;gap:9px;min-width:0;padding:8px;border:1px solid var(--lac-border);border-radius:8px}
+.ft-lac-existing-rule{margin-top:8px}
+.ft-lac-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.ft-lac-weekdays button{font-size:10px;padding:3px 0;min-width:0}
+.ft-lac-weekdays button[aria-pressed=true]{background:var(--lac-accent);color:var(--lac-on-accent);border-color:var(--lac-accent)}
