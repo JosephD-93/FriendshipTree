@@ -1,0 +1,12 @@
+.ft-adventure-review{display:grid;gap:8px;min-width:0;color:var(--lac-text);background:var(--lac-bg);border:1px solid var(--lac-border);border-radius:10px;padding:10px}
+.ft-adventure-hours,.ft-adventure-key{display:flex;justify-content:space-between;gap:4px;font-size:11px;color:var(--lac-muted)}
+.ft-adventure-track{position:relative;height:38px;border-radius:7px;background:var(--lac-field);border:1px solid var(--lac-border);overflow:hidden}
+.ft-adventure-track:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(25% - 1px),var(--lac-border) calc(25% - 1px),var(--lac-border) 25%);pointer-events:none}
+.ft-adventure-track>button{position:absolute;top:3px;bottom:3px;min-width:3px;padding:0!important;border:1px solid var(--lac-muted);background:var(--lac-muted);opacity:.7;border-radius:4px}
+.ft-adventure-track>button[data-state=suggested]{background:var(--lac-accent);border-color:var(--lac-accent);opacity:1}
+.ft-adventure-track>button[data-state=logged]{background:var(--lac-accent);border:2px solid var(--lac-on-accent);opacity:.8}
+.ft-adventure-track>button[data-state=ambiguous]{background:repeating-linear-gradient(135deg,var(--lac-muted) 0 3px,var(--lac-field) 3px 6px)}
+.ft-adventure-track>button[aria-pressed=true]{outline:2px solid var(--lac-text);outline-offset:-2px;opacity:1;z-index:1}
+.ft-adventure-stop{min-width:0}
+.ft-adventure-existing{display:grid;gap:5px;padding:8px;border-radius:7px;border:1px solid var(--lac-border);background:var(--lac-field);overflow-wrap:anywhere}
+.ft-adventure-review small{line-height:1.4}
