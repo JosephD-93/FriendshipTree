@@ -25,3 +25,20 @@ test("ring displays actual group colours without duplicates or invalid CSS",()=>
  assert.equal(groupRing([],"#999999"),"#999999");
  assert.equal(groupRing(["#123456","#abcdef"],"#999999"),"conic-gradient(#123456 0% 50%, #abcdef 50% 100%)");
 });
+
+import {monthlyEventTitle,readShortTitles,rememberShortTitle,SHORT_TITLE_KEY} from "./eventShortTitles.js";
+test("monthly labels recognize activities and remove explicit clock details without modifying original",()=>{
+ const samples=[["Liverpool Card Show – Trading Card Convention","Card Show"],["Carvery after rehearsal","Carvery"],["Physio is at 10","Physio"],["Liverpool Passport Trip","Passport Trip"],["Buffet at Ayubowen Glossop","Buffet"],["Gym session after work","Gym"],["Boys in Manchester","Boys in Manchester"],["Gym with Alex after work","Gym · Alex"],["Dentist cancelled","Dentist cancelled"],["Dentist and physio at 10:00","Dentist and physio"],["Unfamiliar conference name","Unfamiliar conference name"]];
+ for(const [title,label] of samples){const event=Object.freeze({title});assert.equal(monthlyEventTitle(event),label);assert.equal(event.title,title);}
+});
+test("manual monthly titles override rules and learned titles survive storage and time variants",()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ rememberShortTitle(storage,"Liverpool Card Show at 10:00","Cards");
+ const saved=readShortTitles(storage);
+ assert.equal(monthlyEventTitle({title:"Liverpool Card Show at 11:30"},saved),"Cards");
+ assert.equal(monthlyEventTitle({title:"Liverpool Card Show",shortTitle:"Convention"},saved),"Convention");
+ assert.equal(monthlyEventTitle({title:"Liverpool Card Show with Alex"},saved),"Card Show · Alex");
+ rememberShortTitle(storage,"Liverpool Card Show","");
+ assert.equal(readShortTitles(storage).length,0);
+ data.set(SHORT_TITLE_KEY,"bad json");assert.deepEqual(readShortTitles(storage),[]);
+});
