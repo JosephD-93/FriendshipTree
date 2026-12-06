@@ -173,3 +173,15 @@ test("daily location rail uses slim vertical labels and keeps the full activity 
 test("Adventure has a separate persistent location visibility toggle shared with daily timelines",()=>{const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8"),hook=readFileSync(new URL("./useLocationLane.js",import.meta.url),"utf8");assert.match(tools,/className="ft-adventure-split"/);assert.match(tools,/onClick=\{toggleLocationLane\}/);assert.match(tools,/onClick=\{\(\)=>setMapOpen\(v=>!v\)\}/);assert.match(hook,/ft_daily_location_overlay_v1/);assert.match(hook,/useSyncExternalStore\(subscribe,snapshot/);assert.doesNotMatch(dailyGridSource,/className="ft-daily-location-toolbar"/);});
 
 test("Adventure offers duration markers, chronological stays and integrated activity review",()=>{const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/paths=\{simple\?\[\]:route.segments\}/);assert.match(view,/adventurePlaceMarkers\(stops\)/);assert.match(view,/resolvedAdventureZones\(allStops\)/);assert.match(view,/adventureTimelineRows\(stops\)/);assert.match(view,/ft-adventure-zone-label/);assert.doesNotMatch(view,/Locations are not activities/);assert.match(view,/Recording & automated activities/);assert.match(view,/Hide irrelevant stay/);assert.match(view,/Choose exact pin/);assert.match(view,/Restore/);});
+
+test("place-aware recording keeps location-only places eligible and retains frequent boundary checks",()=>{
+ const recorder=readFileSync(new URL("./locationRecorder.js",import.meta.url),"utf8");
+ const service=readFileSync(new URL("../../android/app/src/main/java/io/github/josephd93/friendshiptree/LocationRecordingService.java",import.meta.url),"utf8");
+ assert.match(recorder,/p.status==="recognised"&&Number.isFinite\(p.lat\)/);
+ assert.doesNotMatch(recorder,/visitRule\(p\).enabled/);
+ assert.match(service,/TRAVEL_INTERVAL=15_000L, KNOWN_GPS_INTERVAL=60_000L, KNOWN_NETWORK_INTERVAL=30_000L/);
+ assert.match(service,/distance\[0\]\+fix.getAccuracy\(\)\+5<=radius/);
+ assert.match(service,/if\(!quietPlaceExists\|\|!stayQuiet\)changeMode\(false,""\)/);
+ assert.match(service,/fix.getTime\(\)-candidateSince>=60_000L/);
+ assert.match(service,/pointQueue.add\(fix\)/);
+});
