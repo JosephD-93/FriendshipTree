@@ -37,9 +37,9 @@ export function normaliseLocationVisits(visits,places=[],includeHidden=false){
   let cluster=clusters.find(c=>c.day===v.day&&c.ids.has(v.placeId));
   if(!cluster&&coords&&!v.modelInferred){
    const nearby=clusters.filter(c=>c.day===v.day&&c.coords&&distanceMetres(coords,c.coords)<=75);
-   if(nearby.length===1)cluster=nearby[0];
+   if(nearby.length===1&&!nearby[0].modelInferred)cluster=nearby[0];
   }
-  if(!cluster){cluster={day:v.day,id:v.placeId,ids:new Set(),coords,name:readableLocationName(v.label)};clusters.push(cluster)}
+  if(!cluster){cluster={day:v.day,id:v.placeId,ids:new Set(),coords,modelInferred:v.modelInferred,name:readableLocationName(v.label)};clusters.push(cluster)}
   cluster.ids.add(v.placeId);if(!cluster.coords&&coords)cluster.coords=coords;
   out.push({...located,placeId:cluster.id,label:cluster.name||"Unidentified stop"});
  }
@@ -76,7 +76,7 @@ export function locationVisitDetails(v){
  const fragments=visitFragments(v).filter(f=>Number.isFinite(f.start)&&Number.isFinite(f.end)&&f.end>f.start).sort((a,b)=>a.start-b.start||a.end-b.end);
  const coverage=[];for(const f of fragments){const a=Math.max(v.start,f.start),b=Math.min(v.end,f.end);if(b<=a)continue;const last=coverage.at(-1);if(last&&a<=last.end)last.end=Math.max(last.end,b);else coverage.push({start:a,end:b})}
  const recordedMinutes=coverage.reduce((n,f)=>n+f.end-f.start,0);
- return {visitStart:v.start,visitEnd:v.end,fragments,recordedMinutes,estimatedGapMinutes:Math.max(0,v.end-v.start-recordedMinutes)};
+ return {visitStart:v.start,visitEnd:v.end,fragments,recordedMinutes,...(v.modelInferred?{modelInferred:true,sampleCount:v.sampleCount,meanAccuracy:v.meanAccuracy,modelConfidence:v.modelConfidence,reviewOnly:v.reviewOnly}:{}),estimatedGapMinutes:Math.max(0,v.end-v.start-recordedMinutes)};
 }
 
 export const INFERRED_VISITS_KEY="ft_inferred_location_visits_local_v1";
