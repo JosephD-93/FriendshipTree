@@ -15,11 +15,45 @@ export function matchPlace(visit,places){const active=places.filter(p=>p.status=
 export function recordsForPlace(place,visits,places){if(!place)return [];if(place.status!=="recognised")return visits.filter(v=>place.id===v.placeId||(place.aliases||[]).includes(v.placeId));return visits.filter(v=>matchPlace(v,places)?.id===place.id);}
 export function unionVisits(records){const sorted=[...records].sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start||a.end-b.end),out=[];for(const v of sorted){const last=out.at(-1);if(last&&last.day===v.day&&v.start<=last.end){last.end=Math.max(last.end,v.end);last.fragments=[...last.fragments,...visitFragments(v)];last.ids=[...new Set([...last.ids,v.visitId||visitKey(v)])];last.endMs=Math.max(last.endMs||0,v.endMs||0)||undefined;last.startMs=Math.min(last.startMs||Infinity,v.startMs||Infinity);if(!Number.isFinite(last.startMs))delete last.startMs;}else out.push({...v,fragments:visitFragments(v),ids:[v.visitId||visitKey(v)]});}return out;}
 export function placeStats(records){const intervals=unionVisits(records);let count=0,last=null;for(const v of intervals){const previousDay=last&&new Date(last.day+"T12:00:00");if(previousDay)previousDay.setDate(previousDay.getDate()+1);if(!last||!(last.day===v.day&&last.end>=v.start||last.end===1440&&v.start===0&&calendarDateKey(previousDay)===v.day))count++;last=v;}const minutes=intervals.reduce((n,v)=>n+(Number.isFinite(v.startMs)&&Number.isFinite(v.endMs)?(v.endMs-v.startMs)/60000:v.end-v.start),0);return {count,minutes,average:count?minutes/count:0,latest:intervals.at(-1)?.day||"",intervals};}
-export function detectedVisits(visits,places){const buckets=new Map(),out=[];for(const v of visits){const p=matchPlace(v,places);if(!p){if(!places.some(x=>x.status==="hidden"&&(x.id===v.placeId||(x.aliases||[]).includes(v.placeId))))out.push(v);continue;}if(!buckets.has(p.id))buckets.set(p.id,[]);buckets.get(p.id).push({...v,placeId:p.id,label:p.name});}for(const records of buckets.values())out.push(...unionVisits(records));return out;}
+// Resolve recorded coordinates even when a device visit only carries its saved ID.
+export function visitCoordinates(v,places=[]){
+ const p=places.find(p=>p.id===v.placeId||(p.aliases||[]).includes(v.placeId));
+ return [v,parseCoords(v.label),parseCoords(v.placeId),p,parseCoords(p?.name)].find(c=>c&&Number.isFinite(c.lat)&&Number.isFinite(c.lng)&&Math.abs(c.lat)<=90&&Math.abs(c.lng)<=180)||null;
+}
+export function readableLocationName(label){
+ const s=String(label||"").trim();
+ return s&&!parseCoords(s)&&!/^[+-]?\d+(?:\.\d+)?(?:\s*°)?$/.test(s)&&!/^(?:geo:|ChIJ|0x[\da-f]+:)/i.test(s)?s:"";
+}
+export function normaliseLocationVisits(visits,places=[],includeHidden=false){
+ const clusters=[],out=[];
+ for(const v of [...visits].sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start||a.end-b.end||String(a.placeId).localeCompare(String(b.placeId)))){
+  const hidden=places.some(p=>p.status==="hidden"&&(p.id===v.placeId||(p.aliases||[]).includes(v.placeId)));
+  if(hidden){if(includeHidden)out.push({...v,hidden:true});continue}
+  const coords=visitCoordinates(v,places),p=matchPlace({...v,...(coords?{lat:coords.lat,lng:coords.lng}:{})},places);
+  const located={...v,...(coords?{lat:coords.lat,lng:coords.lng}:{}),fragments:visitFragments(v)};
+  if(p){out.push({...located,placeId:p.id,label:readableLocationName(p.name)||"Unnamed location"});continue}
+  // Unknown IDs are often GPS jitter rather than different places. Keep the first
+  // centre fixed, so a chain of nearby points cannot merge a moving journey.
+  let cluster=clusters.find(c=>c.day===v.day&&c.ids.has(v.placeId));
+  if(!cluster&&coords){
+   const nearby=clusters.filter(c=>c.day===v.day&&c.coords&&distanceMetres(coords,c.coords)<=75);
+   if(nearby.length===1)cluster=nearby[0];
+  }
+  if(!cluster){cluster={day:v.day,id:v.placeId,ids:new Set(),coords,name:readableLocationName(v.label)};clusters.push(cluster)}
+  cluster.ids.add(v.placeId);if(!cluster.coords&&coords)cluster.coords=coords;
+  out.push({...located,placeId:cluster.id,label:cluster.name||"Unidentified stop"});
+ }
+ return out;
+}
+export function detectedVisits(visits,places){
+ const buckets=new Map();
+ for(const v of normaliseLocationVisits(visits,places)){if(!buckets.has(v.placeId))buckets.set(v.placeId,[]);buckets.get(v.placeId).push(v)}
+ return [...buckets.values()].flatMap(unionVisits);
+}
 
 // Merge fragments only at the same place and on the same day. Short unobserved
 // gaps are estimated continuity, not extra recorded minutes. Never bridge another stay.
-export const LOCATION_CLUMP_GAP=5;
+export const LOCATION_CLUMP_GAP=15;
 export function clumpLocationVisits(records,allRecords=records,maxGap=LOCATION_CLUMP_GAP){
  const merged=[];
  const buckets=new Map();
@@ -37,7 +71,7 @@ export function clumpLocationVisits(records,allRecords=records,maxGap=LOCATION_C
  return merged.sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start||a.end-b.end);
 }
 
-function visitFragments(v){return Array.isArray(v.fragments)&&v.fragments.length?v.fragments.map(f=>({...f})): [{start:v.start,end:v.end,source:v.source||"imported location history"}];}
+function visitFragments(v){return Array.isArray(v.fragments)&&v.fragments.length?v.fragments.map(f=>({...f})): [{start:v.start,end:v.end,source:v.source||"imported location history",placeId:v.placeId}];}
 export function locationVisitDetails(v){
  const fragments=visitFragments(v).filter(f=>Number.isFinite(f.start)&&Number.isFinite(f.end)&&f.end>f.start).sort((a,b)=>a.start-b.start||a.end-b.end);
  const coverage=[];for(const f of fragments){const a=Math.max(v.start,f.start),b=Math.min(v.end,f.end);if(b<=a)continue;const last=coverage.at(-1);if(last&&a<=last.end)last.end=Math.max(last.end,b);else coverage.push({start:a,end:b})}
