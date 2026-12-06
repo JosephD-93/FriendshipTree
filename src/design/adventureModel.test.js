@@ -147,3 +147,17 @@ test("main-place markers aggregate separate and overlapping stays by total time,
  const stops=[{...home,id:"a",start:0,end:120},{...home,id:"b",start:60,end:180},{...home,id:"c",start:600,end:660},{...shop,id:"d",start:400,end:410},{...shop,id:"e",start:500,end:510}];
  const m=adventurePlaceMarkers(stops);assert.equal(m.length,2);assert.equal(m[0].stats.minutes,240);assert.equal(m[0].markerRadius,9);assert.equal(m[1].stats.minutes,20);assert.equal(m[1].markerRadius,3.5);assert.deepEqual(m[0].stopIds,["a","b","c"]);
 });
+
+import {resolvedAdventureZones,adventureTimelineRows} from "./adventureReview.js";
+test("vertical adventure zones retain one time interval and expose conflicting source records",()=>{
+ const day="2026-12-01",places=[{id:"a",name:"Home",status:"recognised"},{id:"b",name:"Shop",status:"recognised"}],visits=[{day,placeId:"a",start:120,end:180,source:"device-location"},{day,placeId:"b",start:150,end:210,source:"imported"}];
+ const raw=adventureReview({day,places,visits}),zones=resolvedAdventureZones(raw);
+ assert.deepEqual(zones.map(z=>[z.start,z.end,z.ambiguous]),[[120,150,false],[150,180,true],[180,210,false]]);
+ assert.equal(zones[0].name,"Home");assert.equal(zones[2].name,"Shop");
+ assert.deepEqual(zones[1].alternatives.map(p=>p.id).sort(),["a","b"]);
+ assert.equal(zones[1].fragments.length,2);assert.equal(zones[1].suggestions.length,0);
+ assert.equal(raw.length,2);assert.equal(visits[0].end,180);
+ const rows=adventureTimelineRows(zones);
+ assert.equal(rows[0].gap,true);assert.equal(rows.at(-1).end,1440);
+ assert.ok(rows.every((r,i)=>!i||rows[i-1].end===r.start));
+});
