@@ -92,3 +92,15 @@ test("Adventure uses same historical location rules and shows logged or overlapp
  assert.throws(()=>adventureCandidate(stops[1],{title:"Outside",kind:"task",start:"11:00",end:"11:45"},now));assert.throws(()=>adventureCandidate(stops[1],{title:"Future",kind:"task",start:"11:40",end:"11:45"},new Date(day+"T11:42:00").getTime()));
 });
 test("overlapping places are marked uncertain instead of inventing a resolved location",()=>{const day="2026-12-01",stops=adventureReview({day,places:[{id:"a",status:"recognised"},{id:"b",status:"recognised"}],visits:[{day,placeId:"a",start:120,end:180},{day,placeId:"b",start:150,end:210}]});assert.equal(stops.length,2);assert.ok(stops.every(s=>s.ambiguous));});
+
+import {clumpLocationVisits} from "./locationHistory.js";
+import {potentialLocationBlocks} from "./adventureReview.js";
+test("location clumps join brief same-place gaps only, preserving separate visits and observed minutes",()=>{
+ const day="2026-12-01",a={day,placeId:"gym",start:600,end:620},b={...a,start:623,end:650},c={...a,start:680,end:700},other={day,placeId:"shop",start:621,end:622};
+ const joined=clumpLocationVisits([a,b,c]);assert.equal(joined.length,2);assert.equal(joined[0].start,600);assert.equal(joined[0].end,650);assert.equal(joined[0].recordedMinutes,47);assert.equal(joined[0].estimatedGapMinutes,3);
+ assert.equal(clumpLocationVisits([a,b,c],[a,b,c,other]).length,3);
+ assert.equal(clumpLocationVisits([a,{...b,day:"2026-12-02"}]).length,2);
+ const input={day,now:new Date(day+"T23:00:00").getTime(),visits:[a,b,c],places:[{id:"gym",name:"Gym",status:"recognised"}],templates:[{id:"t",title:"Gym",kind:"task",detection:{placeId:"gym"}}]};
+ const blocks=potentialLocationBlocks(input);assert.equal(blocks.length,2);assert.equal(blocks[0].suggestions.length,1);assert.equal(blocks[0].suggestions[0].end,650);
+ const tasks=addAdventureTask([],blocks[0].suggestions[0]);assert.equal(potentialLocationBlocks({...input,tasks}).length,1);assert.equal(potentialLocationBlocks({...input,now:new Date(day+"T10:01:00").getTime()}).length,0);
+});
