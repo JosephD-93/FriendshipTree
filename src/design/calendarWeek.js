@@ -13,3 +13,8 @@ export function weekTimelineEvents(events=[]){
   if(group.length)groups.push(group);
   return groups.flatMap(items=>{const lanes=[];const placed=items.map(item=>{let lane=lanes.findIndex(end=>end<=item.start);if(lane<0)lane=lanes.length;lanes[lane]=item.end;return {...item,lane};});return placed.map(item=>({...item,lanes:lanes.length}));});
 }
+
+// Display only: retain original minutes for storage, positioning and editing.
+export function shortEventDuration(start,end){return Number.isFinite(start)&&Number.isFinite(end)&&end>start&&end-start<=30?"("+Math.max(5,Math.round((end-start)/5)*5)+")":null;}
+export function roundedSleepTime(stamp){const d=new Date(stamp);if(!stamp||!Number.isFinite(+d))return "Unknown";const n=Math.round((d.getHours()*60+d.getMinutes())/10)*10;return weekTime(n%1440);}
+export function roundedSleepDuration(mins){if(mins==null||!Number.isFinite(mins))return "";const n=Math.round(mins/10)*10;return Math.floor(n/60)+"h "+n%60+"m";}

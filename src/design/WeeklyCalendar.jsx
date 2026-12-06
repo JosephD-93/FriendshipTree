@@ -3,7 +3,7 @@ import {AvailabilityControls} from "./AvailabilityOverlay.jsx";
 import {ListTodo,Flag,BookOpen,Camera} from "lucide-react";
 import {tasksForDay} from "./taskOrganiser.js";
 import {NowDot} from "./CalendarNow.jsx";
-import {weekDates,sortedWeekEvents,weekMinutes,weekTime} from "./calendarWeek.js";
+import {weekDates,sortedWeekEvents,weekMinutes,weekTime,shortEventDuration} from "./calendarWeek.js";
 import {onColour} from "./appearance.js";
 import WeeklyTimeline from "./WeeklyTimeline.jsx";
 import {CalendarPhotoStrip} from "./CalendarPhotoView.jsx";
@@ -28,8 +28,8 @@ export default function WeeklyCalendar({day,events,birthdays,people,onDay,onAdd,
           {birth.map(p=><div key={"b-"+p.id} className="ft-week-birthday">{p.img?<img src={p.img} alt=""/>:<span className="ft-week-avatar">{(p.label||"?")[0]}</span>}<span>{p.label||"Birthday"} <small>Birthday</small></span></div>)}
           {list.map((event,i)=>{
             const color=event.color|| (event.device?"#4285f4":palette.accent),attendees=(event.peopleIds||event.nodeIds||[]).map(id=>people.find(p=>p.id===id)).filter(Boolean);
-            return <React.Fragment key={(event.id||event.title)+"-"+i}>{isToday&&nextIndex===i&&marker(false)}<div className="ft-week-event" style={{"--event-color":color}} title={event.title}>
-              <span className="ft-week-time">{event.startTime?(event.startTime+(event.endTime?" – "+event.endTime:"")):"All day"}</span><strong>{event.title}</strong>
+            return <React.Fragment key={(event.id||event.title)+"-"+i}>{isToday&&nextIndex===i&&marker(false)}<div className={"ft-week-event"+(shortEventDuration(weekMinutes(event.startTime),weekMinutes(event.endTime))?" short-duration":"")} style={{"--event-color":color}} title={event.title}>
+              {!shortEventDuration(weekMinutes(event.startTime),weekMinutes(event.endTime))&&<span className="ft-week-time">{event.startTime?(event.startTime+(event.endTime?" – "+event.endTime:"")):"All day"}</span>}<strong>{event.title}</strong>{shortEventDuration(weekMinutes(event.startTime),weekMinutes(event.endTime))&&<span className="ft-short-duration">{shortEventDuration(weekMinutes(event.startTime),weekMinutes(event.endTime))}</span>}
               {attendees.length>0&&<span className="ft-week-attendees">{attendees.map(p=>p.img?<img key={p.id} src={p.img} alt={p.label} title={p.label}/>:<span className="ft-week-avatar" key={p.id} title={p.label}>{(p.label||"?")[0]}</span>)}</span>}
             {isToday&&activeIndex===i&&marker(true)}</div></React.Fragment>;
           })}

@@ -16,9 +16,9 @@ import android.widget.RemoteViews;
 public class TaskWidgetProvider extends AppWidgetProvider {
     private static final String CYCLE="ft.task.CYCLE",DONE="ft.task.DONE";
     static final String[] IDS={"inbox","now","plan","sort","whenever","shopping"};
-    private static final String[] LABELS={"Tasks","Now","Plan","Sort","Whenever","Shopping"};
+    private static final String[] LABELS={"Tasks","Now","Later","Today","Someday","Shopping"};
     private static final String[] ICONS={"▤","↓","→","⑂","○","🛒"};
-    static final String[] COLORS={"#B8C8C4","#FF7777","#75A9FF","#FACC15","#C1C5CA","#5EE1AD"};
+    static final String[] COLORS={"#94a3b8","#ef4444","#3b82f6","#eab308","#9ca3af","#10b981"};
     private static SharedPreferences prefs(Context c){return c.getSharedPreferences("FriendshipTreeTaskWidgets",Context.MODE_PRIVATE);}
     static int section(Context c,int id){return Math.max(0,Math.min(5,prefs(c).getInt("section"+id,0)));}
     static void showInbox(Context c,int id){if(id>=0)prefs(c).edit().putInt("section"+id,0).remove("page"+id).apply();}
