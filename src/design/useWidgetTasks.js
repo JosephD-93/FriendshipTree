@@ -6,8 +6,8 @@ import {materializeRoutines,readRoutines,TEMPLATE_EVENT} from "./taskRoutines.js
 import {taskDay} from "./taskOrganiser.js";
 import {stageLiveLocationTasks,DISMISSED_KEY} from "./activityDetection.js";
 import {readTemplates} from "./eventTemplates.js";
-import {getPlaces,readArray,VISITS_KEY,LOCATION_EVENT} from "./locationHistory.js";
-const generate=tasks=>{try{return stageLiveLocationTasks(materializeRoutines(tasks,readRoutines(localStorage),taskDay()),{templates:readTemplates(localStorage).filter(t=>t.kind==="task"),places:getPlaces(localStorage),visits:readArray(localStorage,VISITS_KEY),dismissed:readArray(localStorage,DISMISSED_KEY)})}catch(e){console.warn("Routine generation skipped",e);return tasks}};
+import {getPlaces,readArray,readEffectiveVisits,VISITS_KEY,LOCATION_EVENT} from "./locationHistory.js";
+const generate=tasks=>{try{return stageLiveLocationTasks(materializeRoutines(tasks,readRoutines(localStorage),taskDay()),{templates:readTemplates(localStorage).filter(t=>t.kind==="task"),places:getPlaces(localStorage),visits:readEffectiveVisits(localStorage),dismissed:readArray(localStorage,DISMISSED_KEY)})}catch(e){console.warn("Routine generation skipped",e);return tasks}};
 
 const native=registerPlugin("TaskWidget");
 const localKey="ft_planner_tasks", snapshotKey="ft_task_widget_snapshot_v1";
