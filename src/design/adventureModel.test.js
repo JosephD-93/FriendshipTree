@@ -161,3 +161,14 @@ test("vertical adventure zones retain one time interval and expose conflicting s
  assert.equal(rows[0].gap,true);assert.equal(rows.at(-1).end,1440);
  assert.ok(rows.every((r,i)=>!i||rows[i-1].end===r.start));
 });
+
+test("nearby unknown overlaps resolve to the recognised place, distant evidence stays uncertain",()=>{
+ const day="2026-12-01",base={day,id:"a",placeId:"home",name:"Home",status:"recognised",lat:53,lng:-2,start:60,end:180,finished:true,suggestions:[],logged:[],overlapping:[]};
+ const unknown={...base,id:"b",placeId:"unknown",name:"Unidentified",status:"unknown",reviewOnly:true,lat:53.0002,start:100,end:130};
+ const zones=resolvedAdventureZones([base,unknown]);
+ assert.equal(zones.length,1);assert.equal(zones[0].name,"Home");assert.equal(zones[0].autoResolved,true);assert.equal(zones[0].ambiguous,false);
+ const distant=resolvedAdventureZones([base,{...unknown,lat:53.02}]);
+ assert.equal(distant.length,3);assert.equal(distant[1].ambiguous,true);
+ const corrected=resolvedAdventureZones([{...base,manualReview:true},{...unknown,lat:53.02}]);
+ assert.equal(corrected.length,1);assert.equal(corrected[0].name,"Home");
+});

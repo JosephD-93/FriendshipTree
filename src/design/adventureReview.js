@@ -1,7 +1,7 @@
 import {dayPlaces} from "./adventureModel.js";
 import {locationSuggestions,stageDetectedTask,stageDetectedEvent} from "./activityDetection.js";
 import {weekMinutes,weekTime} from "./calendarWeek.js";
-import {clumpLocationVisits,locationVisitDetails,normaliseLocationVisits,unionVisits} from "./locationHistory.js";
+import {clumpLocationVisits,locationVisitDetails,normaliseLocationVisits,unionVisits,distanceMetres} from "./locationHistory.js";
 const overlaps=(a,b)=>Math.min(a.end,b.end)>Math.max(a.start,b.start);
 const completed=(day,end,now)=>{const d=new Date(day+"T00:00:00");d.setMinutes(end);return +d<=now};
 export function adventureReview({day,visits=[],places=[],templates=[],tasks=[],events=[],dismissed=[],now=Date.now()}){
@@ -27,7 +27,7 @@ export function potentialLocationBlocks(input){
 }
 
 export function dailyLocationBlocks(input){
- return adventureReview(input).filter(v=>v.finished).map(v=>({...v,title:v.name}));
+ return resolvedAdventureZones(adventureReview(input)).filter(v=>v.finished).map(v=>({...v,title:v.name}));
 }
 export function placeLocationBlocks(blocks,cut=0){
  const groups=[];let current=[],until=-1;
@@ -51,24 +51,47 @@ export function adventurePlaceMarkers(stops){
  return markers.map(m=>({...m,markerRadius:m.stats.minutes/max>=.65?9:m.stats.minutes/max>=.25?6:3.5})).sort((a,b)=>b.stats.minutes-a.stats.minutes);
 }
 
-// Display a single chronological zone for each moment. The original stays remain
-// available for review; conflicting evidence is not silently awarded to a place.
+// Prefer an explicit correction, or a recognised place supported by compatible
+// weaker/unknown evidence. Never discard conflicting raw observations.
+function chooseAdventurePlace(active){
+ const unique=rows=>[...new Set(rows.map(s=>s.placeId))];
+ const manual=active.filter(s=>s.manualReview&&s.status==="recognised");
+ const manualIds=unique(manual);
+ if(manualIds.length===1)return manualIds[0];
+ if(manualIds.length>1)return null;
+ const known=active.filter(s=>s.status==="recognised"&&!s.reviewOnly);
+ const knownIds=unique(known);
+ if(knownIds.length!==1)return null;
+ const winner=known.find(s=>s.placeId===knownIds[0]);
+ const other=active.filter(s=>s.placeId!==winner.placeId);
+ const compatible=other.every(s=>{
+  if(s.status==="recognised")return false;
+  const d=distanceMetres(winner,s);
+  if(!Number.isFinite(d))return s.reviewOnly||!Number.isFinite(s.lat)||!Number.isFinite(s.lng);
+  // A nearby unidentified estimate is consistent with indoor drift. A clearly
+  // distant reading remains unresolved rather than hiding a possible journey.
+  return d<=Math.max(75,Math.min(250,(winner.radius||75)+(s.meanAccuracy||35)));
+ });
+ return compatible?winner.placeId:null;
+}
+// Display a single chronological zone for each moment, retaining raw alternatives.
 export function resolvedAdventureZones(stops){
  const boundaries=[...new Set(stops.flatMap(s=>[s.start,s.end]))].sort((a,b)=>a-b),out=[];
  for(let i=1;i<boundaries.length;i++){
   const start=boundaries[i-1],end=boundaries[i],active=stops.filter(s=>s.start<end&&s.end>start);
   if(!active.length)continue;
-  const ids=[...new Set(active.map(s=>s.placeId))].sort(),conflict=ids.length>1;
-  const key=ids.join("|"),prev=out.at(-1);
+  const ids=[...new Set(active.map(s=>s.placeId))].sort(),winner=ids.length===1?ids[0]:chooseAdventurePlace(active),conflict=!winner;
+  const key=winner||"conflict:"+ids.join("|"),prev=out.at(-1);
   if(prev&&prev.end===start&&prev.zoneKey===key&&prev.ambiguous===conflict){
-   prev.end=end;prev.sources=[...new Map([...prev.sources,...active].map(s=>[s.id,s])).values()];
-  }else out.push({start,end,zoneKey:key,ambiguous:conflict,sources:active});
+   prev.end=end;prev.sources=[...new Map([...prev.sources,...active].map(s=>[s.id,s])).values()];prev.autoResolved=prev.autoResolved||ids.length>1&&!conflict;
+  }else out.push({start,end,zoneKey:key,ambiguous:conflict,winner,autoResolved:ids.length>1&&!conflict,sources:active});
  }
  return out.map(zone=>{
-  const {start,end,ambiguous,sources}=zone,base=sources[0],fragments=sources.flatMap(s=>(s.fragments||[{start:s.start,end:s.end,placeId:s.placeId,source:s.source}]).map(f=>({...f,placeId:f.placeId||s.placeId,start:Math.max(start,f.start),end:Math.min(end,f.end)})).filter(f=>f.end>f.start));
+  const {start,end,ambiguous,sources,winner,autoResolved}=zone,base=sources.find(s=>s.placeId===winner)||sources[0],chosenSources=sources.filter(s=>s.placeId===winner),fragments=sources.flatMap(s=>(s.fragments||[{start:s.start,end:s.end,placeId:s.placeId,source:s.source}]).map(f=>({...f,placeId:f.placeId||s.placeId,start:Math.max(start,f.start),end:Math.min(end,f.end)})).filter(f=>f.end>f.start));
   const unique=items=>[...new Map(items.map(x=>[x.id,x])).values()];
-  const result={...base,start,end,startMs:undefined,endMs:undefined,fragments,ambiguous,finished:sources.every(s=>s.finished),id:[base.day,"zone",zone.zoneKey,start,end].join(":"),suggestions:ambiguous?[]:unique(sources.flatMap(s=>s.suggestions||[])).filter(c=>c.start>=start&&c.end<=end),logged:ambiguous?[]:unique(sources.flatMap(s=>s.logged||[])).filter(r=>overlaps(r,zone)),overlapping:unique(sources.flatMap(s=>s.overlapping||[])).filter(r=>overlaps(r,zone))};
-  if(ambiguous)Object.assign(result,{placeId:"conflict:"+zone.zoneKey,name:"Conflicting locations",label:"Conflicting locations",status:"unknown",lat:undefined,lng:undefined,reviewOnly:true,modelInferred:false,alternatives:[...new Map(sources.map(s=>[s.placeId,{id:s.placeId,name:s.name,status:s.status}])).values()]});
+  const result={...base,start,end,startMs:undefined,endMs:undefined,fragments,ambiguous,autoResolved,finished:sources.every(s=>s.finished),id:[base.day,"zone",zone.zoneKey,start,end].join(":"),suggestions:ambiguous?[]:unique(chosenSources.flatMap(s=>s.suggestions||[])).filter(c=>c.start>=start&&c.end<=end),logged:ambiguous?[]:unique(chosenSources.flatMap(s=>s.logged||[])).filter(r=>overlaps(r,zone)),overlapping:unique(sources.flatMap(s=>s.overlapping||[])).filter(r=>overlaps(r,zone))};
+  if(autoResolved)result.alternatives=[...new Map(sources.map(s=>[s.placeId,{id:s.placeId,name:s.name,status:s.status}])).values()];
+  if(ambiguous)Object.assign(result,{placeId:zone.zoneKey,name:"Conflicting locations",label:"Conflicting locations",status:"unknown",lat:undefined,lng:undefined,reviewOnly:true,modelInferred:false,alternatives:[...new Map(sources.map(s=>[s.placeId,{id:s.placeId,name:s.name,status:s.status}])).values()]});
   return result;
  });
 }
