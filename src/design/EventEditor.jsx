@@ -1,4 +1,5 @@
 import React,{useState,useRef} from "react";
+import {monthlyEventTitle,readShortTitles,rememberShortTitle,SHORT_TITLE_EVENT} from "./eventShortTitles.js";
 import {readTemplates,saveTemplates,makeTemplate,applyTemplate,shiftEventStart,templateLabel} from "./eventTemplates.js";
 import {createPortal} from "react-dom";
 import {onColour,resolvePalette} from "./appearance.js";
@@ -9,6 +10,7 @@ import "./EventEditor.css";
 export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,palette,darkMode,colors,onEvent,onClose}){
   const [query,setQuery]=useState(""),[sort,setSort]=useState("name"),[expanded,setExpanded]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState("");
   const p=palette||resolvePalette(null,darkMode);
+  const [learnTitle,setLearnTitle]=useState(true);const [shortTitlePreferences]=useState(()=>readShortTitles(localStorage));
   const original=useRef({...draft,peopleIds:[...(draft.peopleIds||[])]});
   const [initial]=useState(()=>{try{return {templates:readTemplates(localStorage),error:""}}catch(e){return {templates:[],error:"Saved templates could not be read. They have not been overwritten."}}});
   const [templates,setTemplates]=useState(initial.templates),[templateId,setTemplateId]=useState(""),[templateError,setTemplateError]=useState(initial.error),[templateMessage,setTemplateMessage]=useState(""),[newTemplate,setNewTemplate]=useState(false),[removePending,setRemovePending]=useState(false);
@@ -25,7 +27,7 @@ export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,
   const patch=values=>{setDraft(prev=>({...prev,...values}));setError("");};
   const toggle=id=>patch({peopleIds:selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]});
   const date=new Date(draft.date+"T12:00:00");
-  const submit=async e=>{e.preventDefault();if(saving)return;const issue=eventError(draft);if(issue){setError(issue);return;}setSaving(true);try{await onEvent({...draft,title:draft.title.trim(),id:"evt_"+Date.now()});onClose();}catch(e){setError(e?.message||"Could not save event");setSaving(false);}};
+  const submit=async e=>{e.preventDefault();if(saving)return;const issue=eventError(draft);if(issue){setError(issue);return;}setSaving(true);try{await onEvent({...draft,title:draft.title.trim(),shortTitle:(draft.shortTitle||"").trim(),id:"evt_"+Date.now()});if(learnTitle&&draft.shortTitle?.trim()){try{rememberShortTitle(localStorage,draft.title,draft.shortTitle);window.dispatchEvent(new Event(SHORT_TITLE_EVENT))}catch{}}onClose();}catch(e){setError(e?.message||"Could not save event");setSaving(false);}};
   return createPortal(<div className="ft-event-overlay" style={{"--ee-bg":p.background,"--ee-panel":p.frame,"--ee-field":p.surface,"--ee-border":p.grid,"--ee-text":p.text,"--ee-muted":p.muted,"--ee-accent":p.accent,"--ee-on-accent":onColour(p.accent),colorScheme:darkMode?"dark":"light"}} onClick={e=>{if(e.target===e.currentTarget&&!saving)onClose();}}>
     <form className="ft-event-sheet" role="dialog" aria-modal="true" aria-labelledby="ft-event-title" onSubmit={submit}>
       <header className="ft-event-head"><div><h2 id="ft-event-title">New event</h2><div className="ft-event-date"><CalendarDays size={15}/>{Number.isNaN(date.getTime())?draft.date:date.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</div></div><button type="button" className="ft-event-icon" aria-label="Close event editor" disabled={saving} onClick={onClose}><X size={22}/></button></header>
@@ -47,6 +49,8 @@ export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,
         </section>
         <LifeSectionField style={{display:"grid",gap:6,fontSize:13}} value={draft.dimensionId} onChange={v=>patch({dimensionId:v})}/>
         <label className="ft-event-label">Title<input required value={draft.title} onChange={e=>patch({title:e.target.value})} placeholder="What are you planning?"/></label>
+        <label className="ft-event-label">Monthly short title (optional)<input maxLength={80} value={draft.shortTitle||""} placeholder={draft.title?.trim()?monthlyEventTitle({...draft,shortTitle:""},shortTitlePreferences):"Automatic"} onChange={e=>patch({shortTitle:e.target.value})}/><small>Only the monthly display is shortened; your original title stays unchanged.</small></label>
+        {!!draft.shortTitle?.trim()&&<label className="ft-event-learn-title"><input type="checkbox" checked={learnTitle} onChange={e=>setLearnTitle(e.target.checked)}/> Remember for similar titles</label>}
         <div className="ft-event-times"><label className="ft-event-label"><span><Clock size={14}/> Start</span><input required type="time" step="60" value={draft.startTime} onChange={e=>{if(activeTemplate){const value=e.target.value;setDraft(prev=>shiftEventStart(prev,value));setError("");}else patch({startTime:e.target.value});}}/></label><label className="ft-event-label">End<input required type="time" step="60" value={draft.endTime} onChange={e=>patch({endTime:e.target.value})}/></label></div>
         <label className="ft-event-label"><span><MapPin size={14}/> Location</span><input value={draft.location} onChange={e=>patch({location:e.target.value})} placeholder="Add a location (optional)"/></label>
         <label className="ft-event-label">Notes<textarea rows={3} value={draft.notes} onChange={e=>patch({notes:e.target.value})} placeholder="Anything to remember?"/></label>
