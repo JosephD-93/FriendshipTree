@@ -91,3 +91,6 @@
 
 /* Keep start and end against the left edge, title centred, short duration at right. */
 .ft-daily-timed-card:not(.short-duration) .ft-daily-card-start,.ft-daily-timed-card:not(.short-duration) .ft-daily-card-end{justify-self:start;text-align:left}.ft-daily-activity-preview small{align-self:flex-start}
+
+/* Health Connect workouts and ordinary events share the same single-line presentation. */
+.ft-daily-timed-card.short-duration{line-height:1;min-height:18px}.ft-daily-timed-card.short-duration .ft-daily-card-title{line-height:1;align-self:center}.ft-daily-timed-card.short-duration .ft-short-duration{line-height:1;align-self:center;text-align:right}

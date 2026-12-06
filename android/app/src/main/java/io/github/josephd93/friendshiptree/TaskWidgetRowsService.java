@@ -1,6 +1,7 @@
 package io.github.josephd93.friendshiptree;
 
 import android.content.Context;
+import android.appwidget.AppWidgetManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.view.View;
@@ -15,17 +16,18 @@ import java.util.List;
 /** Android collection widget: the launcher handles vertical scrolling and requests visible rows. */
 public class TaskWidgetRowsService extends RemoteViewsService {
     @Override public RemoteViewsFactory onGetViewFactory(Intent intent){
-        return new Rows(getApplicationContext(),Math.max(0,Math.min(5,intent.getIntExtra("section",0))));
+        return new Rows(getApplicationContext(),intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1));
     }
     private static final class Rows implements RemoteViewsFactory {
         private static final int[] CARD={R.drawable.task_widget_card_inbox,R.drawable.task_widget_card_now,R.drawable.task_widget_card_plan,R.drawable.task_widget_card_sort,R.drawable.task_widget_card_inbox,R.drawable.task_widget_card_shopping};
         private final Context context;
-        private final int section;
+        private final int widgetId;
         private volatile List<JSONObject> rows=new ArrayList<>();
         private volatile boolean failed=false;
-        Rows(Context context,int section){this.context=context;this.section=section;}
+        Rows(Context context,int widgetId){this.context=context;this.widgetId=widgetId;}
         @Override public void onCreate(){}
         @Override public void onDataSetChanged(){
+            int section=TaskWidgetProvider.section(context,widgetId);
             ArrayList<JSONObject> next=new ArrayList<>();
             boolean error=false;
             try{
@@ -48,6 +50,7 @@ public class TaskWidgetRowsService extends RemoteViewsService {
             List<JSONObject> snapshot=rows;
             if(position<0||position>=snapshot.size())return null;
             JSONObject task=snapshot.get(position);
+            int section=Math.max(0,java.util.Arrays.asList(TaskWidgetProvider.IDS).indexOf(TaskWidgetStore.effective(task,TaskWidgetStore.today())));
             row.setInt(R.id.task_widget_row_card,"setBackgroundResource",CARD[section]);
             row.setTextViewText(R.id.task_widget_text,task.optString("text"));
             row.setTextColor(R.id.task_widget_check,Color.parseColor(TaskWidgetProvider.COLORS[section]));
