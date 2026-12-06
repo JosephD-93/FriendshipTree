@@ -8,7 +8,6 @@
 .ft-daily-time-grid.photo-overlap .ft-photo-overlap-rail{position:absolute;right:0;top:0;background:transparent;border:0;z-index:3;pointer-events:none;overflow-x:auto;overflow-y:hidden;container-type:inline-size}
 .ft-photo-overlap-rail .ft-cal-photo-tile{pointer-events:auto}
 .ft-daily-time-grid .ft-cal-photo-rail .ft-cal-photo-tile img{object-fit:contain;background:var(--cp-bg)}
-.ft-daily-time-grid.photo-overlap .ft-photo-overlap-rail>div{pointer-events:auto}
 .ft-daily-time-grid .photo-shared .ft-daily-card-title{left:34%;max-width:calc(66% - 8px)!important;text-align:center}
 .ft-daily-time-grid .photo-shared .ft-daily-card-start,.ft-daily-time-grid .photo-shared .ft-daily-card-end{max-width:55%;overflow:hidden;text-overflow:ellipsis}
 .ft-daily-time-grid .photo-shared .ft-short-duration{right:43%}
