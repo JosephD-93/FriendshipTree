@@ -5,6 +5,7 @@ export function makeLocationActivity(form,place,id,today=calendarDateKey(new Dat
  if(!place?.id||place.status!=="recognised")throw Error("Save the recognised place first.");
  if(!["task","routine","event"].includes(form.kind))throw Error("Choose an activity type.");
  const template=makeTaskTemplate({text:form.title,durationMinutes:form.durationMinutes,time:"",placeId:place.id,dimensionId:form.dimensionId||place.dimensionId,color:form.color,notes:form.notes,location:place.name},id);
+ template.locationCreatedAt=new Date().toISOString();
  if(form.kind==="event")return {template:{...template,kind:"event",locationTriggered:true},routine:null};
  if(form.kind==="task")return {template,routine:null};
  const routine={id:"routine:"+id,title:template.title,templateId:id,mode:"weekly",count:Number(form.count),startDay:today,time:"",durationMinutes:template.durationMinutes,dimensionId:template.dimensionId,notes:template.notes};
