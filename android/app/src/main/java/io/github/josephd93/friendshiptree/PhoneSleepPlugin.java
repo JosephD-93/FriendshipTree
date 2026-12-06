@@ -25,10 +25,17 @@ public class PhoneSleepPlugin extends Plugin {
         try{getActivity().startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));call.resolve();}
         catch(Exception e){call.reject("Could not open Android Usage Access settings",e);}
     }
+    // JSON whole-number epoch milliseconds are commonly decoded as Long, not Double.
+    static Long timestampMillis(Object value){
+        if(!(value instanceof Number))return null;
+        double n=((Number)value).doubleValue();
+        if(!Double.isFinite(n)||n<0||n>9007199254740991d||n!=Math.rint(n))return null;
+        return ((Number)value).longValue();
+    }
     @PluginMethod public void read(PluginCall call){
         JSObject result=new JSObject();JSArray out=new JSArray();result.put("granted",allowed());result.put("events",out);
         if(!allowed()){call.resolve(result);return;}
-        Double from=call.getDouble("from"),to=call.getDouble("to");
+        Long from=timestampMillis(call.getData().opt("from")),to=timestampMillis(call.getData().opt("to"));
         if(from==null||to==null||to<=from||to-from>26*60*60*1000L){call.reject("Invalid overnight time range");return;}
         try{
             UsageStatsManager manager=(UsageStatsManager)getContext().getSystemService(Context.USAGE_STATS_SERVICE);
