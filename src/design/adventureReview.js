@@ -50,3 +50,35 @@ export function adventurePlaceMarkers(stops){
  const max=Math.max(1,...markers.map(m=>m.stats.minutes));
  return markers.map(m=>({...m,markerRadius:m.stats.minutes/max>=.65?9:m.stats.minutes/max>=.25?6:3.5})).sort((a,b)=>b.stats.minutes-a.stats.minutes);
 }
+
+// Display a single chronological zone for each moment. The original stays remain
+// available for review; conflicting evidence is not silently awarded to a place.
+export function resolvedAdventureZones(stops){
+ const boundaries=[...new Set(stops.flatMap(s=>[s.start,s.end]))].sort((a,b)=>a-b),out=[];
+ for(let i=1;i<boundaries.length;i++){
+  const start=boundaries[i-1],end=boundaries[i],active=stops.filter(s=>s.start<end&&s.end>start);
+  if(!active.length)continue;
+  const ids=[...new Set(active.map(s=>s.placeId))].sort(),conflict=ids.length>1;
+  const key=ids.join("|"),prev=out.at(-1);
+  if(prev&&prev.end===start&&prev.zoneKey===key&&prev.ambiguous===conflict){
+   prev.end=end;prev.sources=[...new Map([...prev.sources,...active].map(s=>[s.id,s])).values()];
+  }else out.push({start,end,zoneKey:key,ambiguous:conflict,sources:active});
+ }
+ return out.map(zone=>{
+  const {start,end,ambiguous,sources}=zone,base=sources[0],fragments=sources.flatMap(s=>(s.fragments||[{start:s.start,end:s.end,placeId:s.placeId,source:s.source}]).map(f=>({...f,placeId:f.placeId||s.placeId,start:Math.max(start,f.start),end:Math.min(end,f.end)})).filter(f=>f.end>f.start));
+  const unique=items=>[...new Map(items.map(x=>[x.id,x])).values()];
+  const result={...base,start,end,startMs:undefined,endMs:undefined,fragments,ambiguous,finished:sources.every(s=>s.finished),id:[base.day,"zone",zone.zoneKey,start,end].join(":"),suggestions:ambiguous?[]:unique(sources.flatMap(s=>s.suggestions||[])).filter(c=>c.start>=start&&c.end<=end),logged:ambiguous?[]:unique(sources.flatMap(s=>s.logged||[])).filter(r=>overlaps(r,zone)),overlapping:unique(sources.flatMap(s=>s.overlapping||[])).filter(r=>overlaps(r,zone))};
+  if(ambiguous)Object.assign(result,{placeId:"conflict:"+zone.zoneKey,name:"Conflicting locations",label:"Conflicting locations",status:"unknown",lat:undefined,lng:undefined,reviewOnly:true,modelInferred:false,alternatives:[...new Map(sources.map(s=>[s.placeId,{id:s.placeId,name:s.name,status:s.status}])).values()]});
+  return result;
+ });
+}
+export function adventureTimelineRows(zones,end=1440){
+ const rows=[];let cursor=0;
+ for(const zone of zones){
+  if(zone.start>=end)break;
+  if(zone.start>cursor)rows.push({id:"gap:"+cursor+":"+zone.start,start:cursor,end:zone.start,gap:true});
+  rows.push(zone);cursor=zone.end;
+ }
+ if(cursor<end)rows.push({id:"gap:"+cursor+":"+end,start:cursor,end,gap:true});
+ return rows;
+}
