@@ -97,7 +97,7 @@ test("daily long press opens the shared activity editor without range dragging",
  test("landscape navigation has one inset owner and daily planner retains its two columns",()=>{
  const css=readFileSync(new URL("./CalendarNavigation.css",import.meta.url),"utf8");
  assert.doesNotMatch(source,/\.ft-app-shell\{top:0!important;bottom:0!important;left:0!important;right:calc/);
- assert.match(source,/className:"ft-calendar-page",style:\{background:palette.background/);
+ assert.match(source,/className:"ft-calendar-page",style:\{"--cal-page-bg":palette.background,background:palette.background/);
  assert.match(source,/className:"ft-daily-planner-timetable"\},Timeline/);
  assert.match(source,/className:"ft-daily-planner-options"\},React\.createElement\(DailyPlannerTools/);
  assert.match(css,/\.ft-app-shell > \.ft-calendar-page \{inset:0!important/);
