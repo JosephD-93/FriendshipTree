@@ -1,7 +1,7 @@
 import {dayPlaces} from "./adventureModel.js";
 import {locationSuggestions,stageDetectedTask,stageDetectedEvent} from "./activityDetection.js";
 import {weekMinutes,weekTime} from "./calendarWeek.js";
-import {clumpLocationVisits} from "./locationHistory.js";
+import {clumpLocationVisits,locationVisitDetails} from "./locationHistory.js";
 const overlaps=(a,b)=>Math.min(a.end,b.end)>Math.max(a.start,b.start);
 const completed=(day,end,now)=>{const d=new Date(day+"T00:00:00");d.setMinutes(end);return +d<=now};
 export function adventureReview({day,visits=[],places=[],templates=[],tasks=[],events=[],dismissed=[],now=Date.now()}){
@@ -16,7 +16,7 @@ export function adventureCandidate(stop,{title,kind,start,end,template,color},no
  if(!name||!["task","event"].includes(kind)||a===null||b===null||b<=a||a<stop.start||b>stop.end||!completed(stop.day,b,now))throw Error("Choose a name and a completed time range within this visit.");
  const t=template||{id:"adventure:"+kind+":"+stop.placeId+":"+name.toLowerCase(),kind,title:name,color,dimensionId:stop.dimensionId,durationMinutes:b-a};
  const id=[t.id,"visit",stop.placeId,stop.day,a,b].join(":");
- return {id,template:t,editedTitle:name,source:"visit",sourceId:stop.placeId,label:stop.name,day:stop.day,start:a,end:b,evidence:[{id,source:"visit",sourceId:stop.placeId,label:stop.name,day:stop.day,start:a,end:b}]};
+ return {id,template:t,editedTitle:name,source:"visit",sourceId:stop.placeId,label:stop.name,day:stop.day,start:a,end:b,evidence:[{id,source:"visit",sourceId:stop.placeId,label:stop.name,day:stop.day,start:a,end:b,visitDetails:locationVisitDetails(stop)}]};
 }
 export function addAdventureTask(tasks,c){return stageDetectedTask(tasks,c);}
 export function addAdventureEvent(events,c){return stageDetectedEvent(events,c);}
