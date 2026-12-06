@@ -128,10 +128,10 @@ test("daily long press opens the shared activity editor without range dragging",
  const task=readFileSync(new URL("./TaskOrganiser.jsx",import.meta.url),"utf8");assert.match(task,/plan:"Later",sort:"Today",whenever:"Someday"/);assert.match(task,/ft-task-layout-/);
  });
 
- test("photo mode replaces activity content and detection opens the review panel",()=>{
+ test("photo mode replaces activity content and Adventure contains activity automation",()=>{
  const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8");
  const css=readFileSync(new URL("./CalendarNavigation.css",import.meta.url),"utf8");
- assert.match(tools,/id==="detection"&&!detection\?unavailable\(\)/);assert.match(tools,/contents=\{journal,photos,detection/);assert.match(source,/detection:detectionPanel/);assert.match(css,/18%,68%/);
+ assert.doesNotMatch(tools,/\["detection","Activity detection"/);assert.match(tools,/contents=\{journal,photos,tasks,settings/);assert.match(source,/automation:detectionPanel/);
  assert.match(source,/photoMode\?React.createElement\(CalendarPhotoView/);assert.match(source,/monthlyContentMode==="photos"\?\[\]:evs\[k\]/);assert.match(source,/captureDate/);
  const nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8");assert.match(nav,/ft-cal-month-photo-switch/);assert.match(source,/ft-photo-journal-view-toggle/);
  const importer=readFileSync(new URL("./CalendarPhotoImport.jsx",import.meta.url),"utf8");assert.match(importer,/jpegCaptureStamp/);assert.match(importer,/datetime-local/);
@@ -171,3 +171,5 @@ test("daily planner keeps location stays in an independent time-aligned rail",()
 test("daily location rail uses slim vertical labels and keeps the full activity column",()=>{const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/\.ft-daily-time-grid\.with-location-lane\{grid-template-columns:50px minmax\(0,1fr\) 32px\}/);assert.match(css,/\.ft-daily-location-stay>span\{writing-mode:vertical-rl;text-orientation:sideways/);assert.match(dailyGridSource,/aria-label=\{v.name\+" "\+time\(v.start\)/);});
 
 test("Adventure has a separate persistent location visibility toggle shared with daily timelines",()=>{const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8"),hook=readFileSync(new URL("./useLocationLane.js",import.meta.url),"utf8");assert.match(tools,/className="ft-adventure-split"/);assert.match(tools,/onClick=\{toggleLocationLane\}/);assert.match(tools,/onClick=\{\(\)=>setMapOpen\(v=>!v\)\}/);assert.match(hook,/ft_daily_location_overlay_v1/);assert.match(hook,/useSyncExternalStore\(subscribe,snapshot/);assert.doesNotMatch(dailyGridSource,/className="ft-daily-location-toolbar"/);});
+
+test("Adventure offers duration markers, chronological stays and integrated activity review",()=>{const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/paths=\{simple\?\[\]:route.segments\}/);assert.match(view,/adventurePlaceMarkers\(stops\)/);assert.match(view,/placeLocationBlocks\(stops\)/);assert.match(view,/Recording & automated activities/);assert.match(view,/Hide irrelevant stay/);assert.match(view,/Choose exact pin/);assert.match(view,/Restore/);});

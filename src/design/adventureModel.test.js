@@ -140,3 +140,10 @@ test("location lane remains visible after activities are added and permits multi
  assert.equal(placeLocationBlocks(result)[0].lanes,1);
  assert.equal(placeLocationBlocks([...result,{id:"overlap",start:700,end:800}]).every(v=>v.lanes===2),true);
 });
+
+import {adventurePlaceMarkers} from "./adventureReview.js";
+test("main-place markers aggregate separate and overlapping stays by total time, not record count",()=>{
+ const home={placeId:"home",lat:53,lng:-2,day:"2026-12-06",name:"Home"},shop={...home,placeId:"shop",lat:53.001,name:"Shop"};
+ const stops=[{...home,id:"a",start:0,end:120},{...home,id:"b",start:60,end:180},{...home,id:"c",start:600,end:660},{...shop,id:"d",start:400,end:410},{...shop,id:"e",start:500,end:510}];
+ const m=adventurePlaceMarkers(stops);assert.equal(m.length,2);assert.equal(m[0].stats.minutes,240);assert.equal(m[0].markerRadius,9);assert.equal(m[1].stats.minutes,20);assert.equal(m[1].markerRadius,3.5);assert.deepEqual(m[0].stopIds,["a","b","c"]);
+});

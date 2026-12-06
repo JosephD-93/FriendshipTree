@@ -1,7 +1,7 @@
 import {dayPlaces} from "./adventureModel.js";
 import {locationSuggestions,stageDetectedTask,stageDetectedEvent} from "./activityDetection.js";
 import {weekMinutes,weekTime} from "./calendarWeek.js";
-import {clumpLocationVisits,locationVisitDetails,normaliseLocationVisits} from "./locationHistory.js";
+import {clumpLocationVisits,locationVisitDetails,normaliseLocationVisits,unionVisits} from "./locationHistory.js";
 const overlaps=(a,b)=>Math.min(a.end,b.end)>Math.max(a.start,b.start);
 const completed=(day,end,now)=>{const d=new Date(day+"T00:00:00");d.setMinutes(end);return +d<=now};
 export function adventureReview({day,visits=[],places=[],templates=[],tasks=[],events=[],dismissed=[],now=Date.now()}){
@@ -37,4 +37,16 @@ export function placeLocationBlocks(blocks,cut=0){
  }
  if(current.length)groups.push(current);
  return groups.flatMap(group=>{const ends=[],items=group.map(b=>{let lane=ends.findIndex(e=>e<=b.start);if(lane<0)lane=ends.length;ends[lane]=b.end;return {...b,lane}});return items.map(b=>({...b,lanes:ends.length}))});
+}
+
+export function adventurePlaceMarkers(stops){
+ const byPlace=new Map();
+ for(const s of stops){if(!Number.isFinite(s.lat)||!Number.isFinite(s.lng))continue;
+  if(!byPlace.has(s.placeId))byPlace.set(s.placeId,[]);byPlace.get(s.placeId).push(s)}
+ const markers=[...byPlace.entries()].map(([id,rows])=>{
+  const minutes=unionVisits(rows).reduce((sum,v)=>sum+v.end-v.start,0);
+  return {...rows[0],id,stopIds:rows.map(v=>v.id),stats:{count:rows.length,minutes}};
+ });
+ const max=Math.max(1,...markers.map(m=>m.stats.minutes));
+ return markers.map(m=>({...m,markerRadius:m.stats.minutes/max>=.65?9:m.stats.minutes/max>=.25?6:3.5})).sort((a,b)=>b.stats.minutes-a.stats.minutes);
 }
