@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from "react";
+import React,{useEffect,useState,useRef} from "react";
 import {Capacitor,registerPlugin} from "@capacitor/core";
 import {App} from "@capacitor/app";
 import {phoneSleepWindow,estimatePhoneSleep} from "./phoneSleepModel.js";
@@ -10,31 +10,47 @@ function setEnabled(v){localStorage.setItem(KEY,v?"1":"0");window.dispatchEvent(
 const cacheKey=day=>"ft_phone_sleep_estimate_v1:"+day;
 function cached(day){try{return JSON.parse(localStorage.getItem(cacheKey(day))||"null")}catch{return null}}
 export function usePhoneSleep(day){
- const [state,setState]=useState({day:null,value:null});
+ const [state,setState]=useState({day:null,value:null,status:"",busy:false});
+ const refreshRef=useRef(null);
  useEffect(()=>{
   let active=true,sequence=0,listener;
-  const refresh=async()=>{
+  const refresh=async({interactive=false}={})=>{
    const seq=++sequence;
-   if(!available()||!enabled()||day>calendarDateKey(new Date())){if(active)setState({day,value:null});return;}
+   const finish=(value,status)=>{if(active&&seq===sequence)setState({day,value,status,busy:false});return {value,status}};
+   if(day>calendarDateKey(new Date()))return finish(null,"");
+   if(!available())return finish(null,"Phone sleep needs the updated Android APK.");
+   if(!enabled()){
+    if(!interactive||!window.confirm("Use this phone's screen and unlock timestamps to estimate missing sleep? Only enable on the phone you use in the morning."))return finish(null,"Tap to enable phone sleep estimation.");
+    setEnabled(true);
+    // setEnabled dispatches a refresh event. The new explicit request must win.
+    return refresh({interactive:true});
+   }
+   if(active)setState(p=>({day,value:p.day===day?p.value:null,status:"",busy:true}));
    try{
     const {granted}=await plugin.status();
-    if(!granted){if(active&&seq===sequence)setState({day,value:null});return;}
+    if(!granted){
+     if(interactive)await plugin.openSettings();
+     return finish(null,"Allow Usage Access for FriendshipTree.");
+    }
     const result=await plugin.read(phoneSleepWindow(day));
-    if(!active||seq!==sequence)return;
-    if(!result.granted){setState({day,value:null});return;}
+    if(!result.granted)return finish(null,"Allow Usage Access for FriendshipTree.");
     const estimate=estimatePhoneSleep(result.events||[],day),previous=cached(day);
-    // Keep a derived estimate only; Android retains detailed usage events for a short period.
+    if(!active||seq!==sequence)return {value:null,status:""};
+    // Keep derived estimates only, not raw usage events.
     const value=estimate?.mins!=null?estimate:previous?.mins!=null?previous:estimate||previous;
     if(value)try{localStorage.setItem(cacheKey(day),JSON.stringify(value))}catch{}
-    setState({day,value});
-   }catch{if(active&&seq===sequence)setState({day,value:null})}
+    return finish(value,value?"":result.events?.length?"No morning unlock found. Tap to retry.":"No phone history available for this date.");
+   }catch(e){return finish(null,"Phone sleep unavailable: "+(e?.message||"read failed"))}
   };
-  refresh();const timer=setInterval(()=>{if(document.visibilityState!=="hidden")refresh()},60_000);
-  document.addEventListener("visibilitychange",refresh);window.addEventListener(EVENT,refresh);
-  if(available())App.addListener("appStateChange",s=>{if(s.isActive)refresh()}).then(l=>{if(active)listener=l;else l.remove()}).catch(()=>{});
-  return()=>{active=false;clearInterval(timer);document.removeEventListener("visibilitychange",refresh);window.removeEventListener(EVENT,refresh);listener?.remove()};
+  refreshRef.current=refresh;refresh();
+  const auto=()=>refresh();
+  const timer=setInterval(()=>{if(document.visibilityState!=="hidden")auto()},60_000);
+  document.addEventListener("visibilitychange",auto);window.addEventListener(EVENT,auto);
+  if(available())App.addListener("appStateChange",s=>{if(s.isActive)auto()}).then(l=>{if(active)listener=l;else l.remove()}).catch(()=>{});
+  return()=>{active=false;refreshRef.current=null;clearInterval(timer);document.removeEventListener("visibilitychange",auto);window.removeEventListener(EVENT,auto);listener?.remove()};
  },[day]);
- return state.day===day?state.value:null;
+ const current=state.day===day?state:{value:null,status:"",busy:false};
+ return {...current,available:available(),refresh:options=>refreshRef.current?.(options)};
 }
 export function PhoneSleepSettings({palette:p}){
  const [on,setOn]=useState(enabled),[granted,setGranted]=useState(false),[error,setError]=useState("");
