@@ -18,7 +18,6 @@ public class LocationRecorderPlugin extends Plugin {
     private void startGranted(PluginCall call){
         if(ContextCompat.checkSelfPermission(getContext(),Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED){call.reject("Precise location permission is required for recognised-place matching.");return;}
         JSArray places=call.getArray("places",new JSArray());
-        if(places.length()==0){call.reject("Save a recognised place with coordinates first.");return;}
         try{
             if(!prefs().edit().putString("places",places.toString()).putBoolean("enabled",true).commit()){call.reject("Could not save recording preference");return;}
             if(!LocationRecordingService.running)ContextCompat.startForegroundService(getContext(),new Intent(getContext(),LocationRecordingService.class));
@@ -32,9 +31,11 @@ public class LocationRecorderPlugin extends Plugin {
         if(!prefs().getBoolean("enabled",LocationRecordingService.running)){call.resolve();return;}
         if(ContextCompat.checkSelfPermission(getContext(),Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED){call.resolve();return;}
         JSArray places=call.getArray("places",new JSArray());
-        if(places.length()==0){call.resolve();return;}
         try{prefs().edit().putString("places",places.toString()).putBoolean("enabled",true).commit();if(!LocationRecordingService.running)ContextCompat.startForegroundService(getContext(),new Intent(getContext(),LocationRecordingService.class));call.resolve();}catch(Exception e){call.reject("Recording could not resume",e);}
     }
+    @PluginMethod public void pendingPoints(PluginCall call){try(LocationPointQueue q=new LocationPointQueue(getContext())){JSObject r=new JSObject();r.put("points",q.pending());call.resolve(r);}catch(Exception e){call.reject("Could not read location points",e);}}
+    @PluginMethod public void acknowledgePoints(PluginCall call){Long through=call.getLong("through");if(through==null||through<=0){call.reject("Invalid sample timestamp");return;}try(LocationPointQueue q=new LocationPointQueue(getContext())){q.acknowledge(through);call.resolve();}catch(Exception e){call.reject("Could not acknowledge location points",e);}}
+    @PluginMethod public void clearPoints(PluginCall call){try(LocationPointQueue q=new LocationPointQueue(getContext())){q.clear();call.resolve();}catch(Exception e){call.reject("Could not clear location points",e);}}
     @PluginMethod public void pending(PluginCall call){
         synchronized(LocationRecordingService.LOCK){
             try{JSObject result=new JSObject();result.put("visits",new JSArray(prefs().getString("queue","[]")));call.resolve(result);}catch(Exception e){call.reject("Could not read recorded visits",e);}
