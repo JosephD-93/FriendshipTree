@@ -42,5 +42,5 @@ export function locationVisitDetails(v){
  const fragments=visitFragments(v).filter(f=>Number.isFinite(f.start)&&Number.isFinite(f.end)&&f.end>f.start).sort((a,b)=>a.start-b.start||a.end-b.end);
  const coverage=[];for(const f of fragments){const a=Math.max(v.start,f.start),b=Math.min(v.end,f.end);if(b<=a)continue;const last=coverage.at(-1);if(last&&a<=last.end)last.end=Math.max(last.end,b);else coverage.push({start:a,end:b})}
  const recordedMinutes=coverage.reduce((n,f)=>n+f.end-f.start,0);
- return {fragments,recordedMinutes,estimatedGapMinutes:Math.max(0,v.end-v.start-recordedMinutes)};
+ return {visitStart:v.start,visitEnd:v.end,fragments,recordedMinutes,estimatedGapMinutes:Math.max(0,v.end-v.start-recordedMinutes)};
 }
