@@ -1,5 +1,5 @@
 import React,{useState,useRef,useEffect} from "react";
-import {monthlyEventTitle,readShortTitles,rememberShortTitle,SHORT_TITLE_EVENT} from "./eventShortTitles.js";
+import {monthlyEventTitle,readShortTitles,rememberShortTitle,shortTitleKey,SHORT_TITLE_EVENT} from "./eventShortTitles.js";
 import {usePhoneSleep} from "./PhoneSleep.jsx";
 import {useMeasuredSleep} from "./useMeasuredSleep.js";
 import {CalendarPhotoTile,CalendarPhotoRail} from "./CalendarPhotoView.jsx";
@@ -32,7 +32,7 @@ export function PlannerHistory({day,events,palette:p,onChange}){
 const dialTheme=p=>({"--pp-bg":p.background,"--pp-frame":p.frame,"--pp-cell":p.surface,"--pp-border":p.grid,"--pp-text":p.text,"--pp-muted":p.muted,"--pp-accent":p.accent,"--pp-on":onColour(p.accent),color:p.text});
 function Actions({event,initial,palette:p,close,save,onShortTitle}){
  const [action,setAction]=useState(initial&&initial!=="none"?initial:"confirm"),[date,setDate]=useState(initial==="postpone"?shiftDay(event.date,1):event.date),[start,setStart]=useState(event.startTime||""),[end,setEnd]=useState(event.endTime||""),[dial,setDial]=useState(null),[title,setTitle]=useState(event.title||"");
- const [shortName,setShortName]=useState(()=>event.shortTitle||readShortTitles(localStorage).find(x=>x.label===monthlyEventTitle(event,readShortTitles(localStorage)))?.label||""),[shortMessage,setShortMessage]=useState("");
+ const [shortName,setShortName]=useState(()=>event.shortTitle||readShortTitles(localStorage).find(x=>x.key===shortTitleKey(event.title))?.label||""),[shortMessage,setShortMessage]=useState("");
  const wide=useWideAvailability(),startMinute=weekMinutes(start),endMinute=weekMinutes(end);
  const valid=action==="scrap"||!!date&&(!start&&!end||startMinute!==null&&endMinute!==null&&endMinute>startMinute);
  const dismiss=()=>dial?setDial(null):close();
