@@ -31,6 +31,7 @@ export function locationSuggestions({templates=[],visits=[],places=[],tasks=[],e
   const p=linkedPlace(t,places),rule=visitRule(p);if(!p||!rule.enabled)continue;
   for(const v of unionVisits(buckets.get(p.id)||[])){
    const end=Math.min(v.end,1439),duration=end-v.start;
+   if(!historical&&t.locationCreatedAt&&new Date(v.day+"T"+weekTime(end)+":00").getTime()<Date.parse(t.locationCreatedAt))continue;
    if(duration<rule.minMinutes||rule.maxMinutes!==null&&duration>rule.maxMinutes||new Date(v.day+"T"+weekTime(end)+":00").getTime()>now)continue;
    const c={id:[t.id,"visit",p.id,v.day,v.start,end].join(":"),template:t,source:"visit",sourceId:p.id,label:p.name,day:v.day,start:v.start,end};
    c.evidence=[{id:c.id,source:"visit",sourceId:p.id,label:p.name,day:c.day,start:c.start,end:c.end}];
