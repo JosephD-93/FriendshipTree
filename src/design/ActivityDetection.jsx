@@ -1,5 +1,4 @@
 import React,{useEffect,useState} from "react";
-import {AdventureButton} from "./AdventureViewer.jsx";
 import LocationActivityCreator,{locationActivityTheme} from "./LocationActivityCreator.jsx";
 import {LocationManagerButton,useLocationHistory} from "./LocationManager.jsx";
 import {readTemplates} from "./eventTemplates.js";
@@ -8,7 +7,7 @@ import {visitRule,groupPendingLocationActivities,confirmPendingLocationActivitie
 import {weekMinutes,weekTime} from "./calendarWeek.js";
 import {isLocationRecorderAvailable,startLocationRecorder,stopLocationRecorder,recorderStatus,collectLocationVisits} from "./locationRecorder.js";
 const getTemplates=()=>{try{return readTemplates(localStorage)}catch{return []}};
-export default function ActivityDetection({day,tasks,setTasks,events=[],setEvents,palette}){
+export default function ActivityDetection({day,tasks,setTasks,events=[],setEvents,palette,embedded=false}){
  const [templates,setTemplates]=useState(getTemplates),[status,setStatus]=useState(""),[running,setRunning]=useState(false),[enabled,setEnabled]=useState(false),[permission,setPermission]=useState(null),[busy,setBusy]=useState(false);
  const available=isLocationRecorderAvailable();
  useEffect(()=>{const refresh=()=>setTemplates(getTemplates());window.addEventListener(TEMPLATE_EVENT,refresh);return()=>window.removeEventListener(TEMPLATE_EVENT,refresh)},[]);
@@ -28,7 +27,6 @@ export default function ActivityDetection({day,tasks,setTasks,events=[],setEvent
  <small style={label}>Tap the corner tick on a calendar activity to confirm it, or tap its body to edit the name, date or times. Set visit duration and review historical activities in the location manager.</small>
  {groups.length>0&&<section style={{display:"grid",gap:8,borderTop:"1px solid "+palette.grid,paddingTop:8}}><strong>Bulk confirm recorded activities</strong><small style={label}>Review by activity type. Confirming uses the existing calendar dates, edited times and task records.</small>{groups.map(g=>{const selected=g.tasks.filter(t=>!excluded[t.id]);return <details key={g.key} style={{border:"1px solid "+palette.grid,borderRadius:8,padding:8}}><summary>{g.title} · {g.tasks.length} awaiting confirmation</summary><div style={{display:"grid",gap:8,marginTop:8}}><div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button type="button" style={btn} onClick={()=>setExcluded(p=>({...p,...Object.fromEntries(g.tasks.map(t=>[t.id,false]))}))}>Select all</button><button type="button" style={btn} onClick={()=>setExcluded(p=>({...p,...Object.fromEntries(g.tasks.map(t=>[t.id,true]))}))}>Clear selection</button></div><div style={{maxHeight:260,overflowY:"auto",display:"grid",gap:5}}>{g.tasks.map(t=><label key={t.id} style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={!excluded[t.id]} onChange={e=>setExcluded(p=>({...p,[t.id]:!e.target.checked}))}/><span>{t.scheduledDay||t.preferred||t.assignedDay} · {t.time}–{weekTime(Math.min(1440,weekMinutes(t.time)+Number(t.durationMinutes)))}{t.text!==g.title?" · "+t.text:""}</span></label>)}</div><button type="button" style={btn} disabled={!selected.length} onClick={()=>confirmGroup(g)}>Confirm selected ({selected.length})</button></div></details>})}</section>}
  <div className="ft-location-activity-picker" style={locationActivityTheme(palette)}><strong>Create activity from a location</strong><label>Recognised location<select value={placeId} onChange={e=>setPlaceId(e.target.value)}><option value="">Choose a location</option>{recognised.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{chosen&&<LocationActivityCreator key={chosen.id} place={chosen} palette={palette}/>}</div>
- {day&&<AdventureButton day={day} palette={palette} tasks={tasks} setTasks={setTasks} events={events} setEvents={setEvents}/>}
- <LocationManagerButton palette={palette} tasks={tasks} setTasks={setTasks} events={events} setEvents={setEvents}/>
+ {!embedded&&<LocationManagerButton palette={palette} tasks={tasks} setTasks={setTasks} events={events} setEvents={setEvents}/> }
  {status&&<p role="status" style={label}>{status}</p>}</section>;
 }
