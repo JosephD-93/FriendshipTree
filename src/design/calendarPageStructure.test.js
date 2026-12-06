@@ -194,3 +194,11 @@ test("daily photo arrangement remains independent of location lane and concurren
  assert.match(css,/\.ft-daily-time-grid\.photo-overlap\.with-location-lane\{grid-template-columns:50px minmax\(0,1fr\) 32px\}/);
  assert.match(css,/\.ft-daily-time-grid\.photo-overlap \.ft-photo-overlap-rail\{position:absolute;right:0;top:0/);
 });
+
+test("daily photos retain full image framing and location labels face the opposite direction",()=>{
+ const css=readFileSync(new URL("./CalendarPhotoView.css",import.meta.url),"utf8"),dailyCss=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8"),adventure=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");
+ assert.match(css,/\.ft-daily-time-grid \.ft-cal-photo-rail \.ft-cal-photo-tile img\{object-fit:contain/);
+ assert.doesNotMatch(css,/max-width:calc\(100cqw - 10px\)/);
+ assert.match(dailyCss,/\.ft-daily-location-stay>span\{[^}]*transform:rotate\(180deg\)/);
+ assert.match(adventure,/<strong>Unidentified<\/strong>/);
+});
