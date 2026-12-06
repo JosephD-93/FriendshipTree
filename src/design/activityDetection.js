@@ -2,7 +2,7 @@ import {calendarDateKey,weekMinutes,weekTime} from "./calendarWeek.js";
 import {newTask,completeTask,tasksForDay,isLocationActivity} from "./taskOrganiser.js";
 import {changeScheduledTask} from "./taskRoutines.js";
 import {changeEvent} from "./dailyActivityModel.js";
-import {importVisits,VISITS_KEY,detectedVisits,matchPlace,unionVisits} from "./locationHistory.js";
+import {importVisits,VISITS_KEY,detectedVisits,matchPlace,unionVisits,clumpLocationVisits} from "./locationHistory.js";
 export {VISITS_KEY};
 export const DISMISSED_KEY="ft_activity_dismissed_v1";
 const norm=s=>String(s||"").toLowerCase().replace(/[_-]/g," ").replace(/\s+/g," ").trim();
@@ -24,12 +24,12 @@ export function visitRule(place){const raw=place?.taskDetection||{};const min=Ma
 function linkedPlace(t,places){return places.find(p=>p.status==="recognised"&&(p.id===t.detection?.placeId||(p.aliases||[]).includes(t.detection?.placeId)));}
 function taskMatchesVisit(t,c){return t.activityEvidence?.some(e=>e.id===c.id||e.source==="visit"&&e.sourceId===c.sourceId&&e.day===c.day&&Math.min(e.end,c.end)>Math.max(e.start,c.start)&&t.templateId===c.template.id);}
 export function locationSuggestions({templates=[],visits=[],places=[],tasks=[],events=[],dismissed=[],now=Date.now(),historical=false,from="",to=""}){
- const buckets=new Map();
- for(const v of visits){if(!historical&&v.source!=="device-location"||from&&v.day<from||to&&v.day>to)continue;const p=matchPlace(v,places);if(!p)continue;if(!buckets.has(p.id))buckets.set(p.id,[]);buckets.get(p.id).push({...v,placeId:p.id,label:p.name});}
+ const buckets=new Map(),observed=[];
+ for(const v of visits){if(!historical&&v.source!=="device-location"||from&&v.day<from||to&&v.day>to)continue;const p=matchPlace(v,places);observed.push({...v,placeId:p?.id||v.placeId});if(!p)continue;if(!buckets.has(p.id))buckets.set(p.id,[]);buckets.get(p.id).push({...v,placeId:p.id,label:p.name});}
  const out=[];
  for(const t of templates.filter(t=>t.kind==="task"||t.kind==="event"&&t.locationTriggered)){
   const p=linkedPlace(t,places),rule=visitRule(p);if(!p||!rule.enabled)continue;
-  for(const v of unionVisits(buckets.get(p.id)||[])){
+  for(const v of clumpLocationVisits(buckets.get(p.id)||[],observed)){
    const end=Math.min(v.end,1439),duration=end-v.start;
    if(!historical&&t.locationCreatedAt&&new Date(v.day+"T"+weekTime(end)+":00").getTime()<Date.parse(t.locationCreatedAt))continue;
    if(duration<rule.minMinutes||rule.maxMinutes!==null&&duration>rule.maxMinutes||new Date(v.day+"T"+weekTime(end)+":00").getTime()>now)continue;
