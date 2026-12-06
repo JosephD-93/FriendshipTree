@@ -84,5 +84,7 @@ export function readEffectiveVisits(storage){
  const original=readArray(storage,VISITS_KEY),inferred=readArray(storage,INFERRED_VISITS_KEY);
  // Preserve imported/native visit history as fallback; a point-derived stay may
  // supersede an overlapping record only if it covers most of that record.
- return [...original.filter(v=>!inferred.some(i=>i.day===v.day&&i.placeId===v.placeId&&Math.min(i.end,v.end)-Math.max(i.start,v.start)>=.8*(v.end-v.start))),...inferred];
+ const days=new Map();for(const v of inferred){if(!days.has(v.day))days.set(v.day,[]);days.get(v.day).push(v)}
+ const places=getPlaces(storage);
+ return [...original.filter(v=>!(days.get(v.day)||[]).some(i=>!i.reviewOnly&&(i.placeId===v.placeId||matchPlace(v,places)?.id===i.placeId)&&Math.min(i.end,v.end)-Math.max(i.start,v.start)>=.8*(v.end-v.start))),...inferred];
 }
