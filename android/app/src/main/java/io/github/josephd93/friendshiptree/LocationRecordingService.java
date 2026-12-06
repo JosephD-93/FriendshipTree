@@ -42,25 +42,7 @@ public class LocationRecordingService extends Service implements LocationListene
         long time=fix.getTime();if(time<=latest||System.currentTimeMillis()-time>120_000L||!fix.hasAccuracy()||fix.getAccuracy()>100)return;
         latest=time;
         if(time-lastPoint>=30_000L){try{pointQueue.add(fix);lastPoint=time;}catch(Exception e){android.util.Log.w("FT-Location","Point storage failed",e);}}
-        if(!current.isEmpty()&&time-last>MAX_GAP)finish();
-        try{
-            JSONArray places=new JSONArray(prefs().getString("places","[]"));
-            JSONObject match=null;boolean uncertain=false;float[] d=new float[1];
-            for(int i=0;i<places.length();i++){
-                JSONObject p=places.getJSONObject(i);Location.distanceBetween(fix.getLatitude(),fix.getLongitude(),p.getDouble("lat"),p.getDouble("lng"),d);
-                double radius=p.optDouble("radius",75);
-                if(d[0]+fix.getAccuracy()<=radius){if(match!=null){uncertain=true;break;}match=p;}
-                else if(d[0]-fix.getAccuracy()<=radius)uncertain=true;
-            }
-            if(uncertain)return;
-            String id=match==null?"":match.getString("id");
-            if(id.equals(current)&&!id.isEmpty()){last=time;outside=0;return;}
-            if(!current.isEmpty()){
-                if(++outside<2)return;
-                finish();
-            }
-            if(match!=null){current=id;label=match.optString("name",id);first=last=time;minimumStay=Math.max(1,match.optInt("minMinutes",10))*60_000L;outside=0;}
-        }catch(JSONException e){android.util.Log.w("FT-Location","Invalid place configuration",e);}
+        // Legacy completed visits are retained in the queue. New samples are decoded in JS.
     }
     private void finish(){
         if(!current.isEmpty()&&last-first>=minimumStay){
