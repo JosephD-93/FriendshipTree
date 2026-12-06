@@ -127,9 +127,8 @@ export default function DailyActivityGrid({day,palette:p,now,events=[],locationT
  const groups=[];for(const c of cards.sort((a,b)=>a.start-b.start||a.end-b.end)){let g=groups.at(-1);if(!g||c.start>=g.end){g={end:c.end,cards:[]};groups.push(g)}g.end=Math.max(g.end,c.end);g.cards.push(c)}
  const placed=groups.flatMap(g=>{const ends=[];const items=g.cards.map(c=>{let lane=ends.findIndex(x=>x<=c.start);if(lane<0)lane=ends.length;ends[lane]=c.end;return {...c,lane}});return items.map(c=>({...c,lanes:ends.length}))});
  const collage=photoLayout(photoSettings).placement==="overlap";
- const maxPhotoLanes=Math.max(1,...placed.map(c=>c.lanes));
- const photoShared=c=>collage&&c.lane===c.lanes-1&&shownPhotos.some(p=>photoMinute(p)<c.end&&photoMinute(p)+120>Math.max(cut,c.start));
- const photoRail=shownPhotos.length>0&&<CalendarPhotoRail photos={shownPhotos} photoSettings={photoSettings} people={people} onTagPhoto={onTagPhoto} overlay={collage} cut={cut} scale={scale} height={height} style={{"--cp-grid":p.grid,"--cp-bg":p.frame,...(collage?{width:"min("+42/maxPhotoLanes+"%, 190px)"}:{})}}/>;const hours=Array.from({length:25},(_,i)=>i*60).filter(m=>m>=cut);
+ const photoShared=c=>collage&&(c.lane+1)/c.lanes>.5&&shownPhotos.some(p=>photoMinute(p)<c.end&&photoMinute(p)+120>Math.max(cut,c.start));
+ const photoRail=shownPhotos.length>0&&<CalendarPhotoRail photos={shownPhotos} photoSettings={photoSettings} people={people} onTagPhoto={onTagPhoto} overlay={collage} cut={cut} scale={scale} height={height} style={{"--cp-grid":p.grid,"--cp-bg":p.frame,...(collage?{width:"min(100%, max(132px, min(42%, 190px)))"}:{})}}/>;const hours=Array.from({length:25},(_,i)=>i*60).filter(m=>m>=cut);
  const open=(event,initial)=>setSelected({event,initial});
  const selectedTask=selected?.event?.taskId!=null?locationTasks.find(t=>String(t.id)===String(selected.event.taskId)):null;
  const selectedTaskIdentity=locationTaskIdentity(selectedTask);
