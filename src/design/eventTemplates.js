@@ -13,10 +13,10 @@ export function readTemplates(storage){
 export function saveTemplates(storage,templates){storage.setItem(TEMPLATE_KEY,JSON.stringify(templates));}
 export function makeTemplate(draft,id){
  const issue=eventError(draft);if(issue)throw Error(issue);
- return {id,title:draft.title.trim(),startTime:draft.startTime,endTime:draft.endTime,location:draft.location||"",notes:draft.notes||"",color:draft.color,dimensionId:sectionId(draft.dimensionId),peopleIds:[...new Set(Array.isArray(draft.peopleIds)?draft.peopleIds:[])]};
+ return {id,title:draft.title.trim(),...(draft.shortTitle?.trim()?{shortTitle:draft.shortTitle.trim()}:{}),startTime:draft.startTime,endTime:draft.endTime,location:draft.location||"",notes:draft.notes||"",color:draft.color,dimensionId:sectionId(draft.dimensionId),peopleIds:[...new Set(Array.isArray(draft.peopleIds)?draft.peopleIds:[])]};
 }
 export function applyTemplate(draft,template){
- return {...draft,title:template.title,startTime:template.startTime,endTime:template.endTime,location:template.location||"",notes:template.notes||"",color:template.color||draft.color,dimensionId:sectionId(template.dimensionId)||sectionId(draft.dimensionId),peopleIds:[...(template.peopleIds||[])]};
+ return {...draft,title:template.title,shortTitle:template.shortTitle||"",startTime:template.startTime,endTime:template.endTime,location:template.location||"",notes:template.notes||"",color:template.color||draft.color,dimensionId:sectionId(template.dimensionId)||sectionId(draft.dimensionId),peopleIds:[...(template.peopleIds||[])]};
 }
 export function shiftEventStart(draft,startTime){
  const start=weekMinutes(startTime),oldStart=weekMinutes(draft.startTime),oldEnd=weekMinutes(draft.endTime);
