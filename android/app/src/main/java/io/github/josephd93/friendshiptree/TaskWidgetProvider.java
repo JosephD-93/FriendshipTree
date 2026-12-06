@@ -31,7 +31,7 @@ public class TaskWidgetProvider extends AppWidgetProvider {
         int id=in.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);
         if(id<0)return;
         String action=in.getAction();
-        if(CYCLE.equals(action)){prefs(c).edit().putInt("section"+id,(section(c,id)+1)%IDS.length).remove("page"+id).apply();}
+        if(CYCLE.equals(action)){prefs(c).edit().putInt("section"+id,(section(c,id)+1)%IDS.length).remove("page"+id).apply();AppWidgetManager m=AppWidgetManager.getInstance(c);RemoteViews header=new RemoteViews(c.getPackageName(),R.layout.task_widget);bindHeader(c,header,id);m.partiallyUpdateAppWidget(id,header);m.notifyAppWidgetViewDataChanged(id,R.id.task_widget_rows);return;}
         else if(DONE.equals(action)){try{TaskWidgetStore.complete(c,in.getStringExtra("taskId"));}catch(Exception e){android.util.Log.e("FTTasks","Widget completion failed",e);}}
         else return;
         refresh(c);
@@ -51,18 +51,22 @@ public class TaskWidgetProvider extends AppWidgetProvider {
         if(Build.VERSION.SDK_INT>=31)flags|=PendingIntent.FLAG_MUTABLE;
         return PendingIntent.getBroadcast(c,0,in,flags);
     }
-    private static void render(Context c,AppWidgetManager m,int id){
+    private static void bindHeader(Context c,RemoteViews v,int id){
         int s=section(c,id),color=Color.parseColor(COLORS[s]);
-        RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.task_widget);
         v.setTextViewText(R.id.task_widget_title,ICONS[s]+"  "+LABELS[s]+"  ▾");
         v.setTextColor(R.id.task_widget_title,color);
-        v.setOnClickPendingIntent(R.id.task_widget_title,action(c,id,CYCLE,null));
+        PendingIntent cycle=action(c,id,CYCLE,null);
+        v.setOnClickPendingIntent(R.id.task_widget_header,cycle);
+        v.setOnClickPendingIntent(R.id.task_widget_title,cycle);
         Intent add=new Intent(c,TaskQuickAddActivity.class).setData(Uri.parse("ft-task://add/"+id)).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);
         v.setOnClickPendingIntent(R.id.task_widget_add,PendingIntent.getActivity(c,0,add,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
+    }
+    private static void render(Context c,AppWidgetManager m,int id){
+        RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.task_widget);
+        bindHeader(c,v,id);
         Intent adapter=new Intent(c,TaskWidgetRowsService.class)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id)
-            .putExtra("section",s)
-            .setData(Uri.parse("ft-task://rows/"+id+"/"+s));
+            .setData(Uri.parse("ft-task://rows/"+id));
         v.setRemoteAdapter(R.id.task_widget_rows,adapter);
         v.setEmptyView(R.id.task_widget_rows,R.id.task_widget_empty);
         v.setPendingIntentTemplate(R.id.task_widget_rows,rowAction(c,id));
