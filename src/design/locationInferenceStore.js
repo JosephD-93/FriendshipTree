@@ -1,0 +1,44 @@
+import {getDays,getNativeDays,ADVENTURE_EVENT} from "./adventureStorage.js";
+import {inferLocationStays,fitLocationShape} from "./locationInference.js";
+import {getPlaces,readArray,INFERRED_VISITS_KEY,LOCATION_EVENT,writeLocations} from "./locationHistory.js";
+import {weekMinutes} from "./calendarWeek.js";
+let running=false,again=false,installed=false;
+const cache=new Map();
+function confirmedEvidence(storage){
+ const tasks=readArray(storage,"ft_planner_tasks").filter(t=>t.done&&!t.scrapped),events=readArray(storage,"ft_cal_events").filter(e=>e.plannerStatus==="completed");
+ return [...tasks,...events].flatMap(e=>(e.activityEvidence||[]).filter(v=>v.source==="visit"&&v.sourceId&&v.day&&Number.isFinite(v.start)&&Number.isFinite(v.end)));
+}
+function learnedPlaces(places,days,evidence){
+ const byDay=new Map(days.map(d=>[d.day,d.points]));
+ return places.map(p=>{
+  if(p.status!=="recognised"||!Number.isFinite(p.lat)||!Number.isFinite(p.lng))return p;
+  const points=evidence.filter(e=>e.sourceId===p.id||(p.aliases||[]).includes(e.sourceId)).flatMap(e=>(byDay.get(e.day)||[]).filter(v=>{const d=new Date(v.t),m=d.getHours()*60+d.getMinutes();return m>=e.start&&m<=e.end}));
+  const shape=fitLocationShape(p,points);return shape?{...p,shape}:p;
+ });
+}
+export async function refreshLocationInference(){
+ if(running){again=true;return}running=true;
+ try{do{again=false;
+  const imported=await getDays(),native=await getNativeDays(),places=learnedPlaces(getPlaces(localStorage),[...imported,...native],confirmedEvidence(localStorage)),signature=JSON.stringify(places.map(p=>[p.id,p.name,p.status,p.lat,p.lng,p.radius,p.shape]));
+  const next=[],keys=new Set();
+  for(const [days,source] of [[imported,"inferred-route"],[native,"device-location"]]){
+   for(const d of days){if(!d.points?.length)continue;const key=source+":"+d.day;keys.add(key);
+    const mark=signature+"|"+d.points.length+"|"+d.points[0].t+"|"+d.points.at(-1).t;
+    let item=cache.get(key);
+    if(item?.mark!==mark){item={mark,visits:inferLocationStays(d.points,places,source)};cache.set(key,item)}
+    // An ongoing stay is reviewable only after a short quiet period; do not
+    // repeatedly stage a growing interval while the phone is still there.
+    next.push(...item.visits.filter(v=>source!=="device-location"||v.endMs<d.points.at(-1).t||Date.now()-v.endMs>=5*60000));
+   }
+  }
+  for(const k of cache.keys())if(!keys.has(k))cache.delete(k);
+  const live=next.filter(v=>v.source==="device-location"),result=next.filter(v=>v.source==="device-location"||!live.some(n=>n.day===v.day&&n.placeId===v.placeId&&Math.min(n.end,v.end)-Math.max(n.start,v.start)>=.8*(v.end-v.start)));
+  if(JSON.stringify(readArray(localStorage,INFERRED_VISITS_KEY))!==JSON.stringify(result))writeLocations(INFERRED_VISITS_KEY,result);
+ }while(again)}finally{running=false}
+}
+export function installLocationInference(){
+ if(installed||typeof indexedDB==="undefined")return;installed=true;
+ const refresh=()=>refreshLocationInference().catch(e=>console.warn("Location inference skipped",e));
+ window.addEventListener(ADVENTURE_EVENT,refresh);window.addEventListener(LOCATION_EVENT,refresh);window.addEventListener("focus",refresh);
+ setInterval(()=>{if(document.visibilityState!=="hidden")refresh()},60000);refresh();
+}
