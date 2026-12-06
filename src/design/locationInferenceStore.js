@@ -19,7 +19,8 @@ export async function refreshLocationInference(){
  if(running){again=true;return}running=true;
  try{do{again=false;
   const imported=await getDays(),native=await getNativeDays(),places=learnedPlaces(getPlaces(localStorage),[...imported,...native],confirmedEvidence(localStorage)),signature=JSON.stringify(places.map(p=>[p.id,p.name,p.status,p.lat,p.lng,p.radius,p.shape]));
-  const next=[],keys=new Set();
+  const previous=readArray(localStorage,INFERRED_VISITS_KEY),cutoff=Date.now()-30*86400000;
+  const next=previous.filter(v=>v.source==="device-location"&&v.endMs<cutoff),keys=new Set();
   for(const [days,source] of [[imported,"inferred-route"],[native,"device-location"]]){
    for(const d of days){if(!d.points?.length)continue;const key=source+":"+d.day;keys.add(key);
     const mark=signature+"|"+d.points.length+"|"+d.points[0].t+"|"+d.points.at(-1).t;
@@ -32,7 +33,7 @@ export async function refreshLocationInference(){
   }
   for(const k of cache.keys())if(!keys.has(k))cache.delete(k);
   const live=next.filter(v=>v.source==="device-location"),result=next.filter(v=>v.source==="device-location"||!live.some(n=>n.day===v.day&&n.placeId===v.placeId&&Math.min(n.end,v.end)-Math.max(n.start,v.start)>=.8*(v.end-v.start)));
-  if(JSON.stringify(readArray(localStorage,INFERRED_VISITS_KEY))!==JSON.stringify(result))writeLocations(INFERRED_VISITS_KEY,result);
+  if(JSON.stringify(previous)!==JSON.stringify(result))writeLocations(INFERRED_VISITS_KEY,result);
  }while(again)}finally{running=false}
 }
 export function installLocationInference(){
