@@ -2,7 +2,7 @@ import {calendarDateKey,weekMinutes,weekTime} from "./calendarWeek.js";
 import {newTask,completeTask,tasksForDay,isLocationActivity} from "./taskOrganiser.js";
 import {changeScheduledTask} from "./taskRoutines.js";
 import {changeEvent} from "./dailyActivityModel.js";
-import {importVisits,VISITS_KEY,detectedVisits,matchPlace,unionVisits,clumpLocationVisits,locationVisitDetails} from "./locationHistory.js";
+import {importVisits,VISITS_KEY,detectedVisits,matchPlace,unionVisits,clumpLocationVisits,locationVisitDetails,normaliseLocationVisits} from "./locationHistory.js";
 export {VISITS_KEY};
 export const DISMISSED_KEY="ft_activity_dismissed_v1";
 const norm=s=>String(s||"").toLowerCase().replace(/[_-]/g," ").replace(/\s+/g," ").trim();
@@ -24,8 +24,8 @@ export function visitRule(place){const raw=place?.taskDetection||{};const min=Ma
 function linkedPlace(t,places){return places.find(p=>p.status==="recognised"&&(p.id===t.detection?.placeId||(p.aliases||[]).includes(t.detection?.placeId)));}
 function taskMatchesVisit(t,c){return t.activityEvidence?.some(e=>e.id===c.id||e.source==="visit"&&e.sourceId===c.sourceId&&e.day===c.day&&Math.min(e.end,c.end)>Math.max(e.start,c.start)&&t.templateId===c.template.id);}
 export function locationSuggestions({templates=[],visits=[],places=[],tasks=[],events=[],dismissed=[],now=Date.now(),historical=false,from="",to=""}){
- const buckets=new Map(),observed=[];
- for(const v of visits){if(!historical&&v.source!=="device-location"||from&&v.day<from||to&&v.day>to)continue;const p=matchPlace(v,places);observed.push({...v,placeId:p?.id||v.placeId});if(!p)continue;if(!buckets.has(p.id))buckets.set(p.id,[]);buckets.get(p.id).push({...v,placeId:p.id,label:p.name});}
+ const buckets=new Map(),observed=normaliseLocationVisits(visits.filter(v=>(historical||v.source==="device-location")&&(!from||v.day>=from)&&(!to||v.day<=to)),places,true);
+ for(const v of observed){if(v.hidden)continue;const p=matchPlace(v,places);if(!p)continue;if(!buckets.has(p.id))buckets.set(p.id,[]);buckets.get(p.id).push({...v,placeId:p.id,label:p.name});}
  const out=[];
  for(const t of templates.filter(t=>t.kind==="task"||t.kind==="event"&&t.locationTriggered)){
   const p=linkedPlace(t,places),rule=visitRule(p);if(!p||!rule.enabled)continue;
