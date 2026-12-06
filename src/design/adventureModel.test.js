@@ -80,3 +80,15 @@ test("confirmed homes attach to history places and shared homes without history 
  assert.equal(result[1].homePeople.length,2);assert.equal(result[1].stats.count,0);
  assert.equal(source[0].homePeople,undefined);assert.equal(readHome({homeLocation:'{"lat":900,"lng":0}'}),null);
 });
+
+import {adventureReview,adventureCandidate,addAdventureTask,addAdventureEvent} from "./adventureReview.js";
+test("Adventure uses same historical location rules and shows logged or overlapping activity evidence",()=>{
+ const day="2026-12-01",now=new Date(day+"T23:59:00").getTime(),places=[{id:"gym",name:"Gym",status:"recognised",taskDetection:{minMinutes:10}},{id:"shop",name:"Shop",status:"recognised"},{id:"hidden",status:"hidden"}],visits=[{day,placeId:"gym",start:600,end:660},{day,placeId:"gym",start:630,end:675},{day,placeId:"shop",start:700,end:705},{day,placeId:"hidden",start:900,end:920},{day:"2026-12-02",placeId:"gym",start:600,end:660}],templates=[{id:"t",title:"Gym",kind:"task",routineId:"r",detection:{placeId:"gym"},durationMinutes:60}];
+ const input={day,now,places,visits,templates},stops=adventureReview(input);
+ assert.equal(stops.length,2);assert.equal(stops[0].start,600);assert.equal(stops[0].end,675);assert.equal(stops[0].suggestions.length,1);assert.equal(stops[1].suggestions.length,0);
+ const c=adventureCandidate(stops[0],{title:"Gym",kind:"task",start:"10:10",end:"11:00",template:templates[0]},now),tasks=addAdventureTask([],c);assert.equal(tasks[0].routineId,"r");assert.equal(tasks[0].durationMinutes,50);assert.equal(tasks[0].scheduledDay,day);assert.equal(tasks[0].done,false);assert.equal(addAdventureTask(tasks,c),tasks);
+ const review=adventureReview({...input,tasks,events:[{id:"appointment",title:"Appointment",date:day,startTime:"10:00",endTime:"10:15"}]});assert.equal(review[0].logged.length,1);assert.equal(review[0].suggestions.length,0);assert.equal(review[0].overlapping.length,1);
+ const event=adventureCandidate(stops[1],{title:"Collect parcel",kind:"event",start:"11:40",end:"11:45"},now),events=addAdventureEvent([],event);assert.equal(events[0].title,"Collect parcel");assert.equal(events[0].date,day);assert.equal(events[0].plannerStatus,"planned");assert.equal(addAdventureEvent(events,event),events);
+ assert.throws(()=>adventureCandidate(stops[1],{title:"Outside",kind:"task",start:"11:00",end:"11:45"},now));assert.throws(()=>adventureCandidate(stops[1],{title:"Future",kind:"task",start:"11:40",end:"11:45"},new Date(day+"T11:42:00").getTime()));
+});
+test("overlapping places are marked uncertain instead of inventing a resolved location",()=>{const day="2026-12-01",stops=adventureReview({day,places:[{id:"a",status:"recognised"},{id:"b",status:"recognised"}],visits:[{day,placeId:"a",start:120,end:180},{day,placeId:"b",start:150,end:210}]});assert.equal(stops.length,2);assert.ok(stops.every(s=>s.ambiguous));});
