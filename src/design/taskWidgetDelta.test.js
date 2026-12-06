@@ -33,3 +33,5 @@ test("Android task widget uses one scrollable collection instead of height-based
  assert.match(factory,/!TaskWidgetStore.isLocationActivity\(task\)/);
  assert.match(manifest,/TaskWidgetRowsService" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS"/);
 });
+
+test("category header is a full tap target and switches without replacing the collection adapter",()=>{const read=path=>readFileSync(new URL("../../android/app/src/main/"+path,import.meta.url),"utf8");const base="java/io/github/josephd93/friendshiptree/";const provider=read(base+"TaskWidgetProvider.java"),factory=read(base+"TaskWidgetRowsService.java"),layout=read("res/layout/task_widget.xml");assert.match(layout,/task_widget_header/);assert.match(provider,/setOnClickPendingIntent\(R.id.task_widget_header,cycle\)/);assert.match(provider,/partiallyUpdateAppWidget\(id,header\)/);assert.match(provider,/setData\(Uri.parse\("ft-task:\/\/rows\/"\+id\)\)/);assert.match(factory,/TaskWidgetProvider.section\(context,widgetId\)/);});
