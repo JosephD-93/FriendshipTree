@@ -18,6 +18,7 @@ public class TaskWidgetRowsService extends RemoteViewsService {
         return new Rows(getApplicationContext(),Math.max(0,Math.min(5,intent.getIntExtra("section",0))));
     }
     private static final class Rows implements RemoteViewsFactory {
+        private static final int[] CARD={R.drawable.task_widget_card_inbox,R.drawable.task_widget_card_now,R.drawable.task_widget_card_plan,R.drawable.task_widget_card_sort,R.drawable.task_widget_card_whenever,R.drawable.task_widget_card_shopping};
         private final Context context;
         private final int section;
         private volatile List<JSONObject> rows=new ArrayList<>();
@@ -47,6 +48,7 @@ public class TaskWidgetRowsService extends RemoteViewsService {
             List<JSONObject> snapshot=rows;
             if(position<0||position>=snapshot.size())return null;
             JSONObject task=snapshot.get(position);
+            row.setInt(R.id.task_widget_row_card,"setBackgroundResource",CARD[section]);
             row.setTextViewText(R.id.task_widget_text,task.optString("text"));
             row.setTextColor(R.id.task_widget_check,Color.parseColor(TaskWidgetProvider.COLORS[section]));
             row.setContentDescription(R.id.task_widget_check,"Complete "+task.optString("text"));
