@@ -10,3 +10,12 @@
 .ft-adventure-stop{min-width:0}
 .ft-adventure-existing{display:grid;gap:5px;padding:8px;border-radius:7px;border:1px solid var(--lac-border);background:var(--lac-field);overflow-wrap:anywhere}
 .ft-adventure-review small{line-height:1.4}
+
+.ft-adventure-map-mode label{display:flex;align-items:center;gap:5px;margin-left:auto}
+.ft-adventure-chronology{display:grid;gap:4px;min-width:0;max-height:36dvh;overflow-y:auto}
+.ft-adventure-chronology>button{display:grid;grid-template-columns:minmax(72px,auto) minmax(0,1fr);gap:4px 8px;align-items:center;text-align:left;padding:6px 8px;position:relative}
+.ft-adventure-chronology>button>span:first-child{font-size:11px;font-variant-numeric:tabular-nums;color:var(--lac-muted)}
+.ft-adventure-chronology strong,.ft-adventure-chronology small{display:block;overflow-wrap:anywhere}
+.ft-adventure-mini-duration{grid-column:2;height:3px;border-radius:3px;background:var(--lac-muted);opacity:.6}
+.ft-adventure-chronology>button[aria-pressed=true] .ft-adventure-mini-duration{background:var(--lac-accent);opacity:1}
+.ft-adventure-resolver{min-width:0;overflow-wrap:anywhere}
