@@ -15,3 +15,21 @@ test("explicit local edits and removals are identified by stable IDs",()=>{
  assert.deepEqual(delta,{upserts:[{...a,done:true},c],removals:["b"]});
  assert.deepEqual(applyTaskDelta([a,b],delta),[{...a,done:true},c]);
 });
+
+import {readFileSync} from "node:fs";
+test("Android task widget uses one scrollable collection instead of height-based pages",()=>{
+ const read=path=>readFileSync(new URL("../../android/app/src/main/"+path,import.meta.url),"utf8");
+ const java="java/io/github/josephd93/friendshiptree/";
+ const provider=read(java+"TaskWidgetProvider.java"),factory=read(java+"TaskWidgetRowsService.java"),layout=read("res/layout/task_widget.xml"),manifest=read("AndroidManifest.xml");
+ assert.match(layout,/<ListView android:id="@\+id\/task_widget_rows"/);
+ assert.doesNotMatch(layout,/task_widget_more/);
+ assert.match(provider,/setRemoteAdapter\(R.id.task_widget_rows,adapter\)/);
+ assert.match(provider,/setPendingIntentTemplate\(R.id.task_widget_rows,rowAction\(c,id\)\)/);
+ assert.match(provider,/notifyAppWidgetViewDataChanged\(id,R.id.task_widget_rows\)/);
+ assert.doesNotMatch(provider,/OPTION_APPWIDGET_MIN_HEIGHT|page\*capacity|ft.task.PAGE/);
+ assert.match(factory,/getCount\(\)\{return failed\?1:rows.size\(\);\}/);
+ assert.match(factory,/setOnClickFillInIntent\(R.id.task_widget_check,new Intent\(\).putExtra\("taskId",task.optString\("id"\)\)\)/);
+ assert.match(factory,/section==0\|\|section==5\?order.reversed\(\):order/);
+ assert.match(factory,/!TaskWidgetStore.isLocationActivity\(task\)/);
+ assert.match(manifest,/TaskWidgetRowsService" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS"/);
+});
