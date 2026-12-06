@@ -86,5 +86,26 @@ export function readEffectiveVisits(storage){
  // supersede an overlapping record only if it covers most of that record.
  const days=new Map();for(const v of inferred){if(!days.has(v.day))days.set(v.day,[]);days.get(v.day).push(v)}
  const places=getPlaces(storage);
- return [...original.filter(v=>!(days.get(v.day)||[]).some(i=>!i.reviewOnly&&(i.placeId===v.placeId||matchPlace(v,places)?.id===i.placeId)&&Math.min(i.end,v.end)-Math.max(i.start,v.start)>=.8*(v.end-v.start))),...inferred];
+ return applyStayReviews([...original.filter(v=>!(days.get(v.day)||[]).some(i=>!i.reviewOnly&&(i.placeId===v.placeId||matchPlace(v,places)?.id===i.placeId)&&Math.min(i.end,v.end)-Math.max(i.start,v.start)>=.8*(v.end-v.start))),...inferred],readArray(storage,STAY_REVIEW_KEY),places);
+}
+
+export const STAY_REVIEW_KEY="ft_stay_reviews_v1";
+export function makeStayReview(stay,action,targetId=null){
+ if(!["ignore","assign"].includes(action)||action==="assign"&&!targetId||!stay.day||!Number.isFinite(stay.start)||stay.end<=stay.start)throw Error("Invalid stay review.");
+ return {id:stay.id,day:stay.day,start:stay.start,end:stay.end,sourceIds:[...new Set([stay.placeId,...(stay.fragments||[]).map(f=>f.placeId)].filter(Boolean))],lat:stay.lat,lng:stay.lng,action,targetId,name:stay.name};
+}
+export function applyStayReviews(visits,reviews,places=[]){
+ const byDay=new Map();for(const r of reviews){if(!byDay.has(r.day))byDay.set(r.day,[]);byDay.get(r.day).push(r)}
+ return visits.flatMap(v=>{
+  let pieces=[v];for(const r of byDay.get(v.day)||[]){
+   if(!r.sourceIds?.includes(v.placeId)&&!(v.modelInferred&&distanceMetres(v,r)<=30))continue;
+   const target=r.action==="assign"?places.find(p=>p.id===r.targetId&&p.status==="recognised"):null;
+   if(r.action==="assign"&&!target)continue;
+   pieces=pieces.flatMap(p=>{
+    const a=Math.max(p.start,r.start),b=Math.min(p.end,r.end);if(b<=a)return [p];
+    const part=(start,end)=>({...p,start,end,startMs:undefined,endMs:undefined,fragments:(p.fragments||[{start:p.start,end:p.end,source:p.source,placeId:p.placeId}]).map(f=>({...f,start:Math.max(f.start,start),end:Math.min(f.end,end)})).filter(f=>f.end>f.start)});
+    return [...(p.start<a?[part(p.start,a)]:[]),...(target?[{...part(a,b),placeId:target.id,label:target.name,lat:target.lat,lng:target.lng,reviewOnly:false,manualReview:true}]:[]),...(b<p.end?[part(b,p.end)]:[])];
+   });
+  }return pieces;
+ });
 }
