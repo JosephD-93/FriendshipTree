@@ -1,4 +1,5 @@
 import React,{useState,useRef,useEffect,useMemo} from "react";
+import LocationEvidenceDetails from "./LocationEvidenceDetails.jsx";
 import {useLocationHistory} from "./LocationManager.jsx";
 import {potentialLocationBlocks} from "./adventureReview.js";
 import {StopReview} from "./AdventureViewer.jsx";
@@ -51,6 +52,7 @@ function Actions({event,initial,palette:p,close,save,onShortTitle}){
  <section role="dialog" aria-modal="true" aria-label="Activity actions" className={"ft-daily-actions"+(dial&&wide?" editing":"")} style={panel(p)} onClick={e=>{e.stopPropagation();if(dial)setDial(null)}}>
  <div className="ft-daily-actions-body"><header className="ft-daily-actions-head"><strong>{event.title}</strong><button type="button" aria-label="Close activity actions" style={btn(p)} onClick={close}><X size={16}/></button></header>
  <div className="ft-daily-action-fields"><label>Monthly short title <input maxLength={80} value={shortName} placeholder={monthlyEventTitle({...event,shortTitle:""},[])} onChange={e=>{setShortName(e.target.value);setShortMessage("")}}/></label><button type="button" style={btn(p)} onClick={()=>{try{rememberShortTitle(localStorage,event.title,shortName);onShortTitle?.(event,shortName.trim());window.dispatchEvent(new Event(SHORT_TITLE_EVENT));setShortMessage(shortName.trim()?"Short title saved for similar events.":"Automatic title restored.");}catch(e){setShortMessage(e.message||"Could not save short title")}}}>Save monthly title</button>{shortMessage&&<small role="status">{shortMessage}</small>}</div>
+ <LocationEvidenceDetails evidence={event.activityEvidence||[]} palette={p}/>
  {!editable(event)?<p>Managed by the device calendar. Edit in its original calendar.</p>:<>
  <div className="ft-daily-action-buttons">{["confirm","postpone","move","scrap"].map(a=><button key={a} style={{...btn(p),borderColor:action===a?p.accent:p.grid}} aria-pressed={action===a} onClick={()=>{setDial(null);setAction(a);setDate(a==="postpone"?shiftDay(event.date,1):event.date)}}>{labels[a]}</button>)}</div>
  {action==="scrap"?<p>Remove from the timetable, retain in recoverable history.</p>:<div className="ft-daily-action-fields">
