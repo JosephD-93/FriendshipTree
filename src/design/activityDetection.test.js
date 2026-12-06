@@ -18,3 +18,22 @@ test("bulk confirmation is grouped by template, preserves edited historical time
  const all=[gym,second,other,manual,future,scrapped,done],groups=groupPendingLocationActivities(all,[],now);assert.equal(groups.length,2);assert.deepEqual(groups.find(g=>g.title==="Gym").tasks.map(t=>t.id),["b","a"]);
  const result=confirmPendingLocationActivities(all,["a","b","manual","future","scrap","done"],now);assert.equal(result[0].done,true);assert.equal(result[0].completedDay,gym.scheduledDay);assert.equal(result[0].time,gym.time);assert.equal(result[0].durationMinutes,43);assert.equal(result[1].completedDay,second.scheduledDay);assert.equal(result[2],other);for(let i=3;i<all.length;i++)assert.equal(result[i],all[i]);assert.equal(confirmPendingLocationActivities(result,["a","b"],now),result);
 });
+
+import {makeLocationActivity,saveLocationActivity} from "./locationActivityCreator.js";
+import {readRoutines,weeklyProgress} from "./taskRoutines.js";
+import {stageDetectedEvent,stageLiveLocationEvents,stageDetectedTask} from "./activityDetection.js";
+test("location activity creator saves a linked task, routine or real event without any prior template",()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},place={id:"gym",name:"Gym",status:"recognised",dimensionId:"health"},base={title:"Gym",durationMinutes:60,count:3};
+ const task=saveLocationActivity(storage,{...base,kind:"task"},place,"t1",day);
+ const routine=saveLocationActivity(storage,{...base,kind:"routine"},place,"t2",day);
+ const event=saveLocationActivity(storage,{...base,kind:"event"},place,"e1",day);
+ assert.equal(readTemplates(storage).length,3);assert.equal(task.template.detection.placeId,"gym");assert.equal(readRoutines(storage)[0].count,3);assert.equal(routine.template.routineId,routine.routine.id);assert.equal(event.template.kind,"event");assert.throws(()=>makeLocationActivity({...base,kind:"routine",count:0},place,"bad",day));assert.throws(()=>makeLocationActivity({...base,kind:"task"}, {...place,status:"unknown"},"bad",day));
+ const visit={day,start:1000,end:1050,placeId:place.id,source:"device-location"},input={templates:[routine.template,event.template],places:[place],visits:[visit],now:new Date(day+"T23:00:00").getTime(),historical:true};
+ const matches=locationSuggestions(input);assert.equal(matches.length,2);
+ const r=matches.find(c=>c.template.id==="t2"),e=matches.find(c=>c.template.id==="e1");
+ const tasks=stageDetectedTask([],r);assert.equal(tasks[0].routineId,routine.routine.id);assert.equal(tasks[0].done,false);
+ const done=confirmDetectedTask(tasks,r);assert.equal(weeklyProgress(routine.routine,done,day),1);
+ assert.deepEqual(stageDetectedTask([],e),[]);
+ const events=stageDetectedEvent([],e);assert.equal(events[0].date,day);assert.equal(events[0].plannerStatus,"planned");assert.equal(events[0].locationDetected,true);assert.equal(events[0].startTime,"16:40");assert.equal(stageDetectedEvent(events,e),events);assert.equal(stageDetectedEvent(events,e,true)[0].plannerStatus,"completed");assert.equal(locationSuggestions({...input,events}).filter(c=>c.template.kind==="event").length,0);
+ assert.equal(liveLocationSuggestions(input).length,2);assert.equal(liveLocationSuggestions({...input,historical:false}).length,0);assert.equal(stageLiveLocationEvents([], {...input,templates:[{...event.template,locationCreatedAt:day+"T00:00:00"}],historical:false}).length,1);
+});

@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import LocationActivityCreator from "./LocationActivityCreator.jsx";
 import {LocationManagerButton,useLocationHistory} from "./LocationManager.jsx";
 import {readTemplates} from "./eventTemplates.js";
 import {TEMPLATE_EVENT} from "./taskRoutines.js";
@@ -6,13 +7,13 @@ import {visitRule,groupPendingLocationActivities,confirmPendingLocationActivitie
 import {weekMinutes,weekTime} from "./calendarWeek.js";
 import {isLocationRecorderAvailable,startLocationRecorder,stopLocationRecorder,recorderRunning,collectLocationVisits} from "./locationRecorder.js";
 const getTemplates=()=>{try{return readTemplates(localStorage)}catch{return []}};
-export default function ActivityDetection({tasks,setTasks,palette}){
+export default function ActivityDetection({tasks,setTasks,events=[],setEvents,palette}){
  const [templates,setTemplates]=useState(getTemplates),[status,setStatus]=useState(""),[running,setRunning]=useState(false),[busy,setBusy]=useState(false);
  const available=isLocationRecorderAvailable();
  useEffect(()=>{const refresh=()=>setTemplates(getTemplates());window.addEventListener(TEMPLATE_EVENT,refresh);return()=>window.removeEventListener(TEMPLATE_EVENT,refresh)},[]);
  useEffect(()=>{let active=true;const refresh=()=>recorderRunning().then(v=>{if(active)setRunning(!!v)}).catch(e=>{if(active)setStatus(e.message)});refresh();const timer=setInterval(refresh,3000);collectLocationVisits().catch(e=>{if(active)setStatus(e.message)});return()=>{active=false;clearInterval(timer)}},[]);
- const {places}=useLocationHistory();
- const linked=templates.filter(t=>t.kind==="task"&&places.some(p=>p.status==="recognised"&&visitRule(p).enabled&&(p.id===t.detection?.placeId||(p.aliases||[]).includes(t.detection?.placeId))));
+ const {places}=useLocationHistory();const [placeId,setPlaceId]=useState("");const recognised=places.filter(p=>p.status==="recognised"),chosen=recognised.find(p=>p.id===placeId);
+ const linked=templates.filter(t=>(t.kind==="task"||t.locationTriggered)&&places.some(p=>p.status==="recognised"&&visitRule(p).enabled&&(p.id===t.detection?.placeId||(p.aliases||[]).includes(t.detection?.placeId))));
  const groups=groupPendingLocationActivities(tasks,templates);
  const pending=groups.flatMap(g=>g.tasks);
  const [excluded,setExcluded]=useState({});
@@ -22,9 +23,10 @@ export default function ActivityDetection({tasks,setTasks,palette}){
  return <section style={{color:palette.text,display:"grid",gap:10}}>
  <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><strong style={{flex:1}}>Location recording</strong><button type="button" style={btn} disabled={!available||busy} onClick={toggle}>{running?"Stop recording":"Start recording"}</button></div>
  <small style={label}>{!available?"Requires the updated Android app.":running?"Recording in the background while the Android notification is active.":"Off. Enable on the phone you carry with you."} Detected tasks are placed on the original day's timeline, unconfirmed.</small>
- <small style={label}>{linked.length} linked task templates · {pending.length} detected activities awaiting confirmation</small>
+ <small style={label}>{linked.length} linked activities · {pending.length} detected activities awaiting confirmation</small>
  <small style={label}>Tap the corner tick on a calendar activity to confirm it, or tap its body to edit the name, date or times. Set visit duration and review historical activities in the location manager.</small>
  {groups.length>0&&<section style={{display:"grid",gap:8,borderTop:"1px solid "+palette.grid,paddingTop:8}}><strong>Bulk confirm recorded activities</strong><small style={label}>Review by activity type. Confirming uses the existing calendar dates, edited times and task records.</small>{groups.map(g=>{const selected=g.tasks.filter(t=>!excluded[t.id]);return <details key={g.key} style={{border:"1px solid "+palette.grid,borderRadius:8,padding:8}}><summary>{g.title} · {g.tasks.length} awaiting confirmation</summary><div style={{display:"grid",gap:8,marginTop:8}}><div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button type="button" style={btn} onClick={()=>setExcluded(p=>({...p,...Object.fromEntries(g.tasks.map(t=>[t.id,false]))}))}>Select all</button><button type="button" style={btn} onClick={()=>setExcluded(p=>({...p,...Object.fromEntries(g.tasks.map(t=>[t.id,true]))}))}>Clear selection</button></div><div style={{maxHeight:260,overflowY:"auto",display:"grid",gap:5}}>{g.tasks.map(t=><label key={t.id} style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={!excluded[t.id]} onChange={e=>setExcluded(p=>({...p,[t.id]:!e.target.checked}))}/><span>{t.scheduledDay||t.preferred||t.assignedDay} · {t.time}–{weekTime(Math.min(1440,weekMinutes(t.time)+Number(t.durationMinutes)))}{t.text!==g.title?" · "+t.text:""}</span></label>)}</div><button type="button" style={btn} disabled={!selected.length} onClick={()=>confirmGroup(g)}>Confirm selected ({selected.length})</button></div></details>})}</section>}
- <LocationManagerButton palette={palette} tasks={tasks} setTasks={setTasks}/>
+ <div style={{display:"grid",gap:6}}><strong>Create activity from a location</strong><label>Recognised location<select value={placeId} onChange={e=>setPlaceId(e.target.value)}><option value="">Choose a location</option>{recognised.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{chosen&&<LocationActivityCreator key={chosen.id} place={chosen} palette={palette}/>}</div>
+ <LocationManagerButton palette={palette} tasks={tasks} setTasks={setTasks} events={events} setEvents={setEvents}/>
  {status&&<p role="status" style={label}>{status}</p>}</section>;
 }
