@@ -1,4 +1,6 @@
 import React,{useEffect,useMemo,useState} from "react";
+import LocationEvidenceDetails from "./LocationEvidenceDetails.jsx";
+import {locationVisitDetails} from "./locationHistory.js";
 import {createPortal} from "react-dom";
 import {Map as MapIcon} from "lucide-react";
 import {Plot,useLocationHistory,LocationManagerButton} from "./LocationManager.jsx";
@@ -34,7 +36,7 @@ export function StopReview({stop,place,palette,stage,canTask,canEvent}){
  const [title,setTitle]=useState(place?.name||""),[kind,setKind]=useState(canTask?"task":"event"),[start,setStart]=useState(weekTime(stop.start)),[end,setEnd]=useState(weekTime(Math.min(1439,stop.end))),[message,setMessage]=useState(""),[manual,setManual]=useState(false),[linked,setLinked]=useState(null);
  const add=()=>{try{const c=adventureCandidate(stop,{title,kind,start,end,template:linked||stop.suggestions.find(c=>c.template.kind===kind&&c.template.title.trim().toLowerCase()===title.trim().toLowerCase())?.template,color:kind==="task"?palette.routine:palette.work});stage(c);setManual(false);setMessage("Activity staged for confirmation.")}catch(e){setMessage(e.message)}};
  return <div className="ft-location-activity-creator ft-adventure-stop" style={locationActivityTheme(palette)}><strong>{stop.name}</strong><span>{weekTime(stop.start)}–{weekTime(stop.end)} · {durationLabel(stop.end-stop.start)}</span>
- {!!stop.estimatedGapMinutes&&<small>Includes {stop.estimatedGapMinutes} min between nearby records; review estimated continuity.</small>}{stop.ambiguous&&<small>Overlapping location records — check which place is correct before logging.</small>}{!stop.finished&&<small>This visit has not finished yet.</small>}
+ <LocationEvidenceDetails palette={palette} evidence={[{id:stop.id,source:"visit",label:stop.name,day:stop.day,visitDetails:locationVisitDetails(stop)}]}/>{stop.ambiguous&&<small>Overlapping location records — check which place is correct before logging.</small>}{!stop.finished&&<small>This visit has not finished yet.</small>}
  {stop.logged.map(r=><div className="ft-adventure-existing" key={r.id}><strong>{r.title}</strong><small>{weekTime(r.start)}–{weekTime(r.end)} · {r.confirmed?"Confirmed":"Awaiting confirmation"}</small></div>)}
  {stop.overlapping.length>0&&<details><summary>{stop.overlapping.length} existing activities overlap this stay</summary>{stop.overlapping.map(r=><small key={r.id} style={{display:"block"}}>{r.title} · {weekTime(r.start)}–{weekTime(r.end)}</small>)}</details>}
  {stop.suggestions.map(c=><div className="ft-adventure-existing" key={c.id}><strong>{c.template.title}</strong><small>{weekTime(c.start)}–{weekTime(c.end)} · {c.template.kind==="event"?"Event":c.template.routineId?"Routine":"Task"}</small><button type="button" disabled={c.template.kind==="event"?!canEvent:!canTask} onClick={()=>stage(c)}>Add to timeline</button><button type="button" disabled={c.template.kind==="event"?!canEvent:!canTask} onClick={()=>{setLinked(c.template);setKind(c.template.kind);setTitle(c.template.title);setStart(weekTime(c.start));setEnd(weekTime(c.end));setManual(true)}}>Adjust times</button></div>)}
