@@ -18,7 +18,7 @@ public class TaskWidgetRowsService extends RemoteViewsService {
         return new Rows(getApplicationContext(),Math.max(0,Math.min(5,intent.getIntExtra("section",0))));
     }
     private static final class Rows implements RemoteViewsFactory {
-        private static final int[] CARD={R.drawable.task_widget_card_inbox,R.drawable.task_widget_card_now,R.drawable.task_widget_card_plan,R.drawable.task_widget_card_sort,R.drawable.task_widget_card_whenever,R.drawable.task_widget_card_shopping};
+        private static final int[] CARD={R.drawable.task_widget_card_inbox,R.drawable.task_widget_card_now,R.drawable.task_widget_card_plan,R.drawable.task_widget_card_sort,R.drawable.task_widget_card_inbox,R.drawable.task_widget_card_shopping};
         private final Context context;
         private final int section;
         private volatile List<JSONObject> rows=new ArrayList<>();
