@@ -57,3 +57,30 @@ test("per-activity IF rules match dates, weekdays and only the relevant part of 
  assert.equal(tasks[0].activityEvidence[0].visitDetails.visitStart,600);assert.equal(tasks[0].activityEvidence[0].visitDetails.visitEnd,1020);
  assert.equal(stageLiveLocationTasks(tasks,{...input,templates:[auto]}),tasks);
 });
+
+import {removeLocationTaskOccurrences,suppressLocationTaskOccurrences,locationOccurrenceSuppressed} from "./activityDetection.js";
+test("location-task deletion scopes keep other tasks and visits intact and suppress re-detection",()=>{
+ const p={id:"parents",name:"Parents",status:"recognised"};
+ const template={id:"visit-parents",title:"Visit parents",kind:"task",durationMinutes:60,detection:{placeId:p.id}};
+ const other={...template,id:"help-parents",title:"Help parents"};
+ const visits=["2026-12-04","2026-12-05","2026-12-06"].map(day=>({day,placeId:p.id,start:600,end:660,source:"device-location"}));
+ const input={places:[p],visits,templates:[template,other],now:new Date("2026-12-07T12:00:00").getTime()};
+ const tasks=stageLiveLocationTasks([],input),chosen=tasks.find(t=>t.templateId===template.id&&t.scheduledDay==="2026-12-05");
+ assert.ok(chosen);assert.equal(tasks.length,6);
+ const ids=scope=>removeLocationTaskOccurrences(tasks,chosen,scope).filter(t=>t.scrapped).map(t=>t.scheduledDay).sort();
+ assert.deepEqual(ids("one"),["2026-12-05"]);
+ assert.deepEqual(ids("past"),["2026-12-04","2026-12-05"]);
+ assert.deepEqual(ids("future"),["2026-12-05","2026-12-06"]);
+ assert.deepEqual(ids("all"),["2026-12-04","2026-12-05","2026-12-06"]);
+ for(const scope of ["past","future","all"]){
+  const templates=suppressLocationTaskOccurrences(input.templates,chosen,scope);
+  assert.equal(templates[1],other);
+  const candidates=locationSuggestions({...input,templates,historical:true});
+  assert.equal(candidates.filter(c=>c.template.id===other.id).length,3);
+  assert.equal(candidates.filter(c=>c.template.id===template.id).length,scope==="all"?0:1);
+  assert.equal(locationOccurrenceSuppressed(templates[0],"another-place","2026-12-05",600),false);
+ }
+ const removed=removeLocationTaskOccurrences(tasks,chosen,"one");
+ assert.equal(liveLocationSuggestions({...input,tasks:removed}).length,0);
+ assert.equal(visits.length,3);assert.ok(tasks.every(t=>!t.scrapped));
+});
