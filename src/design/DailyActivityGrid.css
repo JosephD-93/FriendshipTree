@@ -113,3 +113,6 @@
 .ft-daily-location-potential span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ft-daily-location-potential svg{flex-shrink:0}
 .ft-potential-condensed .ft-condensed-title{display:flex;align-items:center;justify-content:center;gap:4px;border:1px dashed currentColor;background:transparent;box-sizing:border-box}
+
+/* Tiny fragments must not extend into the next stay. Full labels remain in the review. */
+.ft-daily-location-potential.tiny{padding:0;min-height:0;gap:0;border-radius:3px}.ft-daily-location-potential.tiny>span,.ft-daily-location-potential.tiny>svg{display:none}
