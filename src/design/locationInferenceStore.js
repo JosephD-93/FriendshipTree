@@ -1,7 +1,6 @@
 import {getDays,getNativeDays,ADVENTURE_EVENT} from "./adventureStorage.js";
 import {inferLocationStays,fitLocationShape} from "./locationInference.js";
 import {getPlaces,readArray,INFERRED_VISITS_KEY,LOCATION_EVENT,writeLocations} from "./locationHistory.js";
-import {weekMinutes} from "./calendarWeek.js";
 let running=false,again=false,installed=false;
 const cache=new Map();
 function confirmedEvidence(storage){
@@ -9,7 +8,7 @@ function confirmedEvidence(storage){
  return [...tasks,...events].flatMap(e=>(e.activityEvidence||[]).filter(v=>v.source==="visit"&&v.sourceId&&v.day&&Number.isFinite(v.start)&&Number.isFinite(v.end)));
 }
 function learnedPlaces(places,days,evidence){
- const byDay=new Map(days.map(d=>[d.day,d.points]));
+ const byDay=new Map();for(const d of days)byDay.set(d.day,[...(byDay.get(d.day)||[]),...d.points]);
  return places.map(p=>{
   if(p.status!=="recognised"||!Number.isFinite(p.lat)||!Number.isFinite(p.lng))return p;
   const points=evidence.filter(e=>e.sourceId===p.id||(p.aliases||[]).includes(e.sourceId)).flatMap(e=>(byDay.get(e.day)||[]).filter(v=>{const d=new Date(v.t),m=d.getHours()*60+d.getMinutes();return m>=e.start&&m<=e.end}));
