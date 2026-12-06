@@ -139,7 +139,7 @@ test("daily long press opens the shared activity editor without range dragging",
 
  test("combined calendar keeps photos separate from activity text in each view",()=>{
  const grid=readFileSync(new URL("./DailyActivityGrid.jsx",import.meta.url),"utf8");const week=readFileSync(new URL("./WeeklyCalendar.jsx",import.meta.url),"utf8");const weekTime=readFileSync(new URL("./WeeklyTimeline.jsx",import.meta.url),"utf8");const life=readFileSync(new URL("./LifeTimeline.jsx",import.meta.url),"utf8");const css=readFileSync(new URL("./CalendarPhotoView.css",import.meta.url),"utf8");
- assert.match(source,/v==="activities"\?"combined":v==="combined"\?"photos":"activities"/);assert.match(source,/calendarPhotos:combinedMode\?pics\[date\]/);assert.match(grid,/<\/main>\{shownPhotos.length>0&&<CalendarPhotoRail/);assert.match(grid,/ft-daily-condensed-photo/);assert.match(week,/<CalendarPhotoStrip photos=\{photos\[key\]\} photoSettings=/);assert.match(weekTime,/100% - 88px/);assert.match(weekTime,/<CalendarPhotoRail photos=\{photos\[key\]\}/);assert.match(source,/ft-month-photo-cell-events/);assert.match(life,/<CalendarPhotoTile photo=\{photoById.get\(row.id\)\}/);assert.match(css,/\.ft-cal-photo-tile\{border-radius:12px\}/);
+ assert.match(source,/v==="activities"\?"combined":v==="combined"\?"photos":"activities"/);assert.match(source,/calendarPhotos:combinedMode\?pics\[date\]/);assert.match(grid,/const photoRail=shownPhotos.length>0&&<CalendarPhotoRail/);assert.match(grid,/\{collage&&photoRail\}<\/main>\{!collage&&photoRail\}/);assert.match(grid,/ft-daily-condensed-photo/);assert.match(week,/<CalendarPhotoStrip photos=\{photos\[key\]\} photoSettings=/);assert.match(weekTime,/100% - 88px/);assert.match(weekTime,/<CalendarPhotoRail photos=\{photos\[key\]\}/);assert.match(source,/ft-month-photo-cell-events/);assert.match(life,/<CalendarPhotoTile photo=\{photoById.get\(row.id\)\}/);assert.match(css,/\.ft-cal-photo-tile\{border-radius:12px\}/);
  });
 
  test("calendar photo preferences persist and apply to the photo rails and monthly collage",()=>{const view=readFileSync(new URL("./CalendarPhotoView.jsx",import.meta.url),"utf8");assert.match(source,/ft_calendar_photo_layout_v1/);assert.match(source,/React.createElement\(CalendarPhotoSettings/);assert.match(source,/React.createElement\(MonthPhotoCollage/);assert.match(view,/collageLanes\(photos,settings\)/);assert.match(view,/max="75"/);assert.match(view,/max="12"/);});
@@ -184,4 +184,13 @@ test("place-aware recording keeps location-only places eligible and retains freq
  assert.match(service,/if\(!quietPlaceExists\|\|!stayQuiet\)changeMode\(false,""\)/);
  assert.match(service,/fix.getTime\(\)-candidateSince>=60_000L/);
  assert.match(service,/pointQueue.add\(fix\)/);
+});
+
+test("daily photo arrangement remains independent of location lane and concurrent activities",()=>{
+ const css=readFileSync(new URL("./CalendarPhotoView.css",import.meta.url),"utf8");
+ assert.match(dailyGridSource,/const collage=photoLayout\(photoSettings\).placement==="overlap"/);
+ assert.doesNotMatch(dailyGridSource,/const collage=!locationOn/);
+ assert.match(dailyGridSource,/photoShared\(c\)/);
+ assert.match(css,/\.ft-daily-time-grid\.photo-overlap\.with-location-lane\{grid-template-columns:50px minmax\(0,1fr\) 32px\}/);
+ assert.match(css,/\.ft-daily-time-grid\.photo-overlap \.ft-photo-overlap-rail\{position:absolute;right:0;top:0/);
 });
