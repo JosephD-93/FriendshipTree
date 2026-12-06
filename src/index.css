@@ -17,3 +17,21 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @media(min-width:1100px){.ft-photo-mosaic{grid-template-columns:repeat(6,minmax(0,1fr))}}
 /* Respect the selected palette in landscape navigation, including existing overrides. */
 @media(orientation:landscape){div.ft-bottom-tabs{border-left-color:var(--ft-nav-border,#334155)!important}button.ft-bottom-tab-active{border-right-color:var(--ft-nav-accent,#10b981)!important}}
+
+/* Portal overlays are outside #root: reserve system bars independently. */
+.ft-daily-actions-overlay,.ft-daily-sleep-overlay,.ft-location-overlay{
+ padding-top:calc(max(env(safe-area-inset-top, 0px), 32px) + 8px) !important;
+ padding-bottom:calc(max(env(safe-area-inset-bottom, 0px), 20px) + 8px) !important;
+ grid-template-rows:minmax(0,1fr);
+ box-sizing:border-box;
+}
+.ft-daily-actions-overlay>.ft-daily-actions,.ft-daily-sleep-overlay>section,.ft-location-overlay>.ft-location-dialog{
+ max-height:100% !important;min-height:0;overflow:auto;overscroll-behavior:contain;
+}
+.ft-daily-actions-body{background:inherit}
+.ft-daily-actions-head,.ft-daily-sleep-overlay>section>header{
+ position:sticky;top:0;background:inherit;z-index:3;
+}
+.ft-daily-actions-head>button,.ft-daily-sleep-overlay>section>header>button,.ft-location-dialog>header>button{
+ flex-shrink:0;min-width:44px;min-height:44px;
+}

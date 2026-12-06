@@ -12,10 +12,42 @@ const overlap=(a,b)=>Math.min(a.end,b.end)>Math.max(a.start,b.start);
 const same=(t,c)=>t.templateId===c.template.id||norm(t.text)===norm(c.template.title);
 function range(start,end){const a=new Date(start),b=new Date(end);if(!Number.isFinite(a.getTime())||!Number.isFinite(b.getTime())||b<=a||calendarDateKey(a)!==calendarDateKey(b))return null;const s=a.getHours()*60+a.getMinutes(),e=b.getHours()*60+b.getMinutes();return e>s?{day:calendarDateKey(a),start:s,end:e}:null;}
 export const importTimelineVisits=importVisits;
-export function detectActivities({templates=[],events=[],workouts=[],visits=[],places=[],tasks=[],dismissed=[],day,now=Date.now()}){const candidates=[];for(const t of templates.filter(t=>t.kind==="task"&&t.detection)){const rules=t.detection;const add=(source,r,sourceId,label)=>{if(!r||r.day!==day||new Date(r.day+"T"+weekTime(r.end)+":00").getTime()>now)return;const c={id:[t.id,source,sourceId,r.day,r.start,r.end].join(":"),template:t,source,sourceId,label,...r};if(!dismissed.includes(c.id))candidates.push(c)};
+// Location activity removal is a task/template operation, never a GPS operation.
+// Keep scrapped occurrences as tombstones so repeated detection cannot recreate them.
+const occurrenceKey=(day,start)=>day+"T"+weekTime(start);
+export function locationTaskIdentity(task){
+ const evidence=task?.activityEvidence?.find(e=>e.source==="visit");
+ const day=evidence?.day||task?.scheduledDay||task?.completedDay||task?.assignedDay;
+ const start=Number.isFinite(evidence?.start)?evidence.start:weekMinutes(task?.time);
+ return evidence?.sourceId&&task?.templateId&&day&&start!==null&&Number.isFinite(start)?{templateId:task.templateId,placeId:evidence.sourceId,key:occurrenceKey(day,start)}:null;
+}
+export function removeLocationTaskOccurrences(tasks,selected,scope="one"){
+ const identity=locationTaskIdentity(selected);
+ return tasks.map(t=>{
+  if(t.scrapped)return t;
+  if(t.id===selected.id)return {...t,scrapped:true};
+  if(!identity||scope==="one")return t;
+  const other=locationTaskIdentity(t);
+  if(!other||other.templateId!==identity.templateId||other.placeId!==identity.placeId)return t;
+  const matches=scope==="all"||scope==="past"&&other.key<=identity.key||scope==="future"&&other.key>=identity.key;
+  return matches?{...t,scrapped:true}:t;
+ });
+}
+export function suppressLocationTaskOccurrences(templates,selected,scope){
+ const identity=locationTaskIdentity(selected);
+ if(!identity||!["all","past","future"].includes(scope))return templates;
+ const range={placeId:identity.placeId,...(scope==="past"?{through:identity.key}:scope==="future"?{from:identity.key}:{})};
+ return templates.map(t=>t.id===identity.templateId?{...t,locationRemovalRanges:[...(t.locationRemovalRanges||[]),range]}:t);
+}
+export function locationOccurrenceSuppressed(template,placeId,day,start){
+ const key=occurrenceKey(day,start);
+ return (template.locationRemovalRanges||[]).some(r=>r.placeId===placeId&&(!r.from||key>=r.from)&&(!r.through||key<=r.through));
+}
+
+export function detectActivities({templates=[],events=[],workouts=[],visits=[],places=[],tasks=[],dismissed=[],day,now=Date.now()}){const candidates=[];for(const t of templates.filter(t=>t.kind==="task"&&t.detection)){const rules=t.detection;const add=(source,r,sourceId,label)=>{if(!r||r.day!==day||new Date(r.day+"T"+weekTime(r.end)+":00").getTime()>now)return;const c={id:[t.id,source,sourceId,r.day,r.start,r.end].join(":"),template:t,source,sourceId,label,...r};if(!dismissed.includes(c.id)&&!(source==="visit"&&(locationOccurrenceSuppressed(t,sourceId,r.day,r.start)||tasks.some(task=>task.scrapped&&taskMatchesVisit(task,c)))))candidates.push(c)};
 for(const e of events){if(!matches([e.summary||e.title,e.location,e.notes].join(" "),rules.calendarKeywords))continue;const r=e.start?.dateTime&&e.end?.dateTime?range(e.start.dateTime,e.end.dateTime):e.date===day&&weekMinutes(e.startTime)!==null&&weekMinutes(e.endTime)>weekMinutes(e.startTime)?{day,start:weekMinutes(e.startTime),end:weekMinutes(e.endTime)}:null;add("calendar",r,e.id||e.title,e.summary||e.title);}
 for(const w of workouts){if(!matches(w.type,rules.workoutKeywords)||!(w.duration>0))continue;const s=new Date(w.date);add("workout",range(s,new Date(s.getTime()+w.duration*60000)),"workout:"+w.date+":"+w.type,w.type);}
-const linked=places.find(p=>(p.aliases||[p.id]).includes(rules.placeId)||p.id===rules.placeId);if(linked?.status!=="hidden")for(const v of detectedVisits(visits.filter(v=>v.day===day&&v.end<1440),places))if(rules.placeId&&v.placeId===(linked?.status==="recognised"?linked.id:rules.placeId))add("visit",v,v.placeId,v.label);}
+const linked=places.find(p=>(p.aliases||[p.id]).includes(rules.placeId)||p.id===rules.placeId);if(linked?.status!=="hidden"&&visitRule(linked).enabled)for(const v of detectedVisits(visits.filter(v=>v.day===day&&v.end<1440),places))if(rules.placeId&&v.placeId===(linked?.status==="recognised"?linked.id:rules.placeId))add("visit",v,v.placeId,v.label);}
 const rank={workout:3,visit:2,calendar:1},out=[];for(const c of candidates.sort((a,b)=>rank[b.source]-rank[a.source])){if(tasks.some(t=>!t.scrapped&&t.done&&t.completedDay===day&&same(t,c)&&(t.activityEvidence?.some(e=>e.id===c.id)||weekMinutes(t.time)!==null&&overlap(c,{start:weekMinutes(t.time),end:weekMinutes(t.time)+(Number(t.durationMinutes)||30)}))))continue;const evidence={id:c.id,source:c.source,sourceId:c.sourceId,label:c.label};const existing=out.find(o=>o.template.id===c.template.id&&overlap(o,c));if(existing){existing.evidence.push(evidence);continue;}out.push({...c,evidence:[evidence]});}return out.sort((a,b)=>a.start-b.start);}
 export function confirmDetectedTask(tasks,c){if(tasks.some(t=>t.activityEvidence?.some(e=>c.evidence.some(x=>x.id===e.id))&&(t.done||t.scrapped)))return tasks;const plans=tasks.filter(t=>!t.done&&!t.scrapped&&same(t,c)&&(t.scheduledDay||t.preferred||t.assignedDay)===c.day&&weekMinutes(t.time)!==null&&overlap(c,{start:weekMinutes(t.time),end:weekMinutes(t.time)+(Number(t.durationMinutes)||30)}));const evidenceMatch=tasks.find(t=>!t.done&&!t.scrapped&&t.activityEvidence?.some(e=>c.evidence.some(x=>x.id===e.id)));const old=evidenceMatch||(plans.length===1?plans[0]:null);const base=old||{...newTask(c.template.title,"plan",c.day,"detected:"+c.id),templateId:c.template.id,dimensionId:c.template.dimensionId,preferred:c.day,color:c.template.color};const next={...completeTask(base,c.day),...(c.template.routineId?{routineId:c.template.routineId,routineOccurrence:c.day}:{}),text:c.editedTitle||base.text,time:weekTime(c.start),scheduledDay:c.day,durationMinutes:c.end-c.start,plannedDurationMinutes:old?.durationMinutes??c.template.durationMinutes??null,plannedTime:old?.time??null,completedAt:new Date(c.day+"T"+weekTime(c.end)+":00").toISOString(),activityEvidence:c.evidence,...(c.source==="visit"||c.evidence.some(e=>e.source==="visit")?{locationDetected:true}:{})};return old?tasks.map(t=>t.id===old.id?next:t):[next,...tasks];}
 export function awaitingSchedule(tasks,day,today){return tasksForDay(tasks,day,today).filter(t=>!t.done&&!t.scrapped&&!t.time&&t.category!=="shopping"&&Number(t.durationMinutes)>0);}
@@ -33,6 +65,7 @@ export function locationSuggestions({templates=[],visits=[],places=[],tasks=[],e
   for(const v of clumpLocationVisits(buckets.get(p.id)||[],observed)){
    const conditions=t.detection?.conditions,range=conditionalVisitRange(v,conditions);if(!range)continue;
    const start=range.start,end=Math.min(range.end,1439),duration=end-start;
+   if(locationOccurrenceSuppressed(t,p.id,v.day,start))continue;
    if(!historical&&t.locationCreatedAt&&new Date(v.day+"T"+weekTime(end)+":00").getTime()<Date.parse(t.locationCreatedAt))continue;
    if(duration<=0||!conditions&&(duration<rule.minMinutes||rule.maxMinutes!==null&&duration>rule.maxMinutes)||new Date(v.day+"T"+weekTime(end)+":00").getTime()>now)continue;
    const c={id:[t.id,"visit",p.id,v.day,start,end].join(":"),template:t,source:"visit",sourceId:p.id,label:p.name,day:v.day,start,end};
