@@ -32,7 +32,10 @@ public class PhoneSleepPlugin extends Plugin {
         if(from==null||to==null||to<=from||to-from>26*60*60*1000L){call.reject("Invalid overnight time range");return;}
         try{
             UsageStatsManager manager=(UsageStatsManager)getContext().getSystemService(Context.USAGE_STATS_SERVICE);
-            UsageEvents events=manager.queryEvents(from.longValue(),Math.min(to.longValue(),System.currentTimeMillis()));
+            long end=Math.min(to.longValue(),System.currentTimeMillis());
+            if(end<=from.longValue()){call.resolve(result);return;}
+            if(manager==null){call.reject("Android usage history service unavailable");return;}
+            UsageEvents events=manager.queryEvents(from.longValue(),end);
             if(events!=null){
                 UsageEvents.Event event=new UsageEvents.Event();
                 while(events.hasNextEvent()){
