@@ -105,3 +105,11 @@
 .ft-daily-timed-card:not(.short-duration):has(.ft-daily-corner-tick) .ft-daily-card-title{max-width:calc(100% - 60px)}
 .ft-daily-timed-card,.ft-daily-corner-tick,.ft-condensed-row{touch-action:pan-y}
 .ft-condensed-title{text-align:center}.ft-condensed-title:has(.ft-short-duration){padding-inline:54px}
+
+/* Potential stays are previews, never ordinary activity records. */
+.ft-daily-location-toolbar{display:flex;justify-content:flex-end;padding:4px 3px 3px}
+.ft-daily-location-toolbar button{display:inline-flex;align-items:center;gap:5px;min-height:34px}
+.ft-daily-location-potential{display:flex;align-items:center;justify-content:center;gap:4px;border:1px dashed;border-radius:8px;box-sizing:border-box;font:inherit;font-size:10px;line-height:1.1;padding:1px 4px;overflow:hidden;touch-action:pan-y;cursor:pointer}
+.ft-daily-location-potential span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ft-daily-location-potential svg{flex-shrink:0}
+.ft-potential-condensed .ft-condensed-title{display:flex;align-items:center;justify-content:center;gap:4px;border:1px dashed currentColor;background:transparent;box-sizing:border-box}
