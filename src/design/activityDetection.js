@@ -1,3 +1,4 @@
+import {conditionalVisitRange,automaticallyStageLocation} from "./locationConditions.js";
 import {calendarDateKey,weekMinutes,weekTime} from "./calendarWeek.js";
 import {newTask,completeTask,tasksForDay,isLocationActivity} from "./taskOrganiser.js";
 import {changeScheduledTask} from "./taskRoutines.js";
@@ -30,25 +31,26 @@ export function locationSuggestions({templates=[],visits=[],places=[],tasks=[],e
  for(const t of templates.filter(t=>t.kind==="task"||t.kind==="event"&&t.locationTriggered)){
   const p=linkedPlace(t,places),rule=visitRule(p);if(!p||!rule.enabled)continue;
   for(const v of clumpLocationVisits(buckets.get(p.id)||[],observed)){
-   const end=Math.min(v.end,1439),duration=end-v.start;
+   const conditions=t.detection?.conditions,range=conditionalVisitRange(v,conditions);if(!range)continue;
+   const start=range.start,end=Math.min(range.end,1439),duration=end-start;
    if(!historical&&t.locationCreatedAt&&new Date(v.day+"T"+weekTime(end)+":00").getTime()<Date.parse(t.locationCreatedAt))continue;
-   if(duration<rule.minMinutes||rule.maxMinutes!==null&&duration>rule.maxMinutes||new Date(v.day+"T"+weekTime(end)+":00").getTime()>now)continue;
-   const c={id:[t.id,"visit",p.id,v.day,v.start,end].join(":"),template:t,source:"visit",sourceId:p.id,label:p.name,day:v.day,start:v.start,end};
-   c.evidence=[{id:c.id,source:"visit",sourceId:p.id,label:p.name,day:c.day,start:c.start,end:c.end,visitDetails:locationVisitDetails({...v,end})}];
+   if(duration<=0||!conditions&&(duration<rule.minMinutes||rule.maxMinutes!==null&&duration>rule.maxMinutes)||new Date(v.day+"T"+weekTime(end)+":00").getTime()>now)continue;
+   const c={id:[t.id,"visit",p.id,v.day,start,end].join(":"),template:t,source:"visit",sourceId:p.id,label:p.name,day:v.day,start,end};
+   c.evidence=[{id:c.id,source:"visit",sourceId:p.id,label:p.name,day:c.day,start:c.start,end:c.end,visitDetails:locationVisitDetails(v)}];
    if(dismissed.includes(c.id)||(t.kind==="event"?events.some(event=>eventMatchesVisit(event,c)):tasks.some(task=>taskMatchesVisit(task,c)||!task.scrapped&&task.done&&task.completedDay===c.day&&same(task,c)&&weekMinutes(task.time)!==null&&overlap(c,{start:weekMinutes(task.time),end:weekMinutes(task.time)+(Number(task.durationMinutes)||30)}))))continue;
    out.push(c);
   }
  }
  return out.sort((a,b)=>b.day.localeCompare(a.day)||a.start-b.start);
 }
-export const liveLocationSuggestions=input=>locationSuggestions(input);
+export const liveLocationSuggestions=input=>locationSuggestions({...input,templates:(input.templates||[]).filter(automaticallyStageLocation)});
 export function stageDetectedTask(tasks,c){
  if(c.template.kind==="event")return tasks;
  if(tasks.some(t=>taskMatchesVisit(t,c)||t.id==="detected:"+c.id))return tasks;
  const plans=tasks.filter(t=>!t.done&&!t.scrapped&&!t.activityEvidence?.length&&same(t,c)&&(t.scheduledDay||t.preferred||t.assignedDay)===c.day&&weekMinutes(t.time)!==null&&overlap(c,{start:weekMinutes(t.time),end:weekMinutes(t.time)+(Number(t.durationMinutes)||30)}));
  const old=plans.length===1?plans[0]:null;
  const base=old||{...newTask(c.template.title,"plan",c.day,"detected:"+c.id),templateId:c.template.id,dimensionId:c.template.dimensionId,color:c.template.color,preferred:c.day,notes:c.template.notes||""};
- const next={...base,...(c.template.routineId?{routineId:c.template.routineId,routineOccurrence:c.day}:{}),scheduledDay:c.day,time:weekTime(c.start),durationMinutes:c.end-c.start,plannedTime:old?.time??null,plannedDurationMinutes:old?.durationMinutes??c.template.durationMinutes??null,activityEvidence:c.evidence,locationDetected:true};
+ const next={...base,...(c.template.routineId?{routineId:c.template.routineId,routineOccurrence:c.day}:{}),text:c.editedTitle||base.text,scheduledDay:c.day,time:weekTime(c.start),durationMinutes:c.end-c.start,plannedTime:old?.time??null,plannedDurationMinutes:old?.durationMinutes??c.template.durationMinutes??null,activityEvidence:c.evidence,locationDetected:true};
  return old?tasks.map(t=>t.id===old.id?next:t):[next,...tasks];
 }
 export function stageLiveLocationTasks(tasks,input){return liveLocationSuggestions({...input,tasks}).reduce(stageDetectedTask,tasks);}
@@ -84,7 +86,7 @@ export function stageDetectedEvent(events,c,confirmed=false){
  if(existing){if(confirmed&&existing.plannerStatus!=="completed"&&existing.plannerStatus!=="scrapped")return events.map(e=>e===existing?changeEvent(e,"confirm"):e);return events}
  const planned=events.filter(e=>e.plannerStatus!=="scrapped"&&!e.activityEvidence?.length&&e.date===c.day&&(e.templateId===c.template.id||norm(e.title)===norm(c.template.title))&&weekMinutes(e.startTime)!==null&&weekMinutes(e.endTime)!==null&&overlap(c,{start:weekMinutes(e.startTime),end:weekMinutes(e.endTime)}));
  const old=planned.length===1?planned[0]:null;
- const next={...old,id:old?.id||"detected-event:"+c.id,templateId:c.template.id,title:old?.title||c.template.title,date:c.day,startTime:weekTime(c.start),endTime:weekTime(c.end),location:c.label,notes:old?.notes||c.template.notes||"",dimensionId:c.template.dimensionId,color:c.template.color,peopleIds:old?.peopleIds||[],locationDetected:true,activityEvidence:c.evidence,plannerStatus:confirmed||old?.plannerStatus==="completed"?"completed":"planned"};
+ const next={...old,id:old?.id||"detected-event:"+c.id,templateId:c.template.id,title:c.editedTitle||old?.title||c.template.title,date:c.day,startTime:weekTime(c.start),endTime:weekTime(c.end),location:c.label,notes:old?.notes||c.template.notes||"",dimensionId:c.template.dimensionId,color:c.template.color,peopleIds:old?.peopleIds||[],locationDetected:true,activityEvidence:c.evidence,plannerStatus:confirmed||old?.plannerStatus==="completed"?"completed":"planned"};
  return old?events.map(e=>e===old?next:e):[...events,next];
 }
 export function stageLiveLocationEvents(events,input){return liveLocationSuggestions({...input,events,templates:(input.templates||[]).filter(t=>t.kind==="event"&&t.locationTriggered)}).reduce((all,c)=>stageDetectedEvent(all,c),events);}

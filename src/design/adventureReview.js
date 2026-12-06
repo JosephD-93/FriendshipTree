@@ -25,3 +25,16 @@ export function addAdventureEvent(events,c){return stageDetectedEvent(events,c);
 export function potentialLocationBlocks(input){
  return adventureReview(input).filter(v=>v.finished&&!v.logged.length).map(v=>({...v,title:v.suggestions.length===1?v.suggestions[0].template.title:v.name}));
 }
+
+export function dailyLocationBlocks(input){
+ return adventureReview(input).filter(v=>v.finished).map(v=>({...v,title:v.name}));
+}
+export function placeLocationBlocks(blocks,cut=0){
+ const groups=[];let current=[],until=-1;
+ for(const b of blocks.filter(b=>b.end>cut).sort((a,b)=>a.start-b.start||a.end-b.end)){
+  if(current.length&&b.start>=until){groups.push(current);current=[];until=-1}
+  current.push(b);until=Math.max(until,b.end);
+ }
+ if(current.length)groups.push(current);
+ return groups.flatMap(group=>{const ends=[],items=group.map(b=>{let lane=ends.findIndex(e=>e<=b.start);if(lane<0)lane=ends.length;ends[lane]=b.end;return {...b,lane}});return items.map(b=>({...b,lanes:ends.length}))});
+}
