@@ -74,3 +74,7 @@ export function visibleHourLabels(cut,position="center"){
 export function visibleDailyCards(cards,{condensed=false,hasSleep=false,cut=0}={}){
  return cards.filter(c=>condensed?c.end>c.start&&(c.kind!=="main-sleep"||hasSleep):c.end>cut).sort((a,b)=>a.start-b.start||a.end-b.end);
 }
+
+// Vertical movement belongs to the native calendar scroller. Only a stationary
+// tap or a deliberate horizontal swipe should open/change an activity.
+export function activityPointerAction(dx,dy){if(Math.hypot(dx,dy)<=10)return "tap";const dir=direction(dx,dy);return dir==="left"||dir==="right"?dir:null;}

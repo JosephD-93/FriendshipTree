@@ -94,3 +94,14 @@
 
 /* Health Connect workouts and ordinary events share the same single-line presentation. */
 .ft-daily-timed-card.short-duration{line-height:1;min-height:18px}.ft-daily-timed-card.short-duration .ft-daily-card-title{line-height:1;align-self:center}.ft-daily-timed-card.short-duration .ft-short-duration{line-height:1;align-self:center;text-align:right}
+
+/* Anchor text to the geometric centre, independently of the time labels. */
+.ft-daily-timed-card .ft-daily-card-title{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 12px);text-align:center;line-height:1.1;padding:0!important;box-sizing:border-box}
+.ft-daily-timed-card:not(.compact):not(.short-duration) .ft-daily-card-start{position:absolute;top:3px;left:4px}.ft-daily-timed-card:not(.compact):not(.short-duration) .ft-daily-card-end{position:absolute;bottom:3px;left:4px}
+.ft-daily-timed-card.compact:not(.short-duration) .ft-daily-card-start{position:absolute;left:4px;top:50%;transform:translateY(-50%)}
+.ft-daily-timed-card.compact:not(.short-duration) .ft-daily-card-title{max-width:calc(100% - 68px)}
+.ft-daily-timed-card.short-duration .ft-daily-card-title{max-width:calc(100% - 64px)}.ft-daily-timed-card.short-duration .ft-short-duration{position:absolute;right:5px;top:50%;transform:translateY(-50%);line-height:1}
+.ft-daily-timed-card.short-duration:has(.ft-daily-corner-tick) .ft-short-duration{right:32px}.ft-daily-timed-card.short-duration:has(.ft-daily-corner-tick) .ft-daily-card-title{max-width:calc(100% - 118px)}
+.ft-daily-timed-card:not(.short-duration):has(.ft-daily-corner-tick) .ft-daily-card-title{max-width:calc(100% - 60px)}
+.ft-daily-timed-card,.ft-daily-corner-tick,.ft-condensed-row{touch-action:pan-y}
+.ft-condensed-title{text-align:center}.ft-condensed-title:has(.ft-short-duration){padding-inline:54px}

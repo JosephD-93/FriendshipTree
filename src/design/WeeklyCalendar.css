@@ -48,3 +48,9 @@
 .ft-week-event.short-duration,.ft-week-timed-item.short-duration{display:flex;flex-direction:row;align-items:center;gap:3px;min-width:0}.ft-week-event.short-duration strong,.ft-week-timed-item.short-duration strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ft-week-event.short-duration .ft-short-duration,.ft-week-timed-item.short-duration .ft-short-duration{flex-shrink:0;margin-left:auto;font-size:9px;white-space:nowrap}
 
 .ft-week-timed-item:not(.short-duration){display:flex;flex-direction:column;justify-content:space-between}.ft-week-timed-item:not(.short-duration)>span,.ft-week-event:not(.short-duration)>.ft-week-time{align-self:flex-start;text-align:left}.ft-week-timed-item:not(.short-duration)>strong{text-align:center;min-height:0}
+
+/* Timed weekly bars use the same independent centre and edge labels. */
+.ft-week-timed-item>strong{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 8px);text-align:center;line-height:1.1}
+.ft-week-timed-item:not(.short-duration)>span:first-child{position:absolute;top:2px;left:4px}.ft-week-timed-item:not(.short-duration)>span:last-child{position:absolute;bottom:2px;left:4px}
+.ft-week-timed-item.short-duration>strong{max-width:calc(100% - 50px)}.ft-week-timed-item.short-duration>.ft-short-duration{position:absolute;right:3px;top:50%;transform:translateY(-50%)}
+.ft-week-event>strong{text-align:center}.ft-week-event.short-duration{position:relative;min-height:26px;justify-content:center;padding-inline:30px}.ft-week-event.short-duration>strong{width:100%;text-align:center}.ft-week-event.short-duration>.ft-short-duration{position:absolute;right:5px;top:50%;transform:translateY(-50%)}

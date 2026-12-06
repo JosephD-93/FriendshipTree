@@ -151,3 +151,9 @@
 .ft-weekly-layout-setting>div{display:flex;gap:8px}
 .ft-weekly-layout-setting button{padding:9px 15px;border:1px solid var(--cal-grid,#466755);border-radius:9px;background:var(--cal-frame,#102019);color:inherit;font:inherit}
 .ft-weekly-layout-setting button[aria-pressed="true"]{border-color:var(--cal-accent,#85d4a4);font-weight:750}
+
+/* A permanent full-width bridge joins the active notebook tab to the page.
+   The notebook is outside the scrolling pane, so this band never scrolls away. */
+.ft-cal-tabs{padding-inline:2px;align-items:end;overflow:visible}
+.ft-cal-tabs button[aria-current="page"]{margin-bottom:-1px;box-shadow:none!important;border-bottom:0!important;background:var(--cal-bg)!important}
+.ft-cal-tab-band{grid-column:1/-1;height:9px;margin-inline:2px;background:var(--cal-bg);border:1px solid var(--cal-grid);border-radius:0 0 5px 5px;box-sizing:border-box;flex-shrink:0;position:relative;z-index:1}
