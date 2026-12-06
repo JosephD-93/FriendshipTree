@@ -54,3 +54,7 @@
 .ft-week-timed-item:not(.short-duration)>span:first-child{position:absolute;top:2px;left:4px}.ft-week-timed-item:not(.short-duration)>span:last-child{position:absolute;bottom:2px;left:4px}
 .ft-week-timed-item.short-duration>strong{max-width:calc(100% - 50px)}.ft-week-timed-item.short-duration>.ft-short-duration{position:absolute;right:3px;top:50%;transform:translateY(-50%)}
 .ft-week-event>strong{text-align:center}.ft-week-event.short-duration{position:relative;min-height:26px;justify-content:center;padding-inline:30px}.ft-week-event.short-duration>strong{width:100%;text-align:center}.ft-week-event.short-duration>.ft-short-duration{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
+
+/* The weekly canvas is the page; activity cards retain their own contrast. */
+.ft-calendar-page .ft-week-day,.ft-calendar-page .ft-week-day-head,.ft-calendar-page .ft-week-timeline-scroll,.ft-calendar-page .ft-week-axis-head,.ft-calendar-page .ft-week-hour-axis,.ft-calendar-page .ft-week-timeline-date,.ft-calendar-page .ft-week-time-column{background:var(--cal-page-bg)}
+.ft-calendar-page .ft-week-time-column[data-today=true],.ft-calendar-page .ft-week-all-day[data-today=true]{background:color-mix(in srgb,var(--cal-page-bg) 94%,var(--wk-accent))}

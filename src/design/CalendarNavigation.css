@@ -152,8 +152,14 @@
 .ft-weekly-layout-setting button{padding:9px 15px;border:1px solid var(--cal-grid,#466755);border-radius:9px;background:var(--cal-frame,#102019);color:inherit;font:inherit}
 .ft-weekly-layout-setting button[aria-pressed="true"]{border-color:var(--cal-accent,#85d4a4);font-weight:750}
 
-/* A permanent full-width bridge joins the active notebook tab to the page.
-   The notebook is outside the scrolling pane, so this band never scrolls away. */
-.ft-cal-tabs{padding-inline:2px;align-items:end;overflow:visible}
-.ft-cal-tabs button[aria-current="page"]{margin-bottom:-1px;box-shadow:none!important;border-bottom:0!important;background:var(--cal-bg)!important}
-.ft-cal-tab-band{grid-column:1/-1;height:9px;margin-inline:2px;background:var(--cal-bg);border:1px solid var(--cal-grid);border-radius:0 0 5px 5px;box-sizing:border-box;flex-shrink:0;position:relative;z-index:1}
+/* The selected tab is the top edge of the page itself, not a separate band.
+   All exposed canvas, gutters and date navigation share the page token. */
+.ft-calendar-page{background:var(--cal-page-bg)!important}
+.ft-cal-notebook{background:var(--cal-page-bg)!important;padding-inline:0;padding-bottom:0!important;border:0!important}
+.ft-cal-tabs{padding:0;gap:4px;align-items:stretch;overflow:visible;background:var(--cal-page-bg)}
+.ft-cal-tabs button{margin:0;min-height:38px;align-self:stretch}
+.ft-cal-tabs button[aria-current="page"]{background:var(--cal-page-bg)!important;border-bottom:0!important;box-shadow:none!important;margin-bottom:0;z-index:2}
+.ft-cal-nav-row{background:var(--cal-page-bg);margin:0;padding-inline:10px}
+.ft-calendar-page .ft-calendar-scroll{background:var(--cal-page-bg);flex:1;min-height:0}
+.ft-calendar-page .ft-daily-planner-layout,.ft-calendar-page .ft-daily-planner-timetable,.ft-calendar-page .ft-daily-planner-options{background:transparent}
+@media(orientation:landscape) and (max-height:600px){.ft-cal-tabs button{min-height:30px}}

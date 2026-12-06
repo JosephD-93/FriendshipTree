@@ -97,7 +97,7 @@ test("daily long press opens the shared activity editor without range dragging",
  test("landscape navigation has one inset owner and daily planner retains its two columns",()=>{
  const css=readFileSync(new URL("./CalendarNavigation.css",import.meta.url),"utf8");
  assert.doesNotMatch(source,/\.ft-app-shell\{top:0!important;bottom:0!important;left:0!important;right:calc/);
- assert.match(source,/className:"ft-calendar-page",style:\{background:palette.background/);
+ assert.match(source,/className:"ft-calendar-page",style:\{"--cal-page-bg":palette.background,background:palette.background/);
  assert.match(source,/className:"ft-daily-planner-timetable"\},Timeline/);
  assert.match(source,/className:"ft-daily-planner-options"\},React\.createElement\(DailyPlannerTools/);
  assert.match(css,/\.ft-app-shell > \.ft-calendar-page \{inset:0!important/);
@@ -158,4 +158,4 @@ test("activity start and end labels are left-aligned, while More continues task 
 
 test("short calendar bars include imported health workouts, not only editable events",()=>{assert.match(dailyGridSource,/\.\.\.workouts,sleepCard/);assert.doesNotMatch(dailyGridSource,/c.event&&shortEventDuration/);assert.match(dailyGridSource,/c.kind!=="main-sleep"&&shortEventDuration\(c.start,c.end\)/);assert.match(dailyGridSource,/Math.max\(shortEventDuration\(c.start,c.end\)\?18:12/);});
 
-test("calendar names are independently centred and the tab band sits outside the scroller",()=>{const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8"),nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8");assert.match(css,/\.ft-daily-timed-card \.ft-daily-card-title\{position:absolute;left:50%;top:50%;transform:translate\(-50%,-50%\)/);assert.match(nav,/<\/nav>\s*<div className="ft-cal-tab-band"/);assert.match(dailyGridSource,/touchAction:"pan-y"/);assert.match(dailyGridSource,/if\(action\)open\(c.event/);assert.match(dailyGridSource,/onLostPointerCapture/);});
+test("calendar names are independently centred and the selected tab shares the full page canvas",()=>{const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8"),nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8");assert.match(css,/\.ft-daily-timed-card \.ft-daily-card-title\{position:absolute;left:50%;top:50%;transform:translate\(-50%,-50%\)/);assert.doesNotMatch(nav,/ft-cal-tab-band/);const navCss=readFileSync(new URL("./CalendarNavigation.css",import.meta.url),"utf8");assert.match(navCss,/\.ft-calendar-page \.ft-calendar-scroll\{background:var\(--cal-page-bg\)/);assert.match(source,/"--cal-page-bg":palette.background/);assert.match(navCss,/button\[aria-current="page"\]\{background:var\(--cal-page-bg\)/);assert.match(dailyGridSource,/touchAction:"pan-y"/);assert.match(dailyGridSource,/if\(action\)open\(c.event/);assert.match(dailyGridSource,/onLostPointerCapture/);});

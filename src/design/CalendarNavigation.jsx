@@ -13,7 +13,6 @@ export function CalendarNotebookHeader({view,onView,date,onDateStep,onToday,year
     <nav className="ft-cal-tabs" aria-label="Calendar views">
       {[["daily","Daily"],["weekly","Weekly"],["monthly","Monthly"],["timeline","Timeline"],["tasks","Tasks"]].map(([id,label])=><button key={id} type="button" aria-current={view===id?"page":undefined} onClick={()=>onView(id)}>{label}</button>)}
     </nav>
-    <div className="ft-cal-tab-band" aria-hidden="true"/>
     {view!=="tasks"&&view!=="daily"&&<div className="ft-cal-nav-row">
       <div className="ft-cal-date-centre">
         <button className="ft-cal-arrow" type="button" aria-label={view==="weekly"?"Previous week":view==="monthly"?"Previous year":"Previous day"} onClick={()=>view==="monthly"?onYearStep(-1):onDateStep(view==="weekly"?-7:-1)}><ChevronLeft size={20}/></button>
