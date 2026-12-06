@@ -1,0 +1,15 @@
+/* Shared form styling, independent of the portal or calendar hosting it. */
+.ft-location-activity-picker,.ft-location-activity-creator{display:grid;gap:10px;min-width:0;box-sizing:border-box;font-size:14px;color:var(--lac-text)}
+.ft-location-activity-creator{padding:10px;background:var(--lac-bg);border:1px solid var(--lac-border);border-radius:10px}
+.ft-location-activity-picker label,.ft-location-activity-creator label,.ft-location-activity-creator .ft-lac-field{display:grid;gap:5px;min-width:0;font-size:13px;font-weight:600;line-height:1.35;color:var(--lac-text)}
+.ft-location-activity-picker select,.ft-location-activity-creator input,.ft-location-activity-creator select{display:block;width:100%;min-width:0;max-width:100%;min-height:44px;box-sizing:border-box;padding:9px 10px;font:inherit;font-size:16px;font-weight:400;line-height:1.35;background:var(--lac-field);color:var(--lac-text);border:1px solid var(--lac-border);border-radius:8px;opacity:1}
+.ft-location-activity-picker select option,.ft-location-activity-creator select option{background:var(--lac-field);color:var(--lac-text)}
+.ft-location-activity-creator input::placeholder{color:var(--lac-text);opacity:.72}
+.ft-location-activity-creator button{min-height:44px;box-sizing:border-box;padding:8px;border:1px solid var(--lac-border);border-radius:8px;background:var(--lac-field);color:var(--lac-text);font:inherit;font-weight:600}
+.ft-location-activity-creator .ft-lac-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.ft-location-activity-creator .ft-lac-types button{min-width:0;font-size:13px;padding:8px 2px}
+.ft-location-activity-creator .ft-lac-types button[aria-pressed=true],.ft-location-activity-creator .ft-lac-save{background:var(--lac-accent);color:var(--lac-on-accent);border-color:var(--lac-accent)}
+.ft-location-activity-creator .ft-lac-visit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ft-location-activity-creator small{font-size:12px;line-height:1.45;color:var(--lac-muted);opacity:1}
+.ft-location-activity-picker :is(input,select,button):focus-visible,.ft-location-activity-creator :is(input,select,button):focus-visible{outline:2px solid var(--lac-accent);outline-offset:2px}
+@media(max-width:300px){.ft-location-activity-creator .ft-lac-visit-grid{grid-template-columns:1fr}}
