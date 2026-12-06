@@ -8,7 +8,7 @@ export function readTemplates(storage){
  if(raw===null)return [];
  const parsed=JSON.parse(raw);
  if(!Array.isArray(parsed))throw Error("Invalid saved event templates");
- return parsed.filter(t=>typeof t?.id==="string"&&typeof t?.title==="string"&&(t.kind==="task"?validTaskTemplate(t):!eventError(t)));
+ return parsed.filter(t=>typeof t?.id==="string"&&typeof t?.title==="string"&&(t.kind==="task"||t.locationTriggered?validTaskTemplate(t):!eventError(t)));
 }
 export function saveTemplates(storage,templates){storage.setItem(TEMPLATE_KEY,JSON.stringify(templates));}
 export function makeTemplate(draft,id){
