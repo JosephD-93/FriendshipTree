@@ -50,3 +50,18 @@ export function journeyEndpoints(j,stays,places){
  const after=stays.filter(s=>s.status==="recognised"&&s.start>=j.end&&s.start-j.end<=20).sort((a,b)=>a.start-b.start)[0];
  return {from:j.from||before?.name||nameAt(j.points?.[0]),to:j.to||after?.name||nameAt(j.points?.at(-1))};
 }
+
+// Live recording can extend a row and change its generated ID. Only recover a
+// selection if it still refers to one unambiguous overlapping record.
+export function resolveAdventureSelection(rows,id,anchor){
+ const exact=rows.find(r=>r.id===id);
+ if(exact)return exact;
+ if(!anchor||anchor.manualEdit)return null;
+ const candidates=rows.filter(r=>{
+  if(!!r.journey!==!!anchor.journey||!!r.gap!==!!anchor.gap||!!r.manualEdit!==!!anchor.manualEdit)return false;
+  if(!r.journey&&!r.gap&&r.placeId!==anchor.placeId)return false;
+  const overlap=Math.min(r.end,anchor.end)-Math.max(r.start,anchor.start);
+  return overlap>0&&overlap>=(anchor.end-anchor.start)*.5;
+ });
+ return candidates.length===1?candidates[0]:null;
+}
