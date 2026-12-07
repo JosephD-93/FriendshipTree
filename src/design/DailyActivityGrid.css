@@ -130,3 +130,14 @@
 .ft-daily-location-stay.uncertain{border-style:dashed}
 .ft-daily-condensed-locations{display:grid;gap:5px;padding-top:8px;border-top:1px solid currentColor}
 @media(min-width:760px){.ft-daily-time-grid.with-location-lane{grid-template-columns:50px minmax(0,1fr) 36px}.ft-daily-time-grid.with-location-lane.with-photos{grid-template-columns:50px minmax(0,1fr) minmax(95px,24%) minmax(100px,20%)}}
+
+/* A journey shares the centre axis of the stay rail. Never scale the icon to fit. */
+.ft-daily-location-stay{border-width:3px;border-color:color-mix(in srgb,var(--location-accent) 48%,var(--location-grid));padding:0}
+.ft-daily-location-stay.suggested{border-color:var(--location-accent)}
+.ft-daily-journey{position:absolute;left:2px;width:calc(100% - 4px);background:transparent;border:0;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:pan-y;overflow:hidden}
+.ft-daily-journey-line{position:absolute;left:50%;transform:translateX(-50%);width:4px;border-radius:2px;background:currentColor;pointer-events:none}
+.ft-daily-journey.uncertain .ft-daily-journey-line{opacity:.55}
+.ft-daily-journey-line.full{top:0;bottom:0}
+.ft-daily-journey-line.upper{top:2px;bottom:calc(50% + 12px)}
+.ft-daily-journey-line.lower{top:calc(50% + 12px);bottom:2px}
+.ft-daily-journey-icon{flex:none;max-width:100%;pointer-events:none}

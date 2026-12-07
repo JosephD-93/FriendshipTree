@@ -234,3 +234,12 @@ test("site relations join reversed member ways and never offer incomplete or hol
  const inner={type:"way",role:"inner",geometry:[{lat:53.0002,lon:-1.9998},{lat:53.0003,lon:-1.9998},{lat:53.0003,lon:-1.9997},{lat:53.0002,lon:-1.9998}]};
  const holes=mapFeatures({elements:[{...relation,members:[...members,inner]}]});assert.equal(holes[0].holes.length,1);assert.equal(siteBoundaryCandidates({lat:53.0005,lng:-1.9995},[{features:holes}]).length,0);
 });
+
+test("journey groups with separate raw times do not overlap from minute rounding",()=>{
+ const day="2026-12-07",base=+new Date(day+"T08:00:00");
+ const points=[[0,0],[60,.004],[120,.008],[130,.008],[190,.012],[250,.016]].map(([sec,d])=>({lat:53+d,lng:-2,t:base+sec*1000+15000,accuracy:5}));
+ const rows=estimateJourneys(day,points);
+ assert.equal(rows.length,2);assert.equal(rows[0].end,rows[1].start);
+ assert.ok(rows[0].points.at(-1).t<rows[1].points[0].t);
+ assert.equal(rows[0].id,day+":journey:480:483");
+});
