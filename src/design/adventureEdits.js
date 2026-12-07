@@ -69,7 +69,7 @@ export function resolveAdventureSelection(rows,id,anchor){
 // Selection is deliberately exact: a background refresh must not expand a
 // selected time range or silently replace a reference with another place.
 export function sameLocationSelection(rows,anchors){
- const selected=anchors.map(a=>rows.find(r=>r.id===a.id&&r.start===a.start&&r.end===a.end&&r.placeId===a.placeId&&r.name===a.name&&!!r.gap===!!a.gap&&!!r.journey===!!a.journey));
+ const selected=anchors.map(a=>rows.find(r=>r.id===a.id&&r.start===a.start&&r.end===a.end&&r.placeId===a.placeId&&r.name===a.name&&!!r.gap===!!a.gap&&!!r.journey===!!a.journey&&(!r.journey||r.mode===a.mode&&r.from===a.from&&r.to===a.to)));
  return selected.every(Boolean)?selected:null;
 }
 export function canReferenceLocation(row){
@@ -104,4 +104,27 @@ export function applySameLocationSelection(day,rows,anchors,places,edits,now=Dat
   next=saveAdventureEdit(next,edit);
  }
  return next;
+}
+
+// A combined journey is a single contiguous time interval. Explicitly select
+// every intervening record so an unselected stay cannot be swallowed.
+export function journeySelectionRange(rows,anchors){
+ const selected=sameLocationSelection(rows,anchors);
+ if(!selected||selected.length<2||new Set(selected.map(r=>r.id)).size!==selected.length||!selected[0].journey)throw Error("Select a journey first, then the other records.");
+ if(selected.some(r=>!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<0||r.end>1440||r.end<=r.start))throw Error("Invalid selected time range.");
+ const ordered=selected.slice().sort((a,b)=>a.start-b.start),start=ordered[0].start,end=ordered.at(-1).end;
+ if(ordered.some((r,i)=>i>0&&ordered[i-1].end!==r.start)||rows.some(r=>r.start<end&&r.end>start&&!selected.some(s=>s.id===r.id)))throw Error("Select every record between the journey fragments, including gaps.");
+ return {selected,ordered,start,end,includesStay:ordered.some(r=>!r.journey&&!r.gap&&r.status==="recognised")};
+}
+export function journeySelectionDraft(rows,anchors,stays,places){
+ const range=journeySelectionRange(rows,anchors),first=range.ordered[0],last=range.ordered.at(-1);
+ const ends=journeyEndpoints({start:range.start,end:range.end,points:range.ordered.flatMap(r=>r.points||[])},stays,places);
+ return {...range,mode:anchors[0].mode,from:first.journey&&first.from?first.from:ends.from,to:last.journey&&last.to?last.to:ends.to};
+}
+export function applySameJourneySelection(day,rows,anchors,draft,edits,now=Date.now()){
+ const {ordered,end}=journeySelectionRange(rows,anchors);
+ const finish=new Date(day+"T00:00:00");finish.setMinutes(end);
+ if(!Number.isFinite(+finish)||+finish>now)throw Error("Only completed time ranges can be confirmed.");
+ const edit=makeAdventureEdit(day,ordered,{kind:"journey",mode:draft.mode,from:draft.from,to:draft.to},edits);
+ return saveAdventureEdit(edits,edit);
 }
