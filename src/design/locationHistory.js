@@ -31,7 +31,7 @@ export function normaliseLocationVisits(visits,places=[],includeHidden=false){
   if(hidden){if(includeHidden)out.push({...v,hidden:true});continue}
   const coords=visitCoordinates(v,places),p=matchPlace({...v,...(coords?{lat:coords.lat,lng:coords.lng}:{})},places);
   const located={...v,...(coords?{lat:coords.lat,lng:coords.lng}:{}),fragments:visitFragments(v)};
-  if(p){out.push({...located,placeId:p.id,label:readableLocationName(p.name)||"Unnamed location"});continue}
+  if(p){out.push({...located,placeId:p.id,label:String(p.name||"").trim()||"Unnamed location"});continue}
   // Unknown IDs are often GPS jitter rather than different places. Keep the first
   // centre fixed, so a chain of nearby points cannot merge a moving journey.
   let cluster=clusters.find(c=>c.day===v.day&&c.ids.has(v.placeId));
@@ -98,7 +98,7 @@ export function applyStayReviews(visits,reviews,places=[]){
  const byDay=new Map();for(const r of reviews){if(!byDay.has(r.day))byDay.set(r.day,[]);byDay.get(r.day).push(r)}
  return visits.flatMap(v=>{
   let pieces=[v];for(const r of byDay.get(v.day)||[]){
-   if(!r.sourceIds?.includes(v.placeId)&&!(v.modelInferred&&distanceMetres(v,r)<=30))continue;
+   if(!r.sourceIds?.includes(v.placeId)&&!r.sourceIds?.includes(matchPlace(v,places)?.id)&&!(v.modelInferred&&distanceMetres(v,r)<=30)&&!pieces.some(p=>r.sourceIds?.includes(p.placeId)))continue;
    const target=r.action==="assign"?places.find(p=>p.id===r.targetId&&p.status==="recognised"):null;
    if(r.action==="assign"&&!target)continue;
    pieces=pieces.flatMap(p=>{
