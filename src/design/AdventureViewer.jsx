@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useState} from "react";
 import LocationEvidenceDetails from "./LocationEvidenceDetails.jsx";
+import WalletEvidencePanel from "./WalletEvidencePanel.jsx";
 import {locationVisitDetails,STAY_REVIEW_KEY,PLACES_KEY,getPlaces,writeLocations,makeStayReview,readEffectiveVisits} from "./locationHistory.js";
 import {useStreetRegions} from "./StreetRegions.jsx";
 import {createPortal} from "react-dom";
@@ -46,6 +47,7 @@ export function AdventureViewer({day,palette,onClose,tasks=[],setTasks,events=[]
  {chosen&&<><StayResolver key={chosen.id} stay={chosen} places={places} palette={palette} pin={pin} inspect={inspect} pick={()=>{inspect();setPicking(true)}} assign={id=>review("assign",id)} ignore={()=>{if(window.confirm("Hide this stay from the timeline? Raw location history will be retained."))review("ignore")}} leave={()=>selectStay("")}/><StopReview key={chosen.id} stop={chosen} place={place} palette={palette} stage={stage} canTask={!!setTasks&&!chosen.ambiguous} canEvent={!!setEvents&&!chosen.ambiguous}/></>}
  {ignored.length>0&&<details><summary>Hidden stays ({ignored.length})</summary>{ignored.map(r=><div key={r.id} className="ft-location-row"><small>{r.name||"Unidentified stop"} · {weekTime(r.start)}–{weekTime(r.end)}</small><button type="button" onClick={()=>writeLocations(STAY_REVIEW_KEY,readArray(localStorage,STAY_REVIEW_KEY).filter(v=>v.id!==r.id))}>Restore</button></div>)}</details>}
  {notice&&<small role="status">{notice}</small>}</section>
+ <WalletEvidencePanel day={day} stops={stops} places={places} points={points} onReview={selectStay}/>
  {automation&&<details className="ft-location-edit"><summary>Recording & automated activities</summary>{automation}</details>}
  <LocationManagerButton palette={palette} tasks={tasks} setTasks={setTasks} events={events} setEvents={setEvents}/></section></div>,document.body);
 }
