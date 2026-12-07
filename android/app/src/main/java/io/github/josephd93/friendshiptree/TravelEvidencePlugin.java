@@ -19,6 +19,7 @@ public class TravelEvidencePlugin extends Plugin {
         synchronized(TravelEvidence.LOCK){try{
             JSONObject state=TravelEvidence.read(getContext());JSONArray kept=TravelEvidence.retained(state,System.currentTimeMillis());if(state.optJSONArray("intervals")!=null&&kept.length()!=state.optJSONArray("intervals").length()){state.put("intervals",kept);TravelEvidence.write(getContext(),state);}JSObject r=new JSObject();
             r.put("motion",state.optBoolean("motion")&&TravelEvidence.motionPermission(getContext()));r.put("car",state.optString("car",""));r.put("intervals",TravelEvidence.visible(state,System.currentTimeMillis()));
+            r.put("wifi",WifiPlaceEvidence.status(getContext()));
             call.resolve(r);
         }catch(Exception e){call.reject("Could not read travel evidence");}}
     }
@@ -59,5 +60,21 @@ public class TravelEvidencePlugin extends Plugin {
             synchronized(TravelEvidence.LOCK){JSONObject state=TravelEvidence.read(getContext());JSONArray rows=TravelEvidence.retained(state,System.currentTimeMillis());TravelEvidence.close(rows,"car",System.currentTimeMillis());state.put("intervals",rows);state.put("car",id);TravelEvidence.write(getContext(),state);}
             call.resolve();
         }catch(Exception e){call.reject("Could not save car preference");}
+    }
+    @PluginMethod public void wifiEnable(PluginCall call){
+        try{boolean enabled=Boolean.TRUE.equals(call.getBoolean("enabled",false));
+            if(enabled&&!WifiPlaceEvidence.permitted(getContext())){call.reject("Grant precise location permission to FriendshipTree and turn on device location first.");return;}
+            WifiPlaceEvidence.enable(getContext(),enabled);call.resolve();
+        }catch(Exception e){call.reject("Could not change Wi-Fi tracking");}
+    }
+    @PluginMethod public void wifiLink(PluginCall call){
+        try{WifiPlaceEvidence.link(getContext(),call.getString("placeId",""),call.getString("scope","ap"),call.getString("expected",""));call.resolve();}
+        catch(Exception e){call.reject(e.getMessage()==null?"Could not link Wi-Fi":e.getMessage());}
+    }
+    @PluginMethod public void wifiUnlink(PluginCall call){
+        try{WifiPlaceEvidence.unlink(getContext(),call.getString("id",""));call.resolve();}catch(Exception e){call.reject("Could not remove Wi-Fi link");}
+    }
+    @PluginMethod public void wifiClear(PluginCall call){
+        try{WifiPlaceEvidence.clear(getContext());call.resolve();}catch(Exception e){call.reject("Could not clear Wi-Fi evidence");}
     }
 }
