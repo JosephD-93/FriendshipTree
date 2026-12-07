@@ -35,3 +35,17 @@
 .ft-adventure-zone.gap>small{align-self:center;color:var(--lac-muted);font-size:11px}
 
 .ft-adventure-zone-select[data-state=journey] .ft-adventure-zone-bar{background:transparent;border:2px dashed var(--lac-accent);opacity:1}
+
+.ft-adventure-record{display:grid;gap:6px;min-width:0;scroll-margin-top:64px}
+.ft-adventure-record.selected{border:1px solid var(--lac-accent);padding:5px;border-radius:10px}
+.ft-adventure-record .ft-adventure-zone.gap{grid-template-columns:42px minmax(0,1fr)}
+.ft-adventure-context{min-width:0;display:grid;gap:8px}
+.ft-journey-mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.ft-journey-mode-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;min-height:54px;overflow-wrap:anywhere}
+.ft-journey-mode-grid button[aria-pressed=true]{border:2px solid var(--lac-accent);background:var(--lac-field)}
+.ft-journey-endpoints{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ft-journey-endpoints input{width:100%;box-sizing:border-box}
+.ft-adventure-inline-editor>button{display:flex;align-items:center;justify-content:center;gap:5px}
+@media(min-width:800px) and (orientation:landscape){.ft-location-dialog:has(.ft-adventure-record){width:min(100%,1000px)}.ft-adventure-record.selected:has(.ft-adventure-context){grid-template-columns:minmax(0,1fr) minmax(300px,1.2fr);align-items:start}.ft-adventure-record.selected .ft-adventure-zone{position:sticky;top:56px}}
+
+@media(max-width:799px){.ft-adventure-record.selected:has(.ft-adventure-context) .ft-adventure-zone{position:sticky;top:50px;z-index:1;background:var(--lac-bg);min-height:50px!important;scroll-margin-top:52px}}
