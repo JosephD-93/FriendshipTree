@@ -181,3 +181,21 @@ test("daily location rail omits unidentified stays, while Adventure retains them
  assert.equal(zones.length,2);assert.equal(zones[1].status,"unknown");
  assert.ok(adventureTimelineRows(zones).some(r=>r.gap&&r.start===120&&r.end===180));
 });
+
+import {estimateJourneys} from "./adventureModel.js";
+import {makeStayReview,applyStayReviews} from "./locationHistory.js";
+test("assigning a numeric named place preserves the visible name and leaves raw history unchanged",()=>{
+ const day="2026-12-05",visits=[{day,placeId:"old",label:"Unnamed location",start:3,end:588,lat:53,lng:-2}],places=[{id:"house",name:"55",status:"recognised",lat:53.001,lng:-2}];
+ const stay=resolvedAdventureZones(adventureReview({day,visits,places}))[0],review=makeStayReview(stay,"assign","house"),effective=applyStayReviews(visits,[review],places);
+ const updated=resolvedAdventureZones(adventureReview({day,visits:effective,places}));
+ assert.equal(updated[0].name,"55");assert.equal(updated[0].placeId,"house");assert.equal(updated[0].start,3);assert.equal(updated[0].end,588);assert.equal(visits[0].placeId,"old");
+});
+test("movement creates journey zones but stationary drift and unobserved gaps do not",()=>{
+ const day="2026-12-05",base=+new Date(day+"T10:00:00"),points=Array.from({length:5},(_,i)=>({t:base+i*60000,lat:53+i*.001,lng:-2,accuracy:10}));
+ const [j]=estimateJourneys(day,points);assert.equal(j.start,600);assert.equal(j.end,604);assert.equal(j.mode,"walking");assert.ok(j.distance>400);
+ assert.equal(estimateJourneys(day,points,[{start:600,end:605}]).length,0);
+ assert.equal(estimateJourneys(day,points.map(p=>({...p,lat:53}))).length,0);
+ assert.equal(estimateJourneys(day,[points[0],{...points[4],t:base+3600000}]).length,0);
+ const rows=adventureTimelineRows([j]);assert.equal(rows[1].journey,true);assert.equal(rows[1].start,600);
+ const fast=points.map((p,i)=>({...p,lat:53+i*.008}));assert.equal(estimateJourneys(day,fast)[0].mode,"vehicle");
+});
