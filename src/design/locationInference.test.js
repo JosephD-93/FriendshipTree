@@ -27,3 +27,18 @@ test("unknown stops remain reviewable and hidden places are excluded",()=>{
  const points=Array.from({length:7},(_,i)=>pt(i,0));assert.equal(inferLocationStays(points,[])[0].reviewOnly,true);
  assert.equal(inferLocationStays(points,[{...a,status:"hidden"}]).length,0);
 });
+
+import {validLocationBoundary,locationClearance,chooseBoundaryPlace} from "./locationBoundaries.js";
+import {estimateJourneys} from "./adventureModel.js";
+test("drawn campus boundary retains broad location when a child is uncertain and recognises reliable building stays",()=>{
+ const campus={...place("campus",0),radius:250,boundary:[pt(0,-150,5,-150),pt(0,150,5,-150),pt(0,150,5,150),pt(0,-150,5,150)].map(({lat,lng})=>({lat,lng}))};
+ const child={...place("science",40),parentId:"campus",radius:20};
+ assert.ok(validLocationBoundary(campus.boundary));assert.ok(locationClearance(pt(0,140),campus)>0);assert.ok(locationClearance(pt(0,180),campus)<0);
+ assert.equal(chooseBoundaryPlace(pt(0,40),[campus,child],5).id,"science");
+ assert.equal(chooseBoundaryPlace(pt(0,40),[campus,child],35).id,"campus");
+ assert.equal(inferLocationStays(Array.from({length:7},(_,i)=>pt(i,40,5)),[campus,child])[0].placeId,"science");
+ assert.equal(inferLocationStays(Array.from({length:7},(_,i)=>pt(i,40,35)),[campus,child])[0].placeId,"campus");
+ assert.equal(validLocationBoundary([campus.boundary[0],campus.boundary[2],campus.boundary[1],campus.boundary[3]]),false);
+ const day="2026-12-01",points=[pt(0,-110),pt(1,-40),pt(2,30),pt(3,110)];
+ assert.equal(estimateJourneys(day,points,[],[],[campus,child]).length,0);
+});
