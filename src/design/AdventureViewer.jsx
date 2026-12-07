@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from "react";
 import LocationEvidenceDetails from "./LocationEvidenceDetails.jsx";
-import {locationVisitDetails,STAY_REVIEW_KEY,PLACES_KEY,getPlaces,writeLocations,makeStayReview} from "./locationHistory.js";
+import {locationVisitDetails,STAY_REVIEW_KEY,PLACES_KEY,getPlaces,writeLocations,makeStayReview,readEffectiveVisits} from "./locationHistory.js";
 import {useStreetRegions} from "./StreetRegions.jsx";
 import {createPortal} from "react-dom";
 import {Map as MapIcon,Footprints,Bike,CarFront,Bus,TrainFront,Route} from "lucide-react";
@@ -29,7 +29,7 @@ export function AdventureViewer({day,palette,onClose,tasks=[],setTasks,events=[]
  const selectStay=id=>{setSelected(id);setPin(null);setPicking(false);const j=journeys.find(x=>x.id===id);if(j){setSimple(false);setFocusRequest({lat:j.points[0].lat,lng:j.points[0].lng})}};
  const selectMarker=id=>{if(chosen?.placeId===id)return;const marker=markers.find(m=>m.id===id);if(marker?.stopIds.length)selectStay(marker.stopIds[0])};
  const inspect=()=>{if(chosen&&Number.isFinite(chosen.lat)&&Number.isFinite(chosen.lng)){setFocusRequest({lat:chosen.lat,lng:chosen.lng});setSimple(false)}};
- const review=(action,target)=>{if(!chosen)return;try{const r=makeStayReview(chosen,action,target);writeLocations(STAY_REVIEW_KEY,[...readArray(localStorage,STAY_REVIEW_KEY).filter(v=>v.id!==r.id),r]);setNotice(action==="ignore"?"Stay hidden. Restore it below if needed.":"Location assigned to this stay.");selectStay("")}catch(e){setNotice(e.message)}};
+ const review=(action,target)=>{if(!chosen)return;try{const r=makeStayReview(chosen,action,target);writeLocations(STAY_REVIEW_KEY,[...readArray(localStorage,STAY_REVIEW_KEY).filter(v=>v.id!==r.id),r]);if(action==="assign"){const latestPlaces=getPlaces(localStorage),updated=resolvedAdventureZones(adventureReview({day,visits:readEffectiveVisits(localStorage),places:latestPlaces})),assigned=updated.filter(v=>v.placeId===target&&!v.ambiguous&&v.start<chosen.end&&v.end>chosen.start),minutes=assigned.reduce((n,v)=>n+Math.min(v.end,chosen.end)-Math.max(v.start,chosen.start),0),name=latestPlaces.find(p=>p.id===target)?.name||"selected place";if(!minutes){setNotice("Assignment saved, but the location could not be resolved. Review the stay again.");return;}setNotice(minutes<chosen.end-chosen.start?"Part of this stay assigned to "+name+". Some evidence remains unresolved.":"Location assigned to "+name+".");}else setNotice("Stay hidden. Restore it below if needed.");selectStay("")}catch(e){setNotice(e.message)}};
  const ignored=readArray(localStorage,STAY_REVIEW_KEY).filter(r=>r.day===day&&r.action==="ignore");
  const stage=c=>{if(c.template.kind==="event"){if(!setEvents)return;setEvents(prev=>stageDetectedEvent(prev,c))}else{if(!setTasks)return;setTasks(prev=>stageDetectedTask(prev,c))}setNotice("Added to "+day+" for confirmation.")};
 
