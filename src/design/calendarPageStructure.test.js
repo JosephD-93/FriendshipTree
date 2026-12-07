@@ -202,3 +202,5 @@ test("daily photos retain full image framing and location labels face the opposi
  assert.match(dailyCss,/\.ft-daily-location-stay>span\{[^}]*transform:rotate\(180deg\)/);
  assert.match(adventure,/<strong>Unidentified<\/strong>/);
 });
+
+test("Adventure multi-select exposes journey merge alongside same-location corrections",()=>{const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/onPointerDown=\{e=>holdRow\(e,m\)\}/);assert.match(view,/applySameJourneySelection\(day,timelineRows,multi,journeyDraft/);assert.match(view,/journeyMulti\?confirmSameJourney:confirmSameLocation/);assert.match(view,/Same journey/);assert.match(view,/range.includesStay&&!window.confirm/);});

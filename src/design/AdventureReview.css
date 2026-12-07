@@ -81,3 +81,11 @@
 .ft-adventure-multi-toolbar .ft-adventure-same-location{display:flex;justify-content:center;align-items:center;gap:6px;color:var(--lac-on-accent);background:var(--lac-accent)}
 .ft-adventure-multi-toolbar .ft-adventure-same-location:disabled{opacity:.45}
 @media(min-width:800px){.ft-adventure-multi-toolbar>div{flex:1 1 35%}.ft-adventure-multi-toolbar>button{flex:0 0 auto}}
+
+.ft-adventure-multi-toolbar{max-height:48dvh;overflow:auto;overscroll-behavior:contain}
+.ft-adventure-multi-toolbar>label{flex:1 1 100%;display:grid;gap:3px;min-width:0}
+.ft-adventure-journey-merge-fields{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important}
+.ft-adventure-journey-merge-fields>strong,.ft-adventure-journey-merge-fields>label:first-of-type{grid-column:1/-1}
+.ft-adventure-journey-merge-fields label{display:grid;gap:3px;min-width:0}
+.ft-adventure-multi-toolbar input,.ft-adventure-multi-toolbar select{width:100%;min-width:0;box-sizing:border-box}
+.ft-adventure-dialog.multi-open:has(.ft-adventure-journey-merge-fields){padding-bottom:48dvh}
