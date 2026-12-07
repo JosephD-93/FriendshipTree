@@ -112,8 +112,16 @@ export function journeySelectionRange(rows,anchors){
  const selected=sameLocationSelection(rows,anchors);
  if(!selected||selected.length<2||new Set(selected.map(r=>r.id)).size!==selected.length||!selected[0].journey)throw Error("Select a journey first, then the other records.");
  if(selected.some(r=>!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<0||r.end>1440||r.end<=r.start))throw Error("Invalid selected time range.");
- const ordered=selected.slice().sort((a,b)=>a.start-b.start),start=ordered[0].start,end=ordered.at(-1).end;
- if(ordered.some((r,i)=>i>0&&ordered[i-1].end!==r.start)||rows.some(r=>r.start<end&&r.end>start&&!selected.some(s=>s.id===r.id)))throw Error("Select every record between the journey fragments, including gaps.");
+ const ordered=selected.slice().sort((a,b)=>a.start-b.start||a.end-b.end),start=ordered[0].start,end=Math.max(...ordered.map(r=>r.end));
+ let until=ordered[0].end,prior=ordered[0];
+ for(const r of ordered.slice(1)){
+  const delta=r.start-until;
+  // Allow only tiny rounding overlaps or missing time between travel pieces.
+  // A selected recognised stop must still meet its neighbours exactly.
+  if(delta!==0&&(!prior.journey||!r.journey||Math.abs(delta)>2||r.end<=until))throw Error("Select every record between the journey fragments, including gaps.");
+  until=Math.max(until,r.end);prior=r;
+ }
+ if(rows.some(r=>r.start<end&&r.end>start&&!selected.some(s=>s.id===r.id)&&!(r.gap&&r.end-r.start<=2&&ordered.some((p,i)=>i>0&&p.journey&&ordered[i-1].journey&&r.start>=ordered[i-1].end&&r.end<=p.start))))throw Error("Select every record between the journey fragments, including gaps.");
  return {selected,ordered,start,end,includesStay:ordered.some(r=>!r.journey&&!r.gap&&r.status==="recognised")};
 }
 export function journeySelectionDraft(rows,anchors,stays,places){
