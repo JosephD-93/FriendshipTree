@@ -170,7 +170,14 @@ export function estimateJourneys(day,points=[],zones=[],regions=[],places=[]){
   if(overlapsStay||withinArea(a,b)||seconds<5||seconds>300||d<Math.max(25,((a.accuracy||20)+(b.accuracy||20))*.75)||speed<.5||speed>100){flush();continue;}
   if(!group.length)group=[a,b];else if(group.at(-1).t===a.t)group.push(b);else{flush();group=[a,b];}
  }
- flush();return result;
+ flush();
+ // Outward minute rounding can overlap two otherwise disjoint GPS groups.
+ // Keep original IDs so existing exact mode corrections remain applicable.
+ for(let i=1;i<result.length;i++){
+  const a=result[i-1],b=result[i];
+  if(a.end>b.start&&a.end-b.start<=1&&a.start<b.start&&a.points.at(-1).t<=b.points[0].t) a.end=b.start;
+ }
+ return result;
 }
 
  // Learn only from compact, explicitly corrected journey profiles. No additional sensor requests.
