@@ -52,3 +52,20 @@ test("journey merge rejects missing selections, stale mode and unfinished ranges
  assert.throws(()=>applySameJourneySelection(day,rows,[first,stop,last],draft,[],+new Date(day+"T03:00:00")));
  assert.throws(()=>applySameJourneySelection(day,rows,[first,stop,last],{...draft,mode:"invalid"},[],now));
 });
+
+test("one-minute rounding overlap merges to a thirty-minute journey, preserving distance and undo",()=>{
+ const a={...j,id:"commute-a",start:473,end:492,from:"Home",to:"Road",distance:7230},b={...k,id:"commute-b",start:491,end:503,from:"Road",to:"Work",distance:5900};
+ const rows=[a,b],draft=journeySelectionDraft(rows,rows,[],[home,work]);
+ assert.equal(draft.start,473);assert.equal(draft.end,503);
+ const edits=applySameJourneySelection(day,rows,rows,{...draft,mode:"car"},[],now),out=applyAdventureEdits(day,[],rows,edits,[home,work]);
+ assert.equal(out.journeys.length,1);assert.equal(out.journeys[0].end-out.journeys[0].start,30);assert.equal(out.journeys[0].distance,13130);
+ assert.deepEqual(undoAdventureEdit(edits,edits[0].id),[]);
+ const smallGap={...b,start:494},gap={id:"short-gap",gap:true,start:492,end:494};
+ assert.equal(journeySelectionRange([a,gap,smallGap],[a,smallGap]).end,503);
+ const largeGap={...b,start:495};
+ assert.throws(()=>journeySelectionRange([a,largeGap],[a,largeGap]));
+ const largeOverlap={...b,start:489};
+ assert.throws(()=>journeySelectionRange([a,largeOverlap],[a,largeOverlap]));
+ const stop=stay("intervening-stop",492,494,work);
+ assert.throws(()=>journeySelectionRange([a,stop,smallGap],[a,smallGap]));
+});
