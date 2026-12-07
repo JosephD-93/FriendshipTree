@@ -70,3 +70,51 @@ export function measureMapPointers(points){
  if(a.length===1)return {mid:a[0],dist:1,count:1};
  return {mid:[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2],dist:Math.max(1,Math.hypot(a[1][0]-a[0][0],a[1][1]-a[0][1])),count:2};
 }
+
+// Conservative journey estimates from recorded movement, not the mere absence of a stay.
+export const JOURNEY_MODES={walking:"Walking",running:"Running",cycling:"Cycling",car:"Car",bus:"Bus",train:"Train",vehicle:"Vehicle (type uncertain)",unknown:"Travel (type uncertain)"};
+function lineDistance(p,a,b){
+ const k=Math.cos(p.lat*Math.PI/180),x=(a.lng-p.lng)*k,y=a.lat-p.lat,dx=(b.lng-a.lng)*k,dy=b.lat-a.lat;
+ const t=Math.max(0,Math.min(1,-(x*dx+y*dy)/(dx*dx+dy*dy||1)));
+ return Math.hypot(x+t*dx,y+t*dy)*111195;
+}
+function nearRoute(p,features,kind){
+ return features.some(f=>f.kind===kind&&f.bounds&&p.lat>=f.bounds.s-.0006&&p.lat<=f.bounds.n+.0006&&p.lng>=f.bounds.w-.001&&p.lng<=f.bounds.e+.001&&f.points.some((b,i)=>i>0&&lineDistance(p,f.points[i-1],b)<=40));
+}
+function journeyMode(points,distance,seconds,regions){
+ const speed=distance/seconds*3.6;
+ if(speed>=18){
+  const features=regions.flatMap(r=>r.features||[]),samples=points.filter((_,i)=>i%Math.max(1,Math.floor(points.length/12))===0).slice(0,20);
+  if(samples.length>=4&&samples.filter(p=>nearRoute(p,features,"railway")&&!nearRoute(p,features,"road")).length/samples.length>=.75)return "train";
+  return "vehicle";
+ }
+ if(speed>=10)return "cycling";
+ if(speed>=7)return "running";
+ if(speed>=1.8)return "walking";
+ return "unknown";
+}
+export function estimateJourneys(day,points=[],zones=[],regions=[]){
+ const midnight=new Date(day+"T00:00:00").getTime(),endDay=new Date(day+"T00:00:00");endDay.setDate(endDay.getDate()+1);
+ const minute=t=>Math.floor((t-midnight)/60000);
+ const valid=points.filter(p=>good(p)&&Number.isFinite(p.t)&&p.t>=midnight&&p.t<+endDay&&(!Number.isFinite(p.accuracy)||p.accuracy<=65)).sort((a,b)=>a.t-b.t);
+ // Prefer the best accuracy at duplicate timestamps.
+ const unique=[];for(const p of valid){const last=unique.at(-1);if(last?.t===p.t){if((p.accuracy||35)<(last.accuracy||35))unique[unique.length-1]=p;}else unique.push(p);}
+ const result=[];let group=[];
+ const flush=()=>{
+  if(group.length<2){group=[];return;}
+  const a=group[0],b=group.at(-1),seconds=(b.t-a.t)/1000,distance=group.slice(1).reduce((n,p,i)=>n+distanceMetres(group[i],p),0),displacement=distanceMetres(a,b),start=Math.max(0,minute(a.t)),end=Math.min(1440,Math.ceil((b.t-midnight)/60000));
+  if(seconds>=60&&end>start&&distance>=150&&displacement>=100&&(group.length>=3||distance>=300)){
+   const mode=journeyMode(group,distance,seconds,regions);
+   result.push({id:day+":journey:"+start+":"+end,day,start,end,journey:true,mode,name:JOURNEY_MODES[mode],distance,averageSpeed:distance/seconds*3.6,points:group});
+  }
+  group=[];
+ };
+ for(let i=1;i<unique.length;i++){
+  const a=unique[i-1],b=unique[i],seconds=(b.t-a.t)/1000,d=distanceMetres(a,b),speed=d/seconds;
+  const start=minute(a.t),end=Math.ceil((b.t-midnight)/60000);
+  const overlapsStay=zones.some(z=>z.start<end&&z.end>start);
+  if(overlapsStay||seconds<5||seconds>300||d<Math.max(25,((a.accuracy||20)+(b.accuracy||20))*.75)||speed<.5||speed>100){flush();continue;}
+  if(!group.length)group=[a,b];else if(group.at(-1).t===a.t)group.push(b);else{flush();group=[a,b];}
+ }
+ flush();return result;
+}
