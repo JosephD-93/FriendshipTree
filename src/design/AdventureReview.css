@@ -47,3 +47,5 @@
 .ft-journey-endpoints input{width:100%;box-sizing:border-box}
 .ft-adventure-inline-editor>button{display:flex;align-items:center;justify-content:center;gap:5px}
 @media(min-width:800px) and (orientation:landscape){.ft-location-dialog:has(.ft-adventure-record){width:min(100%,1000px)}.ft-adventure-record.selected:has(.ft-adventure-context){grid-template-columns:minmax(0,1fr) minmax(300px,1.2fr);align-items:start}.ft-adventure-record.selected .ft-adventure-zone{position:sticky;top:56px}}
+
+@media(max-width:799px){.ft-adventure-record.selected:has(.ft-adventure-context) .ft-adventure-zone{position:sticky;top:50px;z-index:1;background:var(--lac-bg);min-height:50px!important;scroll-margin-top:52px}}
