@@ -1,3 +1,4 @@
+import {locationClearance} from "./locationBoundaries.js";
 import {dayPlaces} from "./adventureModel.js";
 import {locationSuggestions,stageDetectedTask,stageDetectedEvent} from "./activityDetection.js";
 import {weekMinutes,weekTime} from "./calendarWeek.js";
@@ -71,7 +72,7 @@ function chooseAdventurePlace(active){
   if(!Number.isFinite(d))return s.reviewOnly||!Number.isFinite(s.lat)||!Number.isFinite(s.lng);
   // A nearby unidentified estimate is consistent with indoor drift. A clearly
   // distant reading remains unresolved rather than hiding a possible journey.
-  return d<=Math.max(75,Math.min(250,(winner.radius||75)+(s.meanAccuracy||35)));
+  return winner.boundary?locationClearance(s,winner)>=-Math.min(75,(s.meanAccuracy||35)+15):d<=Math.max(75,Math.min(250,(winner.radius||75)+(s.meanAccuracy||35)));
  });
  return compatible?winner.placeId:null;
 }
