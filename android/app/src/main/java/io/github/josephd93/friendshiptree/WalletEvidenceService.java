@@ -39,8 +39,9 @@ public class WalletEvidenceService extends NotificationListenerService {
     @Override public void onListenerDisconnected(){connected=false;super.onListenerDisconnected();}
     @Override public void onDestroy(){connected=false;super.onDestroy();}
     @Override public void onNotificationPosted(StatusBarNotification sbn){
-        // Ignore every other package before examining any notification contents.
-        if(sbn==null||!WALLET.equals(sbn.getPackageName()))return;
+        // Independently opted-in evidence processors; unsupported packages are ignored.
+        if(sbn==null)return;
+        if(!WALLET.equals(sbn.getPackageName())){ConversationEvidence.posted(this,sbn);return;}
         long now=System.currentTimeMillis(),t=sbn.getPostTime();
         if(t<=0||t>now||now-t>120000L)return;
         synchronized(LOCK){
