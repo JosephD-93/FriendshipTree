@@ -33,7 +33,7 @@ export function applyAdventureEdits(day,stays,journeys,edits,places=[],points=[]
    rows.push({...base,journey:true,mode:e.mode,name:e.from&&e.to?e.from+" → "+e.to:JOURNEY_MODES[e.mode],from:e.from,to:e.to,points:ps,distance,averageSpeed:null});
   }else{
    const place=places.find(p=>p.id===e.placeId&&p.status==="recognised"),original=covered.find(r=>!r.journey&&r.placeId===e.placeId);
-   rows.push({...base,placeId:place?.id||e.referenceId||e.id,name:e.sameLocation&&place?place.name:e.name,title:e.sameLocation&&place?place.name:e.name,status:"recognised",lat:place?.lat??e.referenceLat??original?.lat,lng:place?.lng??e.referenceLng??original?.lng,radius:place?.radius,boundary:place?.boundary,dimensionId:place?.dimensionId,manualReview:true,logged:e.sameLocation?[...new Map(covered.filter(r=>!r.journey).flatMap(r=>r.logged||[]).map(r=>[r.id,r])).values()]:original?.logged||[],suggestions:original?.suggestions||[]});
+   rows.push({...base,placeId:place?.id||e.referenceId||e.id,name:e.name,title:e.name,status:"recognised",lat:place?.lat??e.referenceLat??original?.lat,lng:place?.lng??e.referenceLng??original?.lng,radius:place?.radius,boundary:place?.boundary,dimensionId:place?.dimensionId,manualReview:true,logged:e.sameLocation?[...new Map(covered.filter(r=>!r.journey).flatMap(r=>r.logged||[]).map(r=>[r.id,r])).values()]:original?.logged||[],suggestions:original?.suggestions||[]});
   }
  }
  rows.sort((a,b)=>a.start-b.start||a.end-b.end);
@@ -83,7 +83,7 @@ export function applySameLocationSelection(day,rows,anchors,places,edits,now=Dat
  if(selected.some(r=>r.journey||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<0||r.end>1440||r.end<=r.start))throw Error("Select only locations or unidentified gaps.");
  const saved=places.find(p=>p.id===reference.placeId&&p.status==="recognised");
  if(!saved&&!reference.manualEdit)throw Error("The reference place is no longer saved. Select it again.");
- const name=saved?.name||reference.name;
+ const name=reference.name;
  const ordered=selected.slice().sort((a,b)=>a.start-b.start),groups=[];
  for(const row of ordered){
   const last=groups.at(-1);
