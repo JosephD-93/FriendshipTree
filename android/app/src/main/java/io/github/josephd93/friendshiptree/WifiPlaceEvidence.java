@@ -72,6 +72,7 @@ final class WifiPlaceEvidence {
         if(service==null)return;
         JSONObject s=read(service);JSONObject links=links(s);
         String id=s.optBoolean("enabled")&&permitted(service)?linkFor(current,links):"";
+        if(id.equals(activeLink)&&now>=lastSeen&&now-lastSeen<HEARTBEAT&&!id.isEmpty())return;
         JSONArray rows=retained(s,now);JSONObject last=rows.optJSONObject(rows.length()-1);
         if(permitted(service)&&s.optBoolean("enabled")&&!activeLink.isEmpty()&&last!=null&&activeLink.equals(last.optString("link"))&&now>=lastSeen&&now-lastSeen<=MAX_GAP){
             last.put("end",now);
@@ -119,7 +120,8 @@ final class WifiPlaceEvidence {
                 if(!read(service).optBoolean("enabled")||!permitted(service)){stopMonitor();return;}
                 if(callback!=null)return;
                 manager=(ConnectivityManager)service.getSystemService(Context.CONNECTIVITY_SERVICE);if(manager==null)return;
-                callback=makeCallback();manager.registerNetworkCallback(new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),callback,handler);
+                callback=makeCallback();NetworkRequest request=new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build();
+                if(Build.VERSION.SDK_INT>=26)manager.registerNetworkCallback(request,callback,handler);else manager.registerNetworkCallback(request,callback);
                 handler.postDelayed(heartbeat,HEARTBEAT);
             }catch(Exception e){stopMonitor();}
         }
