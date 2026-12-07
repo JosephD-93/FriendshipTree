@@ -17,7 +17,7 @@ public class TravelEvidencePlugin extends Plugin {
     }
     @PluginMethod public void status(PluginCall call){
         synchronized(TravelEvidence.LOCK){try{
-            JSONObject state=TravelEvidence.read(getContext());JSObject r=new JSObject();
+            JSONObject state=TravelEvidence.read(getContext());JSONArray kept=TravelEvidence.retained(state,System.currentTimeMillis());if(state.optJSONArray("intervals")!=null&&kept.length()!=state.optJSONArray("intervals").length()){state.put("intervals",kept);TravelEvidence.write(getContext(),state);}JSObject r=new JSObject();
             r.put("motion",state.optBoolean("motion")&&TravelEvidence.motionPermission(getContext()));r.put("car",state.optString("car",""));r.put("intervals",TravelEvidence.visible(state,System.currentTimeMillis()));
             call.resolve(r);
         }catch(Exception e){call.reject("Could not read travel evidence");}}
