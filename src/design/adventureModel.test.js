@@ -199,3 +199,19 @@ test("movement creates journey zones but stationary drift and unobserved gaps do
  const rows=adventureTimelineRows([j]);assert.equal(rows[1].journey,true);assert.equal(rows[1].start,600);
  const fast=points.map((p,i)=>({...p,lat:53+i*.008}));assert.equal(estimateJourneys(day,fast)[0].mode,"vehicle");
 });
+
+import {applyJourneyCorrections,saveJourneyCorrection} from "./adventureModel.js";
+test("manual corrections learn only from two matching route profiles, preserve explicit choice, and reject contradictory or reversed trips",()=>{
+ const j={id:"one",mode:"vehicle",start:60,end:80,distance:10000,averageSpeed:30,points:[{lat:53,lng:-2},{lat:53.04,lng:-2},{lat:53.09,lng:-2}]};
+ let c=saveJourneyCorrection([],j,"car");
+ const next={...j,id:"two"};
+ assert.equal(applyJourneyCorrections([next],c)[0].mode,"vehicle");
+ c=saveJourneyCorrection(c,next,"car");
+ const third={...j,id:"three"};
+ assert.equal(applyJourneyCorrections([third],c)[0].learned,true);
+ assert.equal(applyJourneyCorrections([{...third,points:[...third.points].reverse()}],c)[0].mode,"vehicle");
+ assert.equal(applyJourneyCorrections([j],c)[0].corrected,true);
+ c=saveJourneyCorrection(c,{...j,id:"four"},"bus");
+ assert.equal(applyJourneyCorrections([third],c)[0].mode,"vehicle");
+ assert.equal(applyJourneyCorrections([{...third,mode:"train"}],c)[0].mode,"train");
+});
