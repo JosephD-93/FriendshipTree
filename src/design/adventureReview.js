@@ -102,7 +102,7 @@ export function adventureTimelineRows(zones,end=1440){
  for(const zone of zones){
   if(zone.start>=end)break;
   if(zone.start>cursor)rows.push({id:"gap:"+cursor+":"+zone.start,start:cursor,end:zone.start,gap:true});
-  rows.push(zone);cursor=zone.end;
+  rows.push(zone);cursor=Math.max(cursor,zone.end);
  }
  if(cursor<end)rows.push({id:"gap:"+cursor+":"+end,start:cursor,end,gap:true});
  return rows;
