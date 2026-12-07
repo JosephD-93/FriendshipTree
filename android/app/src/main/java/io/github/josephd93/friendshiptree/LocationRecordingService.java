@@ -57,6 +57,45 @@ public class LocationRecordingService extends Service implements LocationListene
         }catch(SecurityException|IllegalArgumentException e){android.util.Log.w("FT-Location","Could not change sampling mode",e);stopSelf();}
         candidatePlace="";candidateSince=0;
     }
+    // Positive clearance is inside the site; require an uncertainty margin
+    // before slowing down. Polygons use a local metre projection.
+    private double boundaryClearance(Location fix,JSONObject place){
+        double lat=place.optDouble("lat"),lng=place.optDouble("lng"),radius=place.optDouble("radius",75);
+        if(!Double.isFinite(lat)||!Double.isFinite(lng)||!Double.isFinite(radius)||radius<=0)return Double.NEGATIVE_INFINITY;
+        JSONArray boundary=place.optJSONArray("boundary");
+        if(boundary!=null&&boundary.length()>=3&&boundary.length()<=64){
+            int n=boundary.length();double[] x=new double[n],y=new double[n];boolean valid=true;
+            double metres=6371000*Math.PI/180,lonMetres=metres*Math.cos(Math.toRadians(fix.getLatitude()));
+            for(int i=0;i<n;i++){
+                JSONObject point=boundary.optJSONObject(i);if(point==null){valid=false;break;}
+                double a=point.optDouble("lat"),b=point.optDouble("lng");
+                if(!Double.isFinite(a)||!Double.isFinite(b)||Math.abs(a)>85||Math.abs(b)>180){valid=false;break;}
+                x[i]=(b-fix.getLongitude())*lonMetres;y[i]=(a-fix.getLatitude())*metres;
+            }
+            if(valid){
+                boolean inside=false;double nearest=Double.POSITIVE_INFINITY;
+                for(int i=0,j=n-1;i<n;j=i++){
+                    double dx=x[i]-x[j],dy=y[i]-y[j],length=dx*dx+dy*dy;
+                    double t=length>0?Math.max(0,Math.min(1,-(x[j]*dx+y[j]*dy)/length)):0;
+                    nearest=Math.min(nearest,Math.hypot(x[j]+t*dx,y[j]+t*dy));
+                    if((y[j]>0)!=(y[i]>0)&&x[j]-y[j]*dx/dy>0)inside=!inside;
+                }
+                return inside?nearest:-nearest;
+            }
+        }
+        float[] distance=new float[1];Location.distanceBetween(fix.getLatitude(),fix.getLongitude(),lat,lng,distance);
+        return radius-distance[0];
+    }
+    private boolean hasContainingParent(JSONObject place,java.util.Map<String,JSONObject> known,java.util.Map<String,Double> clearance,double margin){
+        java.util.HashSet<String> seen=new java.util.HashSet<>();seen.add(place.optString("id"));
+        String parent=place.optString("parentId","");
+        while(!parent.isEmpty()&&seen.add(parent)){
+            JSONObject outer=known.get(parent);if(outer==null)break;
+            if(clearance.getOrDefault(parent,Double.NEGATIVE_INFINITY)>=margin)return true;
+            parent=outer.optString("parentId","");
+        }
+        return false;
+    }
     private void updateSampling(Location fix){
         // Ignore uncertain fixes for mode decisions, but still retain them as evidence.
         if(fix.getAccuracy()>40)return;
@@ -64,18 +103,22 @@ public class LocationRecordingService extends Service implements LocationListene
             JSONArray places=new JSONArray(prefs().getString("places","[]"));
             String inside="";int matches=0;
             boolean stayQuiet=false,quietPlaceExists=false;
-            float[] distance=new float[1];
+            java.util.Map<String,JSONObject> known=new java.util.HashMap<>();
+            java.util.Map<String,Double> clearance=new java.util.HashMap<>();
             for(int i=0;i<places.length();i++){
                 JSONObject p=places.optJSONObject(i);if(p==null)continue;
-                String id=p.optString("id","");double lat=p.optDouble("lat"),lng=p.optDouble("lng"),radius=p.optDouble("radius",75);
-                if(id.isEmpty()||!Double.isFinite(lat)||!Double.isFinite(lng)||!Double.isFinite(radius)||radius<=0)continue;
-                Location.distanceBetween(fix.getLatitude(),fix.getLongitude(),lat,lng,distance);
-                // Enter quiet mode only when the uncertainty circle fits in a known place.
-                if(distance[0]+fix.getAccuracy()+5<=radius){inside=id;matches++;}
+                String id=p.optString("id","");
+                if(id.isEmpty())continue;
+                known.put(id,p);clearance.put(id,boundaryClearance(fix,p));
+            }
+            for(java.util.Map.Entry<String,JSONObject> entry:known.entrySet()){
+                String id=entry.getKey();double distance=clearance.get(id);
+                // A nested building does not compete with its containing campus
+                // for power management, though JS can resolve its precise identity.
+                if(distance>=fix.getAccuracy()+5&&!hasContainingParent(entry.getValue(),known,clearance,fix.getAccuracy()+5)){inside=id;matches++;}
                 if(id.equals(quietPlace)){
                     quietPlaceExists=true;
-                    // A reliable reading approaching the edge restores faster sampling.
-                    stayQuiet=distance[0]+fix.getAccuracy()<radius;
+                    stayQuiet=distance>fix.getAccuracy();
                 }
             }
             if(quiet){
