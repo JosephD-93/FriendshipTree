@@ -118,3 +118,40 @@ export function estimateJourneys(day,points=[],zones=[],regions=[]){
  }
  flush();return result;
 }
+
+ // Learn only from compact, explicitly corrected journey profiles. No additional sensor requests.
+ export const JOURNEY_CORRECTIONS_KEY="ft_journey_corrections_v1";
+ export const JOURNEY_CORRECTIONS_EVENT="ft-journey-corrections-changed";
+ export function journeyProfile(j){
+  const points=j.points||[],a=points[0],b=points.at(-1);
+  if(!good(a)||!good(b)||!Number.isFinite(j.distance)||j.distance<150||!Number.isFinite(j.averageSpeed)||j.averageSpeed<=0||!(j.end>j.start))return null;
+  const pick=p=>({lat:p.lat,lng:p.lng});
+  return {from:pick(a),middle:pick(points[Math.floor(points.length/2)]),to:pick(b),distance:j.distance,speed:j.averageSpeed,minutes:j.end-j.start};
+ }
+ export function saveJourneyCorrection(corrections,j,mode){
+  const rest=corrections.filter(c=>c.id!==j.id);
+  if(!Object.hasOwn(JOURNEY_MODES,mode))return rest;
+  const profile=journeyProfile(j);
+  // Bound the learning data while retaining every explicit correction.
+  const profiled=rest.filter(c=>c.profile);
+  const remove=new Set(profiled.slice(0,Math.max(0,profiled.length-199)).map(c=>c.id));
+  return [...rest.map(c=>remove.has(c.id)?{id:c.id,mode:c.mode}:c),{id:j.id,mode,...(profile?{profile}:{})}];
+ }
+ export function applyJourneyCorrections(journeys,corrections=[]){
+  const supported=m=>["walking","running","cycling","car","bus","train"].includes(m);
+  return journeys.map(j=>{
+   const exact=corrections.find(c=>c.id===j.id);
+   if(exact&&Object.hasOwn(JOURNEY_MODES,exact.mode))return {...j,mode:exact.mode,name:JOURNEY_MODES[exact.mode],corrected:true};
+   const p=journeyProfile(j);
+   if(!p)return j;
+   const compatible=m=>j.mode===m||j.mode==="unknown"||j.mode==="vehicle"&&["car","bus","train"].includes(m);
+   const close=(a,b,max)=>Number.isFinite(distanceMetres(a,b))&&distanceMetres(a,b)<=max;
+   const ratio=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&a>0&&b>0&&Math.max(a/b,b/a)<=1.5;
+   const matches=corrections.filter(c=>{const q=c.profile;return q&&supported(c.mode)&&compatible(c.mode)&&close(p.from,q.from,100)&&close(p.to,q.to,100)&&close(p.middle,q.middle,200)&&ratio(p.distance,q.distance)&&ratio(p.speed,q.speed)&&ratio(p.minutes,q.minutes)});
+   // Two independent explicit examples, and no competing compatible labels.
+   const ids=new Set(matches.map(c=>c.id)),modes=new Set(matches.map(c=>c.mode));
+   if(ids.size<2||modes.size!==1)return j;
+   const mode=matches[0].mode;
+   return {...j,mode,name:JOURNEY_MODES[mode],learned:true};
+  });
+ }
