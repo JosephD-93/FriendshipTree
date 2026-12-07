@@ -1,9 +1,10 @@
 import {calendarDateKey} from "./calendarWeek.js";
+import {locationAncestors,boundaryAwareIds,locationClearance} from "./locationBoundaries.js";
 import {parseCoords,distanceMetres,detectedVisits,readableLocationName,parseCoords as coordsFromLabel} from "./locationHistory.js";
 export function importPaths(raw){const entries=Array.isArray(raw)?raw:raw?.semanticSegments||[];const days=new Map();for(const segment of entries){for(const point of segment.timelinePath||[]){const c=parseCoords(point.point),d=new Date(point.time);if(!c||!Number.isFinite(+d))continue;const day=calendarDateKey(d);if(!days.has(day))days.set(day,[]);days.get(day).push({...c,t:+d,...(Number.isFinite(point.accuracyMeters)&&point.accuracyMeters>0?{accuracy:point.accuracyMeters}:{})});}}return [...days].map(([day,points])=>({day,points:mergePoints([],points)}));}
 export function mergePoints(a,b){return [...new Map([...a,...b].map(p=>[p.t+":"+p.lat+":"+p.lng,p])).values()].sort((x,y)=>x.t-y.t);}
 export function journeySegments(points,maxGap=30*60000){const segments=[];let current=[],distance=0,gaps=0;for(const p of points){const last=current.at(-1);if(last&&p.t-last.t>maxGap){if(current.length>1)segments.push(current);current=[];gaps++;}else if(last)distance+=distanceMetres(last,p);current.push(p);}if(current.length>1)segments.push(current);return {segments,distance,gaps};}
-export function dayPlaces(visits,places,day,includeHidden=false){const records=visits.filter(v=>v.day===day);const active=includeHidden?places.map(p=>p.status==="hidden"?{...p,status:"unknown"}:p):places;const mapped=detectedVisits(records,active);const rows=mapped.map(v=>{const p=places.find(p=>p.id===v.placeId),c=p&&Number.isFinite(p.lat)?p:Number.isFinite(v.lat)?v:coordsFromLabel(v.label);return {...v,...(c?{lat:c.lat,lng:c.lng}:{}),name:(p?.status==="recognised"?String(p.name||"").trim():readableLocationName(p?.name))||readableLocationName(v.label)||"Unidentified stop",status:p?.status||"unknown",dimensionId:p?.dimensionId,hidden:p?.status==="hidden"};});return rows.sort((a,b)=>a.start-b.start||a.end-b.end);}
+export function dayPlaces(visits,places,day,includeHidden=false){const records=visits.filter(v=>v.day===day);const active=includeHidden?places.map(p=>p.status==="hidden"?{...p,status:"unknown"}:p):places;const mapped=detectedVisits(records,active);const rows=mapped.map(v=>{const p=places.find(p=>p.id===v.placeId),c=p&&Number.isFinite(p.lat)?p:Number.isFinite(v.lat)?v:coordsFromLabel(v.label);return {...v,...(c?{lat:c.lat,lng:c.lng}:{}),name:(p?.status==="recognised"?String(p.name||"").trim():readableLocationName(p?.name))||readableLocationName(v.label)||"Unidentified stop",status:p?.status||"unknown",dimensionId:p?.dimensionId,ancestorIds:p?locationAncestors(p,places):[],boundary:p?.boundary,radius:p?.radius,hidden:p?.status==="hidden"};});return rows.sort((a,b)=>a.start-b.start||a.end-b.end);}
 export function mapBounds(view){const half=view.span/2,lonHalf=view.span*2/3/Math.max(.1,Math.cos(view.lat*Math.PI/180));return {s:Math.max(-85,view.lat-half),n:Math.min(85,view.lat+half),w:Math.max(-180,view.lng-lonHalf),e:Math.min(180,view.lng+lonHalf)};}
 export function validRegion(b){return b&&[b.s,b.n,b.w,b.e].every(Number.isFinite)&&b.n>b.s&&b.e>b.w&&b.n-b.s<=.1&&b.e-b.w<=.17&&b.s>=-85&&b.n<=85&&b.w>=-180&&b.e<=180;}
 export function overpassQuery(b){if(!validRegion(b))throw Error("Zoom into a town-sized area first (about 10 km or less).");const box=[b.s,b.w,b.n,b.e].map(n=>n.toFixed(5)).join(",");return '[out:json][timeout:25];(way["highway"]('+box+');way["building"]["name"]('+box+');way["waterway"~"river|stream|canal"]('+box+');way["railway"~"rail|light_rail|tram"]('+box+');way["natural"="water"]('+box+');node["railway"="station"]["name"]('+box+');way["leisure"~"park|pitch|sports_centre|fitness_centre"]('+box+');node["name"]["amenity"]('+box+');node["name"]["shop"]('+box+');node["name"]["leisure"]('+box+');node["name"]["place"~"city|town|village|hamlet|suburb"]('+box+'););out geom;';}
@@ -93,7 +94,9 @@ function journeyMode(points,distance,seconds,regions){
  if(speed>=1.8)return "walking";
  return "unknown";
 }
-export function estimateJourneys(day,points=[],zones=[],regions=[]){
+export function estimateJourneys(day,points=[],zones=[],regions=[],places=[]){
+ const known=places.filter(p=>p.status==="recognised"),aware=boundaryAwareIds(known),areas=known.filter(p=>aware.has(p.id));
+ const withinArea=(a,b)=>areas.some(p=>locationClearance(a,p)>=Math.max(5,a.accuracy??35)&&locationClearance(b,p)>=Math.max(5,b.accuracy??35));
  const midnight=new Date(day+"T00:00:00").getTime(),endDay=new Date(day+"T00:00:00");endDay.setDate(endDay.getDate()+1);
  const minute=t=>Math.floor((t-midnight)/60000);
  const valid=points.filter(p=>good(p)&&Number.isFinite(p.t)&&p.t>=midnight&&p.t<+endDay&&(!Number.isFinite(p.accuracy)||p.accuracy<=65)).sort((a,b)=>a.t-b.t);
@@ -113,7 +116,7 @@ export function estimateJourneys(day,points=[],zones=[],regions=[]){
   const a=unique[i-1],b=unique[i],seconds=(b.t-a.t)/1000,d=distanceMetres(a,b),speed=d/seconds;
   const start=minute(a.t),end=Math.ceil((b.t-midnight)/60000);
   const overlapsStay=zones.some(z=>z.start<end&&z.end>start);
-  if(overlapsStay||seconds<5||seconds>300||d<Math.max(25,((a.accuracy||20)+(b.accuracy||20))*.75)||speed<.5||speed>100){flush();continue;}
+  if(overlapsStay||withinArea(a,b)||seconds<5||seconds>300||d<Math.max(25,((a.accuracy||20)+(b.accuracy||20))*.75)||speed<.5||speed>100){flush();continue;}
   if(!group.length)group=[a,b];else if(group.at(-1).t===a.t)group.push(b);else{flush();group=[a,b];}
  }
  flush();return result;
