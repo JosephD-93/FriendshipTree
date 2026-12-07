@@ -1,7 +1,7 @@
 import React,{useState} from "react";
-import {travelNative,travelAvailable,useTravelEvidence} from "./useTravelEvidence.js";
-export default function WifiPlaceSettings({places=[]}){
- const status=useTravelEvidence(),wifi=status?.wifi;
+import {travelNative,travelAvailable} from "./useTravelEvidence.js";
+export default function WifiPlaceSettings({places=[],status}){
+ const wifi=status?.wifi;
  const [placeId,setPlaceId]=useState(""),[scope,setScope]=useState("ap"),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const run=async f=>{setBusy(true);try{await f();setNotice("");window.dispatchEvent(new Event("ft-travel-settings-changed"))}catch(e){setNotice(e?.message||"Could not update Wi-Fi evidence")}finally{setBusy(false)}};
  if(!travelAvailable())return null;
