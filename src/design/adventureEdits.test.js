@@ -1,7 +1,36 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {makeAdventureEdit,saveAdventureEdit,applyAdventureEdits,undoAdventureEdit,resolveAdventureSelection} from "./adventureEdits.js";
+import {makeAdventureEdit,saveAdventureEdit,applyAdventureEdits,undoAdventureEdit,resolveAdventureSelection,sameLocationSelection,applySameLocationSelection,canReferenceLocation} from "./adventureEdits.js";
 const day="2026-12-07",j={id:"j",day,start:10,end:20,journey:true,mode:"vehicle",distance:200,points:[]},k={...j,id:"k",start:25,end:35,distance:400};
 test("join gaps without inventing distance; undo restores source fragments",()=>{const e=makeAdventureEdit(day,[j,{start:20,end:25,gap:true},k],{kind:"journey",mode:"car",from:"Home",to:"Work"},[]),edits=saveAdventureEdit([],e),r=applyAdventureEdits(day,[],[j,k],edits);assert.equal(r.journeys.length,1);assert.equal(r.journeys[0].distance,600);assert.equal(r.journeys[0].name,"Home → Work");assert.equal(r.journeys[0].end,35);assert.equal(applyAdventureEdits(day,[],[j,k],undoAdventureEdit(edits,e.id)).journeys.length,2);assert.equal(j.mode,"vehicle")});
 test("a named gap is a manual stay and never changes a saved place",()=>{const e=makeAdventureEdit(day,[{start:20,end:25,gap:true}],{kind:"stay",name:"Shop"},[]);const r=applyAdventureEdits(day,[],[],saveAdventureEdit([],e));assert.equal(r.stays[0].name,"Shop");assert.equal(r.stays[0].manualEdit,true)});
 
 test("a tapped place remains selected when live location updates extend its duration",()=>{const anchor={id:"old",placeId:"work",start:30,end:50},extended={...anchor,id:"new",end:60};assert.equal(resolveAdventureSelection([extended],"old",anchor),extended);assert.equal(resolveAdventureSelection([{...extended,placeId:"other"}],"old",anchor),null);assert.equal(resolveAdventureSelection([{...extended,id:"a",end:43},{...extended,id:"b",start:40}],"old",anchor),null);assert.equal(resolveAdventureSelection([anchor,extended],"old",anchor),anchor)});
+
+const work={id:"work",name:"Work",status:"recognised",lat:53,lng:-2,radius:200};
+const home={id:"home",name:"Home",status:"recognised",lat:53.1,lng:-2,radius:40};
+const stay=(id,start,end,place)=>({id,day,start,end,placeId:place.id,name:place.name,status:place.status,lat:place.lat,lng:place.lng});
+const main=stay("main",100,110,work),second=stay("second",115,120,home),gap={id:"gap",start:110,end:115,gap:true},third=stay("third",130,140,home),trip={...j,id:"trip",start:120,end:130};
+const now=+new Date(day+"T23:59:00");
+test("first selected location is the reference, even when later chronologically; adjacent selected gaps merge",()=>{
+ const rows=[main,gap,second,trip,third],edits=applySameLocationSelection(day,rows,[second,gap,main],[work,home],[],now);
+ assert.equal(edits.length,1);assert.equal(edits[0].start,100);assert.equal(edits[0].end,120);assert.equal(edits[0].placeId,"home");
+ const out=applyAdventureEdits(day,[main,second,third],[trip],edits,[work,home]);
+ assert.deepEqual(out.stays.map(s=>[s.start,s.end,s.placeId]),[[100,120,"home"],[130,140,"home"]]);
+ assert.equal(out.stays[0].lat,home.lat);assert.equal(out.stays[0].radius,home.radius);assert.equal(out.journeys[0],trip);
+ assert.equal(main.placeId,"work");assert.deepEqual(undoAdventureEdit(edits,edits[0].id),[]);
+});
+test("nonadjacent selections keep unrelated stays, gaps and journeys untouched",()=>{
+ const rows=[main,gap,second,trip,third],edits=applySameLocationSelection(day,rows,[main,third],[work,home],[],now);
+ assert.equal(edits.length,1);assert.equal(edits[0].start,130);assert.equal(edits[0].end,140);
+ const out=applyAdventureEdits(day,[main,second,third],[trip],edits,[work,home]);
+ assert.equal(out.stays[0],main);assert.equal(out.stays[1],second);assert.equal(out.stays[2].placeId,"work");assert.equal(out.journeys[0],trip);
+});
+test("invalid reference, journey selection, stale records and future ranges cannot be confirmed",()=>{
+ const rows=[main,gap,second,trip,third];
+ assert.equal(canReferenceLocation(gap),false);
+ assert.throws(()=>applySameLocationSelection(day,rows,[gap,main],[work,home],[],now));
+ assert.throws(()=>applySameLocationSelection(day,rows,[main,trip],[work,home],[],now));
+ assert.equal(sameLocationSelection(rows,[{...main,end:109}]),null);
+ assert.throws(()=>applySameLocationSelection(day,rows,[main,{...third,end:139}],[work,home],[],now));
+ assert.throws(()=>applySameLocationSelection(day,rows,[main,third],[work,home],[],+new Date(day+"T02:00:00")));
+});

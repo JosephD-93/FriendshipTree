@@ -66,3 +66,18 @@
  .ft-adventure-dialog.editor-open{width:min(52vw,900px);margin-right:43vw;padding-bottom:12px}
  .ft-adventure-editor-sheet{inset:4dvh 12px 4dvh auto;width:min(43vw,620px);max-height:92dvh}
 }
+
+/* Multi-select shares the app theme; the reference stays visually distinct. */
+.ft-adventure-dialog .ft-adventure-zone-select{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.ft-adventure-record.multi-selected{outline:2px solid var(--lac-accent);outline-offset:-2px;border-radius:9px;background:var(--lac-field)}
+.ft-adventure-record.multi-reference{outline-width:3px}
+.ft-adventure-reference-label{display:inline-block;font-size:10px;margin-left:4px;padding:1px 5px;border:1px solid var(--lac-accent);border-radius:5px;color:var(--lac-accent);vertical-align:middle}
+.ft-adventure-select-circle{width:15px;height:15px;box-sizing:border-box;border:1px solid var(--lac-muted);border-radius:50%;align-self:center;justify-self:center}
+.ft-adventure-select-circle.unavailable{opacity:.25}
+.ft-adventure-dialog.multi-open{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+.ft-adventure-multi-toolbar{flex-wrap:wrap;align-items:center}
+.ft-adventure-multi-toolbar>div{flex:1 1 100%;min-width:0;display:grid;gap:3px}
+.ft-adventure-multi-toolbar>button{min-height:44px;flex:1 1 auto}
+.ft-adventure-multi-toolbar .ft-adventure-same-location{display:flex;justify-content:center;align-items:center;gap:6px;color:var(--lac-on-accent);background:var(--lac-accent)}
+.ft-adventure-multi-toolbar .ft-adventure-same-location:disabled{opacity:.45}
+@media(min-width:800px){.ft-adventure-multi-toolbar>div{flex:1 1 35%}.ft-adventure-multi-toolbar>button{flex:0 0 auto}}
