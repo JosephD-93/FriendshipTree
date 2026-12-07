@@ -42,3 +42,41 @@ test("drawn campus boundary retains broad location when a child is uncertain and
  const day="2026-12-01",points=[pt(0,-110),pt(1,-40),pt(2,30),pt(3,110)];
  assert.equal(estimateJourneys(day,points,[],[],[campus,child]).length,0);
 });
+
+test("workplace continuity bridges short indoor gaps but preserves observed coverage",()=>{
+ const work={...place("Work",0),radius:110};
+ const points=[pt(0,0),pt(1,4),pt(2,6),pt(3,0),pt(11,115,65),pt(12,100,55),pt(21,55),pt(22,60),pt(23,65),pt(24,50)];
+ const stays=inferLocationStays(points,[work]);
+ assert.equal(stays.length,1);assert.equal(stays[0].placeId,"Work");assert.equal(stays[0].siteContinuity,true);
+ const detail=locationVisitDetails(stays[0]);assert.equal(detail.visitEnd-detail.visitStart,24);assert.ok(detail.estimatedGapMinutes>=16);assert.ok(detail.recordedMinutes>0);
+});
+test("ordinary locations bridge only short gaps; campus continuity does not claim an hour with no observations",()=>{
+ const near=[0,1,2,3,12,13,14,15].map(m=>pt(m,0));
+ assert.equal(inferLocationStays(near,[a]).length,1);
+ const work={...a,radius:150},long=[0,1,2,3,64,65,66,67].map(m=>pt(m,0));
+ assert.equal(inferLocationStays(long,[work]).length,2);
+});
+test("site continuity uses motion only with matching fixes and never masks vehicle departure",()=>{
+ const work={...a,radius:150},points=[0,1,2,3,38,39,40,41].map(m=>pt(m,0));
+ assert.equal(inferLocationStays(points,[work]).length,2);
+ const stationary={mode:"still",start:base+3*60000,end:base+38*60000};
+ assert.equal(inferLocationStays(points,[work],"device-location",{motion:[stationary]}).length,1);
+ const vehicle={mode:"vehicle",start:base+10*60000,end:base+20*60000};
+ assert.equal(inferLocationStays(points,[work],"device-location",{motion:[stationary,vehicle]}).length,2);
+});
+test("a genuine departure, competing place or manual review blocks an indoor bridge",()=>{
+ const work={...a,radius:120},shop=place("Shop",400);
+ const points=[0,1,2,3].map(m=>pt(m,0)).concat([8,9,10,11].map(m=>pt(m,400)),[16,17,18,19].map(m=>pt(m,0)));
+ const result=inferLocationStays(points,[work,shop]);
+ assert.deepEqual(result.map(s=>s.placeId),["A","Shop","A"]);
+ const outside=[0,1,2,3].map(m=>pt(m,0)).concat(pt(7,400),[12,13,14,15].map(m=>pt(m,0)));
+ assert.equal(inferLocationStays(outside,[work]).filter(s=>s.placeId==="A").length,2);
+ const nearby=[0,1,2,3,12,13,14,15].map(m=>pt(m,0));
+ assert.equal(inferLocationStays(nearby,[work],"device-location",{reviews:[{startMs:base+5*60000,endMs:base+10*60000}]}).length,2);
+});
+test("a mixed building stay can be consolidated into the drawn parent site",()=>{
+ const campus={...place("campus",0),radius:200,boundary:[pt(0,-150,5,-150),pt(0,150,5,-150),pt(0,150,5,150),pt(0,-150,5,150)].map(({lat,lng})=>({lat,lng}))};
+ const child={...place("science",40),parentId:"campus",radius:20};
+ const points=[0,1,2,3].map(m=>pt(m,40)).concat([12,13,14,15].map(m=>pt(m,-90)));
+ const result=inferLocationStays(points,[campus,child]);assert.equal(result.length,1);assert.equal(result[0].placeId,"campus");assert.equal(result[0].siteContinuity,true);
+});

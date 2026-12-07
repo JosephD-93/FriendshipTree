@@ -81,7 +81,7 @@ final class TravelEvidence {
     static JSONArray visible(JSONObject state,long now)throws JSONException{
         JSONArray out=new JSONArray(),rows=retained(state,now);
         for(int i=0;i<rows.length();i++){JSONObject r=rows.getJSONObject(i);long start=r.optLong("start"),end=r.optBoolean("open")?Math.min(now,start+limit(r.optString("mode"))):r.optLong("end");
-            if(end>start&&!"still".equals(r.optString("mode")))out.put(new JSONObject().put("mode",r.optString("mode")).put("start",start).put("end",end));
+            if(end>start)out.put(new JSONObject().put("mode",r.optString("mode")).put("start",start).put("end",end));
         }
         return out;
     }
