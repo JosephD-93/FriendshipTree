@@ -21,7 +21,7 @@ export function applyAdventureEdits(day,stays,journeys,edits,places=[],points=[]
    if(r.end<=e.start||r.start>=e.end)return [r];
    const clip=(start,end)=>{
     const p=(r.points||[]).filter(p=>{const d=new Date(p.t),m=d.getHours()*60+d.getMinutes();return m>=start&&m<=end});
-    return {...r,id:r.id+":clip:"+start+":"+end,start,end,...(r.journey?{points:p,distance:null,averageSpeed:null}:{}),suggestions:(r.suggestions||[]).filter(x=>x.start>=start&&x.end<=end)};
+    return {...r,id:r.id+":clip:"+start+":"+end,start,end,fragments:(r.fragments||[]).map(f=>({...f,start:Math.max(start,f.start),end:Math.min(end,f.end)})).filter(f=>f.end>f.start),...(r.journey?{points:p,distance:null,averageSpeed:null}:{}),suggestions:(r.suggestions||[]).filter(x=>x.start>=start&&x.end<=end)};
    };
    return [...(r.start<e.start?[clip(r.start,e.start)]:[]),...(r.end>e.end?[clip(e.end,r.end)]:[])];
   });
@@ -33,7 +33,7 @@ export function applyAdventureEdits(day,stays,journeys,edits,places=[],points=[]
    rows.push({...base,journey:true,mode:e.mode,name:e.from&&e.to?e.from+" → "+e.to:JOURNEY_MODES[e.mode],from:e.from,to:e.to,points:ps,distance,averageSpeed:null});
   }else{
    const place=places.find(p=>p.id===e.placeId&&p.status==="recognised"),original=covered.find(r=>!r.journey&&r.placeId===e.placeId);
-   rows.push({...base,placeId:place?.id||e.id,name:e.name,title:e.name,status:"recognised",lat:place?.lat??original?.lat,lng:place?.lng??original?.lng,manualReview:true,logged:original?.logged||[],suggestions:original?.suggestions||[]});
+   rows.push({...base,placeId:place?.id||e.referenceId||e.id,name:e.sameLocation&&place?place.name:e.name,title:e.sameLocation&&place?place.name:e.name,status:"recognised",lat:place?.lat??e.referenceLat??original?.lat,lng:place?.lng??e.referenceLng??original?.lng,radius:place?.radius,boundary:place?.boundary,dimensionId:place?.dimensionId,manualReview:true,logged:e.sameLocation?[...new Map(covered.filter(r=>!r.journey).flatMap(r=>r.logged||[]).map(r=>[r.id,r])).values()]:original?.logged||[],suggestions:original?.suggestions||[]});
   }
  }
  rows.sort((a,b)=>a.start-b.start||a.end-b.end);
@@ -64,4 +64,44 @@ export function resolveAdventureSelection(rows,id,anchor){
   return overlap>0&&overlap>=(anchor.end-anchor.start)*.5;
  });
  return candidates.length===1?candidates[0]:null;
+}
+
+// Selection is deliberately exact: a background refresh must not expand a
+// selected time range or silently replace a reference with another place.
+export function sameLocationSelection(rows,anchors){
+ const selected=anchors.map(a=>rows.find(r=>r.id===a.id&&r.start===a.start&&r.end===a.end&&r.placeId===a.placeId&&r.name===a.name&&!!r.gap===!!a.gap&&!!r.journey===!!a.journey));
+ return selected.every(Boolean)?selected:null;
+}
+export function canReferenceLocation(row){
+ return !!row&&!row.gap&&!row.journey&&!row.ambiguous&&!row.reviewOnly&&row.status==="recognised"&&!!row.placeId&&!!String(row.name||"").trim();
+}
+export function applySameLocationSelection(day,rows,anchors,places,edits,now=Date.now()){
+ const selected=sameLocationSelection(rows,anchors);
+ if(!selected||selected.length<2||new Set(selected.map(r=>r.id)).size!==selected.length)throw Error("Select at least two unchanged location records.");
+ const reference=selected[0];
+ if(!canReferenceLocation(reference))throw Error("Select a recognised or confirmed named location first.");
+ if(selected.some(r=>r.journey||!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<0||r.end>1440||r.end<=r.start))throw Error("Select only locations or unidentified gaps.");
+ const saved=places.find(p=>p.id===reference.placeId&&p.status==="recognised");
+ if(!saved&&!reference.manualEdit)throw Error("The reference place is no longer saved. Select it again.");
+ const name=saved?.name||reference.name;
+ const ordered=selected.slice().sort((a,b)=>a.start-b.start),groups=[];
+ for(const row of ordered){
+  const last=groups.at(-1);
+  if(last&&row.start<last.end)throw Error("Selected records overlap. Refresh the timeline.");
+  const end=new Date(day+"T00:00:00");end.setMinutes(row.end);
+  if(!Number.isFinite(+end)||+end>now)throw Error("Only completed time ranges can be confirmed.");
+  if(last&&last.end===row.start){last.end=row.end;last.rows.push(row);}
+  else groups.push({start:row.start,end:row.end,rows:[row]});
+ }
+ // Only adjacent selected records merge. A journey, stay or unselected gap
+ // between selected records stays untouched. Persist all changes atomically.
+ let next=edits;
+ for(const group of groups){
+  if(group.rows.length===1&&group.rows[0].id===reference.id)continue;
+  if(rows.some(r=>r.start<group.end&&r.end>group.start&&!group.rows.some(s=>s.id===r.id)))throw Error("An unselected record overlaps this selection.");
+  const edit=makeAdventureEdit(day,group.rows,{kind:"stay",name,placeId:saved?.id||""},next);
+  Object.assign(edit,{sameLocation:true,referenceId:reference.placeId,referenceLat:saved?.lat??reference.lat,referenceLng:saved?.lng??reference.lng});
+  next=saveAdventureEdit(next,edit);
+ }
+ return next;
 }
