@@ -73,7 +73,7 @@ final class WifiPlaceEvidence {
         JSONObject s=read(service);JSONObject links=links(s);
         String id=s.optBoolean("enabled")&&permitted(service)?linkFor(current,links):"";
         JSONArray rows=retained(s,now);JSONObject last=rows.optJSONObject(rows.length()-1);
-        if(!activeLink.isEmpty()&&last!=null&&activeLink.equals(last.optString("link"))&&now>=lastSeen&&now-lastSeen<=MAX_GAP){
+        if(permitted(service)&&s.optBoolean("enabled")&&!activeLink.isEmpty()&&last!=null&&activeLink.equals(last.optString("link"))&&now>=lastSeen&&now-lastSeen<=MAX_GAP){
             last.put("end",now);
         }
         if(!id.isEmpty()){
@@ -110,7 +110,7 @@ final class WifiPlaceEvidence {
         };
     }
     static void lost(Network n){synchronized(LOCK){connected.remove(n);try{choose();}catch(Exception ignored){current=null;activeLink="";}}}
-    static final Runnable heartbeat=new Runnable(){public void run(){synchronized(LOCK){if(service==null||callback==null)return;try{observe(System.currentTimeMillis());}catch(Exception ignored){}handler.postDelayed(this,HEARTBEAT);}}};
+    static final Runnable heartbeat=new Runnable(){public void run(){synchronized(LOCK){if(service==null||callback==null)return;if(!permitted(service)){stopMonitor();return;}try{observe(System.currentTimeMillis());}catch(Exception ignored){}handler.postDelayed(this,HEARTBEAT);}}};
     static void attach(Context c){synchronized(LOCK){service=c;configure();}}
     static void configure(){
         synchronized(LOCK){
@@ -143,10 +143,11 @@ final class WifiPlaceEvidence {
     static void enable(Context c,boolean value)throws Exception{
         synchronized(LOCK){JSONObject s=read(c);s.put("enabled",value);write(c,s);handler.post(WifiPlaceEvidence::configure);}
     }
-    static void link(Context c,String place,String scope)throws Exception{
+    static void link(Context c,String place,String scope,String expected)throws Exception{
         synchronized(LOCK){
             if(!permitted(c)||current==null||callback==null||place.isEmpty()||place.length()>150||!("ap".equals(scope)||"network".equals(scope)))throw new IllegalArgumentException("Connect to Wi-Fi and choose a saved location first.");
             JSONObject s=read(c),links=links(s);String id="ap".equals(scope)?current.ap:current.ssid;
+            if(!id.equals(expected))throw new IllegalArgumentException("Wi-Fi changed. Refresh and confirm the connection again.");
             JSONObject existing=links.optJSONObject(id);
             if(existing!=null&&!place.equals(existing.optString("placeId")))throw new IllegalArgumentException("Remove the old association before changing this network's place.");
             if(!links.has(id)&&links.length()>=200)throw new IllegalArgumentException("Wi-Fi association limit reached.");
