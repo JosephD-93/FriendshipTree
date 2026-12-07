@@ -13,6 +13,7 @@ public class LocationRecordingService extends Service implements LocationListene
     static final long MAX_GAP=3*60_000L;
     private long minimumStay=10*60_000L;
     private LocationManager manager;
+    private BroadcastReceiver carReceiver;
     private String current="",label="";
     private long first=0,last=0,latest=0;
     private int outside=0;
@@ -95,6 +96,7 @@ public class LocationRecordingService extends Service implements LocationListene
         try{
             if(!subscribe(false)){stopSelf();return START_NOT_STICKY;}
             subscribePassive();
+            carReceiver=TravelEvidence.listenCar(this);
             running=true;
         }catch(SecurityException|IllegalArgumentException e){stopSelf();}
         return running?START_STICKY:START_NOT_STICKY;
@@ -217,5 +219,5 @@ public class LocationRecordingService extends Service implements LocationListene
     @Override public void onProviderDisabled(String provider){}
     @Override public void onStatusChanged(String provider,int status,Bundle extras){}
     @Override public IBinder onBind(Intent i){return null;}
-    @Override public void onDestroy(){samplingHandler.removeCallbacks(gpsFallback);samplingHandler.removeCallbacks(evaluatePassive);pendingPassiveGps=null;if(manager!=null){manager.removeUpdates(this);manager.removeUpdates(gpsListener);manager.removeUpdates(passiveListener);}gpsActive=false;finish();if(pointQueue!=null)pointQueue.close();running=false;super.onDestroy();}
+    @Override public void onDestroy(){if(carReceiver!=null){try{unregisterReceiver(carReceiver);}catch(Exception ignored){}carReceiver=null;}TravelEvidence.stopCar(this);samplingHandler.removeCallbacks(gpsFallback);samplingHandler.removeCallbacks(evaluatePassive);pendingPassiveGps=null;if(manager!=null){manager.removeUpdates(this);manager.removeUpdates(gpsListener);manager.removeUpdates(passiveListener);}gpsActive=false;finish();if(pointQueue!=null)pointQueue.close();running=false;super.onDestroy();}
 }
