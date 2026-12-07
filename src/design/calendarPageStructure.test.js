@@ -204,3 +204,14 @@ test("daily photos retain full image framing and location labels face the opposi
 });
 
 test("Adventure multi-select exposes journey merge alongside same-location corrections",()=>{const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/onPointerDown=\{e=>holdRow\(e,m\)\}/);assert.match(view,/applySameJourneySelection\(day,timelineRows,multi,journeyDraft/);assert.match(view,/journeyMulti\?confirmSameJourney:confirmSameLocation/);assert.match(view,/Same journey/);assert.match(view,/range.includesStay&&!window.confirm/);});
+
+test("daily journey rail uses centred fixed-size icons or lines according to available height",()=>{
+ assert.match(dailyGridSource,/showIcon=h>=20,showSegments=showIcon&&h>=40/);
+ assert.match(dailyGridSource,/ft-daily-journey-line full/);
+ assert.match(dailyGridSource,/ft-daily-journey-line upper/);
+ assert.match(dailyGridSource,/ft-daily-journey-line lower/);
+ assert.match(dailyGridSource,/size=\{16\} className="ft-daily-journey-icon"/);
+ const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");
+ assert.match(css,/\.ft-daily-location-stay\{border-width:3px/);
+ assert.match(css,/\.ft-daily-journey-line\{position:absolute;left:50%/);
+});
