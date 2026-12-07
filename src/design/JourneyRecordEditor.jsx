@@ -5,10 +5,9 @@ import {journeyEndpoints} from "./adventureEdits.js";
 import {weekTime} from "./calendarWeek.js";
 const icons={walking:Footprints,running:Activity,cycling:Bike,car:CarFront,bus:Bus,train:TrainFront,vehicle:Route,unknown:Route};
 export default function JourneyRecordEditor({record,rows,stays,places,onSave,onClose,onJoin,onUndo,joining}){
- const j=record.journey,ends=journeyEndpoints(record,stays,places);
+ const j=record.journey,combined=rows.length>1,ends=journeyEndpoints(combined?{...record,from:"",to:"",start:Math.min(...rows.map(r=>r.start)),end:Math.max(...rows.map(r=>r.end)),points:rows.flatMap(r=>r.points||[])}:record,stays,places);
  const [draft,setDraft]=useState({kind:j?"journey":record.gap?"journey":"stay",mode:j?record.mode:"unknown",name:record.gap?"":record.name||"",placeId:record.placeId||"",...ends});
  const update=(key,value)=>setDraft(d=>({...d,[key]:value}));
- const combined=rows.length>1;
  return <section className="ft-location-edit ft-adventure-inline-editor" aria-label="Journey details">
  <div className="ft-location-row"><strong>{combined?"Combine records":draft.kind==="journey"?"Edit journey":"Edit location"}</strong><button type="button" aria-label="Close editor" onClick={onClose}><X size={16}/></button></div>
  <small>{weekTime(Math.min(...rows.map(r=>r.start)))}–{weekTime(Math.max(...rows.map(r=>r.end)))}{combined?" · "+rows.length+" records":""}</small>
