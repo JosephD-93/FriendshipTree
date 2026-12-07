@@ -1,5 +1,5 @@
 import {distanceMetres} from "./locationHistory.js";
-import {boundaryAwareIds,chooseBoundaryPlace,locationClearance} from "./locationBoundaries.js";
+import {boundaryAwareIds,chooseBoundaryPlace,locationClearance,locationAncestors} from "./locationBoundaries.js";
 import {calendarDateKey} from "./calendarWeek.js";
 const MIN=60000,R=6371000,rad=Math.PI/180;
 export const LOCATION_MODEL={maxGap:5*MIN,minStay:3*MIN,unknownRadius:50,defaultAccuracy:35,maxAccuracy:100,minMargin:1.5};
@@ -77,8 +77,8 @@ function splitStay(points,place,source){
  while(+cursor<end){const midnight=new Date(cursor);midnight.setHours(24,0,0,0);const until=new Date(Math.min(+midnight,end)),a=cursor.getHours()*60+cursor.getMinutes(),b=+until===+midnight?1440:until.getHours()*60+until.getMinutes();if(b>a)rows.push({day:calendarDateKey(cursor),start:a,end:b,startMs:+cursor,endMs:+until,placeId:key,label:assigned?place.name:"Unidentified stop",lat:center.lat,lng:center.lng,source,modelInferred:true,reviewOnly:!assigned,modelConfidence:confidence,sampleCount:points.length,meanAccuracy:Math.round(points.reduce((n,p)=>n+accuracy(p),0)/points.length)});cursor=until}
  return rows;
 }
-export function inferLocationStays(points,places=[],source="inferred-route"){
- const rows=decodeLocations(points,places),out=[];let group=[];
+function inferFragmentedStays(rows,places,source){
+ const out=[];let group=[];
  const flush=()=>{if(group.length>=3&&group.at(-1).t-group[0].t>=LOCATION_MODEL.minStay){const place=places.find(p=>p.id===group[0].placeId);if(place?.status!=="hidden")out.push(...splitStay(group,place,source))}group=[]};
  for(const p of rows){
   const first=group[0],last=group.at(-1);
@@ -89,4 +89,82 @@ export function inferLocationStays(points,places=[],source="inferred-route"){
   if(!same||!close||moving)flush();group.push(p);
  }
  flush();return out;
+}
+
+// Keep short, spatially supported indoor interruptions within an arrival/departure
+// interval. Never bridge an unbounded gap, a different confident place, or a
+// reliable outside observation. Broad sites get a longer but still bounded limit.
+export const SITE_CONTINUITY={ordinaryGap:15*MIN,siteGap:30*MIN,motionGap:45*MIN,maxWeak:30*MIN};
+const overlapMs=(a,b,c,d)=>Math.max(0,Math.min(b,d)-Math.max(a,c));
+function continuityStays(rows,places,source,options={}){
+ const active=places.filter(p=>p.status==="recognised"&&Number.isFinite(p.lat)&&Number.isFinite(p.lng));
+ const known=places.filter(p=>["recognised","hidden"].includes(p.status)),byId=new Map(known.map(p=>[p.id,p]));
+ const aware=boundaryAwareIds(active),motion=options.motion||[],reviews=options.reviews||[];
+ const siteOf=p=>active.find(s=>s.id===locationAncestors(p,active).at(-1))||p;
+ const anchor=p=>{
+  const chosen=byId.get(p.placeId);
+  if(chosen?.status==="hidden"&&p.margin>=.35)return null;
+  if(chosen?.status==="recognised"&&p.margin>=.35&&locationClearance(p,chosen)>=Math.min(10,accuracy(p)))return siteOf(chosen);
+  const candidate=chooseBoundaryPlace(p,active,accuracy(p));
+  return candidate?siteOf(candidate):null;
+ };
+ const anchors=rows.map(anchor),out=[];
+ const incompatible=(p,site,i)=>{
+  const chosen=byId.get(p.placeId);
+  if(chosen?.status==="hidden"&&p.margin>=.35)return true;
+  if(anchors[i]&&anchors[i].id!==site.id)return true;
+  // Poor accuracy is not a departure; a reliable point well outside is.
+  return locationClearance(p,site)<-Math.min(75,accuracy(p)+15);
+ };
+ const interrupted=(a,b)=>motion.some(m=>["vehicle","car","cycling"].includes(m.mode)&&overlapMs(a,b,m.start,m.end)>=2*MIN)||reviews.some(r=>overlapMs(a,b,r.startMs,r.endMs)>0);
+ const limit=(site,a,b)=>{
+  const broad=aware.has(site.id)||Number(site.radius)>=100;
+  if(!broad)return SITE_CONTINUITY.ordinaryGap;
+  // Motion can corroborate a modest extension only if most of the gap has
+  // walking/stationary evidence AND there are matching fixes on both sides.
+  const supports=motion.some(m=>["walking","still"].includes(m.mode)&&overlapMs(a,b,m.start,m.end)>=.8*(b-a));
+  return supports?SITE_CONTINUITY.motionGap:SITE_CONTINUITY.siteGap;
+ };
+ let i=0;
+ while(i<rows.length){
+  const site=anchors[i];if(!site){i++;continue;}
+  let last=i,j=i+1;
+  for(;j<rows.length;j++){
+   const p=rows[j],prior=rows[j-1],a=rows[last].t;
+   if(calendarDateKey(new Date(p.t))!==calendarDateKey(new Date(rows[i].t))||incompatible(p,site,j)||p.t-prior.t>limit(site,prior.t,p.t)||p.t-a>SITE_CONTINUITY.motionGap||interrupted(prior.t,p.t))break;
+   if(anchors[j]?.id===site.id){
+    if(p.t-a>limit(site,a,p.t))break;
+    last=j;
+   }else if(p.t-a>SITE_CONTINUITY.maxWeak)break;
+  }
+  // Weak readings beside a verified stay may be included only for a short
+  // observed approach/exit. Never extrapolate beyond the last real sample.
+  let first=i,end=last;
+  while(first>0&&!anchors[first-1]&&!incompatible(rows[first-1],site,first-1)&&rows[i].t-rows[first-1].t<=5*MIN&&rows[first].t-rows[first-1].t<=LOCATION_MODEL.maxGap&&!interrupted(rows[first-1].t,rows[first].t)&&calendarDateKey(new Date(rows[first-1].t))===calendarDateKey(new Date(rows[i].t)))first--;
+  while(end+1<j&&!anchors[end+1]&&!incompatible(rows[end+1],site,end+1)&&rows[end+1].t-rows[last].t<=5*MIN&&rows[end+1].t-rows[end].t<=LOCATION_MODEL.maxGap&&!interrupted(rows[end].t,rows[end+1].t))end++;
+  const part=rows.slice(first,end+1),reliable=anchors.slice(first,end+1).filter(a=>a?.id===site.id).length;
+  const mixed=part.some((p,k)=>k>0&&p.t-part[k-1].t>LOCATION_MODEL.maxGap)||part.some((p,k)=>anchors[first+k]?.id!==site.id)||new Set(part.map(p=>p.placeId)).size>1;
+  if(part.length>=3&&reliable>=2&&part.at(-1).t-part[0].t>=LOCATION_MODEL.minStay&&mixed){
+   // Preserve the observed coverage separately from the inferred indoor gaps.
+   const day=calendarDateKey(new Date(part[0].t)),minute=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()};
+   const start=minute(part[0].t),endMinute=minute(part.at(-1).t),fragments=[];
+   for(let k=1;k<part.length;k++){
+    const a=part[k-1],b=part[k],x=minute(a.t),y=minute(b.t);
+    if(y>x&&b.t-a.t<=LOCATION_MODEL.maxGap&&anchors[first+k-1]?.id===site.id&&anchors[first+k]?.id===site.id)fragments.push({start:x,end:y,placeId:site.id,source});
+   }
+   // At least one actually observed interval is required; isolated sightings
+   // cannot establish continuous occupancy.
+   if(fragments.length&&endMinute>start&&!interrupted(part[0].t,part.at(-1).t))out.push({day,start,end:endMinute,startMs:part[0].t,endMs:part.at(-1).t,placeId:site.id,label:site.name,lat:site.lat,lng:site.lng,source,modelInferred:true,reviewOnly:false,modelConfidence:reliable/part.length,sampleCount:part.length,meanAccuracy:Math.round(part.reduce((n,p)=>n+accuracy(p),0)/part.length),siteContinuity:true,fragments});
+  }
+  i=Math.max(i+1,last+1);
+ }
+ return out;
+}
+export function inferLocationStays(points,places=[],source="inferred-route",options={}){
+ const rows=decodeLocations(points,places),base=inferFragmentedStays(rows,places,source),continuous=continuityStays(rows,places,source,options);
+ // Only replace fragments wholly covered by a supported continuity interval.
+ // If a base stay crosses its boundary, retain the original rather than
+ // accidentally dropping a separately supported arrival/departure.
+ const safe=continuous.filter(c=>!base.some(b=>b.day===c.day&&b.start<c.end&&b.end>c.start&&(b.start<c.start||b.end>c.end)));
+ return [...base.filter(b=>!safe.some(c=>c.day===b.day&&c.start<=b.start&&c.end>=b.end)),...safe].sort((a,b)=>a.startMs-b.startMs);
 }
