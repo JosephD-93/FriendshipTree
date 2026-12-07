@@ -1,4 +1,5 @@
 import {distanceMetres} from "./locationHistory.js";
+import {boundaryAwareIds,chooseBoundaryPlace,locationClearance} from "./locationBoundaries.js";
 import {calendarDateKey} from "./calendarWeek.js";
 const MIN=60000,R=6371000,rad=Math.PI/180;
 export const LOCATION_MODEL={maxGap:5*MIN,minStay:3*MIN,unknownRadius:50,defaultAccuracy:35,maxAccuracy:100,minMargin:1.5};
@@ -36,13 +37,23 @@ function transition(a,b,dt){
 }
 export function decodeLocations(points,places){
  const known=places.filter(p=>["recognised","hidden"].includes(p.status)&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)),unknown={id:"unknown"};
- const obs=points.filter(valid).sort((a,b)=>a.t-b.t);
+ const aware=boundaryAwareIds(known),obs=points.filter(valid).sort((a,b)=>a.t-b.t);
  if(!obs.length)return [];
  // Sparse Viterbi: at most six plausible known places plus an unknown state.
  const out=[];let begin=0;
  while(begin<obs.length){
   let end=begin+1;while(end<obs.length&&obs[end].t-obs[end-1].t<=LOCATION_MODEL.maxGap)end++;
-  const rows=obs.slice(begin,end),back=[],options=rows.map(p=>[...known.map(s=>({state:s,cost:spatialCost(p,s)})).filter(o=>o.cost<=14).sort((a,b)=>a.cost-b.cost).slice(0,6),{state:unknown,cost:3.8}]);
+  const rows=obs.slice(begin,end),back=[],options=rows.map(p=>{
+   const match=aware.size?chooseBoundaryPlace(p,known,accuracy(p)):null;
+   const cost=s=>{
+    if(!aware.has(s.id))return spatialCost(p,s);
+    const clearance=locationClearance(p,s);
+    if(match?.id===s.id)return .2;
+    if(!match&&clearance>=accuracy(p))return 1.4;
+    return 4.8+Math.max(0,-clearance)/Math.max(10,accuracy(p));
+   };
+   return [...known.map(s=>({state:s,cost:cost(s)})).filter(o=>o.cost<=14).sort((a,b)=>a.cost-b.cost).slice(0,6),{state:unknown,cost:3.8}];
+  });
   let costs=options[0].map(o=>o.cost);
   for(let i=1;i<rows.length;i++){
    const dt=rows[i].t-rows[i-1].t,prev=costs,links=[];
