@@ -61,11 +61,12 @@ function chooseAdventurePlace(active){
  if(manualIds.length>1)return null;
  const known=active.filter(s=>s.status==="recognised"&&!s.reviewOnly);
  const knownIds=unique(known);
- if(knownIds.length!==1)return null;
- const winner=known.find(s=>s.placeId===knownIds[0]);
+ if(!knownIds.length)return null;
+ const winner=knownIds.length===1?known.find(s=>s.placeId===knownIds[0]):known.find(s=>knownIds.every(id=>id===s.placeId||s.ancestorIds?.includes(id)));
+ if(!winner)return null;
  const other=active.filter(s=>s.placeId!==winner.placeId);
  const compatible=other.every(s=>{
-  if(s.status==="recognised")return false;
+  if(s.status==="recognised")return !!winner.ancestorIds?.includes(s.placeId);
   const d=distanceMetres(winner,s);
   if(!Number.isFinite(d))return s.reviewOnly||!Number.isFinite(s.lat)||!Number.isFinite(s.lng);
   // A nearby unidentified estimate is consistent with indoor drift. A clearly

@@ -22,6 +22,66 @@ public class LocationRecordingService extends Service implements LocationListene
     private String quietPlace="",candidatePlace="";
     private long candidateSince=0;
     private static final long TRAVEL_INTERVAL=15_000L, KNOWN_GPS_INTERVAL=60_000L, KNOWN_NETWORK_INTERVAL=30_000L;
+    private final Handler samplingHandler=new Handler(Looper.getMainLooper());
+    private boolean gpsActive=false;
+    private long lastGoodGpsNanos=0L,lastActiveGpsNanos=0L;
+    private Location pendingPassiveGps;
+    private final Runnable evaluatePassive=()->{Location fix=pendingPassiveGps;pendingPassiveGps=null;if(fix!=null&&fix.getElapsedRealtimeNanos()>lastActiveGpsNanos)useFreshGps(fix);};
+    private final Runnable gpsFallback=this::restoreQuietGps;
+    private final LocationListener gpsListener=new LocationListener(){
+        @Override public void onLocationChanged(Location fix){lastActiveGpsNanos=Math.max(lastActiveGpsNanos,fix.getElapsedRealtimeNanos());LocationRecordingService.this.onLocationChanged(fix);}
+        @Override public void onProviderEnabled(String provider){}
+        @Override public void onProviderDisabled(String provider){}
+        @Override public void onStatusChanged(String provider,int status,Bundle extras){}
+    };
+    private final LocationListener passiveListener=new LocationListener(){
+        @Override public void onLocationChanged(Location fix){
+            if(!freshAccurate(fix))return;
+            LocationRecordingService.this.onLocationChanged(fix);
+            if(quiet&&LocationManager.GPS_PROVIDER.equals(fix.getProvider())){
+                // The passive provider can also echo our own active request. Give that
+                // callback a chance to arrive before treating this as an extra fix.
+                if(pendingPassiveGps==null)samplingHandler.postDelayed(evaluatePassive,750L);
+                if(pendingPassiveGps==null||fix.getElapsedRealtimeNanos()>pendingPassiveGps.getElapsedRealtimeNanos())pendingPassiveGps=new Location(fix);
+            }
+        }
+        @Override public void onProviderEnabled(String provider){}
+        @Override public void onProviderDisabled(String provider){}
+        @Override public void onStatusChanged(String provider,int status,Bundle extras){}
+    };
+    private boolean freshAccurate(Location fix){
+        long age=SystemClock.elapsedRealtimeNanos()-fix.getElapsedRealtimeNanos();
+        return age>=0&&age<=10_000_000_000L&&fix.hasAccuracy()&&fix.getAccuracy()>0&&fix.getAccuracy()<=40;
+    }
+    private void subscribePassive(){
+        try{manager.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER,0L,0f,passiveListener,Looper.getMainLooper());}
+        catch(SecurityException|IllegalArgumentException e){android.util.Log.w("FT-Location","Passive updates unavailable; active tracking retained",e);}
+    }
+    private void requestGps(long interval){
+        if(!gpsActive&&manager.isProviderEnabled(LocationManager.GPS_PROVIDER)){
+            manager.requestLocationUpdates(LocationManager.GPS_PROVIDER,interval,0f,gpsListener,Looper.getMainLooper());
+            gpsActive=true;
+        }
+    }
+    private void restoreQuietGps(){
+        if(!quiet||manager==null)return;
+        try{requestGps(KNOWN_GPS_INTERVAL);}
+        catch(SecurityException|IllegalArgumentException e){android.util.Log.w("FT-Location","Quiet GPS fallback unavailable",e);}
+        samplingHandler.removeCallbacks(gpsFallback);
+        if(!gpsActive)samplingHandler.postDelayed(gpsFallback,KNOWN_GPS_INTERVAL);
+    }
+    private void useFreshGps(Location fix){
+        // Only reliable GPS-quality readings can defer the known-place GPS request.
+        // Network updates retain their existing cadence; travel never defers active GPS.
+        if(!quiet||!LocationManager.GPS_PROVIDER.equals(fix.getProvider())||!freshAccurate(fix))return;
+        long measured=fix.getElapsedRealtimeNanos();
+        if(measured<=lastGoodGpsNanos)return;
+        lastGoodGpsNanos=measured;
+        if(gpsActive){manager.removeUpdates(gpsListener);gpsActive=false;}
+        samplingHandler.removeCallbacks(gpsFallback);
+        long ageMs=(SystemClock.elapsedRealtimeNanos()-measured)/1_000_000L;
+        samplingHandler.postDelayed(gpsFallback,Math.max(0L,KNOWN_GPS_INTERVAL-ageMs));
+    }
     private android.content.SharedPreferences prefs(){return getSharedPreferences(PREFS,MODE_PRIVATE);}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(!prefs().getBoolean("enabled",false)){stopSelf();return START_NOT_STICKY;}
@@ -34,18 +94,20 @@ public class LocationRecordingService extends Service implements LocationListene
         manager=(LocationManager)getSystemService(LOCATION_SERVICE);pointQueue=new LocationPointQueue(this);
         try{
             if(!subscribe(false)){stopSelf();return START_NOT_STICKY;}
+            subscribePassive();
             running=true;
         }catch(SecurityException|IllegalArgumentException e){stopSelf();}
         return running?START_STICKY:START_NOT_STICKY;
     }
     private boolean subscribe(boolean lowPower){
         boolean requested=false;
+        samplingHandler.removeCallbacks(gpsFallback);samplingHandler.removeCallbacks(evaluatePassive);pendingPassiveGps=null;
         manager.removeUpdates(this);
-        for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){
-            if(manager.isProviderEnabled(provider)){
-                long interval=lowPower?(LocationManager.GPS_PROVIDER.equals(provider)?KNOWN_GPS_INTERVAL:KNOWN_NETWORK_INTERVAL):TRAVEL_INTERVAL;
-                manager.requestLocationUpdates(provider,interval,0f,this,Looper.getMainLooper());requested=true;
-            }
+        manager.removeUpdates(gpsListener);gpsActive=false;lastGoodGpsNanos=0L;lastActiveGpsNanos=0L;
+        requestGps(lowPower?KNOWN_GPS_INTERVAL:TRAVEL_INTERVAL);
+        requested=gpsActive;
+        if(manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)){
+            manager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER,lowPower?KNOWN_NETWORK_INTERVAL:TRAVEL_INTERVAL,0f,this,Looper.getMainLooper());requested=true;
         }
         return requested;
     }
@@ -57,25 +119,68 @@ public class LocationRecordingService extends Service implements LocationListene
         }catch(SecurityException|IllegalArgumentException e){android.util.Log.w("FT-Location","Could not change sampling mode",e);stopSelf();}
         candidatePlace="";candidateSince=0;
     }
+    // Positive clearance is inside the site; require an uncertainty margin
+    // before slowing down. Polygons use a local metre projection.
+    private double boundaryClearance(Location fix,JSONObject place){
+        double lat=place.optDouble("lat"),lng=place.optDouble("lng"),radius=place.optDouble("radius",75);
+        if(!Double.isFinite(lat)||!Double.isFinite(lng)||!Double.isFinite(radius)||radius<=0)return Double.NEGATIVE_INFINITY;
+        JSONArray boundary=place.optJSONArray("boundary");
+        if(boundary!=null&&boundary.length()>=3&&boundary.length()<=64){
+            int n=boundary.length();double[] x=new double[n],y=new double[n];boolean valid=true;
+            double metres=6371000*Math.PI/180,lonMetres=metres*Math.cos(Math.toRadians(fix.getLatitude()));
+            for(int i=0;i<n;i++){
+                JSONObject point=boundary.optJSONObject(i);if(point==null){valid=false;break;}
+                double a=point.optDouble("lat"),b=point.optDouble("lng");
+                if(!Double.isFinite(a)||!Double.isFinite(b)||Math.abs(a)>85||Math.abs(b)>180){valid=false;break;}
+                x[i]=(b-fix.getLongitude())*lonMetres;y[i]=(a-fix.getLatitude())*metres;
+            }
+            if(valid){
+                boolean inside=false;double nearest=Double.POSITIVE_INFINITY;
+                for(int i=0,j=n-1;i<n;j=i++){
+                    double dx=x[i]-x[j],dy=y[i]-y[j],length=dx*dx+dy*dy;
+                    double t=length>0?Math.max(0,Math.min(1,-(x[j]*dx+y[j]*dy)/length)):0;
+                    nearest=Math.min(nearest,Math.hypot(x[j]+t*dx,y[j]+t*dy));
+                    if((y[j]>0)!=(y[i]>0)&&x[j]-y[j]*dx/dy>0)inside=!inside;
+                }
+                return inside?nearest:-nearest;
+            }
+        }
+        float[] distance=new float[1];Location.distanceBetween(fix.getLatitude(),fix.getLongitude(),lat,lng,distance);
+        return radius-distance[0];
+    }
+    private boolean hasContainingParent(JSONObject place,java.util.Map<String,JSONObject> known,java.util.Map<String,Double> clearance,double margin){
+        java.util.HashSet<String> seen=new java.util.HashSet<>();seen.add(place.optString("id"));
+        String parent=place.optString("parentId","");
+        while(!parent.isEmpty()&&seen.add(parent)){
+            JSONObject outer=known.get(parent);if(outer==null)break;
+            if(clearance.getOrDefault(parent,Double.NEGATIVE_INFINITY)>=margin)return true;
+            parent=outer.optString("parentId","");
+        }
+        return false;
+    }
     private void updateSampling(Location fix){
         // Ignore uncertain fixes for mode decisions, but still retain them as evidence.
-        if(fix.getAccuracy()>40)return;
+        if(!fix.hasAccuracy()||fix.getAccuracy()<=0||fix.getAccuracy()>40)return;
         try{
             JSONArray places=new JSONArray(prefs().getString("places","[]"));
             String inside="";int matches=0;
             boolean stayQuiet=false,quietPlaceExists=false;
-            float[] distance=new float[1];
+            java.util.Map<String,JSONObject> known=new java.util.HashMap<>();
+            java.util.Map<String,Double> clearance=new java.util.HashMap<>();
             for(int i=0;i<places.length();i++){
                 JSONObject p=places.optJSONObject(i);if(p==null)continue;
-                String id=p.optString("id","");double lat=p.optDouble("lat"),lng=p.optDouble("lng"),radius=p.optDouble("radius",75);
-                if(id.isEmpty()||!Double.isFinite(lat)||!Double.isFinite(lng)||!Double.isFinite(radius)||radius<=0)continue;
-                Location.distanceBetween(fix.getLatitude(),fix.getLongitude(),lat,lng,distance);
-                // Enter quiet mode only when the uncertainty circle fits in a known place.
-                if(distance[0]+fix.getAccuracy()+5<=radius){inside=id;matches++;}
+                String id=p.optString("id","");
+                if(id.isEmpty())continue;
+                known.put(id,p);clearance.put(id,boundaryClearance(fix,p));
+            }
+            for(java.util.Map.Entry<String,JSONObject> entry:known.entrySet()){
+                String id=entry.getKey();double distance=clearance.get(id);
+                // A nested building does not compete with its containing campus
+                // for power management, though JS can resolve its precise identity.
+                if(distance>=fix.getAccuracy()+5&&!hasContainingParent(entry.getValue(),known,clearance,fix.getAccuracy()+5)){inside=id;matches++;}
                 if(id.equals(quietPlace)){
                     quietPlaceExists=true;
-                    // A reliable reading approaching the edge restores faster sampling.
-                    stayQuiet=distance[0]+fix.getAccuracy()<radius;
+                    stayQuiet=distance>fix.getAccuracy();
                 }
             }
             if(quiet){
@@ -88,7 +193,9 @@ public class LocationRecordingService extends Service implements LocationListene
         }catch(JSONException|IllegalArgumentException e){android.util.Log.w("FT-Location","Could not read place boundaries",e);}
     }
     @Override public void onLocationChanged(Location fix){
-        long time=fix.getTime();if(time<=latest||System.currentTimeMillis()-time>120_000L||!fix.hasAccuracy()||fix.getAccuracy()>100)return;
+        // A network callback also checks the elapsed-time deadline after device sleep.
+        if(quiet&&!gpsActive&&lastGoodGpsNanos>0&&!LocationManager.GPS_PROVIDER.equals(fix.getProvider())&&SystemClock.elapsedRealtimeNanos()-lastGoodGpsNanos>=KNOWN_GPS_INTERVAL*1_000_000L)restoreQuietGps();
+        long time=fix.getTime(),age=System.currentTimeMillis()-time;if(time<=latest||age<0||age>120_000L||!fix.hasAccuracy()||fix.getAccuracy()<=0||fix.getAccuracy()>100)return;
         latest=time;
         if(time-lastPoint>=30_000L){try{pointQueue.add(fix);lastPoint=time;}catch(Exception e){android.util.Log.w("FT-Location","Point storage failed",e);}}
         updateSampling(fix);
@@ -110,5 +217,5 @@ public class LocationRecordingService extends Service implements LocationListene
     @Override public void onProviderDisabled(String provider){}
     @Override public void onStatusChanged(String provider,int status,Bundle extras){}
     @Override public IBinder onBind(Intent i){return null;}
-    @Override public void onDestroy(){if(manager!=null)manager.removeUpdates(this);finish();if(pointQueue!=null)pointQueue.close();running=false;super.onDestroy();}
+    @Override public void onDestroy(){samplingHandler.removeCallbacks(gpsFallback);samplingHandler.removeCallbacks(evaluatePassive);pendingPassiveGps=null;if(manager!=null){manager.removeUpdates(this);manager.removeUpdates(gpsListener);manager.removeUpdates(passiveListener);}gpsActive=false;finish();if(pointQueue!=null)pointQueue.close();running=false;super.onDestroy();}
 }
