@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {makeAdventureEdit,saveAdventureEdit,applyAdventureEdits,undoAdventureEdit,resolveAdventureSelection,sameLocationSelection,applySameLocationSelection,canReferenceLocation} from "./adventureEdits.js";
+import {makeAdventureEdit,saveAdventureEdit,applyAdventureEdits,undoAdventureEdit,resolveAdventureSelection,sameLocationSelection,applySameLocationSelection,canReferenceLocation,journeySelectionRange,journeySelectionDraft,applySameJourneySelection} from "./adventureEdits.js";
 const day="2026-12-07",j={id:"j",day,start:10,end:20,journey:true,mode:"vehicle",distance:200,points:[]},k={...j,id:"k",start:25,end:35,distance:400};
 test("join gaps without inventing distance; undo restores source fragments",()=>{const e=makeAdventureEdit(day,[j,{start:20,end:25,gap:true},k],{kind:"journey",mode:"car",from:"Home",to:"Work"},[]),edits=saveAdventureEdit([],e),r=applyAdventureEdits(day,[],[j,k],edits);assert.equal(r.journeys.length,1);assert.equal(r.journeys[0].distance,600);assert.equal(r.journeys[0].name,"Home → Work");assert.equal(r.journeys[0].end,35);assert.equal(applyAdventureEdits(day,[],[j,k],undoAdventureEdit(edits,e.id)).journeys.length,2);assert.equal(j.mode,"vehicle")});
 test("a named gap is a manual stay and never changes a saved place",()=>{const e=makeAdventureEdit(day,[{start:20,end:25,gap:true}],{kind:"stay",name:"Shop"},[]);const r=applyAdventureEdits(day,[],[],saveAdventureEdit([],e));assert.equal(r.stays[0].name,"Shop");assert.equal(r.stays[0].manualEdit,true)});
@@ -33,4 +33,22 @@ test("invalid reference, journey selection, stale records and future ranges cann
  assert.equal(sameLocationSelection(rows,[{...main,end:109}]),null);
  assert.throws(()=>applySameLocationSelection(day,rows,[main,{...third,end:139}],[work,home],[],now));
  assert.throws(()=>applySameLocationSelection(day,rows,[main,third],[work,home],[],+new Date(day+"T02:00:00")));
+});
+
+test("journey multi-select uses first selected mode and chronological endpoints, keeps unrelated records and can undo",()=>{
+ const first={...j,id:"drive-first",start:200,end:210,from:"Home",to:"Road"},missing={id:"gap-drive",start:210,end:215,gap:true},last={...k,id:"drive-last",start:215,end:230,mode:"car",from:"Road",to:"Work"};
+ const rows=[main,first,missing,last],anchors=[last,first,missing];
+ const draft=journeySelectionDraft(rows,anchors,[main],[home,work]);assert.equal(draft.mode,"car");assert.equal(draft.from,"Home");assert.equal(draft.to,"Work");assert.equal(draft.start,200);assert.equal(draft.end,230);
+ const edits=applySameJourneySelection(day,rows,anchors,draft,[],now),out=applyAdventureEdits(day,[main],[first,last],edits,[home,work]);
+ assert.equal(out.journeys.length,1);assert.equal(out.journeys[0].distance,600);assert.equal(out.journeys[0].name,"Home → Work");assert.equal(out.stays[0],main);
+ assert.deepEqual(undoAdventureEdit(edits,edits[0].id),[]);
+});
+test("journey merge rejects missing selections, stale mode and unfinished ranges; recognised stops require review",()=>{
+ const first={...j,id:"drive-first",start:200,end:210},stop=stay("stop",210,215,work),last={...k,id:"drive-last",start:215,end:230};
+ const rows=[first,stop,last],draft={mode:"car",from:"Home",to:"Work"};
+ assert.throws(()=>journeySelectionRange(rows,[first,last]));
+ assert.throws(()=>journeySelectionRange(rows,[first,stop,{...last,mode:"train"}]));
+ assert.equal(journeySelectionRange(rows,[first,stop,last]).includesStay,true);
+ assert.throws(()=>applySameJourneySelection(day,rows,[first,stop,last],draft,[],+new Date(day+"T03:00:00")));
+ assert.throws(()=>applySameJourneySelection(day,rows,[first,stop,last],{...draft,mode:"invalid"},[],now));
 });
