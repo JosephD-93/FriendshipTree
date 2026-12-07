@@ -1,3 +1,4 @@
+import {relationRings} from "./mapSiteBoundaries.js";
 import {calendarDateKey} from "./calendarWeek.js";
 import {locationAncestors,boundaryAwareIds,locationClearance} from "./locationBoundaries.js";
 import {parseCoords,distanceMetres,detectedVisits,readableLocationName,parseCoords as coordsFromLabel} from "./locationHistory.js";
@@ -7,11 +8,61 @@ export function journeySegments(points,maxGap=30*60000){const segments=[];let cu
 export function dayPlaces(visits,places,day,includeHidden=false){const records=visits.filter(v=>v.day===day);const active=includeHidden?places.map(p=>p.status==="hidden"?{...p,status:"unknown"}:p):places;const mapped=detectedVisits(records,active);const rows=mapped.map(v=>{const p=places.find(p=>p.id===v.placeId),c=p&&Number.isFinite(p.lat)?p:Number.isFinite(v.lat)?v:coordsFromLabel(v.label);return {...v,...(c?{lat:c.lat,lng:c.lng}:{}),name:(p?.status==="recognised"?String(p.name||"").trim():readableLocationName(p?.name))||readableLocationName(v.label)||"Unidentified stop",status:p?.status||"unknown",dimensionId:p?.dimensionId,ancestorIds:p?locationAncestors(p,places):[],boundary:p?.boundary,radius:p?.radius,hidden:p?.status==="hidden"};});return rows.sort((a,b)=>a.start-b.start||a.end-b.end);}
 export function mapBounds(view){const half=view.span/2,lonHalf=view.span*2/3/Math.max(.1,Math.cos(view.lat*Math.PI/180));return {s:Math.max(-85,view.lat-half),n:Math.min(85,view.lat+half),w:Math.max(-180,view.lng-lonHalf),e:Math.min(180,view.lng+lonHalf)};}
 export function validRegion(b){return b&&[b.s,b.n,b.w,b.e].every(Number.isFinite)&&b.n>b.s&&b.e>b.w&&b.n-b.s<=.1&&b.e-b.w<=.17&&b.s>=-85&&b.n<=85&&b.w>=-180&&b.e<=180;}
-export function overpassQuery(b){if(!validRegion(b))throw Error("Zoom into a town-sized area first (about 10 km or less).");const box=[b.s,b.w,b.n,b.e].map(n=>n.toFixed(5)).join(",");return '[out:json][timeout:25];(way["highway"]('+box+');way["building"]["name"]('+box+');way["waterway"~"river|stream|canal"]('+box+');way["railway"~"rail|light_rail|tram"]('+box+');way["natural"="water"]('+box+');node["railway"="station"]["name"]('+box+');way["leisure"~"park|pitch|sports_centre|fitness_centre"]('+box+');node["name"]["amenity"]('+box+');node["name"]["shop"]('+box+');node["name"]["leisure"]('+box+');node["name"]["place"~"city|town|village|hamlet|suburb"]('+box+'););out geom;';}
+export function overpassQuery(b){if(!validRegion(b))throw Error("Zoom into a town-sized area first (about 10 km or less).");const box=[b.s,b.w,b.n,b.e].map(n=>n.toFixed(5)).join(",");return '[out:json][timeout:25];(way["highway"]('+box+');way["building"]('+box+');relation["building"]["type"="multipolygon"]('+box+');way["amenity"~"^(school|college|university|kindergarten|parking)$"]('+box+');relation["amenity"~"^(school|college|university|kindergarten|parking)$"]["type"="multipolygon"]('+box+');way["waterway"~"river|stream|canal"]('+box+');way["railway"~"rail|light_rail|tram"]('+box+');way["natural"="water"]('+box+');node["railway"="station"]["name"]('+box+');way["leisure"~"park|pitch|sports_centre|fitness_centre"]('+box+');node["name"]["amenity"]('+box+');node["name"]["shop"]('+box+');node["name"]["leisure"]('+box+');node["name"]["place"~"city|town|village|hamlet|suburb"]('+box+'););out geom;';}
 const good=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
-const shape=(id,points,tags={},kind)=>{const ps=points.filter(good);if(!ps.length)return null;return {id,points:ps,name:String(tags.name||"").slice(0,100),kind:kind||(tags.place?"settlement":tags.highway?"road":tags.waterway?"waterway":tags.railway&&ps.length>1?"railway":tags.natural==="water"&&ps.length>2?"water":tags.building?"building":tags.leisure&&ps.length>1?"park":ps.length===1?"poi":"line"),road:tags.highway||"",bounds:{s:Math.min(...ps.map(p=>p.lat)),n:Math.max(...ps.map(p=>p.lat)),w:Math.min(...ps.map(p=>p.lng)),e:Math.max(...ps.map(p=>p.lng))}};};
-export function mapFeatures(raw){const out=[];if(Array.isArray(raw?.elements)){for(const e of raw.elements){const s=shape(e.type+":"+e.id,e.geometry?.map(p=>({lat:p.lat,lng:p.lon??p.lng}))||[{lat:e.lat,lng:e.lon}],e.tags);if(s)out.push(s);}}else if(raw?.type==="FeatureCollection"){for(const [i,f] of raw.features.entries()){const g=f.geometry,p=f.properties||{};if(!g)continue;const groups=g.type==="Point"?[[g.coordinates]]:g.type==="LineString"?[g.coordinates]:g.type==="MultiLineString"||g.type==="Polygon"?g.coordinates:g.type==="MultiPolygon"?g.coordinates.flat():[];for(const [j,coords] of groups.entries()){const s=shape(i+":"+j,coords.map(c=>({lng:c[0],lat:c[1]})),p,g.type.includes("Polygon")?p.building?"building":"park":undefined);if(s)out.push(s);}}}else throw Error("Choose an OpenStreetMap Overpass JSON or GeoJSON FeatureCollection.");if(!out.length)throw Error("No supported map features found.");if(out.length>30000)throw Error("Map area too large. Choose a smaller region.");return out;}
-export function visibleFeatures(regions,bounds,limit=7000){const seen=new Set(),out=[];for(const r of regions){for(const f of r.features||[]){const b=f.bounds;if(!b||b.n<bounds.s||b.s>bounds.n||b.e<bounds.w||b.w>bounds.e)continue;const key=f.id+":"+f.points[0]?.lat+":"+f.points[0]?.lng;if(seen.has(key))continue;seen.add(key);out.push(f);if(out.length>=limit)return out;}}return out;}
+const siteAmenity=t=>/^(school|college|university|kindergarten)$/.test(t?.amenity||"");
+const areaKind=t=>t?.building&&t.building!=="no"?"building":siteAmenity(t)?"site":t?.amenity==="parking"?"parking":null;
+const shape=(id,points,tags={},kind)=>{const ps=points.filter(good);if(!ps.length)return null;return {id,points:ps,name:String(tags.name||"").slice(0,100),kind:kind||(tags.place?"settlement":tags.highway?"road":tags.waterway?"waterway":tags.railway&&ps.length>1?"railway":tags.natural==="water"&&ps.length>2?"water":ps.length>2&&areaKind(tags)?areaKind(tags):tags.leisure&&ps.length>1?"park":ps.length===1?"poi":"line"),road:tags.highway||"",bounds:{s:Math.min(...ps.map(p=>p.lat)),n:Math.max(...ps.map(p=>p.lat)),w:Math.min(...ps.map(p=>p.lng)),e:Math.max(...ps.map(p=>p.lng))}};};
+export function mapFeatures(raw){
+ const out=[];
+ if(Array.isArray(raw?.elements)){
+  for(const e of raw.elements){
+   if(e.type==="relation"){
+    const kind=areaKind(e.tags);if(!kind)continue;
+    const rings=relationRings(e.members),hasHoles=e.members?.some(m=>m.role==="inner"),inners=hasHoles?relationRings(e.members,"inner"):[];
+    // Incomplete relations are not shown as solid land or offered as boundaries.
+    if(!rings.length||hasHoles&&(!inners.length||rings.length!==1))continue;
+    for(const [i,ring] of rings.entries()){
+     const s=shape(e.type+":"+e.id+":"+i,ring,e.tags,kind);
+     if(s)out.push({...s,complexOutline:!!hasHoles||rings.length!==1,...(hasHoles?{holes:inners}:{})});
+    }continue;
+   }
+   const s=shape(e.type+":"+e.id,e.geometry?.map(p=>({lat:p.lat,lng:p.lon??p.lng}))||[{lat:e.lat,lng:e.lon}],e.tags);if(s)out.push(s);
+  }
+ }else if(raw?.type==="FeatureCollection"){
+  for(const [i,f] of raw.features.entries()){
+   const g=f.geometry,p=f.properties||{};if(!g)continue;
+   const convert=coords=>coords.map(c=>({lng:c[0],lat:c[1]}));
+   if(g.type==="Polygon"||g.type==="MultiPolygon"){
+    const polygons=g.type==="Polygon"?[g.coordinates]:g.coordinates;
+    for(const [j,rings] of polygons.entries()){
+     if(!rings.length)continue;
+     const s=shape(i+":"+j,convert(rings[0]),p,areaKind(p)||"park");
+     if(s)out.push({...s,complexOutline:rings.length>1||polygons.length>1,...(rings.length>1?{holes:rings.slice(1).map(convert)}:{})});
+    }
+   }else{
+    const groups=g.type==="Point"?[[g.coordinates]]:g.type==="LineString"?[g.coordinates]:g.type==="MultiLineString"?g.coordinates:[];
+    for(const [j,coords] of groups.entries()){const s=shape(i+":"+j,convert(coords),p);if(s)out.push(s);}
+   }
+  }
+ }else throw Error("Choose an OpenStreetMap Overpass JSON or GeoJSON FeatureCollection.");
+ if(!out.length)throw Error("No supported map features found.");if(out.length>30000)throw Error("Map area too large. Choose a smaller region.");return out;
+}
+export const MAP_DETAIL_VERSION=2;
+export function visibleFeatures(regions,bounds,limit=7000){
+ const seen=new Set(),out=[];
+ for(const r of [...regions].sort((a,b)=>(b.detailVersion||0)-(a.detailVersion||0)||(b.createdAt||0)-(a.createdAt||0))){
+  for(const f of r.features||[]){
+   const b=f.bounds;if(!b||b.n<bounds.s||b.s>bounds.n||b.e<bounds.w||b.w>bounds.e)continue;
+   const key=f.id+":"+f.points[0]?.lat+":"+f.points[0]?.lng;if(seen.has(key))continue;seen.add(key);out.push(f);
+  }
+ }
+ // At broad zoom, preserve streets and landmarks before filling the budget
+ // with detailed building footprints. At site zoom show all nearby outlines.
+ const broad=bounds.n-bounds.s>.015;
+ if(broad)out.sort((a,b)=>Number(a.kind==="building")-Number(b.kind==="building"));
+ return out.slice(0,limit);
+}
 export function suggestedRegions(visits,limit=8){const buckets=new Map();for(const v of visits){const p=Number.isFinite(v.lat)&&Number.isFinite(v.lng)?v:parseCoords(v.label);if(!p)continue;const lat=Math.round(p.lat/.06)*.06,lng=Math.round(p.lng/.09)*.09,key=lat.toFixed(3)+","+lng.toFixed(3);const old=buckets.get(key)||{key,lat,lng,span:.06,count:0};old.count++;buckets.set(key,old);}return [...buckets.values()].sort((a,b)=>b.count-a.count).slice(0,limit);}
 
 export function insideRegion(p,b){return !!(b&&p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&p.lat>=b.s&&p.lat<=b.n&&p.lng>=b.w&&p.lng<=b.e);}

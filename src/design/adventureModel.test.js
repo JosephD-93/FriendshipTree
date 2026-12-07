@@ -215,3 +215,22 @@ test("manual corrections learn only from two matching route profiles, preserve e
  assert.equal(applyJourneyCorrections([third],c)[0].mode,"vehicle");
  assert.equal(applyJourneyCorrections([{...third,mode:"train"}],c)[0].mode,"train");
 });
+
+import {siteBoundaryCandidates,relationRings} from "./mapSiteBoundaries.js";
+test("detailed downloads include unnamed buildings, educational sites and parking",()=>{
+ const query=overpassQuery(mapBounds({lat:53,lng:-2,span:.004}));
+ assert.ok(query.includes('way["building"]('));assert.ok(!query.includes('way["building"]["name"]'));assert.ok(query.includes("school|college|university|kindergarten|parking"));
+ const geometry=[{lat:53,lon:-2},{lat:53.001,lon:-2},{lat:53.001,lon:-1.999},{lat:53,lon:-1.999},{lat:53,lon:-2}];
+ const features=mapFeatures({elements:[{id:1,type:"way",tags:{building:"yes"},geometry},{id:2,type:"way",tags:{amenity:"school",name:"School"},geometry},{id:3,type:"way",tags:{amenity:"parking"},geometry},{id:4,type:"way",tags:{highway:"footway"},geometry}]});
+ assert.deepEqual(features.map(f=>f.kind),["building","site","parking","road"]);assert.equal(features[0].name,"");
+ const candidates=siteBoundaryCandidates({lat:53.0005,lng:-1.9995},[{features}]);assert.equal(candidates[0].kind,"site");assert.equal(candidates[0].boundary.length,4);assert.equal(candidates[0].name,"School");assert.equal(siteBoundaryCandidates({lat:53.002,lng:-2},[{features}]).length,0);
+});
+test("site relations join reversed member ways and never offer incomplete or holed geometry for adoption",()=>{
+ const a={lat:53,lon:-2},b={lat:53.001,lon:-2},c={lat:53.001,lon:-1.999},d={lat:53,lon:-1.999};
+ const members=[{type:"way",role:"outer",geometry:[a,b,c]},{type:"way",role:"outer",geometry:[a,d,c]}];
+ assert.equal(relationRings(members).length,1);assert.equal(relationRings(members)[0].length,5);assert.equal(relationRings(members.slice(0,1)).length,0);
+ const relation={id:8,type:"relation",tags:{amenity:"school",name:"Campus"},members};
+ const features=mapFeatures({elements:[relation]});assert.equal(features[0].kind,"site");assert.equal(siteBoundaryCandidates({lat:53.0005,lng:-1.9995},[{features}]).length,1);
+ const inner={type:"way",role:"inner",geometry:[{lat:53.0002,lon:-1.9998},{lat:53.0003,lon:-1.9998},{lat:53.0003,lon:-1.9997},{lat:53.0002,lon:-1.9998}]};
+ const holes=mapFeatures({elements:[{...relation,members:[...members,inner]}]});assert.equal(holes[0].holes.length,1);assert.equal(siteBoundaryCandidates({lat:53.0005,lng:-1.9995},[{features:holes}]).length,0);
+});
