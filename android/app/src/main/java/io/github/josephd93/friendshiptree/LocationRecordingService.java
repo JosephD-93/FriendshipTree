@@ -24,10 +24,12 @@ public class LocationRecordingService extends Service implements LocationListene
     private static final long TRAVEL_INTERVAL=15_000L, KNOWN_GPS_INTERVAL=60_000L, KNOWN_NETWORK_INTERVAL=30_000L;
     private final Handler samplingHandler=new Handler(Looper.getMainLooper());
     private boolean gpsActive=false;
-    private long lastGoodGpsNanos=0L;
+    private long lastGoodGpsNanos=0L,lastActiveGpsNanos=0L;
+    private Location pendingPassiveGps;
+    private final Runnable evaluatePassive=()->{Location fix=pendingPassiveGps;pendingPassiveGps=null;if(fix!=null&&fix.getElapsedRealtimeNanos()>lastActiveGpsNanos)useFreshGps(fix);};
     private final Runnable gpsFallback=this::restoreQuietGps;
     private final LocationListener gpsListener=new LocationListener(){
-        @Override public void onLocationChanged(Location fix){LocationRecordingService.this.onLocationChanged(fix);useFreshGps(fix);}
+        @Override public void onLocationChanged(Location fix){lastActiveGpsNanos=Math.max(lastActiveGpsNanos,fix.getElapsedRealtimeNanos());LocationRecordingService.this.onLocationChanged(fix);}
         @Override public void onProviderEnabled(String provider){}
         @Override public void onProviderDisabled(String provider){}
         @Override public void onStatusChanged(String provider,int status,Bundle extras){}
@@ -36,7 +38,12 @@ public class LocationRecordingService extends Service implements LocationListene
         @Override public void onLocationChanged(Location fix){
             if(!freshAccurate(fix))return;
             LocationRecordingService.this.onLocationChanged(fix);
-            useFreshGps(fix);
+            if(quiet&&LocationManager.GPS_PROVIDER.equals(fix.getProvider())){
+                // The passive provider can also echo our own active request. Give that
+                // callback a chance to arrive before treating this as an extra fix.
+                if(pendingPassiveGps==null)samplingHandler.postDelayed(evaluatePassive,750L);
+                if(pendingPassiveGps==null||fix.getElapsedRealtimeNanos()>pendingPassiveGps.getElapsedRealtimeNanos())pendingPassiveGps=new Location(fix);
+            }
         }
         @Override public void onProviderEnabled(String provider){}
         @Override public void onProviderDisabled(String provider){}
@@ -60,6 +67,7 @@ public class LocationRecordingService extends Service implements LocationListene
         if(!quiet||manager==null)return;
         try{requestGps(KNOWN_GPS_INTERVAL);}
         catch(SecurityException|IllegalArgumentException e){android.util.Log.w("FT-Location","Quiet GPS fallback unavailable",e);}
+        samplingHandler.removeCallbacks(gpsFallback);
         if(!gpsActive)samplingHandler.postDelayed(gpsFallback,KNOWN_GPS_INTERVAL);
     }
     private void useFreshGps(Location fix){
@@ -93,9 +101,9 @@ public class LocationRecordingService extends Service implements LocationListene
     }
     private boolean subscribe(boolean lowPower){
         boolean requested=false;
-        samplingHandler.removeCallbacks(gpsFallback);
+        samplingHandler.removeCallbacks(gpsFallback);samplingHandler.removeCallbacks(evaluatePassive);pendingPassiveGps=null;
         manager.removeUpdates(this);
-        manager.removeUpdates(gpsListener);gpsActive=false;lastGoodGpsNanos=0L;
+        manager.removeUpdates(gpsListener);gpsActive=false;lastGoodGpsNanos=0L;lastActiveGpsNanos=0L;
         requestGps(lowPower?KNOWN_GPS_INTERVAL:TRAVEL_INTERVAL);
         requested=gpsActive;
         if(manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)){
@@ -142,6 +150,8 @@ public class LocationRecordingService extends Service implements LocationListene
         }catch(JSONException|IllegalArgumentException e){android.util.Log.w("FT-Location","Could not read place boundaries",e);}
     }
     @Override public void onLocationChanged(Location fix){
+        // A network callback also checks the elapsed-time deadline after device sleep.
+        if(quiet&&!gpsActive&&lastGoodGpsNanos>0&&!LocationManager.GPS_PROVIDER.equals(fix.getProvider())&&SystemClock.elapsedRealtimeNanos()-lastGoodGpsNanos>=KNOWN_GPS_INTERVAL*1_000_000L)restoreQuietGps();
         long time=fix.getTime(),age=System.currentTimeMillis()-time;if(time<=latest||age<0||age>120_000L||!fix.hasAccuracy()||fix.getAccuracy()<=0||fix.getAccuracy()>100)return;
         latest=time;
         if(time-lastPoint>=30_000L){try{pointQueue.add(fix);lastPoint=time;}catch(Exception e){android.util.Log.w("FT-Location","Point storage failed",e);}}
@@ -164,5 +174,5 @@ public class LocationRecordingService extends Service implements LocationListene
     @Override public void onProviderDisabled(String provider){}
     @Override public void onStatusChanged(String provider,int status,Bundle extras){}
     @Override public IBinder onBind(Intent i){return null;}
-    @Override public void onDestroy(){samplingHandler.removeCallbacks(gpsFallback);if(manager!=null){manager.removeUpdates(this);manager.removeUpdates(gpsListener);manager.removeUpdates(passiveListener);}gpsActive=false;finish();if(pointQueue!=null)pointQueue.close();running=false;super.onDestroy();}
+    @Override public void onDestroy(){samplingHandler.removeCallbacks(gpsFallback);samplingHandler.removeCallbacks(evaluatePassive);pendingPassiveGps=null;if(manager!=null){manager.removeUpdates(this);manager.removeUpdates(gpsListener);manager.removeUpdates(passiveListener);}gpsActive=false;finish();if(pointQueue!=null)pointQueue.close();running=false;super.onDestroy();}
 }
