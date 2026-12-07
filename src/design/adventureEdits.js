@@ -27,7 +27,7 @@ export function applyAdventureEdits(day,stays,journeys,edits,places=[],points=[]
   });
   const base={id:e.id,day,start:e.start,end:e.end,manualEdit:true,finished:true,logged:[],suggestions:[],overlapping:[],fragments:covered.flatMap(r=>r.fragments||[]),corrected:true};
   if(e.kind==="journey"){
-   const recorded=covered.filter(r=>r.journey);
+   const recorded=covered.filter(r=>r.journey&&r.start>=e.start&&r.end<=e.end);
    const ps=points.filter(p=>{const d=new Date(p.t),m=d.getHours()*60+d.getMinutes();return m>=e.start&&m<=e.end});
    const distance=recorded.some(r=>Number.isFinite(r.distance))?recorded.reduce((n,r)=>n+(r.distance||0),0):null;
    rows.push({...base,journey:true,mode:e.mode,name:e.from&&e.to?e.from+" → "+e.to:JOURNEY_MODES[e.mode],from:e.from,to:e.to,points:ps,distance,averageSpeed:null});
