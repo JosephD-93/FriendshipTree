@@ -33,3 +33,5 @@
 .ft-adventure-zone.gap{grid-template-columns:42px 18px minmax(0,1fr);gap:6px}
 .ft-adventure-zone.gap .ft-adventure-zone-bar{background:transparent;border:1px dashed var(--lac-border)}
 .ft-adventure-zone.gap>small{align-self:center;color:var(--lac-muted);font-size:11px}
+
+.ft-adventure-zone-select[data-state=journey] .ft-adventure-zone-bar{background:transparent;border:2px dashed var(--lac-accent);opacity:1}
