@@ -50,5 +50,5 @@ export async function readTakeoutEntry(file,entry){
  return new TextDecoder("utf-8",{fatal:true}).decode(out);
 }
 export function takeoutCategory(name){const parts=name.split("/"),i=parts.findIndex(p=>p.toLowerCase()==="takeout"),folder=parts[i+1];return i>=0&&parts.length>i+2?folder:"Other files"}
-export function isFitActivityFile(name){return /(?:^|\/)takeout\/fit\/[^]*\/(?:raw|derived)_com\.google\.activity\.segment(?:[_:.]|$)[^/]*\.json$/i.test(name)}
+export function isFitActivityFile(name){return /(?:^|\/)takeout\/fit\/.*\/(?:raw|derived)_com\.google\.activity\.segment(?:[_:.][^/]*)?\.json$/i.test(name)}
 export function takeoutInventory(entries){const map=new Map();for(const e of entries){const name=takeoutCategory(e.name),row=map.get(name)||{name,files:0,bytes:0,supported:0};row.files++;row.bytes+=e.plain;if(isFitActivityFile(e.name))row.supported++;map.set(name,row)}return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name))}
