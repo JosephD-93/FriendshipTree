@@ -1,0 +1,40 @@
+// Shared, conservative recognition pass. Raw observations are never modified.
+const overlap=(a,b)=>Math.min(a.end,b.end)>Math.max(a.start,b.start);
+const supported=j=>!!(j.learned||j.evidence)&&!["unknown","vehicle"].includes(j.mode);
+export function resolveSupportedJourneys(journeys=[],stays=[]){
+ const out=[];
+ for(const j of journeys.slice().sort((a,b)=>a.start-b.start||a.end-b.end)){
+  const a=out.at(-1),gap=a?j.start-a.end:Infinity;
+  // Only join compatible evidence-supported fragments of the same journey.
+  // No intervening stay, explicit correction, or overlapping GPS samples.
+  const pointsA=a?.points||[],pointsB=j.points||[];
+  const ordered=pointsA.length&&pointsB.length&&pointsA.at(-1).t<=pointsB[0].t;
+  if(a&&gap>=0&&gap<=2&&a.mode===j.mode&&supported(a)&&supported(j)&&!a.corrected&&!j.corrected&&!a.manualEdit&&!j.manualEdit&&a.source!=="google-maps-timeline"&&j.source!=="google-maps-timeline"&&ordered&&!stays.some(s=>overlap(s,{start:a.start,end:j.end}))&&Number.isFinite(a.distance)&&Number.isFinite(j.distance)){
+   const parts=[...(a.recognitionParts||[a.id]),...(j.recognitionParts||[j.id])];
+   out[out.length-1]={...a,id:"supported:"+parts.join("|"),end:j.end,to:j.to,points:[...new Map([...pointsA,...pointsB].map(p=>[p.t,p])).values()],distance:a.distance+j.distance,averageSpeed:null,recognitionParts:parts,recognitionReason:"Compatible transport evidence; no intervening stay",estimatedGapMinutes:(a.estimatedGapMinutes||0)+gap};
+  }else out.push(j);
+ }
+ return out;
+}
+export function recognitionSummary({stays=[],journeys=[],edits=[],day,now=Date.now()}={}){
+ const rows=[...stays,...journeys].sort((a,b)=>a.start-b.start||a.end-b.end);
+ const end=new Date(day+"T00:00:00");end.setMinutes(1440);
+ const limit=+end<=now?1440:Math.max(0,Math.min(1440,Math.floor((now-+new Date(day+"T00:00:00"))/60000)));
+ const entries=[];
+ for(const r of rows){
+  if(r.start>=limit||r.end>limit)continue;
+  const reasons=[];
+  if(r.manualEdit||r.manualReview||r.corrected)reasons.push("Explicit correction");
+  if(r.wifiEvidence)reasons.push("Linked Wi-Fi");
+  if(r.siteContinuity)reasons.push("Same-place continuity");
+  if(r.learned)reasons.push("Matched previously confirmed journeys");
+  if(r.evidence)reasons.push(r.evidence);
+  if(r.recognitionReason)reasons.push(r.recognitionReason);
+  if(r.journey&&r.points?.length)reasons.push("Recorded GPS movement");
+  if(!r.journey&&r.fragments?.length)reasons.push("Recorded location fragments");
+  const conflict=rows.some(o=>o.id!==r.id&&overlap(o,r));
+  const review=conflict||r.ambiguous||r.reviewOnly||(r.journey?["unknown","vehicle"].includes(r.mode):r.status!=="recognised");
+  entries.push({id:r.id,start:r.start,end:r.end,name:r.name||"Unidentified",review:!!review,reasons:[...new Set([...reasons,...(conflict?["Overlapping records — review required"]:[])])],recordedMinutes:r.recordedMinutes,estimatedGapMinutes:r.estimatedGapMinutes});
+ }
+ return {entries,review:entries.filter(r=>r.review).length,combined:rows.filter(r=>r.recognitionParts?.length>1||r.siteContinuity).length,learned:rows.filter(r=>r.learned).length,corrections:edits.filter(e=>e.day===day).length};
+}
