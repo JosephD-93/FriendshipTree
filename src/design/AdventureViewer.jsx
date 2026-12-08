@@ -139,7 +139,7 @@ export function AdventureViewer({day,palette,onClose,tasks=[],setTasks,events=[]
  <RoutineLearningPanel tasks={tasks} events={events} places={places} templates={templates}/>
  <WifiPlaceSettings places={places} status={evidence}/>
  <TravelEvidenceSettings/>
- <RecognitionEvidencePanel day={day} stays={edited.stays} journeys={journeys} edits={edits} onReview={id=>{setKnownOnly(false);selectStay(id)}}/>
+ <RecognitionEvidencePanel day={day} stays={edited.stays} journeys={journeys} edits={edits} travel={evidence} places={places} points={points} onReview={id=>{setKnownOnly(false);selectStay(id)}}/>
  <WalletEvidencePanel day={day} stops={stops} places={places} points={points} onReview={selectStay}/>
  {automation&&<details className="ft-location-edit"><summary>Recording & automated activities</summary>{automation}</details>}
  <LocationManagerButton palette={palette} tasks={tasks} setTasks={setTasks} events={events} setEvents={setEvents}/></section></div>,document.body);

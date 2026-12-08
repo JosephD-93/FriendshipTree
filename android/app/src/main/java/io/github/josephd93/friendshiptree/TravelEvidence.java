@@ -3,6 +3,8 @@ package io.github.josephd93.friendshiptree;
 import android.Manifest;
 import android.app.PendingIntent;
 import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothProfile;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -98,6 +100,32 @@ final class TravelEvidence {
         };
         IntentFilter filter=new IntentFilter();filter.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);filter.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
         try{ContextCompat.registerReceiver(c,receiver,filter,ContextCompat.RECEIVER_EXPORTED);return receiver;}catch(Exception e){return null;}
+    }
+    // Probe only connected audio profiles, without discovering nearby devices.
+    // A positive match establishes evidence from now, never retroactively.
+    static void observeConnectedCar(Context context){
+        Context c=context.getApplicationContext();
+        if(!LocationRecordingService.running||!bluetoothPermission(c))return;
+        try{
+            if(read(c).optString("car").isEmpty())return;
+            BluetoothAdapter adapter=BluetoothAdapter.getDefaultAdapter();if(adapter==null||!adapter.isEnabled())return;
+            for(int profile:new int[]{BluetoothProfile.A2DP,BluetoothProfile.HEADSET}){
+                adapter.getProfileProxy(c,new BluetoothProfile.ServiceListener(){
+                    @Override public void onServiceConnected(int kind,BluetoothProfile proxy){
+                        try{
+                            if(!LocationRecordingService.running||!bluetoothPermission(c))return;
+                            synchronized(LOCK){
+                                String id=read(c).optString("car");
+                                for(BluetoothDevice d:proxy.getConnectedDevices())if(!id.isEmpty()&&id.equals(carId(d))){
+                                    record(c,"car",true,System.currentTimeMillis(),true);break;
+                                }
+                            }
+                        }catch(Exception ignored){}finally{try{adapter.closeProfileProxy(kind,proxy);}catch(Exception ignored){}}
+                    }
+                    @Override public void onServiceDisconnected(int kind){}
+                },profile);
+            }
+        }catch(Exception ignored){}
     }
     static void stopCar(Context c){synchronized(LOCK){try{JSONObject state=read(c);JSONArray rows=retained(state,System.currentTimeMillis());close(rows,"car",System.currentTimeMillis());state.put("intervals",rows);write(c,state);}catch(Exception ignored){}}}
 }

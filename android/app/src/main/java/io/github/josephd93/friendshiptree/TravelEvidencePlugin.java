@@ -20,6 +20,7 @@ public class TravelEvidencePlugin extends Plugin {
             JSONObject state=TravelEvidence.read(getContext());JSONArray kept=TravelEvidence.retained(state,System.currentTimeMillis());if(state.optJSONArray("intervals")!=null&&kept.length()!=state.optJSONArray("intervals").length()){state.put("intervals",kept);TravelEvidence.write(getContext(),state);}JSObject r=new JSObject();
             r.put("motion",state.optBoolean("motion")&&TravelEvidence.motionPermission(getContext()));r.put("car",state.optString("car",""));r.put("intervals",TravelEvidence.visible(state,System.currentTimeMillis()));
             r.put("wifi",WifiPlaceEvidence.status(getContext()));
+            r.put("bluetoothPermission",TravelEvidence.bluetoothPermission(getContext()));r.put("recorderRunning",LocationRecordingService.running);
             call.resolve(r);
         }catch(Exception e){call.reject("Could not read travel evidence");}}
     }
@@ -58,9 +59,11 @@ public class TravelEvidencePlugin extends Plugin {
         try{
             if(!id.isEmpty()){BluetoothAdapter adapter=BluetoothAdapter.getDefaultAdapter();boolean found=false;if(adapter!=null)for(BluetoothDevice d:adapter.getBondedDevices())if(id.equals(TravelEvidence.carId(d)))found=true;if(!found){call.reject("Device no longer paired");return;}}
             synchronized(TravelEvidence.LOCK){JSONObject state=TravelEvidence.read(getContext());JSONArray rows=TravelEvidence.retained(state,System.currentTimeMillis());TravelEvidence.close(rows,"car",System.currentTimeMillis());state.put("intervals",rows);state.put("car",id);TravelEvidence.write(getContext(),state);}
+            TravelEvidence.observeConnectedCar(getContext());
             call.resolve();
         }catch(Exception e){call.reject("Could not save car preference");}
     }
+    @PluginMethod public void refreshCar(PluginCall call){TravelEvidence.observeConnectedCar(getContext());call.resolve();}
     @PluginMethod public void wifiEnable(PluginCall call){
         try{boolean enabled=Boolean.TRUE.equals(call.getBoolean("enabled",false));
             if(enabled&&!WifiPlaceEvidence.permitted(getContext())){call.reject("Grant precise location permission to FriendshipTree and turn on device location first.");return;}

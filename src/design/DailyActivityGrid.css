@@ -141,3 +141,11 @@
 .ft-daily-journey-line.upper{top:2px;bottom:calc(50% + 12px)}
 .ft-daily-journey-line.lower{top:calc(50% + 12px);bottom:2px}
 .ft-daily-journey-icon{flex:none;max-width:100%;pointer-events:none}
+
+/* Symmetric line segments occupy equal available space around the icon. */
+.ft-daily-journey{box-sizing:border-box;min-width:0;min-height:0;margin:0;flex-direction:column;gap:4px;justify-content:center}
+.ft-daily-journey-line.upper,.ft-daily-journey-line.lower{display:block;position:static;inset:auto;transform:none;flex:1 1 0;min-height:0;margin:0;width:4px}
+.ft-daily-journey-icon{display:block;order:1;width:16px;height:16px;min-height:16px;margin:0}
+.ft-daily-journey-line.upper{order:0}
+.ft-daily-journey-line.lower{order:2}
+.ft-daily-journey:has(.ft-daily-journey-line.upper){padding:2px 0}
