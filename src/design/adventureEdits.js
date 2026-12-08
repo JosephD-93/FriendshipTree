@@ -1,4 +1,4 @@
-import {JOURNEY_MODES} from "./adventureModel.js";
+import {JOURNEY_MODES,saveJourneyCorrection} from "./adventureModel.js";
 import {distanceMetres,readArray} from "./locationHistory.js";
 export const ADVENTURE_EDITS_KEY="ft_adventure_edits_v1",ADVENTURE_EDITS_EVENT="ft-adventure-edits-changed";
 export function readAdventureEdits(storage){return readArray(storage,ADVENTURE_EDITS_KEY)}
@@ -134,5 +134,12 @@ export function applySameJourneySelection(day,rows,anchors,draft,edits,now=Date.
  const finish=new Date(day+"T00:00:00");finish.setMinutes(end);
  if(!Number.isFinite(+finish)||+finish>now)throw Error("Only completed time ranges can be confirmed.");
  const edit=makeAdventureEdit(day,ordered,{kind:"journey",mode:draft.mode,from:draft.from,to:draft.to},edits);
+ const journeys=ordered.filter(r=>r.journey),points=journeys.flatMap(r=>r.points||[]);
+ // Learn only from complete, non-overlapping GPS examples.
+ const contiguous=journeys.length===ordered.length&&journeys.every((r,i)=>r.points?.length>=2&&Number.isFinite(r.distance)&&r.distance>0&&(!i||journeys[i-1].end<=r.start&&r.start-journeys[i-1].end<=2&&journeys[i-1].points.at(-1).t<=r.points[0].t));
+ if(contiguous&&points.length>=4){
+  const distance=journeys.reduce((n,r)=>n+r.distance,0),seconds=(points.at(-1).t-points[0].t)/1000;
+  if(seconds>0){const learned=saveJourneyCorrection([],{...edit,points,distance,averageSpeed:distance/seconds*3.6},draft.mode)[0];if(learned?.profile)edit.learning=learned;}
+ }
  return saveAdventureEdit(edits,edit);
 }
