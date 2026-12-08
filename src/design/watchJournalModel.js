@@ -9,7 +9,7 @@ export function watchEntry(draft,previous,now=Date.now()){
  const source=safeWebUrl(draft.source),poster=String(draft.poster||"");
  if(poster&&!/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(poster)&&!safeWebUrl(poster))throw Error("Choose a valid poster.");
  if(poster.length>700000)throw Error("Poster is too large.");
- const entry={id:previous?.id||watchTitleId(kind,title,year,draft.providerId),title,kind,year,runtime,source,poster,providerId:clean(draft.providerId),credit:clean(draft.credit),comments:clean(draft.comments,10000),status:["want","watching","watched"].includes(draft.status)?draft.status:"want",sessions:previous?.sessions||[],updated:now};
+ const entry={id:previous?.id||watchTitleId(kind,title,year,draft.providerId),title,kind,year,director:clean(draft.director??previous?.director),runtime,source,poster,providerId:clean(draft.providerId),credit:clean(draft.credit),comments:clean(draft.comments,10000),status:["want","watching","watched"].includes(draft.status)?draft.status:"want",sessions:previous?.sessions||[],updated:now};
  if(draft.log){
   const day=clean(draft.day,10),start=clean(draft.start,5),minutes=Number(draft.minutes)||0;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!Number.isFinite(Date.parse(day+"T"+start))||day>new Date(now).toLocaleDateString("sv-SE")||!Number.isInteger(minutes)||minutes<1||minutes>1440)throw Error("Choose a valid viewing date, start time and minutes watched.");
@@ -25,4 +25,20 @@ export function wikidataRuntime(entity){
  const claims=entity?.claims?.P2047||[],values=claims.filter(c=>c.rank!=="deprecated").map(c=>c.mainsnak?.datavalue?.value).filter(Boolean);
  const minutes=values.map(v=>{const q=String(v.unit).split("/").at(-1),n=Number(v.amount);return q==="Q7727"?n:q==="Q11574"?n/60:q==="Q25235"?n*60:NaN}).filter(n=>n>0&&n<=1440);
  return minutes.length?Math.round(minutes[0]):0;
+}
+
+ // Derive completed timed task bars from the journal, without writing a duplicate
+ // task or adding a poster to the user's personal photo database.
+export function watchTaskCards(entries,day,color){
+ const previous=new Date(day+"T12:00:00");previous.setDate(previous.getDate()-1);
+ const prior=previous.toLocaleDateString("sv-SE");
+ return entries.flatMap(entry=>(entry.sessions||[]).flatMap(session=>{
+  const [h,m]=session.start.split(":").map(Number),start=h*60+m,end=start+session.minutes;
+  if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||start>=1440||end<=start)return [];
+  const first=session.day===day,continued=session.day===prior&&end>1440;
+  if(!first&&!continued)return [];
+  const from=first?start:0,to=first?Math.min(end,1440):Math.min(end-1440,1440);
+  const photo=watchPhotos([{...entry,sessions:[session]}],session.day)[0];
+  return [{id:"watch-task:"+entry.id+":"+session.id+":"+day,kind:"watch-task",start:from,end:to,title:entry.title,detail:[entry.director,entry.year,session.episode].filter(Boolean).join(" · "),durationLabel:"("+Math.round(session.minutes/10)*10+")",continuation:continued?"Continued":end>1440?"Continues tomorrow":"",color,completed:true,dimensionId:"rest",watchEntry:entry,watchSession:session,watchPoster:photo}];
+ }));
 }
