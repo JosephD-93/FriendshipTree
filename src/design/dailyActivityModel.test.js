@@ -79,3 +79,32 @@ test("phone fallback uses overnight inactivity, not a brief screen wake, and mea
 
 import {activityPointerAction} from "./dailyActivityModel.js";
 test("calendar activity taps and horizontal swipes do not steal vertical scrolling",()=>{assert.equal(activityPointerAction(3,4),"tap");assert.equal(activityPointerAction(0,12),null);assert.equal(activityPointerAction(4,90),null);assert.equal(activityPointerAction(-8,-80),null);assert.equal(activityPointerAction(28,28),null);assert.equal(activityPointerAction(80,10),"right");assert.equal(activityPointerAction(-80,10),"left");});
+
+import {normalizeSleepSamples} from "./sleepArchive.js";
+import {personalRange,summarizeVitals} from "./sleepInsightsModel.js";
+test("nested Health Connect stages preserve awake time and do not count parent interval twice",()=>{
+ const samples=[{startDate:"2026-11-30T23:00:00",endDate:day+"T07:00:00",sleepState:"asleep",stages:[
+ {startDate:"2026-11-30T23:00:00",endDate:day+"T01:00:00",stage:"deep"},
+ {startDate:day+"T01:00:00",endDate:day+"T01:20:00",stage:"awake"},
+ {startDate:day+"T01:20:00",endDate:day+"T04:00:00",stage:"light"},
+ {startDate:day+"T04:00:00",endDate:day+"T07:00:00",stage:"rem"}
+ ]}];
+ const segments=normalizeSleepSamples(samples),main=sleepBlocks({sleepSegments:[...segments,...segments]},day)[0];
+ assert.equal(main.mins,460);assert.equal(main.insights.minutes.deep,120);assert.equal(main.insights.awakeAfterSleep,20);assert.equal(main.insights.interruptions,1);
+ assert.equal(main.insights.minutes.rem,180);assert.equal(main.insights.stagesComplete,true);
+});
+test("missing nested stage spans are unknown and not counted as sleep",()=>{
+ const samples=[{startDate:"2026-11-30T23:00:00",endDate:day+"T07:00:00",sleepState:"asleep",stages:[{startDate:day+"T01:00:00",endDate:day+"T02:00:00",stage:"light"}]}];
+ const main=sleepBlocks({sleepSegments:normalizeSleepSamples(samples)},day)[0];
+ assert.equal(main.mins,60);assert.equal(main.insights.minutes.unknown,420);assert.equal(main.insights.efficiency,null);assert.equal(main.insights.stagesComplete,false);
+});
+test("personal reference bands require seven earlier measured nights",()=>{
+ assert.equal(personalRange([1,2,3,null]).low,null);assert.equal(personalRange([1,2,3,null]).median,2);
+ const r=personalRange([1,2,3,4,5,6,7,8,9]);assert.equal(r.median,5);assert.equal(r.count,9);assert.equal(r.low,1.8);assert.equal(r.high,8.2);
+});
+test("overnight vitals reject outside-window and wrong-unit readings and keep one source",()=>{
+ const row=(value,t,sourceId="watch",unit="bpm")=>({value,startDate:day+"T"+t,endDate:day+"T"+t,sourceId,unit});
+ const samples=[row(60,"01:00:00"),row(50,"02:00:00"),row(50,"02:00:00"),row(110,"02:30:00","other"),row(200,"08:00:00"),row(100,"03:00:00","watch","percent")];
+ const v=summarizeVitals("heartRate",samples,Date.parse(day+"T00:00:00"),Date.parse(day+"T07:00:00"));
+ assert.equal(v.count,2);assert.equal(v.value,55);assert.equal(v.source,"watch");
+});
