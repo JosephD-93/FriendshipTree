@@ -1,0 +1,28 @@
+export const WATCH_EVENT="ft-watch-journal-changed";
+const clean=(v,n=200)=>String(v??"").trim().slice(0,n);
+export const safeWebUrl=v=>{try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password?u.href:""}catch{return ""}};
+export function watchTitleId(kind,title,year="",providerId=""){return providerId?kind+":"+providerId:kind+":"+clean(title).toLowerCase()+":"+clean(year,4)}
+export function watchEntry(draft,previous,now=Date.now()){
+ const title=clean(draft.title),kind=draft.kind==="series"?"series":"film",year=clean(draft.year,4),runtime=Number(draft.runtime)||0;
+ if(!title)throw Error("Enter a title.");
+ if(runtime<0||runtime>1440||!Number.isInteger(runtime))throw Error("Runtime must be in whole minutes, up to 1440.");
+ const source=safeWebUrl(draft.source),poster=String(draft.poster||"");
+ if(poster&&!/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(poster)&&!safeWebUrl(poster))throw Error("Choose a valid poster.");
+ if(poster.length>700000)throw Error("Poster is too large.");
+ const entry={id:previous?.id||watchTitleId(kind,title,year,draft.providerId),title,kind,year,runtime,source,poster,providerId:clean(draft.providerId),credit:clean(draft.credit),comments:clean(draft.comments,10000),status:["want","watching","watched"].includes(draft.status)?draft.status:"want",sessions:previous?.sessions||[],updated:now};
+ if(draft.log){
+  const day=clean(draft.day,10),start=clean(draft.start,5),minutes=Number(draft.minutes)||0;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!Number.isFinite(Date.parse(day+"T"+start))||day>new Date(now).toLocaleDateString("sv-SE")||!Number.isInteger(minutes)||minutes<1||minutes>1440)throw Error("Choose a valid viewing date, start time and minutes watched.");
+  const episode=kind==="series"?clean(draft.episode,80):"",id=day+"T"+start+":"+episode;
+  const row={id,day,start,minutes,episode,comment:clean(draft.sessionComment,5000)};
+  entry.sessions=[...entry.sessions.filter(s=>s.id!==id),row].sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
+ }
+ return entry;
+}
+const placeholder="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140"><rect width="100" height="140" rx="10" fill="#344b40"/><rect x="18" y="40" width="64" height="48" rx="5" stroke="#b5c8ba" fill="none" stroke-width="3"/><path d="M42 50L62 64L42 78Z" fill="#b5c8ba"/></svg>');
+export function watchPhotos(entries,day){return entries.flatMap(e=>(e.sessions||[]).filter(s=>s.day===day).map(s=>({key:"watch:"+e.id+":"+s.id,sourceType:"watch-journal",captureDate:s.day+"T"+s.start,dataUrl:e.poster||placeholder,displayThumbnail:e.poster||placeholder,mediaTitle:e.title,mediaEpisode:s.episode,mediaMinutes:s.minutes,mediaComment:s.comment||e.comments,mediaSource:e.source,mediaCredit:e.credit})))}
+export function wikidataRuntime(entity){
+ const claims=entity?.claims?.P2047||[],values=claims.filter(c=>c.rank!=="deprecated").map(c=>c.mainsnak?.datavalue?.value).filter(Boolean);
+ const minutes=values.map(v=>{const q=String(v.unit).split("/").at(-1),n=Number(v.amount);return q==="Q7727"?n:q==="Q11574"?n/60:q==="Q25235"?n*60:NaN}).filter(n=>n>0&&n<=1440);
+ return minutes.length?Math.round(minutes[0]):0;
+}
