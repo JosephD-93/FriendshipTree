@@ -25,7 +25,9 @@ export function importTimelineJourneys(raw,now=Date.now()){
    cursor=stop;
   }
  }
- return [...new Map(result.map(r=>[r.id,r])).values()].sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start);
+ const sorted=[...new Map(result.map(r=>[r.id,r])).values()].sort((a,b)=>a.day.localeCompare(b.day)||a.startMs-b.startMs);
+ for(let i=1;i<sorted.length;i++){const a=sorted[i-1],b=sorted[i];if(a.day===b.day&&a.endMs<=b.startMs&&a.end>b.start&&a.end-b.start<=1&&a.start<b.start)a.end=b.start;}
+ return sorted;
 }
 const overlap=(a,b)=>Math.max(0,Math.min(a.end,b.end)-Math.max(a.start,b.start));
 export function applyTimelineJourneys(day,gps=[],imported=[],stays=[],points=[]){
