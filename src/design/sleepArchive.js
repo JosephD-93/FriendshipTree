@@ -3,7 +3,16 @@ import {sleepBlocks} from "./dailyActivityModel.js";
 export const SLEEP_ARCHIVE_KEY="ft_calendar_measured_sleep_v1";
 const valid=s=>Number.isFinite(Date.parse(s?.start))&&Date.parse(s.end)>Date.parse(s.start);
 const key=s=>[Date.parse(s.start),Date.parse(s.end),String(s.state||"asleep").toLowerCase()].join(":");
-export function normalizeSleepSamples(samples=[]){return samples.map(s=>({start:s.startDate||s.start,end:s.endDate||s.end,state:String(s.sleepState||s.state||"asleep").toLowerCase()})).filter(valid);}
+const stageState=v=>{const s=String(v||"").toLowerCase();return ({sleeping:"asleep",core:"light",inbed:"inbed",outofbed:"awake"})[s]||s||"unknown"};
+export function normalizeSleepSamples(samples=[]){
+ return samples.flatMap(s=>{
+  const base={start:s.startDate||s.start,end:s.endDate||s.end,state:stageState(s.sleepState||s.state||"asleep"),source:s.sourceId||s.sourceName||""};
+  if(!valid(base))return [];
+  const stages=(Array.isArray(s.stages)?s.stages:[]).map(v=>({start:v.startDate||v.start,end:v.endDate||v.end,state:stageState(v.stage||v.sleepState||v.state),source:base.source})).filter(v=>valid(v)&&Date.parse(v.start)>=Date.parse(base.start)&&Date.parse(v.end)<=Date.parse(base.end));
+  // A session boundary is not itself an asleep interval when stages exist.
+  return stages.length?[{...base,state:"session"},...stages]:[base];
+ });
+}
 export function mergeSleepSegments(...lists){
  const result=new Map();
  for(const list of lists)for(const s of list||[])if(valid(s))result.set(key(s),s);
