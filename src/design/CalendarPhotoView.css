@@ -39,3 +39,5 @@
 .ft-daily-time-grid.with-location-lane.with-photos{grid-template-columns:50px minmax(0,1fr) minmax(132px,28%) 32px}
 @media(min-width:760px){.ft-daily-time-grid.with-location-lane.with-photos{grid-template-columns:50px minmax(0,1fr) minmax(132px,24%) 36px}}
 .ft-daily-time-grid.with-photos:not(.with-location-lane){grid-template-columns:50px minmax(0,1fr) minmax(132px,30%)}
+
+.ft-watch-photo-caption{max-width:440px;max-height:30dvh;overflow:auto;display:grid;gap:5px;text-align:center}.ft-watch-photo-caption p{white-space:pre-wrap;margin:0}.ft-watch-photo-caption a{color:inherit}.ft-cal-photo-overlay:has(.ft-watch-photo-caption)>img{max-height:48dvh}

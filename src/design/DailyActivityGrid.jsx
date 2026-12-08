@@ -23,6 +23,8 @@ import {usePhoneSleep} from "./PhoneSleep.jsx";
 import {useMeasuredSleep} from "./useMeasuredSleep.js";
 import {CalendarPhotoTile,CalendarPhotoRail} from "./CalendarPhotoView.jsx";
 import {photoMinute,sortedPhotos,photoLayout} from "./calendarPhotoModel.js";
+import {useWatchJournal} from "./useWatchJournal.js";
+import {watchPhotos} from "./watchJournalModel.js";
 import {ActivityPalette,TimeDial,useWideAvailability} from "./ProfileAvailability.jsx";
 import {CompactAvailabilityStyle} from "./AvailabilityAppearanceEditor.jsx";
 import {readAvailabilityAppearance,availabilityPaint,applyReason,changeAvailabilityKind} from "./availabilityAppearance.js";
@@ -117,7 +119,8 @@ export default function DailyActivityGrid({day,palette:p,now,events=[],locationT
  useEffect(()=>{if(!locationOn)setLocationSelection(null)},[locationOn]);
  const press=useRef(null),swipe=useRef(null),refreshLock=useRef(false);const wide=useWideAvailability();
  const [requestingSleep,setRequestingSleep]=useState(false),[requestedSleep,setRequestedSleep]=useState(false),[sleepError,setSleepError]=useState("");
- const shownPhotos=sortedPhotos(calendarPhotos),photoEvents=shownPhotos.map(photo=>({startTime:time(photoMinute(photo))}));
+ const watch=useWatchJournal();
+ const shownPhotos=sortedPhotos([...calendarPhotos,...watchPhotos(watch.entries,day)]),photoEvents=shownPhotos.map(photo=>({startTime:time(photoMinute(photo))}));
  const phoneSleep=usePhoneSleep(day);
  const measuredSleep=useMeasuredSleep(day,now.date,healthData?.sleepSegments);
  const blocks=sleepBlocks({...healthData,sleepSegments:measuredSleep.segments.length?measuredSleep.segments:healthData?.sleepSegments},day,phoneSleep.value),{mainSleep,start:sleepStart,end:sleepEnd,collapsedCut,cut}=dailySleepLayout(day,now,blocks,[...events,...photoEvents],expanded);
