@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useState,useRef} from "react";
 import WalletEvidencePanel from "./WalletEvidencePanel.jsx";
 import JourneyRecordEditor from "./JourneyRecordEditor.jsx";
 import TravelEvidenceSettings from "./TravelEvidenceSettings.jsx";
+import RailHistorySetup from "./RailHistorySetup.jsx";
 import RoutineLearningPanel from "./RoutineLearningPanel.jsx";
 import WifiPlaceSettings from "./WifiPlaceSettings.jsx";
 import {consolidateAdventureStays} from "./stayContinuity.js";
@@ -36,7 +37,7 @@ export function AdventureViewer({day,palette,onClose,tasks=[],setTasks,events=[]
  useEffect(()=>{const refresh=()=>{try{setTemplates(readTemplates(localStorage))}catch(e){setNotice(e.message)}};window.addEventListener(TEMPLATE_EVENT,refresh);return()=>window.removeEventListener(TEMPLATE_EVENT,refresh)},[]);
  useEffect(()=>{let live=true;const load=()=>{setLoading(true);getDay(day).then(p=>{if(live){setPoints(p);setLoading(false);setError("")}}).catch(e=>{if(live){setError(e.message||"Route storage unavailable");setLoading(false)}})};load();window.addEventListener(ADVENTURE_EVENT,load);return()=>{live=false;window.removeEventListener(ADVENTURE_EVENT,load)}},[day]);
  const [edits,setEdits]=useState(()=>readAdventureEdits(localStorage)),[joining,setJoining]=useState(false),[joinEnd,setJoinEnd]=useState("");
- const evidence=useTravelEvidence();
+ const evidence=useTravelEvidence(true,day);
  const importedJourneys=useTimelineJourneys(day);
  const [multi,setMulti]=useState([]),[multiNotice,setMultiNotice]=useState(""),[selectingReference,setSelectingReference]=useState(false),[multiMode,setMultiMode]=useState("unknown"),[journeyDraft,setJourneyDraft]=useState(null);
  const held=useRef(null),suppressClick=useRef(null);
@@ -140,6 +141,7 @@ export function AdventureViewer({day,palette,onClose,tasks=[],setTasks,events=[]
  <RoutineLearningPanel tasks={tasks} events={events} places={places} templates={templates}/>
  <WifiPlaceSettings places={places} status={evidence}/>
  <TravelEvidenceSettings/>
+ <RailHistorySetup/>
  <RecognitionEvidencePanel day={day} stays={edited.stays} journeys={journeys} edits={edits} travel={evidence} places={places} points={points} onReview={id=>{setKnownOnly(false);selectStay(id)}}/>
  <WalletEvidencePanel day={day} stops={stops} places={places} points={points} onReview={selectStay}/>
  {automation&&<details className="ft-location-edit"><summary>Recording & automated activities</summary>{automation}</details>}
