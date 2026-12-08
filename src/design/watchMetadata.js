@@ -12,9 +12,12 @@ export async function completeWatchMetadata(item){
  const id=item.providerId.split(":")[1];if(!/^Q\d+$/.test(id))throw Error("Invalid film reference");
  const result=await json(wdUrl({action:"wbgetentities",ids:id,props:"claims|sitelinks",sitefilter:"enwiki"})),e=result.entities?.[id];
  const date=e?.claims?.P577?.find(c=>c.rank!=="deprecated")?.mainsnak?.datavalue?.value?.time;
+ const directorIds=[...new Set((e?.claims?.P57||[]).filter(c=>c.rank!=="deprecated").map(c=>c.mainsnak?.datavalue?.value?.id).filter(id=>/^Q\d+$/.test(id)))].slice(0,20);
+ let director="";
+ if(directorIds.length)try{const names=await json(wdUrl({action:"wbgetentities",ids:directorIds.join("|"),props:"labels",languages:"en",languagefallback:"1"}));director=directorIds.map(id=>names.entities?.[id]?.labels?.en?.value).filter(Boolean).join(", ")}catch{/* Missing optional metadata must not block title selection. */}
  // Only use the explicit film poster property; do not substitute cast photos.
  const poster=e?.claims?.P3383?.find(c=>c.rank!=="deprecated")?.mainsnak?.datavalue?.value;
- return {...item,runtime:wikidataRuntime(e),year:typeof date==="string"?date.match(/^\+(\d{4})/)?.[1]||"":"",poster:typeof poster==="string"?"https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(poster)+"?width=400":"",credit:poster?"Wikidata · Wikimedia Commons (see source for image licence)":"Wikidata",source:e?.sitelinks?.enwiki?.title?"https://en.wikipedia.org/wiki/"+encodeURIComponent(e.sitelinks.enwiki.title.replaceAll(" ","_")):item.source};
+ return {...item,director,runtime:wikidataRuntime(e),year:typeof date==="string"?date.match(/^\+(\d{4})/)?.[1]||"":"",poster:typeof poster==="string"?"https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(poster)+"?width=400":"",credit:poster?"Wikidata · Wikimedia Commons (see source for image licence)":"Wikidata",source:e?.sitelinks?.enwiki?.title?"https://en.wikipedia.org/wiki/"+encodeURIComponent(e.sitelinks.enwiki.title.replaceAll(" ","_")):item.source};
 }
 export async function watchEpisodes(providerId){if(!/^tvmaze:\d+$/.test(providerId))return [];const rows=await json("https://api.tvmaze.com/shows/"+providerId.split(":")[1]+"/episodes");return rows.map(r=>({label:"S"+r.season+" E"+r.number+" · "+r.name,runtime:r.runtime||0}));}
 export async function localPoster(file){
