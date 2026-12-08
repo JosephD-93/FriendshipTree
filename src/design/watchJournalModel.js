@@ -39,6 +39,6 @@ export function watchTaskCards(entries,day,color){
   if(!first&&!continued)return [];
   const from=first?start:0,to=first?Math.min(end,1440):Math.min(end-1440,1440);
   const photo=watchPhotos([{...entry,sessions:[session]}],session.day)[0];
-  return [{id:"watch-task:"+entry.id+":"+session.id+":"+day,kind:"watch-task",start:from,end:to,title:entry.title,detail:[entry.director,entry.year,session.episode].filter(Boolean).join(" · "),durationLabel:"("+session.minutes+")",continuation:continued?"Continued":end>1440?"Continues tomorrow":"",color,completed:true,dimensionId:"rest",watchEntry:entry,watchSession:session,watchPoster:photo}];
+  return [{id:"watch-task:"+entry.id+":"+session.id+":"+day,kind:"watch-task",start:from,end:to,title:entry.title,detail:[entry.director,entry.year,session.episode].filter(Boolean).join(" · "),durationLabel:"("+Math.round(session.minutes/10)*10+")",continuation:continued?"Continued":end>1440?"Continues tomorrow":"",color,completed:true,dimensionId:"rest",watchEntry:entry,watchSession:session,watchPoster:photo}];
  }));
 }
