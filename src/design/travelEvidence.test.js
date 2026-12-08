@@ -9,3 +9,15 @@ test("linked car supports a GPS journey with multiple partial intervals but not 
  assert.equal(applyTravelEvidence(day,[{...j,mode:"unknown"}],[],[i(0,20)])[0].mode,"car");
  assert.equal(applyTravelEvidence(day,[{...j,mode:"train"}],[],[i(0,30)])[0].mode,"train");
 });
+
+test("car connection at both ends supports one continuous journey despite a long dropout",()=>{
+ const i=(a,b,mode="car")=>({mode,start:start+a*60000,end:start+b*60000});
+ const evidence=[i(0,2),i(28,30)];
+ const out=applyTravelEvidence(day,[j],[],evidence)[0];
+ assert.equal(out.mode,"car");assert.equal(out.carBookended,true);assert.equal(out.carCoverage,13);
+ assert.equal(applyTravelEvidence(day,[j],[],[i(0,2)])[0].mode,"vehicle");
+ assert.equal(applyTravelEvidence(day,[j],[],[i(-5,-1),i(31,35)])[0].mode,"vehicle");
+ assert.equal(applyTravelEvidence(day,[j],[],[...evidence,i(10,22,"cycling")])[0].mode,"vehicle");
+ assert.equal(applyTravelEvidence(day,[{...j,mode:"train"}],[],evidence)[0].mode,"train");
+ assert.equal(applyTravelEvidence(day,[{...j,mode:"bus",corrected:true}],[],evidence)[0].mode,"bus");
+});
