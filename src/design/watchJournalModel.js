@@ -9,7 +9,7 @@ export function watchEntry(draft,previous,now=Date.now()){
  const source=safeWebUrl(draft.source),poster=String(draft.poster||"");
  if(poster&&!/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(poster)&&!safeWebUrl(poster))throw Error("Choose a valid poster.");
  if(poster.length>700000)throw Error("Poster is too large.");
- const entry={id:previous?.id||watchTitleId(kind,title,year,draft.providerId),title,kind,year,runtime,source,poster,providerId:clean(draft.providerId),credit:clean(draft.credit),comments:clean(draft.comments,10000),status:["want","watching","watched"].includes(draft.status)?draft.status:"want",sessions:previous?.sessions||[],updated:now};
+ const entry={id:previous?.id||watchTitleId(kind,title,year,draft.providerId),title,kind,year,director:clean(draft.director??previous?.director),runtime,source,poster,providerId:clean(draft.providerId),credit:clean(draft.credit),comments:clean(draft.comments,10000),status:["want","watching","watched"].includes(draft.status)?draft.status:"want",sessions:previous?.sessions||[],updated:now};
  if(draft.log){
   const day=clean(draft.day,10),start=clean(draft.start,5),minutes=Number(draft.minutes)||0;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!Number.isFinite(Date.parse(day+"T"+start))||day>new Date(now).toLocaleDateString("sv-SE")||!Number.isInteger(minutes)||minutes<1||minutes>1440)throw Error("Choose a valid viewing date, start time and minutes watched.");
@@ -39,6 +39,6 @@ export function watchTaskCards(entries,day,color){
   if(!first&&!continued)return [];
   const from=first?start:0,to=first?Math.min(end,1440):Math.min(end-1440,1440);
   const photo=watchPhotos([{...entry,sessions:[session]}],session.day)[0];
-  return [{id:"watch-task:"+entry.id+":"+session.id+":"+day,kind:"watch-task",start:from,end:to,title:entry.title,detail:[session.episode,session.minutes+" min",continued?"Continued":end>1440?"Continues tomorrow":""].filter(Boolean).join(" · "),color,completed:true,dimensionId:"rest",watchEntry:entry,watchSession:session,watchPoster:photo}];
+  return [{id:"watch-task:"+entry.id+":"+session.id+":"+day,kind:"watch-task",start:from,end:to,title:entry.title,detail:[entry.director,entry.year,session.episode].filter(Boolean).join(" · "),durationLabel:"("+session.minutes+")",continuation:continued?"Continued":end>1440?"Continues tomorrow":"",color,completed:true,dimensionId:"rest",watchEntry:entry,watchSession:session,watchPoster:photo}];
  }));
 }
