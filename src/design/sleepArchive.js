@@ -3,7 +3,7 @@ import {sleepBlocks} from "./dailyActivityModel.js";
 export const SLEEP_ARCHIVE_KEY="ft_calendar_measured_sleep_v1";
 const valid=s=>Number.isFinite(Date.parse(s?.start))&&Date.parse(s.end)>Date.parse(s.start);
 const key=s=>[Date.parse(s.start),Date.parse(s.end),String(s.state||"asleep").toLowerCase()].join(":");
-export function normalizeSleepSamples(samples=[]){return samples.map(s=>({start:s.startDate||s.start,end:s.endDate||s.end,state:String(s.sleepState||s.state||"asleep").toLowerCase()})).filter(valid);}
+export function normalizeSleepSamples(samples=[]){return samples.map(s=>({start:s.startDate||s.start,end:s.endDate||s.end,state:String(s.sleepState||s.state||"asleep").toLowerCase().replace(/^core$/,"light")})).filter(valid);}
 export function mergeSleepSegments(...lists){
  const result=new Map();
  for(const list of lists)for(const s of list||[])if(valid(s))result.set(key(s),s);
