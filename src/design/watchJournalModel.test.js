@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {watchEntry,watchPhotos,wikidataRuntime,safeWebUrl} from "./watchJournalModel.js";
+import {watchEntry,watchPhotos,watchTaskCards,wikidataRuntime,safeWebUrl} from "./watchJournalModel.js";
 const now=+new Date("2026-12-08T20:00:00"),draft={title:"Example",kind:"film",runtime:90,log:true,day:"2026-12-07",start:"19:00",minutes:90,status:"watched"};
 test("rewatches retain one title with dated viewing tiles",()=>{
  const first=watchEntry(draft,null,now),second=watchEntry({...draft,day:"2026-12-08"},first,now);
@@ -19,4 +19,16 @@ test("series episodes preserve individual notes",()=>{
 test("runtime conversion uses Wikidata unit rather than assuming minutes",()=>{
  const e={claims:{P2047:[{mainsnak:{datavalue:{value:{amount:"+5400",unit:"http://www.wikidata.org/entity/Q11574"}}}}]}};
  assert.equal(wikidataRuntime(e),90);
+});
+
+test("viewing task bars use actual watched minutes, not full film length, with one linked poster",()=>{
+ const item=watchEntry({...draft,runtime:120,minutes:60},null,now);
+ const cards=watchTaskCards([item],draft.day,"#123456");
+ assert.equal(cards.length,1);assert.equal(cards[0].start,1140);assert.equal(cards[0].end,1200);assert.equal(cards[0].completed,true);assert.equal(cards[0].dimensionId,"rest");assert.equal(cards[0].watchPoster.mediaTitle,"Example");
+ assert.equal(watchTaskCards([item],"2026-12-06","#123456").length,0);
+});
+test("a viewing crossing midnight appears on both affected dates without creating a second session",()=>{
+ const item=watchEntry({...draft,start:"23:30",minutes:90},null,now);
+ const a=watchTaskCards([item],draft.day,"#123456")[0],b=watchTaskCards([item],"2026-12-08","#123456")[0];
+ assert.deepEqual([a.start,a.end,b.start,b.end],[1410,1440,0,60]);assert.equal(item.sessions.length,1);
 });
