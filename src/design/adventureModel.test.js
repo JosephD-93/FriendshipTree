@@ -243,3 +243,19 @@ test("journey groups with separate raw times do not overlap from minute rounding
  assert.ok(rows[0].points.at(-1).t<rows[1].points[0].t);
  assert.equal(rows[0].id,day+":journey:480:483");
 });
+
+import {importTimelineJourneys,applyTimelineJourneys} from "./timelineJourneys.js";
+test("Google Maps import retains semantic transport and time without fabricating GPS",()=>{
+ const day="2026-12-07",segment={startTime:day+"T07:53:00",endTime:day+"T08:23:00",activity:{start:{latLng:"53°, -2°"},end:{latLng:"53.1°, -2°"},distanceMeters:"12000",topCandidate:{type:"in passenger vehicle",probability:.9}}};
+ const [r]=importTimelineJourneys({semanticSegments:[segment,segment]},+new Date(day+"T23:00:00"));
+ assert.equal(r.start,473);assert.equal(r.end,503);assert.equal(r.mode,"vehicle");assert.equal(r.distance,12000);
+ const gps=[{id:"g",journey:true,start:480,end:490,mode:"unknown",distance:500}];
+ const out=applyTimelineJourneys(day,gps,[r],[],[]);assert.equal(out.length,1);assert.equal(out[0].id,r.id);assert.deepEqual(out[0].points,[]);assert.equal(out[0].distance,12000);
+ assert.deepEqual(applyTimelineJourneys(day,gps,[r],[{start:490,end:500}],[]),gps);
+ assert.deepEqual(applyTimelineJourneys(day,[{...gps[0],corrected:true}],[r]),[{...gps[0],corrected:true}]);
+});
+test("old Timeline format and multi-day journeys, with no invented split distances",()=>{
+ const raw={timelineObjects:[{activitySegment:{duration:{startTimestamp:"2026-12-06T23:30:00",endTimestamp:"2026-12-07T00:20:00"},activityType:"IN_TRAIN",distance:20000}}]};
+ const rows=importTimelineJourneys(raw,+new Date("2026-12-08T00:00:00"));
+ assert.equal(rows.length,2);assert.equal(rows[0].end,1440);assert.equal(rows[1].start,0);assert.equal(rows[1].mode,"train");assert.equal(rows[0].distance,undefined);
+});
