@@ -17,7 +17,7 @@ function makeZip(files){
 }
 test("ZIP index lists categories without extracting and reads only selected entries",async()=>{
  const zip=makeZip([[fileName,'{"Data Points":[]}',8],["Takeout/Google Pay/private.json","private"],["../unsafe.json","skip"]]);
- const entries=await indexTakeoutZip(zip);assert.equal(entries.length,2);assert.equal(takeoutInventory(entries).find(r=>r.name==="Fit").supported,1);assert.equal(takeoutInventory(entries).find(r=>r.name==="Google Pay").supported,0);assert.equal(await readTakeoutEntry(zip,entries[0]),'{"Data Points":[]}');
+ const progress=[];const entries=await indexTakeoutZip(zip,(done,total)=>progress.push([done,total]));assert.deepEqual(progress.at(-1),[3,3]);assert.equal(entries.length,2);assert.equal(takeoutInventory(entries).find(r=>r.name==="Fit").supported,1);assert.equal(takeoutInventory(entries).find(r=>r.name==="Google Pay").supported,0);assert.equal(await readTakeoutEntry(zip,entries[0]),'{"Data Points":[]}');
  await assert.rejects(()=>readTakeoutEntry(zip,{...entries[0],crc:0}),/integrity/);
  await assert.rejects(()=>indexTakeoutZip(new Blob(["broken"])),/complete ZIP/);
  assert.ok(isFitActivityFile("Takeout/Fit/All Data/raw_com.google.activity.segment.json"));
