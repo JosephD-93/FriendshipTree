@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useState,useRef} from "react";
 import WalletEvidencePanel from "./WalletEvidencePanel.jsx";
 import JourneyRecordEditor from "./JourneyRecordEditor.jsx";
 import TravelEvidenceSettings from "./TravelEvidenceSettings.jsx";
+import RoutineLearningPanel from "./RoutineLearningPanel.jsx";
 import WifiPlaceSettings from "./WifiPlaceSettings.jsx";
 import {consolidateAdventureStays} from "./stayContinuity.js";
 import {useTravelEvidence} from "./useTravelEvidence.js";
@@ -130,6 +131,7 @@ export function AdventureViewer({day,palette,onClose,tasks=[],setTasks,events=[]
  <button type="button" onClick={cancelMulti}>Cancel</button><button type="button" className="ft-adventure-same-location" disabled={multi.length<2||!multiRows||journeyMulti&&!multiJourneyRange} onClick={journeyMulti?confirmSameJourney:confirmSameLocation}><Check size={16}/> {journeyMulti?journeyDraft?"Confirm journey":"Same journey":"Same location"}</button></aside>}
  {selected&&mapReview&&<div className="ft-adventure-selection-banner"><small>{picking?"Choose a pin on the map":"Review location on map"}</small><button type="button" onClick={backToEditor}>Back to editing</button></div>}
  {selected&&joining&&!joinRow&&!mapReview&&<div className="ft-adventure-selection-banner"><small>Tap the other end of the journey or stay.</small><button type="button" onClick={toggleJoin}>Cancel joining</button></div>}
+ <RoutineLearningPanel tasks={tasks} events={events} places={places} templates={templates}/>
  <WifiPlaceSettings places={places} status={evidence}/>
  <TravelEvidenceSettings/>
  <WalletEvidencePanel day={day} stops={stops} places={places} points={points} onReview={selectStay}/>
