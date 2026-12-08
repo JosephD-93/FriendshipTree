@@ -69,3 +69,11 @@ test("one-minute rounding overlap merges to a thirty-minute journey, preserving 
  const stop=stay("intervening-stop",492,494,work);
  assert.throws(()=>journeySelectionRange([a,stop,smallGap],[a,smallGap]));
 });
+
+test("confirmed combined GPS journeys provide a training profile and undo removes it",()=>{
+ const a={...j,id:"training-a",start:480,end:490,distance:900,points:[{lat:53,lng:-2,t:1000},{lat:53.005,lng:-2,t:601000}]};
+ const b={...k,id:"training-b",start:490,end:500,distance:900,points:[{lat:53.005,lng:-2,t:601000},{lat:53.01,lng:-2,t:1201000}]};
+ const edit=applySameJourneySelection(day,[a,b],[a,b],{mode:"car",from:"Home",to:"Work"},[],now)[0];
+ assert.equal(edit.learning.mode,"car");assert.equal(edit.learning.profile.distance,1800);assert.equal(edit.learning.profile.minutes,20);assert.deepEqual(undoAdventureEdit([edit],edit.id),[]);
+ const overlapping={...b,start:489};assert.equal(applySameJourneySelection(day,[a,overlapping],[a,overlapping],{mode:"car"},[],now)[0].learning,undefined);
+});

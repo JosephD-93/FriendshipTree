@@ -6,6 +6,10 @@ import RoutineLearningPanel from "./RoutineLearningPanel.jsx";
 import WifiPlaceSettings from "./WifiPlaceSettings.jsx";
 import {consolidateAdventureStays} from "./stayContinuity.js";
 import {useTravelEvidence} from "./useTravelEvidence.js";
+import {useTimelineJourneys} from "./useTimelineJourneys.js";
+import {applyTimelineJourneys} from "./timelineJourneys.js";
+import {resolveSupportedJourneys} from "./recognitionEvidence.js";
+import RecognitionEvidencePanel from "./RecognitionEvidencePanel.jsx";
 import {applyTravelEvidence} from "./travelEvidence.js";
 import {ADVENTURE_EDITS_KEY,ADVENTURE_EDITS_EVENT,readAdventureEdits,saveAdventureEdit,undoAdventureEdit,makeAdventureEdit,applyAdventureEdits,journeyEndpoints,resolveAdventureSelection,sameLocationSelection,canReferenceLocation,applySameLocationSelection,journeySelectionDraft,applySameJourneySelection} from "./adventureEdits.js";
 import LocationEvidenceDetails from "./LocationEvidenceDetails.jsx";
@@ -32,6 +36,7 @@ export function AdventureViewer({day,palette,onClose,tasks=[],setTasks,events=[]
  useEffect(()=>{let live=true;const load=()=>{setLoading(true);getDay(day).then(p=>{if(live){setPoints(p);setLoading(false);setError("")}}).catch(e=>{if(live){setError(e.message||"Route storage unavailable");setLoading(false)}})};load();window.addEventListener(ADVENTURE_EVENT,load);return()=>{live=false;window.removeEventListener(ADVENTURE_EVENT,load)}},[day]);
  const [edits,setEdits]=useState(()=>readAdventureEdits(localStorage)),[joining,setJoining]=useState(false),[joinEnd,setJoinEnd]=useState("");
  const evidence=useTravelEvidence();
+ const importedJourneys=useTimelineJourneys(day);
  const [multi,setMulti]=useState([]),[multiNotice,setMultiNotice]=useState(""),[selectingReference,setSelectingReference]=useState(false),[multiMode,setMultiMode]=useState("unknown"),[journeyDraft,setJourneyDraft]=useState(null);
  const held=useRef(null),suppressClick=useRef(null);
  const cancelHold=()=>{if(held.current){clearTimeout(held.current.timer);held.current=null}};
@@ -39,7 +44,7 @@ export function AdventureViewer({day,palette,onClose,tasks=[],setTasks,events=[]
  const [selectionAnchor,setSelectionAnchor]=useState(null),[mapReview,setMapReview]=useState(false);
  const persistEdits=next=>{localStorage.setItem(ADVENTURE_EDITS_KEY,JSON.stringify(next));setEdits(next);window.dispatchEvent(new Event(ADVENTURE_EDITS_EVENT))};
  const route=useMemo(()=>journeySegments(points),[points]),allStops=useMemo(()=>adventureReview({day,visits,places,templates,tasks,events,dismissed:readArray(localStorage,DISMISSED_KEY)}),[visits,places,day,templates,tasks,events]),resolved=useMemo(()=>resolvedAdventureZones(allStops),[allStops]);
- const baseJourneys=useMemo(()=>applyTravelEvidence(day,applyJourneyCorrections(estimateJourneys(day,points,resolved,regions,places),[...journeyCorrections,...edits.flatMap(e=>e.learning?[e.learning]:[]).slice(-200)]),healthData?.workouts||[],evidence?.intervals||[]),[day,points,resolved,regions,places,journeyCorrections,edits,healthData,evidence]);
+ const baseJourneys=useMemo(()=>resolveSupportedJourneys(applyTravelEvidence(day,applyJourneyCorrections(applyTimelineJourneys(day,estimateJourneys(day,points,resolved,regions,places),importedJourneys,resolved,points),[...journeyCorrections,...edits.flatMap(e=>e.learning?[e.learning]:[]).slice(-200)]),healthData?.workouts||[],evidence?.intervals||[]),resolved),[day,points,resolved,regions,places,journeyCorrections,edits,healthData,evidence,importedJourneys]);
  const continuous=useMemo(()=>consolidateAdventureStays({day,stays:resolved,journeys:baseJourneys,places,points,motion:evidence?.intervals||[],wifi:evidence?.wifi,edits,reviews:readArray(localStorage,STAY_REVIEW_KEY)}),[day,resolved,baseJourneys,places,points,evidence,edits]);
  const edited=useMemo(()=>applyAdventureEdits(day,continuous,baseJourneys,edits,places,points),[day,continuous,baseJourneys,edits,places,points]);
  const stops=edited.stays.filter(v=>!knownOnly||v.status==="recognised"||v.ambiguous),journeys=edited.journeys.map(j=>{const ends=journeyEndpoints(j,edited.stays,places);return {...j,...ends,name:ends.from&&ends.to?ends.from+" → "+ends.to:j.name}});
@@ -134,6 +139,7 @@ export function AdventureViewer({day,palette,onClose,tasks=[],setTasks,events=[]
  <RoutineLearningPanel tasks={tasks} events={events} places={places} templates={templates}/>
  <WifiPlaceSettings places={places} status={evidence}/>
  <TravelEvidenceSettings/>
+ <RecognitionEvidencePanel day={day} stays={edited.stays} journeys={journeys} edits={edits} onReview={id=>{setKnownOnly(false);selectStay(id)}}/>
  <WalletEvidencePanel day={day} stops={stops} places={places} points={points} onReview={selectStay}/>
  {automation&&<details className="ft-location-edit"><summary>Recording & automated activities</summary>{automation}</details>}
  <LocationManagerButton palette={palette} tasks={tasks} setTasks={setTasks} events={events} setEvents={setEvents}/></section></div>,document.body);
