@@ -7,6 +7,8 @@ import {consolidateAdventureStays} from "./stayContinuity.js";
 import {useTravelEvidence} from "./useTravelEvidence.js";
 import {useTimelineJourneys} from "./useTimelineJourneys.js";
 import {applyTimelineJourneys} from "./timelineJourneys.js";
+import {resolveSupportedJourneys} from "./recognitionEvidence.js";
+import RecognitionEvidencePanel from "./RecognitionEvidencePanel.jsx";
 import {applyTravelEvidence} from "./travelEvidence.js";
 import {ADVENTURE_EDITS_KEY,ADVENTURE_EDITS_EVENT,readAdventureEdits,saveAdventureEdit,undoAdventureEdit,makeAdventureEdit,applyAdventureEdits,journeyEndpoints,resolveAdventureSelection,sameLocationSelection,canReferenceLocation,applySameLocationSelection,journeySelectionDraft,applySameJourneySelection} from "./adventureEdits.js";
 import LocationEvidenceDetails from "./LocationEvidenceDetails.jsx";
@@ -41,7 +43,7 @@ export function AdventureViewer({day,palette,onClose,tasks=[],setTasks,events=[]
  const [selectionAnchor,setSelectionAnchor]=useState(null),[mapReview,setMapReview]=useState(false);
  const persistEdits=next=>{localStorage.setItem(ADVENTURE_EDITS_KEY,JSON.stringify(next));setEdits(next);window.dispatchEvent(new Event(ADVENTURE_EDITS_EVENT))};
  const route=useMemo(()=>journeySegments(points),[points]),allStops=useMemo(()=>adventureReview({day,visits,places,templates,tasks,events,dismissed:readArray(localStorage,DISMISSED_KEY)}),[visits,places,day,templates,tasks,events]),resolved=useMemo(()=>resolvedAdventureZones(allStops),[allStops]);
- const baseJourneys=useMemo(()=>applyTravelEvidence(day,applyJourneyCorrections(applyTimelineJourneys(day,estimateJourneys(day,points,resolved,regions,places),importedJourneys,resolved,points),[...journeyCorrections,...edits.flatMap(e=>e.learning?[e.learning]:[]).slice(-200)]),healthData?.workouts||[],evidence?.intervals||[]),[day,points,resolved,regions,places,journeyCorrections,edits,healthData,evidence,importedJourneys]);
+ const baseJourneys=useMemo(()=>resolveSupportedJourneys(applyTravelEvidence(day,applyJourneyCorrections(applyTimelineJourneys(day,estimateJourneys(day,points,resolved,regions,places),importedJourneys,resolved,points),[...journeyCorrections,...edits.flatMap(e=>e.learning?[e.learning]:[]).slice(-200)]),healthData?.workouts||[],evidence?.intervals||[]),resolved),[day,points,resolved,regions,places,journeyCorrections,edits,healthData,evidence,importedJourneys]);
  const continuous=useMemo(()=>consolidateAdventureStays({day,stays:resolved,journeys:baseJourneys,places,points,motion:evidence?.intervals||[],wifi:evidence?.wifi,edits,reviews:readArray(localStorage,STAY_REVIEW_KEY)}),[day,resolved,baseJourneys,places,points,evidence,edits]);
  const edited=useMemo(()=>applyAdventureEdits(day,continuous,baseJourneys,edits,places,points),[day,continuous,baseJourneys,edits,places,points]);
  const stops=edited.stays.filter(v=>!knownOnly||v.status==="recognised"||v.ambiguous),journeys=edited.journeys.map(j=>{const ends=journeyEndpoints(j,edited.stays,places);return {...j,...ends,name:ends.from&&ends.to?ends.from+" → "+ends.to:j.name}});
@@ -135,6 +137,7 @@ export function AdventureViewer({day,palette,onClose,tasks=[],setTasks,events=[]
  {selected&&joining&&!joinRow&&!mapReview&&<div className="ft-adventure-selection-banner"><small>Tap the other end of the journey or stay.</small><button type="button" onClick={toggleJoin}>Cancel joining</button></div>}
  <WifiPlaceSettings places={places} status={evidence}/>
  <TravelEvidenceSettings/>
+ <RecognitionEvidencePanel day={day} stays={edited.stays} journeys={journeys} edits={edits} onReview={id=>{setKnownOnly(false);selectStay(id)}}/>
  <WalletEvidencePanel day={day} stops={stops} places={places} points={points} onReview={selectStay}/>
  {automation&&<details className="ft-location-edit"><summary>Recording & automated activities</summary>{automation}</details>}
  <LocationManagerButton palette={palette} tasks={tasks} setTasks={setTasks} events={events} setEvents={setEvents}/></section></div>,document.body);
