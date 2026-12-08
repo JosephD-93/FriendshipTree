@@ -48,7 +48,7 @@ export function journeyEndpoints(j,stays,places){
  const nameAt=(p)=>{if(!p)return "";const near=places.filter(s=>s.status==="recognised"&&distanceMetres(s,p)<=Math.max(75,Number(s.radius)||75)+35);return near.length===1?near[0].name:""};
  const before=stays.filter(s=>s.status==="recognised"&&s.end<=j.start&&j.start-s.end<=20).sort((a,b)=>b.end-a.end)[0];
  const after=stays.filter(s=>s.status==="recognised"&&s.start>=j.end&&s.start-j.end<=20).sort((a,b)=>a.start-b.start)[0];
- return {from:j.from||before?.name||nameAt(j.points?.[0]),to:j.to||after?.name||nameAt(j.points?.at(-1))};
+ return {from:j.from||before?.name||nameAt(j.fromPoint||j.points?.[0]),to:j.to||after?.name||nameAt(j.toPoint||j.points?.at(-1))};
 }
 
 // Live recording can extend a row and change its generated ID. Only recover a
