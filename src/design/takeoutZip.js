@@ -5,7 +5,7 @@ const view=b=>new DataView(b.buffer,b.byteOffset,b.byteLength);
 const u64=(d,p)=>{const n=d.getBigUint64(p,true);if(n>BigInt(Number.MAX_SAFE_INTEGER))throw Error("ZIP entry exceeds safe size");return Number(n)};
 async function bytes(file,offset,length){if(!Number.isSafeInteger(offset)||!Number.isSafeInteger(length)||offset<0||length<0||offset+length>file.size)throw Error("Invalid ZIP boundaries");const b=new Uint8Array(await file.slice(offset,offset+length).arrayBuffer());if(b.length!==length)throw Error("Incomplete ZIP read");return b}
 function zip64Fields(extra,fields){const d=view(extra);for(let p=0;p+4<=extra.length;){const tag=d.getUint16(p,true),n=d.getUint16(p+2,true),end=p+4+n;if(end>extra.length)throw Error("Invalid ZIP extra field");if(tag===1){let q=p+4;return fields.map(x=>{if(x!==0xffffffff)return x;if(q+8>end)throw Error("Missing ZIP64 size");const y=u64(d,q);q+=8;return y})}p=end}if(fields.includes(0xffffffff))throw Error("Missing ZIP64 extra field");return fields}
-export async function indexTakeoutZip(file){
+export async function indexTakeoutZip(file,onProgress){
  if(file.size<22)throw Error("Choose a complete ZIP archive");
  const tailOffset=Math.max(0,file.size-65557),tail=await bytes(file,tailOffset,file.size-tailOffset),d=view(tail);let p=tail.length-22;
  for(;p>=0;p--)if(d.getUint32(p,true)===sig.end&&p+22+d.getUint16(p+20,true)===tail.length)break;
@@ -27,6 +27,7 @@ export async function indexTakeoutZip(file){
   const name=decode.decode(raw.subarray(at+46,at+46+n)),[plain,compressed,local]=zip64Fields(raw.subarray(at+46+n,at+46+n+extra),[v.getUint32(at+24,true),v.getUint32(at+20,true),v.getUint32(at+42,true)]);
   if(!name.endsWith("/")&&!name.includes("\\")&&!name.split("/").some(x=>x===".."||x==="."||x==="")&&local<offset)entries.push({name,plain,compressed,local,flags:v.getUint16(at+8,true),method:v.getUint16(at+10,true),crc:v.getUint32(at+16,true)});
   at=next;
+  if(onProgress&&((i+1)%250===0||i+1===count)){onProgress(i+1,count);await new Promise(resolve=>setTimeout(resolve,0));}
  }
  return entries;
 }

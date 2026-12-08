@@ -1,0 +1,18 @@
+.ft-takeout-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:8px 0}
+.ft-takeout-steps>div{display:flex;flex-direction:column;align-items:center;gap:4px;opacity:.6}
+.ft-takeout-steps>div.current,.ft-takeout-steps>div.finished{opacity:1}
+.ft-takeout-steps span{width:25px;height:25px;border:1px solid currentColor;border-radius:50%;display:grid;place-items:center;font-size:12px}
+.ft-takeout-steps .current span{border-width:2px;font-weight:700}
+.ft-takeout-steps small{font-size:11px}
+.ft-takeout-stored,.ft-takeout-progress,.ft-takeout-complete,.ft-takeout-message{border:1px solid currentColor;border-radius:9px;padding:10px;display:grid;gap:6px;margin:5px 0}
+.ft-takeout button.ft-takeout-primary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;width:100%;font-weight:700;border:2px solid currentColor;border-radius:9px}
+.ft-takeout-filename{overflow-wrap:anywhere}
+.ft-takeout-progress strong,.ft-takeout-complete strong{display:flex;align-items:center;gap:8px}
+.ft-takeout-track{height:7px;border-radius:6px;background:color-mix(in srgb,currentColor 15%,transparent);overflow:hidden}
+.ft-takeout-track span{height:100%;display:block;background:currentColor;border-radius:6px;transition:width .2s ease}
+.ft-takeout-track .indeterminate{width:30%;animation:ft-takeout-slide 1.4s ease-in-out infinite}
+.ft-takeout-spinner{animation:ft-takeout-spin 1s linear infinite;flex-shrink:0}
+.ft-takeout-modes{display:flex;flex-wrap:wrap;gap:4px 12px}
+@keyframes ft-takeout-spin{to{transform:rotate(360deg)}}
+@keyframes ft-takeout-slide{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+@media(prefers-reduced-motion:reduce){.ft-takeout-spinner,.ft-takeout-track .indeterminate{animation:none}.ft-takeout-track span{transition:none}}
