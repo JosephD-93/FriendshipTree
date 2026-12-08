@@ -26,7 +26,7 @@ export function applyTravelEvidence(day,journeys,workouts=[],intervals=[]){
   }
   for(const i of intervals){
    if(intersection(a,b,i.start,i.end)<duration*.65)continue;
-   if(["cycling","walking","running","vehicle"].includes(i.mode))candidates.push({mode:i.mode,evidence:"Android activity recognition"});
+   if(["cycling","walking","running","vehicle"].includes(i.mode))candidates.push({mode:i.mode,evidence:i.source==="google-fit-takeout"?"Historical Google Fit activity":"Android activity recognition"});
   }
   const car=carJourneySupport(a,b,intervals),carCoverage=car.recorded||0;
   const alternate=intervals.some(i=>["walking","running","cycling"].includes(i.mode)&&intersection(a,b,i.start,i.end)>=Math.max(3*60000,duration*.25))||workouts.some(w=>/walking|running|cycling|biking|bicycle/i.test(w.type||"")&&!/indoor|stationary|treadmill/i.test(w.type||"")&&intersection(a,b,+new Date(w.date),+new Date(w.date)+Number(w.duration)*60000)>=Math.max(3*60000,duration*.25));
@@ -36,7 +36,7 @@ export function applyTravelEvidence(day,journeys,workouts=[],intervals=[]){
   if(j.mode==="train"||j.mode==="bus"||unique.length>1||unique.length&&(vehicle||car.eligible)||j.learned&&unique.length&&unique[0]!==j.mode)return j;
   if(unique.length===1){const match=active.find(c=>c.mode===unique[0]);return {...j,...match,name:modes[match.mode]};}
   if((vehicle||["vehicle","car","unknown"].includes(j.mode))&&(!j.learned||j.mode==="car")&&car.eligible&&!alternate)return {...j,mode:"car",name:"Car",evidence:car.bookended&&carCoverage<duration*.5?"Car Bluetooth at both ends; inferred continuity through disconnection":"Your car’s Bluetooth connection",carCoverage:car.coverage,carBookended:car.bookended};
-  if(vehicle&&["unknown","walking","running","cycling"].includes(j.mode)&&!j.learned)return {...j,mode:"vehicle",name:modes.vehicle,evidence:"Android activity recognition"};
+  if(vehicle&&["unknown","walking","running","cycling"].includes(j.mode)&&!j.learned)return {...j,mode:"vehicle",name:modes.vehicle,evidence:candidates.find(c=>c.mode==="vehicle")?.evidence||"Activity recognition"};
   return j;
  });
 }
