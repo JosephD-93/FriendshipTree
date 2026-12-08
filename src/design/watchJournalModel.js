@@ -26,3 +26,19 @@ export function wikidataRuntime(entity){
  const minutes=values.map(v=>{const q=String(v.unit).split("/").at(-1),n=Number(v.amount);return q==="Q7727"?n:q==="Q11574"?n/60:q==="Q25235"?n*60:NaN}).filter(n=>n>0&&n<=1440);
  return minutes.length?Math.round(minutes[0]):0;
 }
+
+ // Derive completed timed task bars from the journal, without writing a duplicate
+ // task or adding a poster to the user's personal photo database.
+export function watchTaskCards(entries,day,color){
+ const previous=new Date(day+"T12:00:00");previous.setDate(previous.getDate()-1);
+ const prior=previous.toLocaleDateString("sv-SE");
+ return entries.flatMap(entry=>(entry.sessions||[]).flatMap(session=>{
+  const [h,m]=session.start.split(":").map(Number),start=h*60+m,end=start+session.minutes;
+  if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||start>=1440||end<=start)return [];
+  const first=session.day===day,continued=session.day===prior&&end>1440;
+  if(!first&&!continued)return [];
+  const from=first?start:0,to=first?Math.min(end,1440):Math.min(end-1440,1440);
+  const photo=watchPhotos([{...entry,sessions:[session]}],session.day)[0];
+  return [{id:"watch-task:"+entry.id+":"+session.id+":"+day,kind:"watch-task",start:from,end:to,title:entry.title,detail:[session.episode,session.minutes+" min",continued?"Continued":end>1440?"Continues tomorrow":""].filter(Boolean).join(" · "),color,completed:true,dimensionId:"rest",watchEntry:entry,watchSession:session,watchPoster:photo}];
+ }));
+}
