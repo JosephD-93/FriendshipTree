@@ -32,3 +32,12 @@ test("a viewing crossing midnight appears on both affected dates without creatin
  const a=watchTaskCards([item],draft.day,"#123456")[0],b=watchTaskCards([item],"2026-12-08","#123456")[0];
  assert.deepEqual([a.start,a.end,b.start,b.end],[1410,1440,0,60]);assert.equal(item.sessions.length,1);
 });
+
+test("viewing bar uses compact duration, director and year without start/end labels",()=>{
+ const item=watchEntry({...draft,director:"Example Director",year:"2014",minutes:83},null,now);
+ const card=watchTaskCards([item],draft.day,"#123456")[0];
+ assert.equal(card.detail,"Example Director · 2014");assert.equal(card.durationLabel,"(83)");
+ assert.equal(card.end-card.start,83);
+ const older=watchEntry({...draft,year:"2014"},null,now);
+ assert.equal(watchTaskCards([older],draft.day,"#123456")[0].detail,"2014");
+});
