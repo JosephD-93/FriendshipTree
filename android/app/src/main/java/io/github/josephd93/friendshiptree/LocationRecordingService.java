@@ -98,6 +98,7 @@ public class LocationRecordingService extends Service implements LocationListene
             subscribePassive();
             carReceiver=TravelEvidence.listenCar(this);
             running=true;
+            TravelEvidence.observeConnectedCar(this);
             WifiPlaceEvidence.attach(this);
         }catch(SecurityException|IllegalArgumentException e){stopSelf();}
         return running?START_STICKY:START_NOT_STICKY;
