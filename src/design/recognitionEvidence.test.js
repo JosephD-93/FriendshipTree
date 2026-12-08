@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {resolveSupportedJourneys,recognitionSummary,recordedEvidenceForDay} from "./recognitionEvidence.js";
+import {resolveSupportedJourneys,recognitionSummary,recordedEvidenceForDay,observationsForRecord} from "./recognitionEvidence.js";
 const a={id:"a",journey:true,mode:"car",start:100,end:110,evidence:"Bluetooth",points:[{t:1},{t:2}],distance:200};
 const b={...a,id:"b",start:111,end:120,points:[{t:3},{t:4}],distance:300};
 test("joins supported fragments only without intervening stays",()=>{
@@ -19,4 +19,14 @@ test("source observations remain visible even when no stay or journey was classi
  const rows=recordedEvidenceForDay(day,travel,[{t:at(120),merchant:"Shop"}],[{id:"home",name:"Home"}],at(1440));
  assert.deepEqual(rows.map(r=>[r.source,r.start,r.end]),[["wifi",0,60],["bluetooth",100,106],["wallet",120,120]]);
  assert.match(rows[0].label,/Home network/);
+});
+
+test("individual records and the overview associate the same raw evidence without claiming unobserved connection",()=>{
+ const day="2026-12-07",base=+new Date(day+"T00:00:00"),at=m=>base+m*60000;
+ const travel={wifi:{links:{h:{name:"Home network",placeId:"home"}},intervals:[{link:"h",placeId:"home",start:at(0),end:at(60)}]},intervals:[{mode:"car",start:at(100),end:at(102)},{mode:"car",start:at(128),end:at(130)}]};
+ const observations=recordedEvidenceForDay(day,travel,[],[],at(1440));
+ const journey=observationsForRecord(day,{journey:true,start:100,end:130,carBookended:true},observations);
+ assert.equal(journey.length,2);assert.match(journey[0].relationship,/gap inferred/);
+ const stay=observationsForRecord(day,{id:"home-stay",placeId:"home",start:0,end:60},observations,[{stayId:"home-stay",merchant:"Shop",minute:40,supported:false}]);
+ assert.equal(stay.length,2);assert.equal(stay[0].relationship,"Matching saved place");assert.match(stay[1].relationship,/not proof/);
 });
