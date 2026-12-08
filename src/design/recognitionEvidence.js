@@ -50,3 +50,13 @@ export function recognitionSummary({stays=[],journeys=[],edits=[],day,now=Date.n
   for(const w of wallet||[])if(Number.isFinite(w.t)&&w.t>=begin&&w.t<end&&typeof w.merchant==="string")rows.push({source:"wallet",label:"Wallet: "+w.merchant,start:minute(w.t),end:minute(w.t),startMs:w.t,endMs:w.t});
   return rows.sort((a,b)=>a.startMs-b.startMs);
  }
+
+ // Shared association of observations with a displayed location or journey.
+ // A temporal match is not necessarily proof, so keep the relationship explicit.
+ export function observationsForRecord(day,record,observations=[],payments=[]){
+  const a=new Date(day+"T00:00:00"),b=new Date(a);a.setMinutes(record.start);b.setMinutes(record.end);
+  const related=observations.filter(o=>o.source!=="wallet"&&o.startMs<+b&&o.endMs>+a&&(record.journey?o.source==="bluetooth"||o.source==="motion":o.source==="wifi"||o.source==="motion"));
+  const rows=related.map(o=>({label:o.label,start:o.start,end:o.end,relationship:o.source==="wifi"?o.placeId===record.placeId?"Matching saved place":"Different or unidentified place":o.source==="bluetooth"&&record.carBookended?"Supports car continuity; connection gap inferred":o.source==="bluetooth"&&record.carCoverage?"Supports car classification":"Overlapping observation, not proof"}));
+  if(!record.journey)for(const p of payments.filter(p=>p.stayId===record.id))rows.push({label:"Wallet: "+p.merchant,start:p.minute,end:p.minute,relationship:p.supported?"GPS and saved place agree":"Nearby in time; not proof of visit"});
+  return rows;
+ }
