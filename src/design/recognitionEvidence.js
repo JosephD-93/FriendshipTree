@@ -38,3 +38,15 @@ export function recognitionSummary({stays=[],journeys=[],edits=[],day,now=Date.n
  }
  return {entries,review:entries.filter(r=>r.review).length,combined:rows.filter(r=>r.recognitionParts?.length>1||r.siteContinuity).length,learned:rows.filter(r=>r.learned).length,corrections:edits.filter(e=>e.day===day).length};
 }
+
+ // Observations are shown whether or not they affected a classification.
+ export function recordedEvidenceForDay(day,travel={},wallet=[],places=[],now=Date.now()){
+  const begin=+new Date(day+"T00:00:00"),endDate=new Date(day+"T00:00:00");endDate.setDate(endDate.getDate()+1);
+  const end=Math.min(+endDate,now),minute=t=>t>=+endDate?1440:new Date(t).getHours()*60+new Date(t).getMinutes();
+  const rows=[];
+  const add=(source,label,start,finish,placeId)=>{if(!Number.isFinite(start)||!Number.isFinite(finish)||finish<=start||start>=end||finish<=begin)return;rows.push({source,label,start:minute(Math.max(begin,start)),end:Math.min(1440,minute(Math.min(+endDate,finish))),startMs:Math.max(begin,start),endMs:Math.min(end,finish),placeId});};
+  for(const i of travel?.wifi?.intervals||[]){const link=travel.wifi.links?.[i.link];if(!link||link.placeId!==i.placeId)continue;const place=places.find(p=>p.id===i.placeId);add("wifi","Wi-Fi: "+(link.name||"Linked network")+" → "+(place?.name||"Saved place"),i.start,i.end,i.placeId);}
+  for(const i of travel?.intervals||[])add(i.mode==="car"?"bluetooth":"motion",i.mode==="car"?"Linked car Bluetooth":"Android motion: "+i.mode,i.start,i.end);
+  for(const w of wallet||[])if(Number.isFinite(w.t)&&w.t>=begin&&w.t<end&&typeof w.merchant==="string")rows.push({source:"wallet",label:"Wallet: "+w.merchant,start:minute(w.t),end:minute(w.t),startMs:w.t,endMs:w.t});
+  return rows.sort((a,b)=>a.startMs-b.startMs);
+ }
