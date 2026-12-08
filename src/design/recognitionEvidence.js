@@ -46,7 +46,8 @@ export function recognitionSummary({stays=[],journeys=[],edits=[],day,now=Date.n
   const rows=[];
   const add=(source,label,start,finish,placeId)=>{if(!Number.isFinite(start)||!Number.isFinite(finish)||finish<=start||start>=end||finish<=begin)return;rows.push({source,label,start:minute(Math.max(begin,start)),end:Math.min(1440,minute(Math.min(+endDate,finish))),startMs:Math.max(begin,start),endMs:Math.min(end,finish),placeId});};
   for(const i of travel?.wifi?.intervals||[]){const link=travel.wifi.links?.[i.link];if(!link||link.placeId!==i.placeId)continue;const place=places.find(p=>p.id===i.placeId);add("wifi","Wi-Fi: "+(link.name||"Linked network")+" → "+(place?.name||"Saved place"),i.start,i.end,i.placeId);}
-  for(const i of travel?.intervals||[])add(i.mode==="car"?"bluetooth":"motion",i.mode==="car"?"Linked car Bluetooth":"Android motion: "+i.mode,i.start,i.end);
+  for(const i of travel?.nativeIntervals||travel?.intervals||[])add(i.source==="google-fit-takeout"?"fit":i.mode==="car"?"bluetooth":"motion",i.source==="google-fit-takeout"?"Historical Fit: "+i.mode:i.mode==="car"?"Linked car Bluetooth":"Android motion: "+i.mode,i.start,i.end);
+  for(const i of travel?.fitIntervals||[])add("fit","Historical Fit: "+i.mode,i.start,i.end);
   for(const w of wallet||[])if(Number.isFinite(w.t)&&w.t>=begin&&w.t<end&&typeof w.merchant==="string")rows.push({source:"wallet",label:"Wallet: "+w.merchant,start:minute(w.t),end:minute(w.t),startMs:w.t,endMs:w.t});
   return rows.sort((a,b)=>a.startMs-b.startMs);
  }
@@ -55,7 +56,7 @@ export function recognitionSummary({stays=[],journeys=[],edits=[],day,now=Date.n
  // A temporal match is not necessarily proof, so keep the relationship explicit.
  export function observationsForRecord(day,record,observations=[],payments=[]){
   const a=new Date(day+"T00:00:00"),b=new Date(a);a.setMinutes(record.start);b.setMinutes(record.end);
-  const related=observations.filter(o=>o.source!=="wallet"&&o.startMs<+b&&o.endMs>+a&&(record.journey?o.source==="bluetooth"||o.source==="motion":o.source==="wifi"||o.source==="motion"));
+  const related=observations.filter(o=>o.source!=="wallet"&&o.startMs<+b&&o.endMs>+a&&(record.journey?o.source==="bluetooth"||o.source==="motion"||o.source==="fit":o.source==="wifi"||o.source==="motion"||o.source==="fit"));
   const rows=related.map(o=>({label:o.label,start:o.start,end:o.end,relationship:o.source==="wifi"?o.placeId===record.placeId?"Matching saved place":"Different or unidentified place":o.source==="bluetooth"&&record.carBookended?"Supports car continuity; connection gap inferred":o.source==="bluetooth"&&record.carCoverage?"Supports car classification":"Overlapping observation, not proof"}));
   if(!record.journey)for(const p of payments.filter(p=>p.stayId===record.id))rows.push({label:"Wallet: "+p.merchant,start:p.minute,end:p.minute,relationship:p.supported?"GPS and saved place agree":"Nearby in time; not proof of visit"});
   return rows;
