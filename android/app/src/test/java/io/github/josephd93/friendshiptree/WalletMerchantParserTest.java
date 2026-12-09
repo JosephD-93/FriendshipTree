@@ -15,4 +15,22 @@ public class WalletMerchantParserTest {
   assertNull(WalletMerchantParser.merchant("£4.50 at Tesco 1234",""));
   assertNull(WalletMerchantParser.merchant("New transaction","Open Wallet for details"));
  }
+ @Test public void recognisesMerchantTitleAndPaymentBody(){
+  assertEquals("TESCO Stores",WalletMerchantParser.merchant("TESCO Stores","£7.45 • Visa •••• 1234"));
+  assertEquals("Sarah's Cafe",WalletMerchantParser.merchant("Sarah's Cafe","£3.20 with a debit card"));
+  assertEquals("Tesco",WalletMerchantParser.merchant("Tesco","£4.50"));
+  assertEquals("Tesco",WalletMerchantParser.merchant("Tesco","£4.50\nVisa ending 1234"));
+  assertEquals("Tesco",WalletMerchantParser.merchant("Tesco","£4.50 Mastercard"));
+ }
+ @Test public void merchantTitleFormatDoesNotAcceptUnsuccessfulOrSensitiveAlerts(){
+  assertNull(WalletMerchantParser.merchant("Tesco","£4.50 • Payment declined"));
+  assertNull(WalletMerchantParser.merchant("Tesco","£4.50 • Refund"));
+  assertNull(WalletMerchantParser.merchant("Tesco","£4.50 • Online payment"));
+  assertNull(WalletMerchantParser.merchant("Tesco","£4.50 • Pending"));
+  assertNull(WalletMerchantParser.merchant("Tesco","£4.50 • Cashback"));
+  assertNull(WalletMerchantParser.merchant("Google Wallet","£4.50 • Visa"));
+  assertNull(WalletMerchantParser.merchant("Card ending 1234","£4.50"));
+  assertNull(WalletMerchantParser.merchant("Tesco","Open Wallet for details"));
+  assertNull(WalletMerchantParser.merchant("Tesco","£4.50 available balance"));
+ }
 }
