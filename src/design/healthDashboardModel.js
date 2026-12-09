@@ -7,7 +7,7 @@ export const GROUPS=[
 export const recommended=Object.fromEntries(GROUPS.flatMap(([,items])=>items.map(([k,,v])=>[k,v])));
 export const allMetrics=Object.fromEntries(Object.keys(recommended).map(k=>[k,true]));
 export const cycleColors=["#ed7777","#eda35d","#e6d56b","#70c998","#72a8f0","#8276d7","#bf8ad9"];
-export function displayPrefs(storage){try{const a=JSON.parse(storage.getItem(HEALTH_PREF_KEY)||"{}");return {visible:{...recommended,...a.visible},smooth:a.smooth===true,nightCurve:a.nightCurve!==false,nightCurvature:normalizeCurvature(a.nightCurvature),full:a.full===true,baseline:a.baseline!==false};}catch{return {visible:{...recommended},smooth:false,nightCurve:true,nightCurvature:88,full:false,baseline:true};}}
+export function displayPrefs(storage){try{const a=JSON.parse(storage.getItem(HEALTH_PREF_KEY)||"{}");return {visible:{...recommended,...a.visible},smooth:a.smooth===true,nightCurve:a.nightCurve!==false,nightCurvature:NIGHT_CURVATURE,full:a.full===true,baseline:a.baseline!==false};}catch{return {visible:{...recommended},smooth:false,nightCurve:true,nightCurvature:NIGHT_CURVATURE,full:false,baseline:true};}}
 export const quantile=(values,p)=>{const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return null;const i=(a.length-1)*p,j=Math.floor(i);return a[j]+(a[Math.min(j+1,a.length-1)]-a[j])*(i-j);};
 export function distribution(values){const a=values.filter(v=>Number.isFinite(v)&&v>0);if(!a.length)return null;return {n:a.length,min:Math.min(...a),max:Math.max(...a),p10:quantile(a,.1),p90:quantile(a,.9),median:quantile(a,.5)};}
 const MIN=60000;
@@ -46,10 +46,11 @@ export function groupHeart(samples,sleepIntervals,workouts,dayStart,dayEnd){
  return {...Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,distribution(v)])),hrr:quantile(recoveries,.5),recoveryCount:recoveries.length};
 }
 
-export function normalizeCurvature(n){return Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n))):88;}
+export const NIGHT_CURVATURE=88;
+export function normalizeCurvature(n){return Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n))):NIGHT_CURVATURE;}
 // Preserve the recorded horizontal stage spans; interpolate only at adjoining boundaries.
 // Unknown or missing intervals break the curve. At 0%, the result is a stepped path.
-export function nightStagePath(timeline,x,y,curvature=88){
+export function nightStagePath(timeline,x,y,curvature=NIGHT_CURVATURE){
  const fraction=normalizeCurvature(curvature)/200;
  const runs=[];let run=[];
  for(const s of timeline||[]){
@@ -79,8 +80,7 @@ export function sleepStageRing(minutes={}){
  }
  const total=Object.values(sums).reduce((a,b)=>a+b,0);let elapsed=0;
  const segments=known.filter(k=>sums[k]>0).map(state=>{const start=elapsed;elapsed+=sums[state];return {state,minutes:sums[state],start:start/total,end:elapsed/total};});
- const ticks=total>0?Array.from({length:Math.ceil(total/60)},(_,i)=>({hours:i,fraction:i*60/total})):[]; 
- return {total,asleep:sums.light+sums.deep+sums.rem+sums.asleep,segments,ticks};
+ return {total,asleep:sums.light+sums.deep+sums.rem+sums.asleep,segments};
 }
 export function heartChartScale(data,full=false,extremes=false,resting=null){
  const ranges=[data?.sleep,data?.day,data?.exercise].filter(Boolean);
@@ -90,4 +90,29 @@ export function heartChartScale(data,full=false,extremes=false,resting=null){
  if(!lows.length||!highs.length)return null;
  const lo=Math.max(0,Math.floor(Math.min(...lows)/20)*20),hi=Math.max(lo+20,Math.ceil(Math.max(...highs)/20)*20);
  return {lo,hi,hasResting};
+}
+
+export function compactStageDuration(minutes){
+ const n=Math.max(0,Math.round(minutes)),h=Math.floor(n/60),m=n%60;
+ return n===0?"<1m":(h?h+"h":"")+(h&&m?" ":"")+(m?m+"m":"");
+}
+// Labels are placed tangentially inside sufficiently wide arcs; tiny arcs receive a
+// short leader to a collision-spaced label near the circumference, without resizing data.
+export function stageRingLabels(segments){
+ const r=83,c=2*Math.PI*r,point=(f,rad)=>({x:150+Math.sin(f*2*Math.PI)*rad,y:125-Math.cos(f*2*Math.PI)*rad});
+ const labels=segments.map(s=>{
+  const mid=(s.start+s.end)/2,angle=mid*360,text=compactStageDuration(s.minutes);
+  const rotation=angle>90&&angle<270?angle-180:angle>=270?angle-360:angle;
+  const p=point(mid,r),edge=point(mid,99),side=edge.x<150?"left":"right";
+  return {...s,text,embedded:c*(s.end-s.start)>=text.length*6.6+6,x:p.x,y:p.y,rotation,edge,side,labelY:edge.y};
+ });
+ for(const side of ["left","right"]){
+  const small=labels.filter(l=>!l.embedded&&l.side===side).sort((a,b)=>a.labelY-b.labelY);
+  for(let i=0;i<small.length;i++)small[i].labelY=Math.max(14,small[i].labelY,i?small[i-1].labelY+16:14);
+  if(small.length&&small.at(-1).labelY>236){
+   small.at(-1).labelY=236;
+   for(let i=small.length-2;i>=0;i--)small[i].labelY=Math.min(small[i].labelY,small[i+1].labelY-16);
+  }
+ }
+ return labels;
 }

@@ -6,21 +6,21 @@ test("stages count overlaps once and never turn absent intervals into awakenings
 test("vitals respect the time window and missing samples stay null",()=>{const a="2026-12-08T00:00:00Z",b="2026-12-08T08:00:00Z";assert.equal(vitalMean([{startDate:a,value:50},{startDate:"2026-12-08T14:00:00Z",value:100}],"heartRate",a,b),50);assert.equal(vitalMean([],"heartRate",a,b),null);assert.equal(readinessEstimate("2026-12-08",{mins:480}, {},{}),null);});
 test("history excludes selected day and only uses measured nights",()=>{const archive={"2026-12-07":[{start:"2026-12-06T23:00:00",end:"2026-12-07T07:00:00",state:"asleep"}],"2026-12-08":[{start:"2026-12-07T23:00:00",end:"2026-12-08T07:00:00",state:"asleep"}]};assert.equal(sleepHistory(archive,"2026-12-08",30).length,1);});
 
-import {sleepCycles,distribution,groupHeart,displayPrefs,cycleColors,nightStagePath,sleepStageRing,heartChartScale} from "./healthDashboardModel.js";
+import {sleepCycles,distribution,groupHeart,displayPrefs,cycleColors,nightStagePath,sleepStageRing,heartChartScale,stageRingLabels,NIGHT_CURVATURE} from "./healthDashboardModel.js";
 test("cycle metrics exclude incomplete and unknown segments; colours use chronological green before blue",()=>{const s=(a,b,state)=>({start:a*60000,end:b*60000,state});const a=sleepCycles([s(0,20,"light"),s(20,40,"deep"),s(40,55,"light"),s(55,65,"rem"),s(65,85,"light"),s(85,90,"unknown"),s(90,110,"light")]);assert.equal(a.count,1);assert.equal(a.median,65);assert.equal(a.cv,null);assert.equal(a.deepLatency,20);assert.equal(a.cycles[1].complete,false);assert.equal(cycleColors[3],"#70c998");});
 test("heart ranges are percentiles, not extremes; missing workout permission does not misclassify daytime",()=>{assert.equal(distribution([40,60,80,100,200]).median,80);assert.equal(distribution([40,60,80,100,200]).p90,160);const sample={startDate:"2026-12-08T12:00:00Z",value:80};const d=groupHeart([sample],[],null,Date.parse("2026-12-08"),Date.parse("2026-12-09"));assert.equal(d.day,null);assert.equal(d.exercise,null);assert.equal(displayPrefs({getItem:()=>null}).full,false);});
 
-test("full-night smoothing defaults to 88%, persists independently and never joins unknown stages",()=>{
+test("full-night smoothing is fixed at 88%, toggle persists independently and never joins unknown stages",()=>{
  const prefs=value=>displayPrefs({getItem:()=>JSON.stringify(value)});
- assert.equal(prefs({smooth:false}).nightCurvature,88);assert.equal(prefs({}).nightCurve,true);assert.equal(prefs({nightCurvature:0}).nightCurvature,0);assert.equal(prefs({nightCurvature:105}).nightCurvature,100);assert.equal(prefs({nightCurve:false}).nightCurve,false);
+ assert.equal(prefs({smooth:false}).nightCurvature,88);assert.equal(prefs({}).nightCurve,true);assert.equal(NIGHT_CURVATURE,88);assert.equal(prefs({nightCurvature:0}).nightCurvature,88);assert.equal(prefs({nightCurvature:105}).nightCurvature,88);assert.equal(prefs({nightCurve:false}).nightCurve,false);
  const stages=[{start:0,end:10,state:"light"},{start:10,end:30,state:"deep"},{start:30,end:35,state:"unknown"},{start:35,end:50,state:"rem"}];
  const x=v=>v,y=s=>({light:2,deep:3,rem:1})[s];
  assert.equal(nightStagePath(stages,x,y,0),"M 0 2 H 10 V 3 H 30 M 35 1 H 50");
  const smooth=nightStagePath(stages,x,y,88);assert.match(smooth,/ C /);assert.match(smooth,/H 30 M 35 1 H 50$/);assert.equal(stages[0].end,10);
 });
-test("sleep stage ring uses exact accumulated hours including awake and unknown intervals",()=>{
+test("sleep stage ring embeds exact durations, with short-arc labels placed outside without changing proportions",()=>{
  const r=sleepStageRing({light:240,deep:90,REM:90,awake:30,unknown:30});
- assert.equal(r.total,480);assert.equal(r.asleep,420);assert.equal(r.ticks.length,8);assert.equal(r.ticks[1].fraction,.125);assert.equal(r.segments.at(-1).end,1);assert.equal(sleepStageRing({}).ticks.length,0);assert.equal(sleepStageRing({light:425}).ticks.at(-1).hours,7);
+ assert.equal(r.total,480);assert.equal(r.asleep,420);assert.equal(r.segments.at(-1).end,1);assert.equal(sleepStageRing({}).segments.length,0);const sample=sleepStageRing({light:230,deep:99,rem:101,awake:4});const labels=stageRingLabels(sample.segments);assert.equal(labels.find(x=>x.state==="light").text,"3h 50m");assert.equal(labels.find(x=>x.state==="light").embedded,true);assert.equal(labels.find(x=>x.state==="awake").embedded,false);assert.equal(labels.find(x=>x.state==="awake").text,"4m");assert.equal(labels.at(-1).end,1);
 });
 test("resting estimate expands shared scale without changing daytime percentiles",()=>{
  const day=distribution([63,77,89]);const d={day};

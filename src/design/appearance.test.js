@@ -48,8 +48,14 @@ test("Google Health uses visible themed controls and the unified health dashboar
   assert.match(dashboard,/Display settings/);
   assert.match(dashboard,/Show all/);
   assert.match(dashboard,/Recommended/);
-  assert.match(dashboard,/Smooth curve/);
-  assert.match(dashboard,/aria-label="Full-night sleep curve curvature"/);
+  assert.match(dashboard,/Sleep cycle trend line/);
+  assert.doesNotMatch(dashboard,/type="range"/);
+  assert.match(dashboard,/nightStagePath\(t,x,s=>y\(stages\.indexOf\(s\)\),NIGHT_CURVATURE\)/);
+  assert.match(dashboard,/ft-hd-night-times/);
+  assert.doesNotMatch(dashboard,/ring\.ticks/);
+  assert.match(dashboard,/ft-hd-ring-duration/);
+  assert.match(sleep,/externalSettings\/>/);
+  assert.match(sleep,/<HealthDisplaySettings\/>\s*<\/div>/);
   assert.match(dashboard,/function StageRing\(/);
   assert.match(dashboard,/showModal\(\)/);
   assert.match(dashboard,/resting=\{show\("resting"\)\?vitals\.restingHeartRate:null\}/);

@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from "react";
 import GoogleHealthHistory from "./GoogleHealthHistory.jsx";
-import HealthDashboard from "./HealthDashboard.jsx";
+import HealthDashboard,{HealthDisplaySettings} from "./HealthDashboard.jsx";
 import {readGoogleHistory,HEALTH_EVENT} from "./googleHealthSync.js";
 import {Moon,Zap} from "lucide-react";
 import {sleepPaint,readinessPaint,stageSummary,sleepHistory,mean,median,VITALS,sleepPrefs} from "./sleepInsights.js";
@@ -29,10 +29,11 @@ export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness
  const delta=Number.isFinite(avg)&&Number.isFinite(main.mins)?Math.round(main.mins-avg):null;
  return <div className="ft-sleep-insights">
  <GoogleHealthHistory day={day} auto controlsOnly/>
- <HealthDashboard day={day} sleep={dashboardSleep} segments={dashboardSegments} vitals={dashboardVitals} history={dashboardHistory} readiness={readiness} estimated={dashboardEstimated}/>
+ <HealthDashboard day={day} sleep={dashboardSleep} segments={dashboardSegments} vitals={dashboardVitals} history={dashboardHistory} readiness={readiness} estimated={dashboardEstimated} externalSettings/>
  <button type="button" disabled={busy||main.estimated} onClick={onRefresh} style={{color:p.text,borderColor:p.grid}}>{busy?"Reading health data…":"Refresh Health Connect measurements"}</button>{status&&<small role="status">{status}</small>}
  {section("Sleep history",<><div className="ft-sleep-periods">{[7,30,90].map(n=><button type="button" key={n} aria-pressed={period===n} onClick={()=>setPeriod(n)} style={{color:p.text,borderColor:p.grid,background:period===n?p.grid:"transparent"}}>{n} days</button>)}</div>{row("Recorded average",fmt(mean(trend.map(x=>x.mins))),trend.length+" / "+period+" nights")}{trend.length>0&&<div className="ft-sleep-history" aria-label="Measured sleep duration history">{trend.map(x=><i key={x.day} title={x.day+": "+fmt(x.mins)} style={{height:Math.min(100,x.mins/600*100)+"%",background:sleepPaint(x.mins).color}}/>)}</div>}<button type="button" disabled={busy} onClick={onHistory} style={{color:p.text,borderColor:p.grid}}>{busy?"Importing history…":"Import available sleep and recovery history"}</button><small style={{color:p.muted}}>Health Connect may limit access to older records. Missing nights are excluded.</small></>)}
 
  {section("Comparison settings",<><label>Personal baseline <span className="ft-sleep-periods" role="group" aria-label="Personal baseline">{[14,30,90].map(n=><button type="button" key={n} aria-pressed={prefs.days===n} onClick={()=>set("days",n)} style={{background:prefs.days===n?p.grid:"transparent",color:p.text,borderColor:p.grid}}>{n} days</button>)}</span></label><label>Comparison population <span className="ft-sleep-periods" role="group" aria-label="Comparison population">{[["general","General"],["active","Active"],["athletic","Athletic"]].map(([value,label])=><button type="button" key={value} aria-pressed={prefs.population===value} onClick={()=>set("population",value)} style={{background:prefs.population===value?p.grid:"transparent",color:p.text,borderColor:p.grid}}>{label}</button>)}</span></label><small style={{color:p.muted}}>{prefs.population==="general"?"General adult guidance is shown. Age-matched stage/vital benchmarks require verified reference data.":"No verified age-matched dataset for this group is installed. Personal baselines remain available; no fabricated benchmarks."}</small></>)}
+ <HealthDisplaySettings/>
  </div>;
 }
