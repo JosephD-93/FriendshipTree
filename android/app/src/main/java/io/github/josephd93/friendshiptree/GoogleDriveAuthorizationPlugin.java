@@ -61,7 +61,7 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
             call.reject("A Google authorization request is already open", "AUTH_IN_PROGRESS");
             return;
         }
-        AuthorizationRequest request = AuthorizationRequest.builder().setRequestedScopes(scopes).build();
+        AuthorizationRequest request = AuthorizationRequest.builder().setRequestedScopes(scopes).setOptOutIncludingGrantedScopes(true).build();
         pendingCall = call;
         Identity.getAuthorizationClient(getActivity())
             .authorize(request)
