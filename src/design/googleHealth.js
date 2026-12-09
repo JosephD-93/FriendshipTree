@@ -70,7 +70,7 @@ export function summarizeGoogleSleep(points){
  const result=googleSleepSummary(points),main=result.main;
  const naps=points.map(p=>p.sleep).filter(s=>s?.metadata?.nap===true&&s!==main&&Date.parse(s.interval?.endTime)>Date.parse(s.interval?.startTime));
  const napValues=naps.map(s=>number(s.summary?.minutesAsleep));
- return {minutes:result.minutes,awake:result.awake,stages:result.stages,start:main?.interval?.startTime||null,end:main?.interval?.endTime||null,awakeningSegments:number(main?.summary?.stagesSummary?.find(s=>s.type==="AWAKE")?.count),napMinutes:naps.length&&napValues.every(v=>v!==null)?napValues.reduce((a,b)=>a+b,0):null,napCount:naps.length,sessionCount:result.otherSessions+(main?1:0)};
+ return {minutes:result.minutes,awake:result.awake,stages:result.stages,segments:(main?.stages||[]).filter(s=>Date.parse(s.endTime)>Date.parse(s.startTime)).map(s=>({start:s.startTime,end:s.endTime,state:String(s.type||'unknown').toLowerCase()})),start:main?.interval?.startTime||null,end:main?.interval?.endTime||null,awakeningSegments:number(main?.summary?.stagesSummary?.find(s=>s.type==="AWAKE")?.count),napMinutes:naps.length&&napValues.every(v=>v!==null)?napValues.reduce((a,b)=>a+b,0):null,napCount:naps.length,sessionCount:result.otherSessions+(main?1:0)};
 }
 // One paginated request stream per type, not one network call per day.
 export async function readGoogleHealthRange(http,token,from,to){

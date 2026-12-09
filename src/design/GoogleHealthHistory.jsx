@@ -3,6 +3,7 @@ import {googleBaseline,shiftDay} from "./googleHealth.js";
 import {readGoogleHistory,syncGoogleHealth,VERIFIED_KEY,HEALTH_EVENT} from "./googleHealthSync.js";
 import {RefreshCw,Download,ChevronLeft,ChevronRight,Moon,Heart,Activity,Wind,Thermometer,Droplets,Info} from "lucide-react";
 import "./GoogleHealthHistory.css";
+import HealthDashboard from "./HealthDashboard.jsx";
 import {calendarDateKey} from "./calendarWeek.js";
 const metrics=[
  ["sleep","Time asleep","min"],["daily-resting-heart-rate","Resting heart rate","bpm"],
@@ -16,7 +17,8 @@ const stageColors={LIGHT:"#729ca9",DEEP:"#8290bc",REM:"#b2b9de",AWAKE:"#b3a18d",
 const metricIcons=[Moon,Heart,Activity,Heart,Wind,Droplets,Thermometer];
 const labelDate=day=>new Date(day+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
 const attempted=new Map();
-export default function GoogleHealthHistory({day:fixedDay,auto=false}){
+const normalize=r=>({restingHeartRate:r?.["daily-resting-heart-rate"],heartRateVariability:r?.["daily-heart-rate-variability"],respiratoryRate:r?.["daily-respiratory-rate"],oxygenSaturation:r?.["daily-oxygen-saturation"],nonRemHeartRate:r?.nonRemHeartRate,temperature:r?.["daily-sleep-temperature-derivations"]});
+export default function GoogleHealthHistory({day:fixedDay,auto=false,controlsOnly=false}){
  const today=calendarDateKey(new Date()),[selected,setSelected]=useState(today),day=fixedDay||selected;
  const [history,setHistory]=useState(readGoogleHistory),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[period,setPeriod]=useState(30);
  const connected=!!localStorage.getItem(VERIFIED_KEY);
@@ -47,11 +49,7 @@ export default function GoogleHealthHistory({day:fixedDay,auto=false}){
  <div className="ft-gh-controls"><span><Download size={14}/> Import history</span><div className="ft-gh-segments">{[7,30,90].map(n=><button type="button" key={n} disabled={busy||day>today} onClick={()=>refresh(n)}>{n} days</button>)}</div></div>
  {(busy||status)&&<div className="ft-gh-status" role="status">{busy?"Reading Google Health…":status}</div>}
  <div className="ft-gh-controls"><span>Compare with previous</span><div className="ft-gh-segments" role="group" aria-label="Personal comparison period">{[7,30,90].map(n=><button type="button" aria-pressed={period===n} key={n} onClick={()=>setPeriod(n)}>{n} days</button>)}</div></div>
- {sleep&&<div className="ft-gh-subcard"><div className="ft-gh-sleep-title"><div><small>Time asleep</small><strong>{fmt(sleep.minutes,"min")}</strong></div><div><small>Personal median</small><b>{fmt(googleBaseline(history,day,"sleep",period).median,"min")}</b></div></div>
- {stageTotal>0&&<><div className="ft-gh-stagebar" aria-label="Sleep stage proportions">{stages.map(([stage,n])=><i key={stage} title={stage+": "+fmt(n,"min")} style={{width:100*n/stageTotal+"%",background:stageColors[stage]||"#85918f"}}/>)}</div><div className="ft-gh-stage-grid">{stages.map(([stage,n])=><div key={stage}><i style={{background:stageColors[stage]||"#85918f"}}/><span>{stage.toLowerCase()}</span><b>{fmt(n,"min")}</b><small>{Math.round(100*n/stageTotal)}%</small></div>)}</div></>}
- <div className="ft-gh-sleep-extra"><span>Awake <b>{fmt(sleep.awake,"min")}</b></span><span>Awake segments <b>{sleep.awakeningSegments??"—"}</b></span><span>Naps <b>{sleep.napCount===0?"None":sleep.napCount??"—"}{Number.isFinite(sleep.napMinutes)&&" · "+fmt(sleep.napMinutes,"min")}</b></span></div></div>}
- <h4 className="ft-gh-heading">Recovery measurements</h4>
- <div className="ft-gh-metrics">{metrics.map(([key,label,unit],index)=>{if(key==="sleep"&&sleep)return null;const v=key==="sleep"?sleep?.minutes:row[key],base=googleBaseline(history,day,key,period),Icon=metricIcons[index],delta=Number.isFinite(v)&&Number.isFinite(base.median)?v-base.median:null;return <div key={key} className="ft-gh-metric"><div className="ft-gh-metric-label"><Icon size={16}/><span>{key==="daily-sleep-temperature-derivations"?"Sleep temperature deviation":label}</span></div><div className="ft-gh-metric-value">{fmt(v,unit)}</div><small className="ft-gh-metric-base">Usual {fmt(base.median,unit)} · {base.count} dates</small>{delta!==null&&<small className="ft-gh-delta">{deltaFmt(delta,unit)}</small>}</div>;})}</div>
+ {!controlsOnly&&<HealthDashboard day={day} sleep={sleep?{...sleep,usual:googleBaseline(history,day,"sleep",period).median}:null} segments={sleep?.segments||[]} vitals={normalize(row)} history={Object.fromEntries(Object.entries(history).map(([d,r])=>[d,normalize(r)]))}/>}
  <details className="ft-gh-info"><summary><Info size={14}/> About these readings</summary><p>Missing values are not zero. Google Health is not added to Health Connect totals. Baselines use up to {range.length} imported dates with measurements in this window. Temperature is relative, not core body temperature. Adult sleep guidance: 7–9 hours. Differences are descriptive, not diagnoses.</p></details>
  </section>;
 }
