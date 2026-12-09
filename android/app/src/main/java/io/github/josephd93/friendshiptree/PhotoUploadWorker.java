@@ -154,7 +154,7 @@ public class PhotoUploadWorker extends Worker {
         try{
             JSONObject m;synchronized(PhotoUploadQueue.LOCK){guard();m=PhotoUploadQueue.read(c,session);}
             PhotoUploadQueue.message(c,session,"Connecting to Google Drive",-1);
-            AuthorizationRequest auth=AuthorizationRequest.builder().setAccount(new Account(m.getString("email"),"com.google")).setRequestedScopes(Collections.singletonList(new Scope(SCOPE))).build();
+            AuthorizationRequest auth=AuthorizationRequest.builder().setAccount(new Account(m.getString("email"),"com.google")).setRequestedScopes(Collections.singletonList(new Scope(SCOPE))).setOptOutIncludingGrantedScopes(true).build();
             AuthorizationResult result=Tasks.await(Identity.getAuthorizationClient(c).authorize(auth),30,TimeUnit.SECONDS);
             if(result.hasResolution()||result.getAccessToken()==null){PhotoUploadQueue.message(c,session,"Google permission needed; reconnect Drive and resume",-1);return Result.success();}
             String token=result.getAccessToken();
