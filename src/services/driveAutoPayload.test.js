@@ -35,3 +35,14 @@ test("automatic and manual app-data payloads include canonical planner tasks but
 });
 
 test("saved event templates are included in app-data backups",()=>{const templates='[{"id":"t","title":"Gym","startTime":"17:00","endTime":"18:00"}]';const p=JSON.parse(buildAutoPayload(storage({...base,ft_event_templates:templates}),"4.3.65"));assert.equal(p.localStorageData.ft_event_templates,templates);});
+
+test("native Google authorization excludes previously granted scopes for Health and Drive", async () => {
+  const {readFileSync}=await import("node:fs");
+  const root=new URL("../../android/app/src/main/java/io/github/josephd93/friendshiptree/",import.meta.url);
+  for(const name of ["GoogleDriveAuthorizationPlugin.java","DriveAutoWorker.java","PhotoUploadWorker.java"]){
+    const source=readFileSync(new URL(name,root),"utf8");
+    const requests=[...source.matchAll(/AuthorizationRequest\.builder\(\)[\s\S]*?\.build\(\)/g)].map(match=>match[0]);
+    assert.ok(requests.length>0,name+" has an authorization request");
+    for(const request of requests) assert.match(request,/\.setOptOutIncludingGrantedScopes\(true\)/,name+" must not combine previously granted OAuth scopes");
+  }
+});
