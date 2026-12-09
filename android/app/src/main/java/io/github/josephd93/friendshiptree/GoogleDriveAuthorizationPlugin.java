@@ -45,21 +45,28 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
 
     @PluginMethod
     public void authorize(PluginCall call) {
+        authorizeScopes(call, Collections.singletonList(new Scope(call.getString("scope", DRIVE_FILE_SCOPE))));
+    }
+
+    @PluginMethod
+    public void authorizeHealth(PluginCall call) {
+        authorizeScopes(call, java.util.Arrays.asList(
+            new Scope("https://www.googleapis.com/auth/googlehealth.sleep.readonly"),
+            new Scope("https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly")
+        ));
+    }
+
+    private void authorizeScopes(PluginCall call, java.util.List<Scope> scopes) {
         if (pendingCall != null) {
-            call.reject("A Google Drive authorization request is already open", "AUTH_IN_PROGRESS");
+            call.reject("A Google authorization request is already open", "AUTH_IN_PROGRESS");
             return;
         }
-
-        String requestedScope = call.getString("scope", DRIVE_FILE_SCOPE);
-        AuthorizationRequest request = AuthorizationRequest.builder()
-            .setRequestedScopes(Collections.singletonList(new Scope(requestedScope)))
-            .build();
-
+        AuthorizationRequest request = AuthorizationRequest.builder().setRequestedScopes(scopes).build();
+        pendingCall = call;
         Identity.getAuthorizationClient(getActivity())
             .authorize(request)
             .addOnSuccessListener(result -> {
                 if (result.hasResolution()) {
-                    pendingCall = call;
                     try {
                         getActivity().startIntentSenderForResult(
                             result.getPendingIntent().getIntentSender(),
@@ -71,13 +78,14 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
                         );
                     } catch (IntentSender.SendIntentException error) {
                         pendingCall = null;
-                        reject(call, "Could not open the Google Drive permission screen", error);
+                        reject(call, "Could not open the Google permission screen", error);
                     }
                 } else {
+                    pendingCall = null;
                     resolve(call, result);
                 }
             })
-            .addOnFailureListener(error -> reject(call, "Google Drive authorization failed", error));
+            .addOnFailureListener(error -> { pendingCall = null; reject(call, "Google authorization failed", error); });
     }
 
     public void handleAuthorizationResult(int resultCode, Intent data) {
@@ -86,7 +94,7 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
         if (call == null) return;
         if (data == null) {
             call.reject(
-                "Google Drive permission screen returned no diagnostic result (activity result "
+                "Google permission screen returned no diagnostic result (activity result "
                     + resultCode + ")",
                 "AUTH_CANCELLED"
             );
@@ -99,7 +107,7 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
         } catch (ApiException error) {
             reject(
                 call,
-                "Google Drive permission failed after account selection (activity result "
+                "Google permission failed after account selection (activity result "
                     + resultCode + ")",
                 error
             );
@@ -109,7 +117,7 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
     private void resolve(PluginCall call, AuthorizationResult result) {
         String token = result.getAccessToken();
         if (token == null || token.isEmpty()) {
-            call.reject("Google Drive permission succeeded without an access token", "TOKEN_MISSING");
+            call.reject("Google permission succeeded without an access token", "TOKEN_MISSING");
             return;
         }
         JSObject response = new JSObject();
