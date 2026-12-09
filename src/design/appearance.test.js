@@ -49,6 +49,10 @@ test("Google Health uses visible themed controls and the unified health dashboar
   assert.match(dashboard,/Show all/);
   assert.match(dashboard,/Recommended/);
   assert.match(dashboard,/Smooth curve/);
+  assert.match(dashboard,/aria-label="Full-night sleep curve curvature"/);
+  assert.match(dashboard,/function StageRing\(/);
+  assert.match(dashboard,/showModal\(\)/);
+  assert.match(dashboard,/resting=\{show\("resting"\)\?vitals\.restingHeartRate:null\}/);
   assert.match(ui,/aria-pressed=\{period===n\}/);
   assert.doesNotMatch(ui,/<select\b/);
   assert.match(css,/\.ft-gh-panel button[^{]*\{[^}]*color|\.ft-gh-panel :is\(button,summary,input\)[^{]*\{[^}]*color:inherit/);

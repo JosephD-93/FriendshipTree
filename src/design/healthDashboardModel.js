@@ -7,7 +7,7 @@ export const GROUPS=[
 export const recommended=Object.fromEntries(GROUPS.flatMap(([,items])=>items.map(([k,,v])=>[k,v])));
 export const allMetrics=Object.fromEntries(Object.keys(recommended).map(k=>[k,true]));
 export const cycleColors=["#ed7777","#eda35d","#e6d56b","#70c998","#72a8f0","#8276d7","#bf8ad9"];
-export function displayPrefs(storage){try{const a=JSON.parse(storage.getItem(HEALTH_PREF_KEY)||"{}");return {visible:{...recommended,...a.visible},smooth:a.smooth===true,full:a.full===true,baseline:a.baseline!==false};}catch{return {visible:{...recommended},smooth:false,full:false,baseline:true};}}
+export function displayPrefs(storage){try{const a=JSON.parse(storage.getItem(HEALTH_PREF_KEY)||"{}");return {visible:{...recommended,...a.visible},smooth:a.smooth===true,nightCurve:a.nightCurve!==false,nightCurvature:normalizeCurvature(a.nightCurvature),full:a.full===true,baseline:a.baseline!==false};}catch{return {visible:{...recommended},smooth:false,nightCurve:true,nightCurvature:88,full:false,baseline:true};}}
 export const quantile=(values,p)=>{const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return null;const i=(a.length-1)*p,j=Math.floor(i);return a[j]+(a[Math.min(j+1,a.length-1)]-a[j])*(i-j);};
 export function distribution(values){const a=values.filter(v=>Number.isFinite(v)&&v>0);if(!a.length)return null;return {n:a.length,min:Math.min(...a),max:Math.max(...a),p10:quantile(a,.1),p90:quantile(a,.9),median:quantile(a,.5)};}
 const MIN=60000;
@@ -44,4 +44,50 @@ export function groupHeart(samples,sleepIntervals,workouts,dayStart,dayEnd){
  const near=(t)=>points.reduce((best,p)=>Math.abs(p.t-t)<=10000&&(!best||Math.abs(p.t-t)<Math.abs(best.t-t))?p:best,null);
  const recoveries=(ww||[]).filter(([,e])=>e>=dayStart&&e<dayEnd).map(([,e])=>{const a=near(e),b=near(e+60000);return a&&b&&b.t>a.t?a.v-b.v:null;}).filter(Number.isFinite);
  return {...Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,distribution(v)])),hrr:quantile(recoveries,.5),recoveryCount:recoveries.length};
+}
+
+export function normalizeCurvature(n){return Number.isFinite(n)?Math.max(0,Math.min(100,Math.round(n))):88;}
+// Preserve the recorded horizontal stage spans; interpolate only at adjoining boundaries.
+// Unknown or missing intervals break the curve. At 0%, the result is a stepped path.
+export function nightStagePath(timeline,x,y,curvature=88){
+ const fraction=normalizeCurvature(curvature)/200;
+ const runs=[];let run=[];
+ for(const s of timeline||[]){
+  if(!specific.has(s.state)||!Number.isFinite(s.start)||!(s.end>s.start)){if(run.length)runs.push(run);run=[];continue;}
+  if(run.length&&run.at(-1).end!==s.start){runs.push(run);run=[];}
+  run.push(s);
+ }
+ if(run.length)runs.push(run);
+ return runs.map(items=>{
+  let d="M "+x(items[0].start)+" "+y(items[0].state);
+  for(let i=1;i<items.length;i++){
+   const a=items[i-1],b=items[i],left=x(a.end-(a.end-a.start)*fraction),right=x(b.start+(b.end-b.start)*fraction),ya=y(a.state),yb=y(b.state),mid=(left+right)/2;
+   d+=" H "+left;
+   d+=fraction===0?" V "+yb:" C "+mid+" "+ya+" "+mid+" "+yb+" "+right+" "+yb;
+  }
+  return d+" H "+x(items.at(-1).end);
+ }).join(" ");
+}
+// Ring denominator includes awake and explicitly unclassified intervals, not only sleep.
+export function sleepStageRing(minutes={}){
+ const known=["awake","rem","light","deep","asleep","unknown"];
+ const sums=Object.fromEntries(known.map(k=>[k,0]));
+ for(const [key,value] of Object.entries(minutes||{})){
+  if(!Number.isFinite(value)||value<=0)continue;
+  const k=key.toLowerCase();const stage=k==="core"?"light":k==="sleeping"?"asleep":known.includes(k)?k:"unknown";
+  sums[stage]+=value;
+ }
+ const total=Object.values(sums).reduce((a,b)=>a+b,0);let elapsed=0;
+ const segments=known.filter(k=>sums[k]>0).map(state=>{const start=elapsed;elapsed+=sums[state];return {state,minutes:sums[state],start:start/total,end:elapsed/total};});
+ const ticks=total>0?Array.from({length:Math.ceil(total/60)},(_,i)=>({hours:i,fraction:i*60/total})):[]; 
+ return {total,asleep:sums.light+sums.deep+sums.rem+sums.asleep,segments,ticks};
+}
+export function heartChartScale(data,full=false,extremes=false,resting=null){
+ const ranges=[data?.sleep,data?.day,data?.exercise].filter(Boolean);
+ const hasResting=Number.isFinite(resting)&&resting>0;
+ const lows=ranges.map(d=>full||extremes?d.min:d.p10).filter(Number.isFinite),highs=ranges.map(d=>full||extremes?d.max:d.p90).filter(Number.isFinite);
+ if(hasResting){lows.push(resting);highs.push(resting);}
+ if(!lows.length||!highs.length)return null;
+ const lo=Math.max(0,Math.floor(Math.min(...lows)/20)*20),hi=Math.max(lo+20,Math.ceil(Math.max(...highs)/20)*20);
+ return {lo,hi,hasResting};
 }
