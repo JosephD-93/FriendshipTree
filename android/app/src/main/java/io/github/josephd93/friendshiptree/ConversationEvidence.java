@@ -47,6 +47,32 @@ final class ConversationEvidence {
         StringBuilder result=new StringBuilder();for(byte b:digest)result.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
         return result.toString();
     }
+    static void callPosted(Context c,JSONObject state,StatusBarNotification sbn,Notification n)throws Exception{
+        Bundle e=n.extras;if(e==null)return;
+        Person person=e.getParcelable("android.callPerson");if(person==null||person.getName()==null)return;
+        String id=identity(sbn.getPackageName(),person);if(id==null)return;
+        int type=e.getInt("android.callType",0);
+        if(type!=1&&type!=2)return;
+        long now=System.currentTimeMillis();JSONArray records=rows(state,now);
+        JSONObject row=null;
+        for(int i=records.length()-1;i>=0;i--){JSONObject r=records.optJSONObject(i);if(r!=null&&sbn.getKey().equals(r.optString("notificationKey"))&&!r.optBoolean("closed")&&id.equals(r.optString("identity"))){row=r;break;}}
+        if(row==null){row=new JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("identity",id).put("app",sbn.getPackageName()).put("sender",person.getName().toString()).put("kind","call").put("notificationKey",sbn.getKey()).put("start",now).put("end",now);records.put(row);}
+        if(type==2&&!row.has("ongoingAt"))row.put("ongoingAt",now);
+        row.put("video",e.getBoolean("android.callIsVideo",false)).put("end",now).put("needsReview",true);
+        state.put("sessions",records);write(c,state);
+    }
+    static void removed(Context c,StatusBarNotification sbn){
+        if(sbn==null||!supported(sbn.getPackageName()))return;
+        synchronized(LOCK){try{
+            JSONObject state=read(c);if(!apps(state).optBoolean(sbn.getPackageName(),false))return;
+            long now=System.currentTimeMillis();JSONArray records=rows(state,now);
+            for(int i=records.length()-1;i>=0;i--){JSONObject r=records.optJSONObject(i);if(r!=null&&sbn.getKey().equals(r.optString("notificationKey"))&&!r.optBoolean("closed")){
+                r.put("closed",true).put("end",now);
+                if(r.has("ongoingAt"))r.put("estimatedDurationSeconds",Math.max(0,(now-r.optLong("ongoingAt"))/1000));
+                state.put("sessions",records);write(c,state);break;
+            }}
+        }catch(Exception ignored){}}
+    }
     static void posted(Context c,StatusBarNotification sbn){
         if(Build.VERSION.SDK_INT<28||sbn==null||!supported(sbn.getPackageName()))return;
         String pkg=sbn.getPackageName();
@@ -54,7 +80,7 @@ final class ConversationEvidence {
             try{
                 JSONObject state=read(c);
                 if(!apps(state).optBoolean(pkg,false))return;
-                Notification n=sbn.getNotification();if(n==null||(n.flags&Notification.FLAG_GROUP_SUMMARY)!=0||!Notification.CATEGORY_MESSAGE.equals(n.category))return;
+                Notification n=sbn.getNotification();if(n!=null&&Notification.CATEGORY_CALL.equals(n.category)){callPosted(c,state,sbn,n);return;}if(n==null||(n.flags&Notification.FLAG_GROUP_SUMMARY)!=0||!Notification.CATEGORY_MESSAGE.equals(n.category))return;
                 Bundle e=n.extras;
                 if(e==null||!e.containsKey(Notification.EXTRA_IS_GROUP_CONVERSATION)||e.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION,true))return;
                 Parcelable[] messages=e.getParcelableArray(Notification.EXTRA_MESSAGES);
@@ -70,7 +96,7 @@ final class ConversationEvidence {
                 String name=sender.getName().toString().trim();
                 if(name.isEmpty()||name.length()>100||name.matches(".*[\\r\\n].*"))return;
                 JSONArray records=rows(state,now);JSONObject prior=null;
-                for(int i=records.length()-1;i>=0;i--){JSONObject r=records.optJSONObject(i);if(r!=null&&id.equals(r.optString("identity"))){prior=r;break;}}
+                for(int i=records.length()-1;i>=0;i--){JSONObject r=records.optJSONObject(i);if(r!=null&&!r.has("kind")&&id.equals(r.optString("identity"))){prior=r;break;}}
                 if(prior!=null&&t<=prior.optLong("end"))return;
                 if(prior!=null&&t-prior.optLong("end")<SESSION){
                     prior.put("end",t);
