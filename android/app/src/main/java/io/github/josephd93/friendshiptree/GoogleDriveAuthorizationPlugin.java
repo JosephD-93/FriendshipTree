@@ -11,6 +11,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
 import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.ClearTokenRequest;
 import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.common.api.Scope;
@@ -56,6 +57,16 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
         ));
     }
 
+    @PluginMethod
+    public void clearHealthToken(PluginCall call) {
+        String token = call.getString("token");
+        if (token == null || token.isEmpty()) { call.reject("Missing token"); return; }
+        Identity.getAuthorizationClient(getActivity())
+            .clearToken(ClearTokenRequest.builder().setToken(token).build())
+            .addOnSuccessListener(unused -> call.resolve())
+            .addOnFailureListener(error -> reject(call, "Could not renew Google Health token", error));
+    }
+
     private void authorizeScopes(PluginCall call, java.util.List<Scope> scopes) {
         if (pendingCall != null) {
             call.reject("A Google authorization request is already open", "AUTH_IN_PROGRESS");
@@ -67,6 +78,11 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
             .authorize(request)
             .addOnSuccessListener(result -> {
                 if (result.hasResolution()) {
+                    if (Boolean.FALSE.equals(call.getBoolean("interactive", true))) {
+                        pendingCall = null;
+                        call.reject("Google Health needs your permission again", "AUTH_REQUIRED");
+                        return;
+                    }
                     try {
                         getActivity().startIntentSenderForResult(
                             result.getPendingIntent().getIntentSender(),
