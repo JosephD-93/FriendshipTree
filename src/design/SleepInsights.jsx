@@ -22,7 +22,7 @@ export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness
  const dashboardEstimated=main.estimated&&!useGoogle,dashboardSegments=useGoogle?gSleep.segments||[]:segments;
  const googleVitals=r=>({restingHeartRate:r?.["daily-resting-heart-rate"],heartRateVariability:r?.["daily-heart-rate-variability"],respiratoryRate:r?.["daily-respiratory-rate"],oxygenSaturation:r?.["daily-oxygen-saturation"],nonRemHeartRate:r?.nonRemHeartRate,temperature:r?.["daily-sleep-temperature-derivations"]});
  const dashboardVitals={...daily,...Object.fromEntries(Object.entries(googleVitals(g)).filter(([k,v])=>!Number.isFinite(daily[k])&&Number.isFinite(v)))};
- const dashboardHistory=Object.fromEntries(Object.keys({...google,...vitals}).map(d=>[d,{...googleVitals(google[d]),...vitals[d]}]));
+ const dashboardHistory=Object.fromEntries(Object.keys({...google,...vitals}).map(d=>[d,Object.fromEntries(Object.keys(dashboardVitals).map(k=>[k,Number.isFinite(daily[k])?vitals[d]?.[k]:googleVitals(google[d])[k]]))]));
  const set=(key,value)=>{const next={...prefs,[key]:value};setPrefs(next);try{localStorage.setItem("ft_sleep_comparison_v1",JSON.stringify(next))}catch{}};
  const row=(name,value,detail)=><div className="ft-sleep-insight-row" key={name}><span>{name}{detail&&<small style={{color:p.muted}}>{detail}</small>}</span><b>{value}</b></div>;
  const section=(title,children)=><section className="ft-sleep-insight-section" style={{borderColor:p.grid,background:p.surface}}><strong>{title}</strong>{children}</section>;
