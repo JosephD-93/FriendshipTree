@@ -32,6 +32,6 @@ export default function GoogleHealthConnection(){
  <div className="ft-gh-connection-actions"><button type="button" disabled={busy} onClick={connect}>{busy?"Connecting…":verified?"Verify connection":"Connect Google Health"}</button>
  {verified&&<button type="button" disabled={busy} onClick={()=>{disconnectGoogleHealth();setVerified("");setStatus("Local connection cleared. To revoke Google consent, use your Google Account permissions.");}}>Disconnect locally</button>}</div>
  {status&&<div role="status" style={{fontSize:12,marginTop:8}}>{status}</div>}
- {verified&&<details><summary>View and import health history</summary><GoogleHealthHistory/></details>}
+ {verified&&<GoogleHealthHistory/>}
  </section>;
 }

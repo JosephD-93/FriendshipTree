@@ -35,15 +35,26 @@ test("contrast chooses legible text for light and dark blocks",()=>{
   assert.equal(contrastRatio("#000000","#FFFFFF"),21);
 });
 
-test("Google Health uses visible themed controls and a separate scrollable panel",async()=>{
+test("Google Health uses visible themed controls and the unified health dashboard",async()=>{
   const {readFileSync}=await import("node:fs");
   const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
-  const ui=read("./GoogleHealthHistory.jsx"),css=read("./GoogleHealthHistory.css"),connection=read("./GoogleHealthConnection.jsx"),sleep=read("./SleepInsights.jsx"),app=read("../App.jsx");
-  assert.match(ui,/ft-gh-stagebar/);
+  const ui=read("./GoogleHealthHistory.jsx"),css=read("./GoogleHealthHistory.css"),connection=read("./GoogleHealthConnection.jsx"),sleep=read("./SleepInsights.jsx"),app=read("../App.jsx"),dashboard=read("./HealthDashboard.jsx"),dashboardCss=read("./HealthDashboard.css");
+  assert.match(ui,/<HealthDashboard\b/);
+  assert.match(dashboard,/function StageChart\(/);
+  assert.match(dashboard,/function CycleChart\(/);
+  assert.match(dashboard,/function HeartChart\(/);
+  assert.match(dashboard,/strokeLinecap="round"/);
+  assert.match(dashboardCss,/\.ft-hd-svg\{width:100%/);
+  assert.match(dashboard,/Display settings/);
+  assert.match(dashboard,/Show all/);
+  assert.match(dashboard,/Recommended/);
+  assert.match(dashboard,/Smooth curve/);
   assert.match(ui,/aria-pressed=\{period===n\}/);
   assert.doesNotMatch(ui,/<select\b/);
   assert.match(css,/\.ft-gh-panel button[^{]*\{[^}]*color|\.ft-gh-panel :is\(button,summary,input\)[^{]*\{[^}]*color:inherit/);
-  assert.match(connection,/<details><summary>View and import health history/);
+  assert.match(connection,/\{verified&&<GoogleHealthHistory\/>\}/);
+  assert.match(sleep,/<GoogleHealthHistory day=\{day\} auto controlsOnly\/>/);
+  assert.match(sleep,/<HealthDashboard\b/);
   assert.match(sleep,/aria-label="Personal baseline"/);
   assert.doesNotMatch(sleep,/<select\b/);
   assert.match(app,/Google Health · view and import/);
