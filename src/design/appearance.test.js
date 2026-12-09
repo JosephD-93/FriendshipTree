@@ -34,3 +34,18 @@ test("contrast chooses legible text for light and dark blocks",()=>{
   assert.equal(onColour("#000000"),"#FFFFFF");
   assert.equal(contrastRatio("#000000","#FFFFFF"),21);
 });
+
+test("Google Health uses visible themed controls and a separate scrollable panel",async()=>{
+  const {readFileSync}=await import("node:fs");
+  const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+  const ui=read("./GoogleHealthHistory.jsx"),css=read("./GoogleHealthHistory.css"),connection=read("./GoogleHealthConnection.jsx"),sleep=read("./SleepInsights.jsx"),app=read("../App.jsx");
+  assert.match(ui,/ft-gh-stagebar/);
+  assert.match(ui,/aria-pressed=\{period===n\}/);
+  assert.doesNotMatch(ui,/<select\b/);
+  assert.match(css,/\.ft-gh-panel button[^{]*\{[^}]*color|\.ft-gh-panel :is\(button,summary,input\)[^{]*\{[^}]*color:inherit/);
+  assert.match(connection,/<details><summary>View and import health history/);
+  assert.match(sleep,/aria-label="Personal baseline"/);
+  assert.doesNotMatch(sleep,/<select\b/);
+  assert.match(app,/Google Health · view and import/);
+  assert.equal((app.match(/React\.createElement\(GoogleHealthConnection\)/g)||[]).length,1);
+});
