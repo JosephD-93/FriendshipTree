@@ -85,7 +85,7 @@ public class DriveAutoWorker extends Worker {
                 if(!permission.equals(item.getString("permission"))||email.isEmpty()||permission.isEmpty())return Result.failure();
             }
             DriveAutoQueue.statusIfActive(c,permission,"Uploading in background");
-            AuthorizationRequest auth=AuthorizationRequest.builder().setAccount(new Account(email,"com.google")).setRequestedScopes(Collections.singletonList(new Scope(SCOPE))).build();
+            AuthorizationRequest auth=AuthorizationRequest.builder().setAccount(new Account(email,"com.google")).setRequestedScopes(Collections.singletonList(new Scope(SCOPE))).setOptOutIncludingGrantedScopes(true).build();
             AuthorizationResult result=Tasks.await(Identity.getAuthorizationClient(c).authorize(auth),30,TimeUnit.SECONDS);
             if(result.hasResolution()||result.getAccessToken()==null){DriveAutoQueue.statusIfActive(c,permission,"Google permission needed — reconnect in the app");return Result.success();}
             String token=result.getAccessToken();
