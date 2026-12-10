@@ -259,3 +259,9 @@ test("old Timeline format and multi-day journeys, with no invented split distanc
  const rows=importTimelineJourneys(raw,+new Date("2026-12-08T00:00:00"));
  assert.equal(rows.length,2);assert.equal(rows[0].end,1440);assert.equal(rows[1].start,0);assert.equal(rows[1].mode,"train");assert.equal(rows[0].distance,undefined);
 });
+
+test("mixed slow and fast movement does not confidently claim a single transport mode",()=>{
+ const day="2026-12-01",base=+new Date(day+"T10:00:00");
+ const points=[0,.0008,.0016,.0096,.0176].map((d,i)=>({lat:53+d,lng:-2,t:base+i*60000,accuracy:5}));
+ const [j]=estimateJourneys(day,points);assert.equal(j.mode,"unknown");
+});

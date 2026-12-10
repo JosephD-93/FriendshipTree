@@ -37,7 +37,12 @@ function transition(a,b,dt){
 }
 export function decodeLocations(points,places){
  const known=places.filter(p=>["recognised","hidden"].includes(p.status)&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)),unknown={id:"unknown"};
- const aware=boundaryAwareIds(known),obs=points.filter(valid).sort((a,b)=>a.t-b.t);
+ const aware=boundaryAwareIds(known),ordered=points.filter(valid).sort((a,b)=>a.t-b.t||accuracy(a)-accuracy(b)),obs=[];
+ // Repeated sync/import fixes must not inflate evidence or hide competing fixes.
+ for(let i=0;i<ordered.length;){let j=i+1;while(j<ordered.length&&ordered[j].t===ordered[i].t)j++;
+  const best=ordered[i],conflict=ordered.slice(i+1,j).some(p=>accuracy(p)<=accuracy(best)*1.5&&distanceMetres(best,p)>accuracy(best)+accuracy(p)+10);
+  if(!conflict)obs.push(best);i=j;
+ }
  if(!obs.length)return [];
  // Sparse Viterbi: at most six plausible known places plus an unknown state.
  const out=[];let begin=0;
@@ -160,11 +165,31 @@ function continuityStays(rows,places,source,options={}){
  }
  return out;
 }
-export function inferLocationStays(points,places=[],source="inferred-route",options={}){
+// Bound a transition only when real, accurate fixes straddle the location.
+ // The midpoint is an estimate, not a recorded arrival/departure; the timeline
+ // keeps its observed limits so inferred minutes cannot silently earn activity credit.
+ export function visitTimingEvidence(visit,rows,place){
+  if(!place||visit.reviewOnly)return {};
+  const first=rows.findIndex(p=>p.t===visit.startMs),last=rows.findIndex(p=>p.t===visit.endMs);
+  const boundary=(outside,inside,arrival)=>{
+   if(!outside||!inside||accuracy(outside)>30||accuracy(inside)>30||Math.abs(outside.t-inside.t)>5*MIN||outside.t===inside.t)return null;
+   if(locationClearance(outside,place)>-accuracy(outside)||locationClearance(inside,place)<accuracy(inside))return null;
+   const earliest=Math.min(outside.t,inside.t),latest=Math.max(outside.t,inside.t);
+   return {earliest,latest,estimate:Math.round((earliest+latest)/2),uncertaintyMinutes:(latest-earliest)/MIN};
+  };
+  return {arrival:first>0?boundary(rows[first-1],rows[first],true):null,departure:last>=0?boundary(rows[last+1],rows[last],false):null};
+ }
+ export function locationConfidence(visit){
+  if(visit.reviewOnly)return "low";
+  const span=Math.max(1,visit.end-visit.start),observed=visit.fragments?.length?visit.fragments.reduce((n,f)=>n+Math.max(0,f.end-f.start),0):span;
+  if(visit.modelConfidence>=.8&&visit.sampleCount>=4&&visit.meanAccuracy<=30&&observed/span>=.8)return "high";
+  return "medium";
+ }
+ export function inferLocationStays(points,places=[],source="inferred-route",options={}){
  const rows=decodeLocations(points,places),base=inferFragmentedStays(rows,places,source),continuous=continuityStays(rows,places,source,options);
  // Only replace fragments wholly covered by a supported continuity interval.
  // If a base stay crosses its boundary, retain the original rather than
  // accidentally dropping a separately supported arrival/departure.
  const safe=continuous.filter(c=>!base.some(b=>b.day===c.day&&b.start<c.end&&b.end>c.start&&(b.start<c.start||b.end>c.end)));
- return [...base.filter(b=>!safe.some(c=>c.day===b.day&&c.start<=b.start&&c.end>=b.end)),...safe].sort((a,b)=>a.startMs-b.startMs);
+ return [...base.filter(b=>!safe.some(c=>c.day===b.day&&c.start<=b.start&&c.end>=b.end)),...safe].sort((a,b)=>a.startMs-b.startMs).map(v=>({...v,confidenceLevel:locationConfidence(v),timingEvidence:visitTimingEvidence(v,rows,places.find(p=>p.id===v.placeId))}));
 }

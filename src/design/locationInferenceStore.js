@@ -30,7 +30,8 @@ export async function refreshLocationInference(){
     const from=d.points[0].t,to=d.points.at(-1).t;
     const dayMotion=motion.filter(m=>m.start<to&&m.end>from).map(m=>({...m,start:Math.max(from,m.start),end:Math.min(to,m.end)}));
     const reviews=manual.filter(r=>r.day===d.day).map(r=>{const start=new Date(d.day+"T00:00:00"),end=new Date(start);start.setMinutes(r.start);end.setMinutes(r.end);return {startMs:+start,endMs:+end}});
-    const mark=signature+"|"+d.points.length+"|"+from+"|"+to+"|"+JSON.stringify([dayMotion,reviews]);
+    // Historical corrections can change intermediate fixes without changing count or endpoints.
+    const mark=signature+"|"+JSON.stringify(d.points.map(p=>[p.t,p.lat,p.lng,p.accuracy]))+"|"+JSON.stringify([dayMotion,reviews]);
     let item=cache.get(key);
     if(item?.mark!==mark){item={mark,visits:inferLocationStays(d.points,places,source,{motion:dayMotion,reviews})};cache.set(key,item)}
     // An ongoing stay is reviewable only after a short quiet period; do not
