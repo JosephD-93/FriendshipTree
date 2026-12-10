@@ -215,3 +215,12 @@ test("daily journey rail uses centred fixed-size icons or lines according to ava
  assert.match(css,/\.ft-daily-location-stay\{border-width:3px/);
  assert.match(css,/\.ft-daily-journey-line\{position:absolute;left:50%/);
 });
+
+import {sampleTemplates,validateTemplate,applySchoolDays,schoolDates,updateSchoolDay} from "./schoolDayModel.js";
+test("school templates produce independent unconfirmed nested work days and prevent duplicates",()=>{
+ const [a,b]=sampleTemplates();assert.equal(a.slots.length,8);assert.equal(b.slots.length,9);assert.throws(()=>validateTemplate({...a,slots:[a.slots[0],{...a.slots[1],start:"08:45"}]}));
+ const dates=schoolDates("2026-12-07","2026-12-18",[1,2,3,4,5],true);assert.equal(dates.length,5);
+ const result=applySchoolDays([],a,dates,d=>"school:"+d);assert.equal(result.added,5);assert.equal(applySchoolDays(result.events,b,dates,d=>d).added,0);
+ const first=result.events[0],draft={...a,slots:a.slots.map((s,i)=>i===1?{...s,subjectId:"maths",className:"8A"}:s)};
+ const edited=updateSchoolDay(first,draft);assert.equal(edited.schoolDay.slots[1].subjectId,"maths");assert.equal(result.events[1].schoolDay.slots[1].subjectId,"");assert.equal(edited.plannerStatus,"planned");
+});
