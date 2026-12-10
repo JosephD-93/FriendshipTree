@@ -27,6 +27,7 @@ export function recognitionSummary({stays=[],journeys=[],edits=[],day,now=Date.n
   if(r.manualEdit||r.manualReview||r.corrected)reasons.push("Explicit correction");
   if(r.wifiEvidence)reasons.push("Linked Wi-Fi");
   if(r.siteContinuity)reasons.push("Same-place continuity");
+  if(r.schoolEvidence)reasons.push("Matches linked school timetable (supporting evidence)");
   if(r.learned)reasons.push("Matched previously confirmed journeys");
   if(r.evidence)reasons.push(r.evidence);
   if(r.recognitionReason)reasons.push(r.recognitionReason);

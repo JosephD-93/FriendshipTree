@@ -71,7 +71,7 @@ export function schoolDaySuggestions({day,events=[],places=[],ranges=[],stays=[]
   // A planned school block alone is not training. Require at least two
   // explicitly confirmed teaching periods (not registration, break or lunch).
   const slots=e.schoolDay.slots||[],confirmed=slots.filter(s=>s.confirmed&&s.subjectId&&!["break","lunch","registration"].includes(s.subjectId));
-  if(confirmed.length<2)continue;
+  if(e.plannerStatus!=="completed"&&confirmed.length<2)continue;
   const start=weekMinutes(e.startTime),end=weekMinutes(e.endTime),placeId=confirmedPlaceFor({day:e.date,start,end},ranges);
   if(!placeId)continue;
   const template=templates.find(t=>t.id===e.schoolDay.templateId);

@@ -2,12 +2,12 @@
 export const HEALTH_PREF_KEY="ft_health_display_v1";
 export const GROUPS=[
  ["Sleep timing",[["duration","Time asleep",true],["timing","Sleep start / end",true],["efficiency","Sleep efficiency",true],["awake","Awake time",true],["naps","Naps",true],["usual","Personal sleep comparison",true]]],
- ["Sleep architecture",[["stages","Stage timeline",true],["cycles","Cycle comparison",true],["cycleCount","Completed cycles",true],["cycleMedian","Median cycle length",true],["cycleCV","Cycle variability",true],["deepLatency","First deep sleep",true],["remLatency","First REM",true],["fragmentation","Awakenings",true],["stageTotals","Stage durations",true],["transitions","Stage transitions",false]]],
+ ["Sleep architecture",[["stages","Stage timeline",true],["cycles","Cycle comparison",false],["cycleCount","Completed cycles",false],["cycleMedian","Median cycle length",false],["cycleCV","Cycle variability",false],["deepLatency","First deep sleep",false],["remLatency","First REM",false],["fragmentation","Awakenings",true],["stageTotals","Stage durations",true],["transitions","Stage transitions",false]]],
  ["Heart and recovery",[["ranges","Heart rate by context",true],["resting","Resting heart rate",true],["hrv","Heart rate variability",true],["hrr","Heart rate recovery",true],["recovery","Recovery estimate",true],["extremes","Absolute minimum / maximum",false],["sleepHR","Mean sleeping heart rate",false],["nonRem","Non-REM heart rate",false],["resp","Respiratory rate",false],["oxygen","Oxygen saturation",false],["temperature","Sleep temperature deviation",false]]]];
 export const recommended=Object.fromEntries(GROUPS.flatMap(([,items])=>items.map(([k,,v])=>[k,v])));
 export const allMetrics=Object.fromEntries(Object.keys(recommended).map(k=>[k,true]));
 export const cycleColors=["#ed7777","#eda35d","#e6d56b","#70c998","#72a8f0","#8276d7","#bf8ad9"];
-export function displayPrefs(storage){try{const a=JSON.parse(storage.getItem(HEALTH_PREF_KEY)||"{}");return {visible:{...recommended,...a.visible},smooth:a.smooth===true,nightCurve:a.nightCurve!==false,nightCurvature:NIGHT_CURVATURE,full:a.full===true,baseline:a.baseline!==false};}catch{return {visible:{...recommended},smooth:false,nightCurve:true,nightCurvature:NIGHT_CURVATURE,full:false,baseline:true};}}
+export function displayPrefs(storage){try{const a=JSON.parse(storage.getItem(HEALTH_PREF_KEY)||"{}");return {visible:{...recommended,...a.visible,...(a.version===2?{}:{cycles:false,cycleCount:false,cycleMedian:false,cycleCV:false,deepLatency:false,remLatency:false})},smooth:a.smooth===true,nightCurve:a.nightCurve!==false,nightCurvature:NIGHT_CURVATURE,full:a.full===true,baseline:a.baseline!==false};}catch{return {visible:{...recommended},smooth:false,nightCurve:true,nightCurvature:NIGHT_CURVATURE,full:false,baseline:true};}}
 export const quantile=(values,p)=>{const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return null;const i=(a.length-1)*p,j=Math.floor(i);return a[j]+(a[Math.min(j+1,a.length-1)]-a[j])*(i-j);};
 export function distribution(values){const a=values.filter(v=>Number.isFinite(v)&&v>0);if(!a.length)return null;return {n:a.length,min:Math.min(...a),max:Math.max(...a),p10:quantile(a,.1),p90:quantile(a,.9),median:quantile(a,.5)};}
 const MIN=60000;
@@ -116,3 +116,16 @@ export function stageRingLabels(segments){
  }
  return labels;
 }
+
+export const roundHealthMinutes=(v,step=5)=>Number.isFinite(v)?Math.round(v/step)*step:null;
+// Descriptive personal percentiles, not a clinical judgement or a universal target.
+export function hrvDisplay(value,history=[]){const a=history.filter(v=>Number.isFinite(v)&&v>0),base=quantile(a,.5);if(!Number.isFinite(value)||value<=0||a.length<7||!base)return {color:"#a5ada8",label:"Not enough comparable history",base,n:a.length};
+ const low=quantile(a,.1),lower=quantile(a,.25),upper=quantile(a,.75),high=quantile(a,.9);
+ if(value>high&&value>base*1.2)return {color:"#a5ada8",label:"Unusually high · check context",base,n:a.length};
+ if(value<low&&value<base*.75)return {color:"#df716b",label:"Well below usual",base,n:a.length};
+ if(value<lower&&value<base*.9)return {color:"#d9a45e",label:"Below usual",base,n:a.length};
+ if(value>=base&&value<=Math.max(high,base*1.1))return {color:"#259e70",label:"Upper usual range",base,n:a.length};
+ return {color:"#8bc9a3",label:"Near usual range",base,n:a.length};
+}
+export function efficiencyDisplay(v){if(!Number.isFinite(v)||v<0||v>100)return {color:"#a5ada8",label:"Insufficient stage data"};return v>=95?{color:"#259e70",label:"High efficiency"}:v>=85?{color:"#8bc9a3",label:"Good efficiency"}:v>=75?{color:"#d9a45e",label:"Lower efficiency"}:{color:"#df716b",label:"Low efficiency"}}
+export function heartRefreshState({connected=false,verifiedAt=0,hasData=false,now=Date.now(),historical=false}={}){return connected&&verifiedAt>0&&(historical||now-verifiedAt<=15*60000)?"live":hasData?"stale":"disconnected"}

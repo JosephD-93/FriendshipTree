@@ -1,3 +1,4 @@
+import {weekMinutes} from "./calendarWeek.js";
 import {locationClearance} from "./locationBoundaries.js";
 import {locationVisitDetails} from "./locationHistory.js";
 export const STAY_BRIDGE_MINUTES=30, SUPPORTED_BRIDGE_MINUTES=60;
@@ -51,8 +52,10 @@ function combine(day,place,rows,start,end,wifi=[],now=Date.now()){
 }
 // A view-layer continuity pass uses resolved stays, raw route observations and
 // already detected journeys. It never changes stored GPS, reviews or tasks.
-export function consolidateAdventureStays({day,stays=[],journeys=[],places=[],points=[],motion=[],wifi=null,edits=[],reviews=[],now=Date.now()}){
+export function consolidateAdventureStays({day,stays=[],journeys=[],places=[],points=[],motion=[],wifi=null,edits=[],reviews=[],events=[],now=Date.now()}){
  const placeById=new Map(places.filter(p=>p.status==="recognised").map(p=>[p.id,p])),net=wifiRows(day,wifi,places,now);
+ const schoolPlans=events.filter(e=>e.date===day&&e.schoolDay?.placeId&&e.plannerStatus!=="scrapped").map(e=>({placeId:e.schoolDay.placeId,start:weekMinutes(e.startTime),end:weekMinutes(e.endTime)})).filter(r=>r.start!==null&&r.end>r.start);
+ const schoolSupports=(placeId,start,end)=>schoolPlans.some(r=>r.placeId===placeId&&start>=r.start&&end<=r.end&&!schoolPlans.some(o=>o.placeId!==placeId&&overlap(start,end,o.start,o.end)>0));
  const protectedRanges=[...edits,...reviews].filter(e=>e.day===day);
  const blocked=(start,end,place,rows=[])=>protectedRanges.some(r=>overlap(start,end,r.start,r.end)>0)||journeys.some(j=>overlap(start,end,j.start,j.end)>0)||motion.some(m=>isTravel(m)&&overlap(at(day,start),at(day,end),m.start,m.end)>=60000)||net.some(w=>w.placeId!==place.id&&overlap(start,end,w.start,w.end)>0)||departure(points,place,day,start,end)||rows.some(r=>!compatibleUnknown(r,place));
  let result=stays.slice().sort((a,b)=>a.start-b.start||a.end-b.end);
@@ -84,12 +87,13 @@ export function consolidateAdventureStays({day,stays=[],journeys=[],places=[],po
    const support=net.filter(w=>w.placeId===place.id&&overlap(a.end,b.start,w.start,w.end)>0);
    const covered=mergeCoverage(support,a.end,b.start);
    const stationary=motion.some(m=>["walking","still"].includes(m.mode)&&overlap(at(day,a.end),at(day,b.start),m.start,m.end)>=gap*60000*.8);
-   const max=hasCoords(place)?(covered>=gap*.8||stationary?SUPPORTED_BRIDGE_MINUTES:STAY_BRIDGE_MINUTES):10;
+   const school=gap>0&&schoolSupports(place.id,a.end,b.start);
+   const max=hasCoords(place)?(covered>=gap*.8||stationary||school?SUPPORTED_BRIDGE_MINUTES:STAY_BRIDGE_MINUTES):10;
    if(gap>max||blocked(a.end,b.start,place,between))break;
-   a=combine(day,place,[a,...between,b],a.start,b.end,support,now);
+   a=combine(day,place,[a,...between,b],a.start,b.end,support,now);if(school)a={...a,schoolEvidence:true};
    j=k+1;
   }
   out.push(a);i=j;
  }
- return out;
+ return out.map(r=>known(r)&&schoolPlans.some(p=>p.placeId===r.placeId&&overlap(p.start,p.end,r.start,r.end)>0)?{...r,schoolEvidence:true}:r);
 }
