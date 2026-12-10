@@ -5,6 +5,7 @@ import {RefreshCw,Download,ChevronLeft,ChevronRight,Moon,Heart,Activity,Wind,The
 import "./GoogleHealthHistory.css";
 import HealthDashboard from "./HealthDashboard.jsx";
 import {calendarDateKey} from "./calendarWeek.js";
+import {readinessFromSources} from "./sleepInsights.js";
 const metrics=[
  ["sleep","Time asleep","min"],["daily-resting-heart-rate","Resting heart rate","bpm"],
  ["daily-heart-rate-variability","HRV (RMSSD)","ms"],["nonRemHeartRate","Non-REM heart rate","bpm"],
@@ -49,7 +50,7 @@ export default function GoogleHealthHistory({day:fixedDay,auto=false,controlsOnl
  <div className="ft-gh-controls"><span><Download size={14}/> Import history</span><div className="ft-gh-segments">{[7,30,90].map(n=><button type="button" key={n} disabled={busy||day>today} onClick={()=>refresh(n)}>{n} days</button>)}</div></div>
  {(busy||status)&&<div className="ft-gh-status" role="status">{busy?"Reading Google Health…":status}</div>}
  {!controlsOnly&&<div className="ft-gh-controls"><span>Compare with previous</span><div className="ft-gh-segments" role="group" aria-label="Personal comparison period">{[7,30,90].map(n=><button type="button" aria-pressed={period===n} key={n} onClick={()=>setPeriod(n)}>{n} days</button>)}</div></div>}
- {!controlsOnly&&<HealthDashboard day={day} sleep={sleep?{...sleep,usual:googleBaseline(history,day,"sleep",period).median}:null} segments={sleep?.segments||[]} vitals={normalize(row)} history={Object.fromEntries(Object.entries(history).map(([d,r])=>[d,normalize(r)]))}/>}
+ {!controlsOnly&&<HealthDashboard day={day} sleep={sleep?{...sleep,usual:googleBaseline(history,day,"sleep",period).median}:null} segments={sleep?.segments||[]} vitals={normalize(row)} history={Object.fromEntries(Object.entries(history).map(([d,r])=>[d,normalize(r)]))} readiness={readinessFromSources(day,null,{}, {},history)}/>}
  <details className="ft-gh-info"><summary><Info size={14}/> About these readings</summary><p>Missing values are not zero. Google Health is not added to Health Connect totals. Baselines use up to {range.length} imported dates with measurements in this window. Temperature is relative, not core body temperature. Adult sleep guidance: 7–9 hours. Differences are descriptive, not diagnoses.</p></details>
  </section>;
 }
