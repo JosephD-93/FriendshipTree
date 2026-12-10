@@ -1,6 +1,6 @@
 import test from "node:test";import assert from "node:assert/strict";import {sleepBlocks,earlyCut,changeEvent,historyForDay,direction} from "./dailyActivityModel.js";
 const day="2026-12-01";
-test("main sleep uses last two hours, nap actual time and rounded duration",()=>{const b=sleepBlocks({sleepSegments:[{start:"2026-11-30T23:00:00",end:day+"T07:10:00",state:"asleep"},{start:day+"T13:15:00",end:day+"T13:55:00",state:"asleep"}]},day);assert.equal(b.length,2);assert.equal(b[0].start,310);assert.equal(b[0].hours,8);assert.equal(b[0].quality,null);assert.equal(b[1].start,795);assert.equal(b[1].end,835);assert.equal(b[1].hours,.5);assert.equal(earlyCut(day,{date:day,minute:800},b,[]),360);});
+test("main sleep uses last hour, nap actual time and rounded duration",()=>{const b=sleepBlocks({sleepSegments:[{start:"2026-11-30T23:00:00",end:day+"T07:10:00",state:"asleep"},{start:day+"T13:15:00",end:day+"T13:55:00",state:"asleep"}]},day);assert.equal(b.length,2);assert.equal(b[0].start,370);assert.equal(b[0].hours,8);assert.equal(b[0].quality,null);assert.equal(b[1].start,795);assert.equal(b[1].end,835);assert.equal(b[1].hours,.5);assert.equal(earlyCut(day,{date:day,minute:800},b,[]),360);});
 test("moves and scrap preserve history and restore",()=>{let e={id:1,date:day,startTime:"10:00",endTime:"11:00"};e=changeEvent(e,"postpone",{date:"2026-12-02"});assert.equal(e.date,"2026-12-02");assert.equal(historyForDay([e],day).length,1);e=changeEvent(e,"scrap");assert.equal(e.plannerStatus,"scrapped");assert.equal(changeEvent(e,"restore").plannerStatus,"planned");});
 test("confirmation replaces timing, not linked calendar events",()=>{const e={id:1,date:day,startTime:"10:00",endTime:"11:00"};const n=changeEvent(e,"confirm",{startTime:"10:15",endTime:"11:30"});assert.equal(n.startTime,"10:15");assert.equal(n.plannerStatus,"completed");assert.equal(historyForDay([n],day).length,1);const native={...e,nativeCalendarEventId:"abc"};assert.equal(changeEvent(native,"scrap"),native);assert.equal(direction(80,5),"right");});
 
@@ -30,11 +30,11 @@ test("no hour line across the grid during overlapping or longer activities",()=>
 });
 
 import {dailySleepLayout,hourLabelMinute,sleepControlHour} from "./dailyActivityModel.js";
-test("no-data sleep occupies the hour before the normal start; recorded sleep occupies its final two hours",()=>{
+test("no-data sleep occupies the hour before the normal start; recorded sleep occupies its final hour",()=>{
  const now={date:day,minute:500};
  const empty=dailySleepLayout(day,now,[],[]);assert.equal(empty.start,300);assert.equal(empty.end,360);assert.equal(empty.cut,300);
  const blocks=sleepBlocks({sleepSegments:[{start:"2026-11-30T22:45:00",end:day+"T06:45:00",state:"asleep"}]},day);
- const loaded=dailySleepLayout(day,now,blocks,[]);assert.equal(loaded.start,285);assert.equal(loaded.end,405);assert.equal(loaded.cut,285);assert.equal(loaded.mainSleep.hours,8);
+ const loaded=dailySleepLayout(day,now,blocks,[]);assert.equal(loaded.start,345);assert.equal(loaded.end,405);assert.equal(loaded.cut,345);assert.equal(loaded.mainSleep.hours,8);
  assert.equal(dailySleepLayout(day,now,blocks,[],true).cut,0);
  assert.equal(dailySleepLayout(day,now,blocks,[{startTime:"03:00"}]).cut,180);
 });

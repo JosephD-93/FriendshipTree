@@ -27,3 +27,6 @@ test("resting estimate expands shared scale without changing daytime percentiles
  assert.deepEqual(heartChartScale(d,false,false,39),{lo:20,hi:100,hasResting:true});assert.equal(day.median,77);
  assert.equal(heartChartScale(null,false,false,null),null);assert.deepEqual(heartChartScale(null,false,false,59),{lo:40,hi:60,hasResting:true});
 });
+
+import {readinessFromSources} from "./sleepInsights.js";
+test("readiness uses complete provider-specific Google history even without native data",()=>{const day="2026-12-10",rows={};for(let d=1;d<=10;d++){const key="2026-12-"+String(d).padStart(2,"0");rows[key]={sleep:{minutes:450},"daily-heart-rate-variability":30,"daily-resting-heart-rate":60}}const r=readinessFromSources(day,null,{}, {},rows);assert.equal(r.source,"Google Health");assert.equal(r.n,9);assert.equal(r.recentN,7);assert.ok(r.score>=0&&r.score<=100);delete rows[day]["daily-heart-rate-variability"];const missing=readinessFromSources(day,null,{}, {[day]:{heartRateVariability:30}},rows);assert.equal(missing.score,null);assert.ok(missing.missing.includes("HRV"));});

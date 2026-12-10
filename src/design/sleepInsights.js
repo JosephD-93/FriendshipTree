@@ -49,17 +49,27 @@ export function sleepHistory(archive,day,days=30){
  const start=new Date(day+"T12:00:00");start.setDate(start.getDate()-days);
  return Object.keys(archive||{}).filter(d=>d<day&&new Date(d+"T12:00:00")>=start).sort().flatMap(d=>{const blocks=sleepBlocks({sleepSegments:archive[d]},d),main=blocks.find(b=>b.kind==="sleep");return main?[{day:d,mins:main.mins,bedtime:main.bedtime,waketime:main.waketime}]:[]});
 }
-// A transparent local recovery estimate, NOT Fitbit's proprietary score.
-// Requires seven prior measured nights with both recovery signals.
-export function readinessEstimate(day,main,archive,vitals){
- if(!main||main.estimated)return null;
- const now=vitals?.[day],history=sleepHistory(archive,day,30).filter(x=>finite(vitals?.[x.day]?.heartRateVariability)&&finite(vitals?.[x.day]?.restingHeartRate));
- if(!finite(now?.heartRateVariability)||!finite(now?.restingHeartRate)||history.length<7)return null;
- const hrv=median(history.map(x=>vitals[x.day].heartRateVariability)),rhr=median(history.map(x=>vitals[x.day].restingHeartRate));
- if(!(hrv>0&&rhr>0))return null;
- const recent=sleepHistory(archive,day,7);if(recent.length<4)return null;
- const recentSleep=mean([...recent.map(x=>x.mins),main.mins]);
- const h=clamp(.65+(now.heartRateVariability/hrv-1)*1.5),r=clamp(.65+(1-now.restingHeartRate/rhr)*3),s=clamp(.65+(recentSleep-420)/180);
- return {score:Math.round(100*(.4*h+.35*r+.25*s)),hrv,rhr,recentSleep,n:history.length};
+// Descriptive, local recovery estimate. Never claim this is the provider's score.
+const validNight=n=>finite(n)&&n>0&&n<=1440;
+const positive=n=>finite(n)&&n>0;
+const prior=(day,d,days)=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&d<day&&Date.parse(day)-Date.parse(d)<=days*86400000;
+function estimateRecovery(day,rows,source){
+ const now=rows[day]||{},hist=Object.entries(rows).filter(([d,v])=>prior(day,d,30)&&validNight(v.mins)&&positive(v.hrv)&&positive(v.rhr));
+ const recent=Object.entries(rows).filter(([d,v])=>prior(day,d,6)&&validNight(v.mins));
+ const missing=[];if(!validNight(now.mins))missing.push("measured sleep");if(!positive(now.hrv))missing.push("HRV");if(!positive(now.rhr))missing.push("resting heart rate");
+ if(hist.length<7)missing.push((7-hist.length)+" more baseline nights with all three measurements");
+ if(recent.length<4)missing.push((4-recent.length)+" more recent sleep nights");
+ if(missing.length)return {score:null,source,n:hist.length,recentN:recent.length,missing};
+ const hrv=median(hist.map(([,v])=>v.hrv)),rhr=median(hist.map(([,v])=>v.rhr)),recentSleep=mean([...recent.map(([,v])=>v.mins),now.mins]);
+ const h=clamp(.65+Math.min(.2,now.hrv/hrv-1)*1.5),r=clamp(.65+(1-now.rhr/rhr)*3),s=clamp(.65+(recentSleep-420)/180);
+ return {score:Math.round(100*(.4*h+.35*r+.25*s)),source,hrv,rhr,recentSleep,n:hist.length,recentN:recent.length+1,missing:[]};
+}
+function nativeRows(day,main,archive,vitals){const rows={};for(const n of sleepHistory(archive,day,30)){const v=vitals?.[n.day]||{};rows[n.day]={mins:n.mins,hrv:v.heartRateVariability,rhr:v.restingHeartRate}}if(main&&!main.estimated){const v=vitals?.[day]||{};rows[day]={mins:main.mins,hrv:v.heartRateVariability,rhr:v.restingHeartRate}}return rows}
+function googleRows(history){return Object.fromEntries(Object.entries(history||{}).map(([d,v])=>[d,{mins:v?.sleep?.minutes,hrv:v?.["daily-heart-rate-variability"],rhr:v?.["daily-resting-heart-rate"]}]))}
+export function readinessEstimate(day,main,archive,vitals){const r=estimateRecovery(day,nativeRows(day,main,archive,vitals),"Health Connect");return r.score===null?null:r}
+export function readinessFromSources(day,main,archive,vitals,google={}){
+ const g=estimateRecovery(day,googleRows(google),"Google Health"),n=estimateRecovery(day,nativeRows(day,main,archive,vitals),"Health Connect");
+ if(g.score!==null)return g;if(n.score!==null)return n;
+ const gToday=googleRows(google)[day];return gToday&&(validNight(gToday.mins)||positive(gToday.hrv)||positive(gToday.rhr))?g:n;
 }
 export function sleepPrefs(storage){try{const x=JSON.parse(storage.getItem("ft_sleep_comparison_v1")||"{}");return {days:[14,30,90].includes(x.days)?x.days:30,population:["general","active","athletic"].includes(x.population)?x.population:"general"}}catch{return {days:30,population:"general"}}}

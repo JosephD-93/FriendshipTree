@@ -9,7 +9,7 @@ const fmt=n=>Number.isFinite(n)?roundedSleepDuration(n):"—";
 const val=(n,unit)=>Number.isFinite(n)?(Math.round(n*10)/10)+" "+unit:"—";
 const palette={deep:"#8290bc",rem:"#b2b9de",light:"#729ca9",awake:"#b3a18d",asleep:"#8799ad",unknown:"#555e67"};
 export function SleepBars({main,readiness}){
- const entries=[{Icon:Moon,label:"Sleep duration",value:fmt(main?.mins),paint:sleepPaint(main?.mins)},{Icon:Zap,label:"Estimated readiness",value:readiness?.score??"—",paint:readinessPaint(readiness?.score)}];
+ const entries=[{Icon:Moon,label:"Sleep duration",value:fmt(main?.mins),paint:sleepPaint(main?.mins)},{Icon:Zap,label:"Estimated readiness"+(readiness?.source?" · "+readiness.source:""),value:readiness?.score??"—",paint:readinessPaint(readiness?.score)}];
  return <span className="ft-sleep-bars">{entries.map(({Icon,label,value,paint})=><span className="ft-sleep-meter" key={label} aria-label={label+": "+value} title={label+": "+value} style={{boxShadow:paint.glow?"0 0 "+(paint.glow*8)+"px "+paint.color:"none"}}><span className="ft-sleep-meter-fill" style={{width:paint.fill*100+"%",background:paint.color}}/><Icon size={15} aria-hidden="true"/><b>{value}</b></span>)}</span>;
 }
 export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness,busy,status,onRefresh,onHistory,palette:p}){

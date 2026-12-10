@@ -27,5 +27,5 @@ export function phoneSleepBlock(estimate,day){
  if(!estimate?.waketime)return null;
  const wake=new Date(estimate.waketime);if(!Number.isFinite(+wake)||calendarDateKey(wake)!==day)return null;
  const end=wake.getHours()*60+wake.getMinutes();if(end<=0)return null;
- return {id:"phone-sleep:"+day,kind:"sleep",start:Math.max(0,end-120),end,bedtime:estimate.bedtime||null,waketime:estimate.waketime,mins:estimate.mins??null,hours:estimate.mins==null?null:Math.round(estimate.mins/30)/2,quality:null,estimated:true};
+ return {id:"phone-sleep:"+day,kind:"sleep",start:Math.max(0,end-60),end,bedtime:estimate.bedtime||null,waketime:estimate.waketime,mins:estimate.mins??null,hours:estimate.mins==null?null:Math.round(estimate.mins/30)/2,quality:null,estimated:true};
 }
