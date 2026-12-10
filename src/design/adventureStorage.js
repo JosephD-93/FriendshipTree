@@ -30,15 +30,31 @@ export const getTimelineJourneys=day=>transact("timelineJourneys","readonly",(s,
 export async function saveTimelineJourneys(rows){const days=new Map();for(const r of rows){if(!days.has(r.day))days.set(r.day,[]);days.get(r.day).push(r)}await transact("timelineJourneys","readwrite",s=>{for(const [day,items] of days){const r=s.get(day);r.onsuccess=()=>s.put({day,rows:[...new Map([...(r.result?.rows||[]),...items].map(x=>[x.id,x])).values()]})}});window.dispatchEvent(new Event(ADVENTURE_EVENT));}
 export async function clearTimelineJourneys(){await transact("timelineJourneys","readwrite",s=>s.clear());window.dispatchEvent(new Event(ADVENTURE_EVENT));}
 
+export const FIT_MOTION_EVENT="ft-fit-motion-changed";
+let fitSummary=null,fitSummaryPending=null,fitSummaryRevision=0;
+function fitChanged(){fitSummary=null;fitSummaryPending=null;++fitSummaryRevision;window.dispatchEvent(new Event(FIT_MOTION_EVENT));window.dispatchEvent(new Event(ADVENTURE_EVENT));}
 export const getFitMotion=day=>transact("fitMotion","readonly",(s,set)=>{const r=s.get(day);r.onsuccess=()=>set(r.result?.rows||[])});
 export async function saveFitMotion(rows,onProgress){
  const days=new Map();for(const r of dedupeFitIntervals(rows)){if(r.source!=="google-fit-takeout"||!["vehicle","cycling","walking","running","still"].includes(r.mode)||!Number.isFinite(r.start)||!Number.isFinite(r.end)||r.end<=r.start||!/^\d{4}-\d{2}-\d{2}$/.test(r.day))throw Error("Invalid historical motion interval");if(!days.has(r.day))days.set(r.day,[]);days.get(r.day).push(r)}
  const result=await transact("fitMotion","readwrite",(s,set)=>{const totals={added:0,duplicates:0};let processed=0;set(totals);for(const [day,items] of days){const r=s.get(day);r.onsuccess=()=>{const old=r.result?.rows||[],merged=dedupeFitIntervals([...old,...items]);totals.added+=merged.length-old.length;totals.duplicates+=items.length-(merged.length-old.length);const write=s.put({day,rows:merged});write.onsuccess=()=>{processed++;try{onProgress?.(processed,days.size)}catch{}}}}});
- window.dispatchEvent(new Event(ADVENTURE_EVENT));return result;
+ fitChanged();return result;
 }
-export async function clearFitMotion(){await transact("fitMotion","readwrite",s=>s.clear());window.dispatchEvent(new Event(ADVENTURE_EVENT));}
+export async function clearFitMotion(){await transact("fitMotion","readwrite",s=>s.clear());fitChanged();}
 
-export async function getFitMotionSummary(){return transact("fitMotion","readonly",(s,set)=>{
- const summary={rows:0,days:0,firstDay:null,lastDay:null};const r=s.openCursor();
- r.onsuccess=()=>{const cursor=r.result;if(!cursor){set(summary);return}const day=cursor.value.day,count=cursor.value.rows?.length||0;if(count){summary.rows+=count;summary.days++;if(!summary.firstDay||day<summary.firstDay)summary.firstDay=day;if(!summary.lastDay||day>summary.lastDay)summary.lastDay=day;}cursor.continue()};
-});}
+export function summarizeFitMotion(records){
+ const summary={rows:0,days:0,firstDay:null,lastDay:null};
+ for(const record of records||[]){const day=record?.day,count=Array.isArray(record?.rows)?record.rows.length:0;if(!count||typeof day!=="string")continue;summary.rows+=count;summary.days++;if(!summary.firstDay||day<summary.firstDay)summary.firstDay=day;if(!summary.lastDay||day>summary.lastDay)summary.lastDay=day}
+ return summary;
+}
+// A single bulk request avoids one WebView/IndexedDB callback per historical
+// day. Share concurrent readers and cache only committed database results.
+export function getFitMotionSummary({force=false}={}){
+ if(fitSummaryPending)return fitSummaryPending;
+ if(fitSummary&&!force)return Promise.resolve(fitSummary);
+ const generation=fitSummaryRevision;
+ const pending=transact("fitMotion","readonly",(s,set)=>{const r=s.getAll();r.onsuccess=()=>set(summarizeFitMotion(r.result))}).then(result=>{
+  if(generation!==fitSummaryRevision)return getFitMotionSummary();
+  fitSummary=result;return result;
+ }).finally(()=>{if(fitSummaryPending===pending)fitSummaryPending=null});
+ fitSummaryPending=pending;return pending;
+}

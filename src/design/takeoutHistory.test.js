@@ -32,3 +32,9 @@ test("Fit export intervals deduplicate, split at midnight and stay separate from
  assert.equal(applyTravelEvidence(day,[{start:480,end:510,mode:"unknown"}],[],rows)[0].evidence,"Historical Google Fit activity");
  assert.equal(recordedEvidenceForDay(day,{nativeIntervals:live,fitIntervals:rows},[],[],at(1500)).filter(r=>r.source==="fit").length,2);
 });
+
+import {summarizeFitMotion} from "./adventureStorage.js";
+test("Fit saved summary counts persisted intervals and ignores empty days",()=>{
+ assert.deepEqual(summarizeFitMotion([{day:"2026-12-07",rows:[{},{}]},{day:"2022-04-29",rows:[{}]},{day:"2026-12-08",rows:[]}]),{rows:3,days:2,firstDay:"2022-04-29",lastDay:"2026-12-07"});
+ assert.deepEqual(summarizeFitMotion([]),{rows:0,days:0,firstDay:null,lastDay:null});
+});
