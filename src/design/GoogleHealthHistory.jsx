@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from "react";
 import {googleBaseline,shiftDay} from "./googleHealth.js";
-import {readGoogleHistory,syncGoogleHealth,VERIFIED_KEY,HEALTH_EVENT} from "./googleHealthSync.js";
+import {readGoogleHistory,syncGoogleHealth,VERIFIED_KEY,HEALTH_EVENT,GOOGLE_RECEIPT_KEY} from "./googleHealthSync.js";
 import {RefreshCw,Download,ChevronLeft,ChevronRight,Moon,Heart,Activity,Wind,Thermometer,Droplets,Info} from "lucide-react";
 import "./GoogleHealthHistory.css";
 import HealthDashboard from "./HealthDashboard.jsx";
@@ -19,15 +19,15 @@ const metricIcons=[Moon,Heart,Activity,Heart,Wind,Droplets,Thermometer];
 const labelDate=day=>new Date(day+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
 const attempted=new Map();
 const normalize=r=>({restingHeartRate:r?.["daily-resting-heart-rate"],heartRateVariability:r?.["daily-heart-rate-variability"],respiratoryRate:r?.["daily-respiratory-rate"],oxygenSaturation:r?.["daily-oxygen-saturation"],nonRemHeartRate:r?.nonRemHeartRate,temperature:r?.["daily-sleep-temperature-derivations"]});
-export default function GoogleHealthHistory({day:fixedDay,auto=false,controlsOnly=false}){
+export default function GoogleHealthHistory({day:fixedDay,auto=false,controlsOnly=false,compact=false}){
  const today=calendarDateKey(new Date()),[selected,setSelected]=useState(today),day=fixedDay||selected;
- const [history,setHistory]=useState(readGoogleHistory),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[period,setPeriod]=useState(30);
+ const [history,setHistory]=useState(readGoogleHistory),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[period,setPeriod]=useState(30),[open,setOpen]=useState(false),[tick,setTick]=useState(Date.now()),[autoBusy,setAutoBusy]=useState(false);
  const connected=!!localStorage.getItem(VERIFIED_KEY);
- useEffect(()=>{const update=()=>setHistory(readGoogleHistory());window.addEventListener(HEALTH_EVENT,update);return()=>window.removeEventListener(HEALTH_EVENT,update);},[]);
+ useEffect(()=>{const update=()=>{setHistory(readGoogleHistory());setTick(Date.now());};window.addEventListener(HEALTH_EVENT,update);return()=>window.removeEventListener(HEALTH_EVENT,update);},[]);
  useEffect(()=>{
   if(!auto||!connected||day>today||Date.now()-(attempted.get(day)||0)<6*3600000)return;
-  attempted.set(day,Date.now());let active=true;
-  syncGoogleHealth(day,1,{interactive:false}).then(()=>{if(active)setHistory(readGoogleHistory());}).catch(()=>{});
+  attempted.set(day,Date.now());let active=true;setAutoBusy(true);
+  syncGoogleHealth(day,1,{interactive:false}).then(()=>{if(active)setHistory(readGoogleHistory());}).catch(e=>{if(active)setStatus(e?.message||"Automatic read unavailable.");}).finally(()=>{if(active){setAutoBusy(false);setTick(Date.now());}});
   return()=>{active=false;};
  },[day,auto,connected,today]);
  async function refresh(days){
@@ -39,6 +39,13 @@ export default function GoogleHealthHistory({day:fixedDay,auto=false,controlsOnl
    setStatus(count+" / "+days+" dates with data."+(Object.keys(data.failed).length?" Unavailable: "+Object.entries(data.failed).map(([k,v])=>k+" ("+v+")").join(", "):count?" Import complete.":" No measurements returned; check your wearable data."));
   }catch(e){setStatus(e?.message||"Google Health sync unavailable.");}
   finally{setBusy(false);}
+ }
+ useEffect(()=>{if(!compact)return;const t=setInterval(()=>setTick(Date.now()),60000);return()=>clearInterval(t);},[compact]);
+ if(compact){
+  let receipt={};try{receipt=JSON.parse(localStorage.getItem(GOOGLE_RECEIPT_KEY)||"{}")}catch{}
+  const loading=busy||autoBusy,failed=status&&/unavailable|failed|expired|permission/i.test(status);
+  const state=!connected?"disconnected":loading?"syncing":failed?"stale":receipt.at&&tick-receipt.at<15*60000&&receipt.complete?"live":"stale";
+  return <div className="ft-gh-compact"><button type="button" className="ft-gh-brand-icon" data-state={state} aria-expanded={open} aria-label={"Google Health · "+state} title={"Google Health · "+state} onClick={()=>setOpen(v=>!v)}><svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7" fill="none" stroke="currentColor" strokeWidth="3.3" strokeLinecap="round"/><path d="M21 12h-9" stroke="currentColor" strokeWidth="3.3" strokeLinecap="round"/></svg></button>{open&&<div className="ft-gh-compact-menu"><strong>Google Health</strong><small>{state==="live"?"Recently synced":state==="syncing"?"Reading measurements":connected?"Connected · no recent complete sync":"Connect Google Health in settings"}</small>{connected&&<><button type="button" disabled={loading||day>today} onClick={()=>refresh(1)}>Refresh selected day</button><small>Import history</small><div className="ft-gh-segments">{[7,30,90].map(n=><button type="button" key={n} disabled={loading||day>today} onClick={()=>refresh(n)}>{n} days</button>)}</div></>}{status&&<small role="status">{status}</small>}<small>Read-only snapshots, not a continuous live stream.</small><button type="button" onClick={()=>setOpen(false)}>Close</button></div>}</div>;
  }
  if(!connected)return null;
  const row=history[day]||{},sleep=row.sleep;

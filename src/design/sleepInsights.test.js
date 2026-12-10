@@ -52,3 +52,8 @@ test("custom readiness decreases with sleep shortfall and high RHR, independentl
  rows[day]["daily-resting-heart-rate"]=70;assert.ok(readinessFromSources(day,null,{}, {},rows).score<short.score);
  assert.equal(readinessPaint(5).flicker,"very-low");assert.equal(readinessPaint(25).flicker,"low");assert.equal(readinessPaint(45).flicker,"below");assert.equal(readinessPaint(75).flicker,"steady");assert.equal(readinessPaint(null).flicker,undefined);
 });
+
+test("recovery contributors reconcile to the displayed weighted score",()=>{
+ const day="2026-12-10",rows={};for(let d=1;d<=10;d++)rows["2026-12-"+String(d).padStart(2,"0")]={sleep:{minutes:450}, "daily-heart-rate-variability":30,"daily-resting-heart-rate":60};
+ const r=readinessFromSources(day,null,{}, {},rows);assert.equal(r.components.length,3);assert.equal(Math.round(r.components.reduce((n,p)=>n+p.score*p.weight,0)),r.score);assert.ok(r.components.every(p=>p.score>=0&&p.score<=100));assert.equal(r.components.find(p=>p.key==="hrv").baseline,30);
+});

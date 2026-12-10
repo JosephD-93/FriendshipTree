@@ -46,3 +46,5 @@
 .ft-gh-connection-actions{flex-wrap:wrap;justify-content:flex-start}
 .ft-gh-connection details>.ft-gh-panel{margin-top:4px}
 @media(max-width:340px){.ft-gh-metrics{grid-template-columns:1fr}.ft-gh-panel,.ft-gh-connection{padding:9px}}
+
+.ft-gh-compact{position:relative;display:inline-flex;align-items:center}.ft-hd .ft-gh-brand-icon{display:grid;place-items:center;width:36px;height:36px;border:0;background:transparent;color:#969b98;padding:4px}.ft-hd .ft-gh-brand-icon[data-state=live]{color:#8bdca6;filter:drop-shadow(0 0 4px #70c99888)}.ft-hd .ft-gh-brand-icon[data-state=stale]{color:#e2ba79}.ft-hd .ft-gh-brand-icon[data-state=syncing]{color:#9ac4f2;animation:ft-hd-pulse 1.1s ease-in-out infinite alternate}.ft-gh-compact-menu{position:absolute;right:0;top:100%;z-index:20;display:grid;gap:7px;width:min(245px,70vw);padding:12px;border:1px solid #aaa8;border-radius:12px;background:#272923;color:#f4f2ed;box-shadow:0 8px 24px #0005;font-size:12px}.ft-gh-compact-menu button{min-height:34px}.ft-gh-compact-menu small{line-height:1.35}@media(prefers-reduced-motion:reduce){.ft-hd .ft-gh-brand-icon[data-state=syncing]{animation:none}}

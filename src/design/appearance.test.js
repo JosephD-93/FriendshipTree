@@ -54,7 +54,7 @@ test("Google Health uses visible themed controls and the unified health dashboar
   assert.match(dashboard,/ft-hd-night-times/);
   assert.doesNotMatch(dashboard,/ring\.ticks/);
   assert.match(dashboard,/ft-hd-ring-duration/);
-  assert.match(sleep,/externalSettings\/>/);
+  assert.match(sleep,/<HealthDashboard\b[^\n]*\bexternalSettings\b[^\n]*sourceControl=/);
   assert.match(sleep,/<HealthDisplaySettings\/>\s*<\/div>/);
   assert.match(dashboard,/function StageRing\(/);
   assert.match(dashboard,/showModal\(\)/);
@@ -63,7 +63,13 @@ test("Google Health uses visible themed controls and the unified health dashboar
   assert.doesNotMatch(ui,/<select\b/);
   assert.match(css,/\.ft-gh-panel button[^{]*\{[^}]*color|\.ft-gh-panel :is\(button,summary,input\)[^{]*\{[^}]*color:inherit/);
   assert.match(connection,/\{verified&&<GoogleHealthHistory\/>\}/);
-  assert.match(sleep,/<GoogleHealthHistory day=\{day\} auto controlsOnly\/>/);
+  assert.match(sleep,/<GoogleHealthHistory day=\{day\} auto controlsOnly compact\/>/);
+  assert.match(ui,/ft-gh-brand-icon/);
+  assert.match(ui,/aria-expanded=\{open\}/);
+  assert.match(dashboard,/ft-hd-source-row/);
+  assert.match(dashboard,/Refresh Health Connect/);
+  assert.match(dashboard,/ft-hd-range-switch/);
+  assert.match(dashboard,/function RecoveryBreakdown\(/);
   assert.match(sleep,/<HealthDashboard\b/);
   assert.match(sleep,/aria-label="Personal baseline"/);
   assert.doesNotMatch(sleep,/<select\b/);
