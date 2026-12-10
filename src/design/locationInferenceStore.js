@@ -1,3 +1,5 @@
+import {confirmedPlaceRanges} from "./confirmedLearning.js";
+import {readAdventureEdits,ADVENTURE_EDITS_EVENT} from "./adventureEdits.js";
 import {Capacitor,registerPlugin} from "@capacitor/core";
 import {getDays,getNativeDays,ADVENTURE_EVENT} from "./adventureStorage.js";
 import {inferLocationStays,fitLocationShape} from "./locationInference.js";
@@ -7,14 +9,14 @@ const cache=new Map();
 const travel=registerPlugin("TravelEvidence");
 async function motionIntervals(){try{return Capacitor.getPlatform()==="android"&&Capacitor.isPluginAvailable("TravelEvidence")?(await travel.status()).intervals||[]:[]}catch{return []}}
 function confirmedEvidence(storage){
- const tasks=readArray(storage,"ft_planner_tasks").filter(t=>t.done&&!t.scrapped),events=readArray(storage,"ft_cal_events").filter(e=>e.plannerStatus==="completed");
- return [...tasks,...events].flatMap(e=>(e.activityEvidence||[]).filter(v=>v.source==="visit"&&v.sourceId&&v.day&&Number.isFinite(v.start)&&Number.isFinite(v.end)));
+ const tasks=readArray(storage,"ft_planner_tasks").filter(t=>t.done&&!t.scrapped&&!t.learnedAutoCompleted),events=readArray(storage,"ft_cal_events").filter(e=>e.plannerStatus==="completed"&&!e.learnedAutoCompleted);
+ const ranges=confirmedPlaceRanges({places:getPlaces(storage),reviews:readArray(storage,STAY_REVIEW_KEY),edits:readAdventureEdits(storage)});return [...[...tasks,...events].flatMap(e=>(e.activityEvidence||[]).filter(v=>v.source==="visit"&&v.sourceId&&v.day&&Number.isFinite(v.start)&&Number.isFinite(v.end))),...ranges.map(r=>({...r,sourceId:r.placeId}))];
 }
 function learnedPlaces(places,days,evidence){
  const byDay=new Map();for(const d of days)byDay.set(d.day,[...(byDay.get(d.day)||[]),...d.points]);
  return places.map(p=>{
   if(p.status!=="recognised"||!Number.isFinite(p.lat)||!Number.isFinite(p.lng))return p;
-  const points=evidence.filter(e=>e.sourceId===p.id||(p.aliases||[]).includes(e.sourceId)).flatMap(e=>(byDay.get(e.day)||[]).filter(v=>{const d=new Date(v.t),m=d.getHours()*60+d.getMinutes();return m>=e.start&&m<=e.end}));
+  const own=evidence.filter(e=>e.sourceId===p.id||(p.aliases||[]).includes(e.sourceId)),other=evidence.filter(e=>!own.includes(e));const fixes=own.flatMap(e=>(byDay.get(e.day)||[]).filter(v=>{const d=new Date(v.t),m=d.getHours()*60+d.getMinutes();return m>=e.start&&m<e.end&&!other.some(o=>o.day===e.day&&m>=o.start&&m<o.end)}));const points=[...new Map(fixes.sort((a,b)=>(Number(b.accuracy)||100)-(Number(a.accuracy)||100)).map(v=>[v.t,v])).values()].sort((a,b)=>a.t-b.t);
   const shape=fitLocationShape(p,points);return shape?{...p,shape}:p;
  });
 }
@@ -47,6 +49,6 @@ export async function refreshLocationInference(){
 export function installLocationInference(){
  if(installed||typeof indexedDB==="undefined")return;installed=true;
  const refresh=()=>refreshLocationInference().catch(e=>console.warn("Location inference skipped",e));
- window.addEventListener(ADVENTURE_EVENT,refresh);window.addEventListener(LOCATION_EVENT,refresh);window.addEventListener("focus",refresh);window.addEventListener("ft-travel-settings-changed",refresh);
+ window.addEventListener(ADVENTURE_EVENT,refresh);window.addEventListener(LOCATION_EVENT,refresh);window.addEventListener(ADVENTURE_EDITS_EVENT,refresh);window.addEventListener("focus",refresh);window.addEventListener("ft-travel-settings-changed",refresh);
  setInterval(()=>{if(document.visibilityState!=="hidden")refresh()},60000);refresh();
 }
