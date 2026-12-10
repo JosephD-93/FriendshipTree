@@ -135,3 +135,5 @@
 .ft-evidence-grid>button[data-source-state=configured]>svg,.ft-evidence-grid>button[data-source-state=empty]>svg{opacity:.55}
 .ft-evidence-settings small{line-height:1.45}
 .ft-adventure-dialog>header{background:var(--loc-bg);isolation:isolate;z-index:3}
+
+.ft-map-minimal{color:var(--loc-text)}.ft-map-minimal .ft-location-map{border-radius:12px;overflow:hidden}.ft-map-minimal-toolbar{justify-content:space-between}.ft-map-minimal-toolbar button{font-size:12px}.ft-adventure-map-mode label{margin-left:0;white-space:nowrap}.ft-adventure-map-mode label input[type=checkbox]{width:18px;height:18px;min-width:18px;margin:0;padding:0;accent-color:var(--lac-accent,#628b78)}
