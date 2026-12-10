@@ -2,16 +2,16 @@ import React,{useEffect,useRef,useState} from "react";
 import {CheckCircle2,Loader2,FileArchive} from "lucide-react";
 import {indexTakeoutZip,takeoutInventory,isFitActivityFile,readTakeoutEntry} from "./takeoutZip.js";
 import {parseFitActivitySegments,dedupeFitIntervals} from "./fitHistory.js";
-import {saveFitMotion,clearFitMotion,getFitMotionSummary,ADVENTURE_EVENT} from "./adventureStorage.js";
+import {saveFitMotion,clearFitMotion,getFitMotionSummary,FIT_MOTION_EVENT} from "./adventureStorage.js";
 import "./TakeoutHistoryPanel.css";
 const MAX_BYTES=256*1024*1024,MAX_ROWS=250000;
 const count=n=>n.toLocaleString("en-GB");
 const dateRange=(a,b)=>a===b?a:a+" to "+b;
 export default function TakeoutHistoryPanel(){
  const lock=useRef(false),picker=useRef(null);
- const [inventory,setInventory]=useState([]),[name,setName]=useState(""),[phase,setPhase]=useState("choose"),[progress,setProgress]=useState(null),[message,setMessage]=useState(""),[preview,setPreview]=useState(null),[receipt,setReceipt]=useState(null),[stored,setStored]=useState(null),[storageError,setStorageError]=useState(false);
+ const [inventory,setInventory]=useState([]),[name,setName]=useState(""),[phase,setPhase]=useState("choose"),[progress,setProgress]=useState(null),[message,setMessage]=useState(""),[preview,setPreview]=useState(null),[receipt,setReceipt]=useState(null),[stored,setStored]=useState(null),[storageError,setStorageError]=useState(false),[checking,setChecking]=useState(true),[retry,setRetry]=useState(0);
  const busy=["index","scan","save","clear"].includes(phase);
- useEffect(()=>{let active=true,request=0;const read=()=>{const id=++request;getFitMotionSummary().then(s=>{if(active&&id===request){setStored(s);setStorageError(false)}}).catch(()=>{if(active&&id===request)setStorageError(true)})};read();window.addEventListener(ADVENTURE_EVENT,read);return()=>{active=false;window.removeEventListener(ADVENTURE_EVENT,read)}},[]);
+ useEffect(()=>{let active=true,request=0,timer;const read=()=>{const id=++request;clearTimeout(timer);setChecking(true);setStorageError(false);timer=setTimeout(()=>{if(active&&id===request){setChecking(false);setStorageError(true)}},15000);getFitMotionSummary({force:retry>0}).then(s=>{if(active&&id===request){clearTimeout(timer);setStored(s);setChecking(false);setStorageError(false)}}).catch(()=>{if(active&&id===request){clearTimeout(timer);setChecking(false);setStorageError(true)}})};read();window.addEventListener(FIT_MOTION_EVENT,read);return()=>{active=false;clearTimeout(timer);window.removeEventListener(FIT_MOTION_EVENT,read)}},[retry]);
  const select=async e=>{const file=e.target.files?.[0];e.target.value="";if(!file||lock.current)return;lock.current=true;setPhase("index");setProgress(null);setMessage("Opening archive directory…");setInventory([]);setPreview(null);setReceipt(null);setName(file.name);
   try{const entries=await indexTakeoutZip(file,(done,total)=>setProgress({done,total,unit:"files indexed"}));const inv=takeoutInventory(entries);setInventory(inv);
    const activity=entries.filter(e=>isFitActivityFile(e.name));
@@ -31,7 +31,7 @@ export default function TakeoutHistoryPanel(){
  const percent=progress?.total?Math.floor(progress.done/progress.total*100):null;
  return <details className="ft-location-edit ft-takeout"><summary>Import history · Google Takeout{stored?.rows>0?" · "+count(stored.rows)+" saved":""}</summary>
  <div className="ft-takeout-steps" aria-label="Import stages">{["Choose","Analyse","Review","Import"].map((s,i)=><div key={s} className={i===step?"current":i<step?"finished":""} aria-current={i===step?"step":undefined}><span>{i<step||phase==="complete"?<CheckCircle2 size={15}/>:i+1}</span><small>{s}</small></div>)}</div>
- <div className="ft-takeout-stored"><strong>{storageError?"Saved data status unavailable":stored===null?"Checking saved data…":stored.rows?count(stored.rows)+" activity observations saved":"No Fit activity observations saved yet"}</strong>{!storageError&&stored?.rows>0&&<small>{count(stored.days)} days · {dateRange(stored.firstDay,stored.lastDay)} · Stored on this device</small>}</div>
+ <div className="ft-takeout-stored"><strong>{stored?.rows>0?count(stored.rows)+" activity observations saved":stored?.rows===0?"No Fit activity observations saved yet":receipt?count(receipt.added+receipt.duplicates)+" observations verified by import":checking?"Checking saved data…":"Saved data status unavailable"}</strong>{stored?.rows>0&&<small>{count(stored.days)} days · {dateRange(stored.firstDay,stored.lastDay)} · {storageError?"Last successful check":"Stored on this device"}</small>}{receipt&&!stored&&<small>Import verified this archive's observations; full database total not yet checked.</small>}{checking&&stored&&<small>Updating saved total…</small>}{storageError&&<><small>Could not verify the full saved total. This does not mean your imported records are missing. No need to import again.</small><button type="button" disabled={busy} onClick={()=>setRetry(v=>v+1)}>Retry saved-data check</button></>}</div>
  <small>Select the original ZIP. The app automatically analyses supported activity files. Review before saving; no upload or full extraction.</small>
  <input ref={picker} type="file" accept=".zip,application/zip,application/x-zip-compressed" disabled={busy} onChange={select} hidden aria-label="Google Takeout ZIP"/>
  <button className="ft-takeout-primary" type="button" disabled={busy} onClick={()=>picker.current?.click()}><FileArchive size={18}/>{name?"Choose another ZIP":"Choose Google Takeout ZIP"}</button>
@@ -42,6 +42,6 @@ export default function TakeoutHistoryPanel(){
  {receipt&&<div className="ft-takeout-complete" role="status"><strong><CheckCircle2 size={22}/>Import complete</strong><small>{count(receipt.added)} new observations saved · {count(receipt.duplicates)} already present</small><small>{dateRange(receipt.firstDay,receipt.lastDay)} · {count(receipt.skipped)} files skipped</small><small>Open a date in Adventure → Recognition evidence → Recorded sources to check imported Fit evidence.</small></div>}
  {inventory.length>0&&<details><summary>Archive contents ({count(inventory.reduce((n,r)=>n+r.files,0))} files)</summary>{inventory.map(r=><div className="ft-adventure-existing" key={r.name}><strong>{r.name}</strong><small>{count(r.files)} files · {(r.bytes/1048576).toFixed(1)} MB · {r.supported?count(r.supported)+" activity files supported":"Inventory only — not imported"}</small></div>)}</details>}
  <small>Only Fit movement intervals are imported at present. Wallet, sleep and other health datasets are not imported yet.</small>
- <details><summary>Manage imported data</summary><button type="button" disabled={busy||!stored?.rows} onClick={clear}>Remove imported Fit motion evidence</button></details>
+ <details><summary>Manage imported data</summary><button type="button" disabled={busy||!(stored?.rows||receipt?.added||receipt?.duplicates)} onClick={clear}>Remove imported Fit motion evidence</button></details>
  </details>;
 }
