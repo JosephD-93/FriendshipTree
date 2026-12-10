@@ -77,7 +77,7 @@ export function locationVisitDetails(v){
  const fragments=visitFragments(v).filter(f=>Number.isFinite(f.start)&&Number.isFinite(f.end)&&f.end>f.start).sort((a,b)=>a.start-b.start||a.end-b.end);
  const coverage=[];for(const f of fragments){const a=Math.max(v.start,f.start),b=Math.min(v.end,f.end);if(b<=a)continue;const last=coverage.at(-1);if(last&&a<=last.end)last.end=Math.max(last.end,b);else coverage.push({start:a,end:b})}
  const recordedMinutes=coverage.reduce((n,f)=>n+f.end-f.start,0);
- return {visitStart:v.start,visitEnd:v.end,fragments,recordedMinutes,...(v.modelInferred?{modelInferred:true,sampleCount:v.sampleCount,meanAccuracy:v.meanAccuracy,modelConfidence:v.modelConfidence,reviewOnly:v.reviewOnly,siteContinuity:!!v.siteContinuity,...(v.wifiEvidence?{wifiEvidence:true}:{})}:{}),estimatedGapMinutes:Math.max(0,v.end-v.start-recordedMinutes)};
+ return {visitStart:v.start,visitEnd:v.end,fragments,recordedMinutes,...(v.modelInferred?{modelInferred:true,sampleCount:v.sampleCount,meanAccuracy:v.meanAccuracy,modelConfidence:v.modelConfidence,confidenceLevel:v.confidenceLevel,timingEvidence:v.timingEvidence,reviewOnly:v.reviewOnly,siteContinuity:!!v.siteContinuity,...(v.wifiEvidence?{wifiEvidence:true}:{})}:{}),estimatedGapMinutes:Math.max(0,v.end-v.start-recordedMinutes)};
 }
 
 export const INFERRED_VISITS_KEY="ft_inferred_location_visits_local_v1";

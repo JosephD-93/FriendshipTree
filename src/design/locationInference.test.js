@@ -80,3 +80,21 @@ test("a mixed building stay can be consolidated into the drawn parent site",()=>
  const points=[0,1,2,3].map(m=>pt(m,40)).concat([12,13,14,15].map(m=>pt(m,-90)));
  const result=inferLocationStays(points,[campus,child]);assert.equal(result.length,1);assert.equal(result[0].placeId,"campus");assert.equal(result[0].siteContinuity,true);
 });
+
+test("duplicate fixes do not manufacture a stay; contradictory same-time fixes are discarded",()=>{
+ const duplicate=[pt(0,0),pt(0,0),pt(3,0),pt(3,0)];
+ assert.equal(inferLocationStays(duplicate,[a]).length,0);
+ assert.equal(decodeLocations([pt(0,0),pt(0,100)],[a]).length,0);
+});
+test("accurate observations bound arrival and departure while leaving recorded coverage unchanged",()=>{
+ const points=[pt(0,100),pt(1,0),pt(2,0),pt(3,0),pt(4,0),pt(5,0),pt(6,100)];
+ const [v]=inferLocationStays(points,[a]);
+ assert.equal(v.placeId,"A");assert.equal(v.confidenceLevel,"high");
+ assert.equal(v.timingEvidence.arrival.estimate,base+30000);
+ assert.equal(v.timingEvidence.departure.estimate,base+5.5*60000);
+ assert.equal(v.startMs,base+60000);assert.equal(v.endMs,base+5*60000);
+});
+test("no arrival estimate across a long or inaccurate gap",()=>{
+ const points=[pt(-10,100),pt(0,0),pt(1,0),pt(2,0),pt(3,0),pt(4,100,50)];
+ const [v]=inferLocationStays(points,[a]);assert.equal(v.timingEvidence.arrival,null);assert.equal(v.timingEvidence.departure,null);
+});

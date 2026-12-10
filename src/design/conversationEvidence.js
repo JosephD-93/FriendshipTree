@@ -1,6 +1,7 @@
 export const CONVERSATION_APPS={"com.whatsapp":"WhatsApp","com.facebook.orca":"Messenger","com.google.android.apps.messaging":"Google Messages","com.instagram.android":"Instagram"};
 const WINDOW=30*60000;
 export function conversationAlreadyLogged(log=[],session){
+ if(session.kind==="call")return false; // message evidence never covers an internet call
  return log.some(e=>e.type==="message"&&(e.evidenceId===session.id||Number.isFinite(e.ts)&&e.ts>=session.start-WINDOW&&e.ts<=session.end+WINDOW));
 }
 export function conversationReview(status,personId,log=[]){

@@ -134,7 +134,14 @@ function nearRoute(p,features,kind){
  return features.some(f=>f.kind===kind&&f.bounds&&p.lat>=f.bounds.s-.0006&&p.lat<=f.bounds.n+.0006&&p.lng>=f.bounds.w-.001&&p.lng<=f.bounds.e+.001&&f.points.some((b,i)=>i>0&&lineDistance(p,f.points[i-1],b)<=40));
 }
 function journeyMode(points,distance,seconds,regions){
- const speed=distance/seconds*3.6;
+ // Use elapsed-time-weighted median segment speed, not a single fast GPS leg.
+ const legs=points.slice(1).map((p,i)=>({seconds:(p.t-points[i].t)/1000,speed:distanceMetres(points[i],p)/((p.t-points[i].t)/1000)*3.6})).filter(l=>l.seconds>0&&Number.isFinite(l.speed)).sort((a,b)=>a.speed-b.speed);
+ let weight=0;const half=legs.reduce((n,l)=>n+l.seconds,0)/2;
+ const median=legs.find(l=>(weight+=l.seconds)>=half)?.speed??distance/seconds*3.6;
+ const speed=median;
+ // A mix of pedestrian and motorised speeds is not a reliable specific mode.
+ const fast=legs.filter(l=>l.speed>=18).reduce((n,l)=>n+l.seconds,0),slow=legs.filter(l=>l.speed<10).reduce((n,l)=>n+l.seconds,0);
+ if(fast>=seconds*.25&&slow>=seconds*.25)return "unknown";
  if(speed>=18){
   const features=regions.flatMap(r=>r.features||[]),samples=points.filter((_,i)=>i%Math.max(1,Math.floor(points.length/12))===0).slice(0,20);
   if(samples.length>=4&&samples.filter(p=>nearRoute(p,features,"railway")&&!nearRoute(p,features,"road")).length/samples.length>=.75)return "train";
