@@ -8,7 +8,7 @@ const valid=n=>Number.isFinite(n)&&n>0;
 export function architectureNight(sleep,segments){
  if(!sleep||!valid(sleep.minutes)||!sleep.start||!sleep.end)return null;
  const summary=stageSummary(segments,{bedtime:sleep.start,waketime:sleep.end});
- if(!summary||summary.classified/summary.total<.9||summary.minutes.unknown/summary.span>.1)return null;
+ if(!summary||!valid(summary.total)||!valid(summary.classified)||!valid(summary.span)||summary.classified/summary.total<.9||summary.minutes.unknown/summary.span>.1)return null;
  const percentages=Object.fromEntries(Object.keys(stageReference).map(k=>[k,100*summary.minutes[k]/summary.classified]));
  return {minutes:summary.total,start:sleep.start,end:sleep.end,percentages,summary,cycles:sleepCycles(summary.timeline),efficiency:summary.efficiency};
 }
