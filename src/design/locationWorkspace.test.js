@@ -93,3 +93,18 @@ test("Social diagnostics explain uncertainty and expose limitations in Adventure
  assert.doesNotMatch(nativeSource,/getCharSequence|getString\("text"\)|getName\(|getKey\(\).*\.put\(|FileOutputStream|AtomicFile|Log\./);
  assert.match(nativeSource,/WINDOW_MS=120000L, RESULT_MS=900000L/);
 });
+
+import {mergeHistoricalSocial,historicalSessions} from "./historicalSocial.js";
+import {dailyReconstruction} from "./dailyReconstruction.js";
+test("Historical imports store only timestamp/direction metadata, deduplicate and remain reviewable",()=>{
+ const day="2026-12-07",t=+new Date(day+"T10:00:00"),now=t+3600000,people=[{id:"p",label:"P"}],rows=[{sender:"Me",ts:t,platform:"WhatsApp",text:"private"},{sender:"Other",ts:t+60000,platform:"WhatsApp"}];
+ const saved=mergeHistoricalSocial([],rows,"Me","p","WhatsApp",now);assert.equal(saved.added,2);assert.equal(mergeHistoricalSocial(saved.groups,rows,"Me","p","WhatsApp",now).added,0);assert.ok(!JSON.stringify(saved.groups).includes("Other"));assert.ok(!JSON.stringify(saved.groups).includes("private"));
+ const sessions=historicalSessions(saved.groups,day,people,now),review=socialRows(day,{sessions},{},people,now);assert.equal(review[0].incomingCount,1);assert.equal(review[0].outgoingCount,1);assert.equal(review[0].state,"uncertain");
+ assert.equal(historicalSessions(saved.groups,"2026-12-08",people,now).length,0);
+});
+test("Daily reconstruction separates observations and confirmed activities, queues uncertainty and does not sum overlapping coverage",()=>{
+ const day="2026-12-07",now=+new Date("2026-12-08T12:00:00"),records=[{id:"a",start:480,end:600,status:"recognised",name:"School",manualEdit:true},{id:"b",start:590,end:650,status:"unknown",name:"Unknown"},{id:"gap",start:650,end:1440,gap:true}],events=[{id:"c",date:day,startTime:"08:00",endTime:"09:00",title:"Lesson",plannerStatus:"completed"}];
+ const r=dailyReconstruction({day,records,events,now});assert.equal(r.covered,170);assert.equal(r.uncovered,1270);assert.equal(r.queue.length,2);assert.equal(r.entries.find(x=>x.id==="event:c").state,"confirmed");assert.ok(!r.queue.some(x=>x.id.includes("gap")));
+ assert.equal(dailyReconstruction({day:"2026-12-09",records,now}).queue.length,0);
+ for(const p of ["DailyReviewCentre.jsx","AdventureViewer.jsx","CommunicationHistoryPanel.jsx","AdventureEvidence.jsx"])parse(readFileSync(new URL("./"+p,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
+});
