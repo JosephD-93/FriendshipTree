@@ -1,5 +1,6 @@
 import React,{useState,useEffect} from "react";
 import GoogleHealthHistory from "./GoogleHealthHistory.jsx";
+import SleepArchitectureAnalysis from "./SleepArchitectureAnalysis.jsx";
 import HealthDashboard,{HealthDisplaySettings} from "./HealthDashboard.jsx";
 import {readGoogleHistory,HEALTH_EVENT} from "./googleHealthSync.js";
 import {Moon} from "lucide-react";
@@ -24,7 +25,7 @@ export function SleepBars({main,readiness}){
  const sleep=sleepPaint(main?.mins),score=readiness?.score,paint=readinessPaint(score),label="FriendshipTree readiness estimate"+(readiness?.source?" · "+readiness.source:"");
  return <span className="ft-sleep-bars"><span className="ft-sleep-meter" aria-label={"Sleep duration: "+fmt(main?.mins)} title={"Sleep duration: "+fmt(main?.mins)} style={{boxShadow:sleep.glow?"0 0 "+(sleep.glow*8)+"px "+sleep.color:"none"}}><span className="ft-sleep-meter-fill" style={{width:sleep.fill*100+"%",background:sleep.color}}/><Moon size={15} aria-hidden="true"/><b>{fmt(main?.mins)}</b></span><span className="ft-sleep-meter ft-readiness-meter" aria-label={label+": "+(score??"—")} title={label+": "+(score??"—")}><ReadinessBolt paint={paint}/><b style={{color:paint.color}}>{score??"—"}</b></span></span>;
 }
-export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness,busy,status,onRefresh,onHistory,palette:p}){
+export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness,busy,status,onRefresh,onHistory,palette:p,tasks=[],events=[]}){
  const [prefs,setPrefs]=useState(()=>sleepPrefs(localStorage)),[period,setPeriod]=useState(30);
  const history=sleepHistory(archive,day,prefs.days),trend=sleepHistory(archive,day,period),avg=mean(history.map(x=>x.mins)),stages=stageSummary(segments,main),daily=vitals[day]||{},nap=blocks.filter(b=>b.kind==="nap").reduce((a,b)=>a+b.mins,0);
  const [google,setGoogle]=useState(readGoogleHistory);
@@ -41,6 +42,7 @@ export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness
  const delta=Number.isFinite(avg)&&Number.isFinite(main.mins)?Math.round(main.mins-avg):null;
  return <div className="ft-sleep-insights">
  <HealthDashboard day={day} sleep={dashboardSleep} segments={dashboardSegments} vitals={dashboardVitals} history={dashboardHistory} readiness={readiness} estimated={dashboardEstimated} onRefreshVitals={onRefresh} busyVitals={busy} externalSettings sourceControl={<GoogleHealthHistory day={day} auto controlsOnly compact/>}/>
+ <SleepArchitectureAnalysis day={day} sleep={dashboardSleep} segments={dashboardSegments} archive={archive} google={google} source={useGoogle?"Google Health":"Health Connect"} days={prefs.days} estimated={dashboardEstimated} tasks={tasks} events={events}/>
  {status&&<small role="status">{status}</small>}
  {section("Sleep history",<><div className="ft-sleep-periods">{[7,30,90].map(n=><button type="button" key={n} aria-pressed={period===n} onClick={()=>setPeriod(n)} style={{color:p.text,borderColor:p.grid,background:period===n?p.grid:"transparent"}}>{n} days</button>)}</div>{row("Recorded average",fmt(mean(trend.map(x=>x.mins))),trend.length+" / "+period+" nights")}{trend.length>0&&<div className="ft-sleep-history" aria-label="Measured sleep duration history">{trend.map(x=><i key={x.day} title={x.day+": "+fmt(x.mins)} style={{height:Math.min(100,x.mins/600*100)+"%",background:sleepPaint(x.mins).color}}/>)}</div>}<button type="button" disabled={busy} onClick={onHistory} style={{color:p.text,borderColor:p.grid}}>{busy?"Importing history…":"Import available sleep and recovery history"}</button><small style={{color:p.muted}}>Health Connect may limit access to older records. Missing nights are excluded.</small></>)}
 
