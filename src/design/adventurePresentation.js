@@ -1,0 +1,42 @@
+export function reviewState(r){
+ if(r.gap)return "unidentified";
+ if(r.ambiguous||r.reviewOnly)return "uncertain";
+ if(r.manualEdit||r.manualReview||r.corrected)return "confirmed";
+ if(r.journey)return ["unknown","vehicle"].includes(r.mode)?"uncertain":"inferred";
+ return r.status==="recognised"?"inferred":"unidentified";
+}
+export const needsReview=r=>!r.gap&&r.finished!==false&&["uncertain","unidentified"].includes(reviewState(r));
+export function recordSources(r){
+ const ids=new Set(),e=String(r.evidence||"");
+ if(r.points?.length||["device-location","inferred-route"].includes(r.source)||r.fragments?.some(f=>["device-location","inferred-route"].includes(f.source)))ids.add("gps");
+ if(r.wifiEvidence||r.fragments?.some(f=>f.source==="wifi-connection"))ids.add("wifi");
+ if(r.carBookended||r.carCoverage>0||/bluetooth/i.test(e))ids.add("bluetooth");
+ if(/Android activity recognition|Activity recognition/.test(e))ids.add("motion");
+ if(/Health Connect workout/.test(e))ids.add("health");
+ if(/Historical Google Fit/.test(e))ids.add("fit");
+ if(r.source==="google-maps-timeline"||r.fragments?.some(f=>f.source==="google-maps-timeline"))ids.add("history");
+ return [...ids];
+}
+export const SOCIAL_REVIEW_KEY="ft_adventure_social_review_local_v1";
+const dayKey=t=>new Date(t).toLocaleDateString("sv-SE");
+const minute=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()};
+const allowed=new Set(["com.whatsapp","com.facebook.orca","com.instagram.android","com.google.android.apps.messaging"]);
+export function socialRows(day,status,decisions={},people=[],now=Date.now()){
+ const nodes=new Map(people.map(p=>[p.id,p])),out=new Map();
+ for(const s of status?.sessions||[]){
+  if(s.dismissed||!s.id||!allowed.has(s.app)||!Number.isFinite(s.start)||!Number.isFinite(s.end)||s.end<s.start||s.start>now)continue;
+  const d=decisions[s.id];if(d?.state==="dismissed")continue;
+  const ts=d?.ts??s.start;if(dayKey(ts)!==day||ts>now)continue;
+  const personId=d?.personId??status?.links?.[s.identity]??"",person=nodes.get(personId),kind=d?.kind||(s.kind==="call"?(s.video?"video":"call"):"message");
+  const duration=d?.state==="confirmed"?d.duration:(s.kind==="call"&&s.closed&&Number.isFinite(s.estimatedDurationSeconds)?s.estimatedDurationSeconds/60:null);
+  out.set(s.id,{id:s.id,app:s.app,sender:s.sender,personId,person,ts,start:minute(ts),kind,duration,estimated:!d&&duration!=null,state:d?.state==="confirmed"||person?.interactionLog?.some(e=>e.evidenceId===s.id)?"confirmed":person?"uncertain":"unidentified"});
+ }
+ for(const [id,d] of Object.entries(decisions))if(!out.has(id)&&d.state==="confirmed"&&dayKey(d.ts)===day&&d.ts<=now)out.set(id,{...d,id,person:nodes.get(d.personId),start:minute(d.ts),estimated:false});
+ return [...out.values()].sort((a,b)=>a.ts-b.ts||a.id.localeCompare(b.id));
+}
+export function validateSocialReview(d,day,now=Date.now()){
+ if(!d.personId||!["message","call","video","inPerson"].includes(d.kind)||!Number.isFinite(d.ts)||dayKey(d.ts)!==day||d.ts>now)throw Error("Choose a person, interaction type and time in this day.");
+ if(d.duration!=null&&(!Number.isFinite(d.duration)||d.duration<0||d.duration>1440||d.ts+d.duration*60000>now))throw Error("Choose a completed duration.");
+ if(["call","video"].includes(d.kind)&&d.duration==null)throw Error("Enter the call duration, or dismiss if no call took place.");
+ return d;
+}

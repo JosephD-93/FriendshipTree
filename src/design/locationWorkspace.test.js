@@ -44,3 +44,19 @@ test("Adventure editor keeps save and cancel outside the scrollable form and dis
  assert.match(viewer,/persistEdits\(saveAdventureEdit\(edits,edit\)\);closeEditor\(\)/);
  assert.match(style,/\.ft-adventure-sheet-heading\{[^}]*flex-shrink:0/);
 });
+
+import {reviewState,recordSources,socialRows,validateSocialReview} from "./adventurePresentation.js";
+test("Adventure distinguishes explicit confirmation from inference and evidence association",()=>{
+ assert.equal(reviewState({status:"recognised"}),"inferred");assert.equal(reviewState({manualEdit:true}),"confirmed");assert.equal(reviewState({journey:true,mode:"vehicle"}),"uncertain");assert.equal(reviewState({gap:true}),"unidentified");
+ assert.deepEqual(recordSources({wifiEvidence:true,points:[{}],carCoverage:10}),["gps","wifi","bluetooth"]);assert.deepEqual(recordSources({status:"recognised"}),[]);
+ const viewer=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8"),component=readFileSync(new URL("./AdventureEvidence.jsx",import.meta.url),"utf8");parse(viewer,{sourceType:"module",plugins:["jsx"]});parse(component,{sourceType:"module",plugins:["jsx"]});
+ assert.match(viewer,/<EvidenceGrid/);assert.match(viewer,/<SocialMarkers/);
+});
+test("social review does not invent a duration or confuse confirmed and unconfirmed calls",()=>{
+ const day="2026-12-01",ts=+new Date(day+"T10:00:00"),now=ts+3600000,status={links:{a:"p"},sessions:[{id:"c",identity:"a",app:"com.whatsapp",kind:"call",start:ts,end:ts+30000}]},people=[{id:"p",label:"P"}];
+ const [row]=socialRows(day,status,{},people,now);assert.equal(row.state,"uncertain");assert.equal(row.duration,null);
+ assert.throws(()=>validateSocialReview({personId:"p",kind:"call",ts,duration:null},day,now));
+ const d=validateSocialReview({state:"confirmed",personId:"p",kind:"call",ts,duration:5},day,now);
+ assert.equal(socialRows(day,status,{c:d},people,now)[0].state,"confirmed");assert.equal(socialRows(day,null,{c:d},people,now)[0].duration,5);
+ assert.equal(socialRows(day,status,{c:{state:"dismissed"}},people,now).length,0);
+});
