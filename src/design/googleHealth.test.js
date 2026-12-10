@@ -8,11 +8,12 @@ test("sleep uses end date including recorded timezone",()=>{
  assert.match(googleHealthQuery("sleep",day,next).params.filter,/civil_end_time/);
 });
 test("historical reads paginate, keep missing values distinct, and record partial failure",async()=>{
- const http={get:async({url,params})=>url.includes("/sleep/")?{status:200,data:params.pageToken?{dataPoints:[]}:{dataPoints:[{sleep}],nextPageToken:"next"}}:url.includes("daily-heart-rate-variability")?{status:200,data:{dataPoints:[{dailyHeartRateVariability:{date:{year:2026,month:12,day:9},averageHeartRateVariabilityMilliseconds:42,nonRemHeartRateBeatsPerMinute:"56"}}]}}:url.includes("daily-respiratory-rate")?{status:403,data:{}}:{status:200,data:{}}};
+ const http={get:async({url,params})=>url.includes("/sleep/")?{status:200,data:params.pageToken?{dataPoints:[]}:{dataPoints:[{sleep}],nextPageToken:"next"}}:url.includes("daily-heart-rate-variability")?{status:200,data:{dataPoints:[{dailyHeartRateVariability:{date:{year:2026,month:12,day:9},averageHeartRateVariabilityMilliseconds:42,nonRemHeartRateBeatsPerMinute:"56",deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds:51}}]}}:url.includes("daily-respiratory-rate")?{status:403,data:{}}:{status:200,data:{}}};
  const result=await readGoogleHealthRange(http,"token",day,next);
  assert.equal(result.days[day].sleep.minutes,420);
  assert.equal(result.days[day].sleep.awakeningSegments,3);
  assert.equal(result.days[day].nonRemHeartRate,56);
+ assert.equal(result.days[day].deepSleepHrv,51);
  assert.equal(result.days[day]["daily-oxygen-saturation"],null);
  assert.equal(result.failed["daily-respiratory-rate"],403);
  assert.equal(mergeGoogleHistory({[day]:{"daily-respiratory-rate":13}},result.days)[day]["daily-respiratory-rate"],13);

@@ -90,6 +90,7 @@ export async function readGoogleHealthRange(http,token,from,to){
     if(type==="daily-heart-rate-variability"){
      const matches=r.value.map(p=>p.dailyHeartRateVariability).filter(p=>dateKey(p?.date)===day);
      row.nonRemHeartRate=matches.length===1?number(matches[0].nonRemHeartRateBeatsPerMinute):null;
+     row.deepSleepHrv=matches.length===1?number(matches[0].deepSleepRootMeanSquareOfSuccessiveDifferencesMilliseconds):null;
     }
    }
   });

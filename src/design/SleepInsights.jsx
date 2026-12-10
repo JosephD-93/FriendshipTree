@@ -2,15 +2,27 @@ import React,{useState,useEffect} from "react";
 import GoogleHealthHistory from "./GoogleHealthHistory.jsx";
 import HealthDashboard,{HealthDisplaySettings} from "./HealthDashboard.jsx";
 import {readGoogleHistory,HEALTH_EVENT} from "./googleHealthSync.js";
-import {Moon,Zap} from "lucide-react";
+import {Moon} from "lucide-react";
 import {sleepPaint,readinessPaint,stageSummary,sleepHistory,mean,median,VITALS,sleepPrefs} from "./sleepInsights.js";
 import {roundedSleepDuration,roundedSleepTime} from "./calendarWeek.js";
 const fmt=n=>Number.isFinite(n)?roundedSleepDuration(n):"—";
 const val=(n,unit)=>Number.isFinite(n)?(Math.round(n*10)/10)+" "+unit:"—";
 const palette={deep:"#8290bc",rem:"#b2b9de",light:"#729ca9",awake:"#b3a18d",asleep:"#8799ad",unknown:"#555e67"};
+// Slow, genuinely irregular flicker. Only the tiny icon dims; text stays readable.
+function ReadinessBolt({paint}){
+ const mode=paint.flicker||"steady",[pulse,setPulse]=useState(false);
+ useEffect(()=>{
+  setPulse(false);
+  if(mode==="steady")return;
+  let timer,stopped=false;
+  const schedule=()=>{timer=setTimeout(()=>{if(stopped)return;setPulse(true);timer=setTimeout(()=>{if(stopped)return;setPulse(false);schedule();},mode==="very-low"?180+Math.random()*220:250+Math.random()*350);},mode==="below"?6500+Math.random()*10500:mode==="low"?3500+Math.random()*6500:4500+Math.random()*8500);};
+  schedule();return()=>{stopped=true;clearTimeout(timer)};
+ },[mode]);
+ return <svg className={"ft-readiness-bolt "+mode+(pulse?" pulse":"")} viewBox="0 0 24 24" width="15" height="15" fill="none" style={{color:paint.color}} aria-hidden="true"><circle cx="12" cy="12" r="10.4" stroke="currentColor" strokeWidth="1.7"/><path d="M13 4.8 7.3 12.5h4.3l-.7 6.7 5.8-8.5h-4.2z" fill="currentColor" stroke="currentColor" strokeLinejoin="round" strokeWidth=".6"/></svg>;
+}
 export function SleepBars({main,readiness}){
- const entries=[{Icon:Moon,label:"Sleep duration",value:fmt(main?.mins),paint:sleepPaint(main?.mins)},{Icon:Zap,label:"Estimated readiness"+(readiness?.source?" · "+readiness.source:""),value:readiness?.score??"—",paint:readinessPaint(readiness?.score)}];
- return <span className="ft-sleep-bars">{entries.map(({Icon,label,value,paint})=><span className="ft-sleep-meter" key={label} aria-label={label+": "+value} title={label+": "+value} style={{boxShadow:paint.glow?"0 0 "+(paint.glow*8)+"px "+paint.color:"none"}}><span className="ft-sleep-meter-fill" style={{width:paint.fill*100+"%",background:paint.color}}/><Icon size={15} aria-hidden="true"/><b>{value}</b></span>)}</span>;
+ const sleep=sleepPaint(main?.mins),score=readiness?.score,paint=readinessPaint(score),label="FriendshipTree readiness estimate"+(readiness?.source?" · "+readiness.source:"");
+ return <span className="ft-sleep-bars"><span className="ft-sleep-meter" aria-label={"Sleep duration: "+fmt(main?.mins)} title={"Sleep duration: "+fmt(main?.mins)} style={{boxShadow:sleep.glow?"0 0 "+(sleep.glow*8)+"px "+sleep.color:"none"}}><span className="ft-sleep-meter-fill" style={{width:sleep.fill*100+"%",background:sleep.color}}/><Moon size={15} aria-hidden="true"/><b>{fmt(main?.mins)}</b></span><span className="ft-sleep-meter ft-readiness-meter" aria-label={label+": "+(score??"—")} title={label+": "+(score??"—")}><ReadinessBolt paint={paint}/><b style={{color:paint.color}}>{score??"—"}</b></span></span>;
 }
 export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness,busy,status,onRefresh,onHistory,palette:p}){
  const [prefs,setPrefs]=useState(()=>sleepPrefs(localStorage)),[period,setPeriod]=useState(30);

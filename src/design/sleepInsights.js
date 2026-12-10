@@ -12,8 +12,10 @@ export function sleepPaint(n,min=420,max=540){
 }
 export function readinessPaint(n){
  if(!finite(n)||n<0)return {fill:0,color:"#697580",glow:0};
- if(n<30)return {fill:clamp(n/30),color:rgb("777b72","91ad9b",n/30),glow:0};
- const t=clamp((n-30)/70);return {fill:1,color:rgb("91ad9b","55bfb2",t),glow:t};
+ if(n<15)return {fill:clamp(n/30),color:"#ef6464",glow:0,flicker:"very-low"};
+ if(n<30)return {fill:clamp(n/30),color:"#f39a58",glow:0,flicker:"low"};
+ if(n<65)return {fill:1,color:"#e6c45c",glow:0,flicker:n<50?"below":"steady"};
+ return {fill:1,color:rgb("a1d4a0","46db83",(n-65)/35),glow:0,flicker:"steady"};
 }
 export const VITALS=[["heartRate","Sleeping heart rate","bpm"],["restingHeartRate","Resting heart rate","bpm"],["heartRateVariability","HRV","ms"],["respiratoryRate","Respiratory rate","/min"],["oxygenSaturation","Blood oxygen","%"]];
 export const VITAL_KEY="ft_sleep_vitals_v1";
@@ -61,15 +63,39 @@ function estimateRecovery(day,rows,source){
  if(recent.length<4)missing.push((4-recent.length)+" more recent sleep nights");
  if(missing.length)return {score:null,source,n:hist.length,recentN:recent.length,missing};
  const hrv=median(hist.map(([,v])=>v.hrv)),rhr=median(hist.map(([,v])=>v.rhr)),recentSleep=mean([...recent.map(([,v])=>v.mins),now.mins]);
- const h=clamp(.65+Math.min(.2,now.hrv/hrv-1)*1.5),r=clamp(.65+(1-now.rhr/rhr)*3),s=clamp(.65+(recentSleep-420)/180);
- return {score:Math.round(100*(.4*h+.35*r+.25*s)),source,hrv,rhr,recentSleep,n:hist.length,recentN:recent.length+1,missing:[]};
+ // Independent heuristic: recent sleep debt is not erased by one long night.
+ const target=clamp(median(hist.map(([,v])=>v.mins)),420,540);
+ const nights=[...recent.map(([,v])=>v.mins),now.mins];
+ const debt=mean(nights.map(m=>Math.max(0,target-m)));
+ const h=clamp(.65+1.5*Math.log(now.hrv/hrv)),r=clamp(.65+3*(1-now.rhr/rhr));
+ const sleep=clamp(.85-.55*debt/120-.30*Math.max(0,target-now.mins)/120);
+ return {score:Math.round(100*(.45*h+.30*r+.25*sleep)),source,hrv,rhr,recentSleep,target,debt,n:hist.length,recentN:nights.length,missing:[]};
 }
 function nativeRows(day,main,archive,vitals){const rows={};for(const n of sleepHistory(archive,day,30)){const v=vitals?.[n.day]||{};rows[n.day]={mins:n.mins,hrv:v.heartRateVariability,rhr:v.restingHeartRate}}if(main&&!main.estimated){const v=vitals?.[day]||{};rows[day]={mins:main.mins,hrv:v.heartRateVariability,rhr:v.restingHeartRate}}return rows}
 function googleRows(history){return Object.fromEntries(Object.entries(history||{}).map(([d,v])=>[d,{mins:v?.sleep?.minutes,hrv:v?.["daily-heart-rate-variability"],rhr:v?.["daily-resting-heart-rate"]}]))}
 export function readinessEstimate(day,main,archive,vitals){const r=estimateRecovery(day,nativeRows(day,main,archive,vitals),"Health Connect");return r.score===null?null:r}
+// FitVibe's published experimental model (June 2026, four calibration days).
+// https://github.com/vishal-android-freak/fitvibe/blob/main/docs/calculations.md#readiness-score-0100--calibrated
+// Same-date deep-sleep RMSSD only. Never silently substitute nightly average HRV.
+// The published fit assigns zero weight to sleep; use measured >=3h nights for warm-up.
+export function fitVibeReadiness(day,history={}){
+ const valid=v=>v?.sleep?.minutes>=180&&v.sleep.minutes<=1440&&positive(v.deepSleepHrv)&&positive(v["daily-resting-heart-rate"]);
+ const current=history[day],past=Object.entries(history).filter(([d,v])=>prior(day,d,30)&&valid(v)).map(([,v])=>v);
+ const missing=[];
+ if(!positive(current?.deepSleepHrv))missing.push("deep-sleep HRV");
+ if(!positive(current?.["daily-resting-heart-rate"]))missing.push("resting heart rate");
+ if(!(current?.sleep?.minutes>=180&&current.sleep.minutes<=1440))missing.push("measured sleep (at least 3 hours)");
+ if(past.length<7)missing.push((7-past.length)+" more complete baseline nights");
+ const info={source:"Google Health",n:past.length,missing,provisional:past.length<30};
+ if(missing.length)return {...info,score:null};
+ const z=(value,values)=>{const avg=mean(values),sd=Math.sqrt(mean(values.map(v=>(v-avg)**2)));return sd>0?clamp((value-avg)/sd,-3,3):0};
+ const h=z(current.deepSleepHrv,past.map(v=>v.deepSleepHrv)),r=-z(current["daily-resting-heart-rate"],past.map(v=>v["daily-resting-heart-rate"]));
+ return {...info,score:Math.round(100/(1+Math.exp(-.8*(.8*h+.2*r))))};
+}
 export function readinessFromSources(day,main,archive,vitals,google={}){
  const g=estimateRecovery(day,googleRows(google),"Google Health"),n=estimateRecovery(day,nativeRows(day,main,archive,vitals),"Health Connect");
- if(g.score!==null)return g;if(n.score!==null)return n;
- const gToday=googleRows(google)[day];return gToday&&(validNight(gToday.mins)||positive(gToday.hrv)||positive(gToday.rhr))?g:n;
+ const gToday=googleRows(google)[day];
+ const custom=g.score!==null?g:n.score!==null?n:gToday&&(validNight(gToday.mins)||positive(gToday.hrv)||positive(gToday.rhr))?g:n;
+ return {...custom,fitVibe:fitVibeReadiness(day,google)};
 }
 export function sleepPrefs(storage){try{const x=JSON.parse(storage.getItem("ft_sleep_comparison_v1")||"{}");return {days:[14,30,90].includes(x.days)?x.days:30,population:["general","active","athletic"].includes(x.population)?x.population:"general"}}catch{return {days:30,population:"general"}}}

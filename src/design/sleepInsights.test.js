@@ -30,3 +30,25 @@ test("resting estimate expands shared scale without changing daytime percentiles
 
 import {readinessFromSources} from "./sleepInsights.js";
 test("readiness uses complete provider-specific Google history even without native data",()=>{const day="2026-12-10",rows={};for(let d=1;d<=10;d++){const key="2026-12-"+String(d).padStart(2,"0");rows[key]={sleep:{minutes:450},"daily-heart-rate-variability":30,"daily-resting-heart-rate":60}}const r=readinessFromSources(day,null,{}, {},rows);assert.equal(r.source,"Google Health");assert.equal(r.n,9);assert.equal(r.recentN,7);assert.ok(r.score>=0&&r.score<=100);delete rows[day]["daily-heart-rate-variability"];const missing=readinessFromSources(day,null,{}, {[day]:{heartRateVariability:30}},rows);assert.equal(missing.score,null);assert.ok(missing.missing.includes("HRV"));});
+
+import {fitVibeReadiness} from "./sleepInsights.js";
+test("FitVibe uses same-day deep HRV, never average HRV, and only earlier baseline nights",()=>{
+ const day="2026-12-10",rows={};
+ for(let d=1;d<=9;d++)rows["2026-12-"+String(d).padStart(2,"0")]={sleep:{minutes:480},deepSleepHrv:30+d,"daily-resting-heart-rate":55+d,"daily-heart-rate-variability":40};
+ rows[day]={sleep:{minutes:480},deepSleepHrv:35,"daily-resting-heart-rate":60,"daily-heart-rate-variability":1};
+ assert.equal(fitVibeReadiness(day,rows).score,50);
+ rows[day].deepSleepHrv=45;assert.ok(fitVibeReadiness(day,rows).score>50);
+ rows[day]["daily-resting-heart-rate"]=80;assert.ok(fitVibeReadiness(day,rows).score<90);
+ delete rows[day].deepSleepHrv;assert.equal(fitVibeReadiness(day,rows).score,null);
+ assert.ok(fitVibeReadiness(day,rows).missing.includes("deep-sleep HRV"));
+});
+test("custom readiness decreases with sleep shortfall and high RHR, independently of FitVibe",()=>{
+ const day="2026-12-10",rows={};
+ for(let d=1;d<=10;d++)rows["2026-12-"+String(d).padStart(2,"0")]={sleep:{minutes:480},deepSleepHrv:40,"daily-resting-heart-rate":60,"daily-heart-rate-variability":40};
+ const good=readinessFromSources(day,null,{}, {},rows);
+ rows[day].sleep.minutes=240;
+ const short=readinessFromSources(day,null,{}, {},rows);
+ assert.ok(short.score<good.score);assert.equal(short.fitVibe.score,good.fitVibe.score);
+ rows[day]["daily-resting-heart-rate"]=70;assert.ok(readinessFromSources(day,null,{}, {},rows).score<short.score);
+ assert.equal(readinessPaint(5).flicker,"very-low");assert.equal(readinessPaint(25).flicker,"low");assert.equal(readinessPaint(45).flicker,"below");assert.equal(readinessPaint(75).flicker,"steady");assert.equal(readinessPaint(null).flicker,undefined);
+});
