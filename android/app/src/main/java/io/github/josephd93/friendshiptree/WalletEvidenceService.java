@@ -36,9 +36,9 @@ public class WalletEvidenceService extends NotificationListenerService {
         return next;
     }
     @Override public void onListenerConnected(){super.onListenerConnected();connected=true;}
-    @Override public void onListenerDisconnected(){connected=false;super.onListenerDisconnected();}
-    @Override public void onDestroy(){connected=false;super.onDestroy();}
-    @Override public void onNotificationRemoved(StatusBarNotification sbn){ConversationEvidence.removed(this,sbn);}
+    @Override public void onListenerDisconnected(){connected=false;ConversationEvidence.interrupted(this);super.onListenerDisconnected();}
+    @Override public void onDestroy(){connected=false;ConversationEvidence.interrupted(this);super.onDestroy();}
+    @Override public void onNotificationRemoved(StatusBarNotification sbn,RankingMap rankingMap,int reason){ConversationEvidence.removed(this,sbn,reason);}
     @Override public void onNotificationPosted(StatusBarNotification sbn){
         // Independently opted-in evidence processors; unsupported packages are ignored.
         if(sbn==null)return;

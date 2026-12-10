@@ -7,6 +7,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Parcelable;
 import android.service.notification.StatusBarNotification;
+import android.service.notification.NotificationListenerService;
 import android.util.AtomicFile;
 import org.json.*;
 import java.io.*;
@@ -58,19 +59,32 @@ final class ConversationEvidence {
         for(int i=records.length()-1;i>=0;i--){JSONObject r=records.optJSONObject(i);if(r!=null&&sbn.getKey().equals(r.optString("notificationKey"))&&!r.optBoolean("closed")&&id.equals(r.optString("identity"))){row=r;break;}}
         if(row==null){row=new JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("identity",id).put("app",sbn.getPackageName()).put("sender",person.getName().toString()).put("kind","call").put("notificationKey",sbn.getKey()).put("start",now).put("end",now);records.put(row);}
         if(type==2&&!row.has("ongoingAt"))row.put("ongoingAt",now);
+        if(type==1)row.put("incomingObserved",true);
         row.put("video",e.getBoolean("android.callIsVideo",false)).put("end",now).put("needsReview",true);
         state.put("sessions",records);write(c,state);
     }
-    static void removed(Context c,StatusBarNotification sbn){
+    static void removed(Context c,StatusBarNotification sbn,int reason){
         if(sbn==null||!supported(sbn.getPackageName()))return;
         synchronized(LOCK){try{
             JSONObject state=read(c);if(!apps(state).optBoolean(sbn.getPackageName(),false))return;
             long now=System.currentTimeMillis();JSONArray records=rows(state,now);
             for(int i=records.length()-1;i>=0;i--){JSONObject r=records.optJSONObject(i);if(r!=null&&sbn.getKey().equals(r.optString("notificationKey"))&&!r.optBoolean("closed")){
                 r.put("closed",true).put("end",now);
-                if(r.has("ongoingAt"))r.put("estimatedDurationSeconds",Math.max(0,(now-r.optLong("ongoingAt"))/1000));
+                r.put("removalReason",reason);
+                long elapsed=now-r.optLong("ongoingAt",now);
+                // App removal can support an observed interval; dismissal, timeout or
+                // interruption does not establish that a call actually ended.
+                if(reason==NotificationListenerService.REASON_APP_CANCEL&&r.has("ongoingAt")&&elapsed>0&&elapsed<=12L*3600000L)r.put("estimatedDurationSeconds",elapsed/1000);
+                else r.remove("estimatedDurationSeconds");
                 state.put("sessions",records);write(c,state);break;
             }}
+        }catch(Exception ignored){}}
+    }
+    static void interrupted(Context c){
+        synchronized(LOCK){try{
+            JSONObject state=read(c);JSONArray records=rows(state,System.currentTimeMillis());boolean changed=false;
+            for(int i=0;i<records.length();i++){JSONObject r=records.optJSONObject(i);if(r!=null&&"call".equals(r.optString("kind"))&&!r.optBoolean("closed")){r.put("closed",true).put("interrupted",true);r.remove("estimatedDurationSeconds");changed=true;}}
+            if(changed){state.put("sessions",records);write(c,state);}
         }catch(Exception ignored){}}
     }
     static void posted(Context c,StatusBarNotification sbn){
@@ -99,9 +113,9 @@ final class ConversationEvidence {
                 for(int i=records.length()-1;i>=0;i--){JSONObject r=records.optJSONObject(i);if(r!=null&&!r.has("kind")&&id.equals(r.optString("identity"))){prior=r;break;}}
                 if(prior!=null&&t<=prior.optLong("end"))return;
                 if(prior!=null&&t-prior.optLong("end")<SESSION){
-                    prior.put("end",t);
+                    prior.put("end",t).put("incomingCount",Math.max(1,prior.optInt("incomingCount",1))+1);
                 }else{
-                    records.put(new JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("identity",id).put("app",pkg).put("sender",name).put("start",t).put("end",t));
+                    records.put(new JSONObject().put("id",java.util.UUID.randomUUID().toString()).put("identity",id).put("app",pkg).put("sender",name).put("start",t).put("end",t).put("incomingCount",1));
                 }
                 state.put("sessions",rows(new JSONObject().put("sessions",records),now));write(c,state);
             }catch(Exception ignored){/* Never log notification contents. */}
