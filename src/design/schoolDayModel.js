@@ -1,0 +1,27 @@
+import {weekMinutes,weekTime,calendarDateKey} from "./calendarWeek.js";
+export const SCHOOL_KEY="ft_school_day_templates_v1";
+const clone=x=>JSON.parse(JSON.stringify(x));
+const subjects=[["science","Science","#459b78"],["maths","Maths","#618bc7"],["food","Food technology","#c4934d"],["other","Other","#9274ad"],["registration","Registration","#87929a"],["break","Break","#87929a"],["lunch","Lunch","#87929a"]].map(([id,name,color])=>({id,name,color}));
+export function sampleTemplates(){return [["school-a","Work · School day A",[["08:30","09:00","Registration","registration"],["09:00","10:00","Period 1"],["10:00","11:00","Period 2"],["11:00","11:15","Break","break"],["11:15","12:15","Period 3"],["12:15","13:00","Lunch","lunch"],["13:00","14:00","Period 4"],["14:00","15:15","Period 5"]]],["school-b","Work · School day B",[["08:30","08:45","Registration","registration"],["08:45","09:35","Period 1"],["09:35","10:25","Period 2"],["10:25","10:45","Break","break"],["10:45","11:35","Period 3"],["11:35","12:25","Period 4"],["12:25","13:15","Lunch","lunch"],["13:15","14:15","Period 5"],["14:15","15:15","Period 6"]]]].map(([id,title,rows])=>({id,title,subjects:clone(subjects),slots:rows.map(([start,end,label,subjectId],i)=>({id:"p"+i,start,end,label,subjectId:subjectId||"",className:"",topic:"",room:"",confirmed:false}))}))}
+export function validateTemplate(t){
+ if(!t?.title?.trim())throw Error("Enter a work template name.");
+ if(!Array.isArray(t.subjects)||!t.subjects.length||t.subjects.some(s=>!s.id||!s.name?.trim()||!/^#[0-9a-f]{6}$/i.test(s.color))||new Set(t.subjects.map(s=>s.id)).size!==t.subjects.length)throw Error("Give each subject a name and colour.");
+ if(!Array.isArray(t.slots)||!t.slots.length||t.slots.length>30||new Set(t.slots.map(s=>s.id)).size!==t.slots.length)throw Error("Add 1–30 periods.");
+ const rows=[...t.slots].sort((a,b)=>String(a.start).localeCompare(String(b.start)));
+ for(let i=0;i<rows.length;i++){const s=rows[i],a=weekMinutes(s.start),b=weekMinutes(s.end);if(!s.id||!s.label?.trim()||a===null||b===null||b<=a||b>1439)throw Error("Each period needs a name and valid start/end.");if(i&&a<weekMinutes(rows[i-1].end))throw Error("Periods cannot overlap.");if(s.subjectId&&!t.subjects.some(x=>x.id===s.subjectId))throw Error("Invalid subject.");}
+ return {...clone(t),title:t.title.trim(),slots:clone(rows)};
+}
+export function readSchoolTemplates(storage){try{const raw=storage.getItem(SCHOOL_KEY);return raw===null?sampleTemplates():JSON.parse(raw).map(validateTemplate)}catch{return sampleTemplates()}}
+export function saveSchoolTemplates(storage,rows){storage.setItem(SCHOOL_KEY,JSON.stringify(rows.map(validateTemplate)))}
+const validDay=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||"")&&Number.isFinite(+new Date(d+"T12:00:00"))&&calendarDateKey(new Date(d+"T12:00:00"))===d;
+export function schoolDates(first,last=first,weekdays=[1,2,3,4,5],alternate=false){
+ if(!validDay(first)||!validDay(last)||last<first)throw Error("Choose a valid date range.");if(first===last)return [first];
+ const start=new Date(first+"T12:00:00"),end=new Date(last+"T12:00:00"),monday=new Date(start);monday.setDate(start.getDate()-(start.getDay()+6)%7);
+ const dates=[];for(let d=new Date(start),n=0;d<=end;d.setDate(d.getDate()+1),n++){if(n>=366)throw Error("Choose a range of at most one year.");const weeks=Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(monday.getFullYear(),monday.getMonth(),monday.getDate()))/604800000);if(weekdays.includes(d.getDay())&&(!alternate||weeks%2===0))dates.push(calendarDateKey(d))}return dates;
+}
+export function applySchoolDays(events,template,dates,idFor){
+ const t=validateTemplate(template),out=[...events],skipped=[];for(const day of new Set(dates)){if(!validDay(day))throw Error("Invalid date.");if(out.some(e=>e.date===day&&e.schoolDay&&e.plannerStatus!=="scrapped")){skipped.push(day);continue}out.push({id:idFor(day),date:day,title:t.title,startTime:t.slots[0].start,endTime:t.slots.at(-1).end,color:"#52616c",peopleIds:[],notes:"",location:"",plannerStatus:"planned",schoolDay:{templateId:t.id,subjects:clone(t.subjects),slots:t.slots.map(s=>({...s,confirmed:false})),collapsed:false}})}return {events:out,added:out.length-events.length,skipped};
+}
+export function updateSchoolDay(event,draft){const t=validateTemplate(draft);return {...event,title:t.title,startTime:t.slots[0].start,endTime:t.slots.at(-1).end,schoolDay:{...event.schoolDay,subjects:t.subjects,slots:t.slots},plannerStatus:"planned"}}
+export const subjectFor=(event,s)=>event.schoolDay.subjects.find(x=>x.id===s.subjectId);
+export function newPeriod(slots,id){const start=Math.min(1380,weekMinutes(slots.at(-1)?.end)??480);return {id,start:weekTime(start),end:weekTime(Math.min(1439,start+45)),label:"Period "+(slots.length+1),subjectId:"",className:"",topic:"",room:"",confirmed:false}}
