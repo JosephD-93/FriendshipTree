@@ -1,6 +1,7 @@
 import React,{useState,useRef} from "react";
 import {registerPlugin,CapacitorHttp} from "@capacitor/core";
 import GoogleHealthHistory from "./GoogleHealthHistory.jsx";
+import StateOfMind from "./StateOfMind.jsx";
 import {disconnectGoogleHealth} from "./googleHealthSync.js";
 const auth=registerPlugin("GoogleDriveAuthorization");
 const key="friendshiptree.googleHealth.lastVerified";
@@ -26,12 +27,12 @@ export default function GoogleHealthConnection(){
   }catch(e){localStorage.removeItem(key);setVerified("");setStatus(e?.message||"Google Health connection failed.");}
   finally{lock.current=false;setBusy(false);}
  }
- return <section className="ft-gh-connection">
+ return <><StateOfMind/><section className="ft-gh-connection">
  <strong>Google Health</strong>
  <small>{verified?"Last verified: "+new Date(verified).toLocaleString():"Not connected"} · Read-only</small>
  <div className="ft-gh-connection-actions"><button type="button" disabled={busy} onClick={connect}>{busy?"Connecting…":verified?"Verify connection":"Connect Google Health"}</button>
  {verified&&<button type="button" disabled={busy} onClick={()=>{disconnectGoogleHealth();setVerified("");setStatus("Local connection cleared. To revoke Google consent, use your Google Account permissions.");}}>Disconnect locally</button>}</div>
  {status&&<div role="status" style={{fontSize:12,marginTop:8}}>{status}</div>}
  {verified&&<GoogleHealthHistory/>}
- </section>;
+ </section></>;
 }

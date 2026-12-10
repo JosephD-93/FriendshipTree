@@ -216,3 +216,5 @@
 .ft-readiness-bolt.very-low{opacity:.09}
 .ft-readiness-bolt.very-low.pulse{opacity:.65}
 @media(prefers-reduced-motion:reduce){.ft-readiness-bolt{transition:none;opacity:1!important}}
+
+.ft-daily-time-grid.with-mood-lane{grid-template-columns:50px minmax(0,1fr) 30px}.ft-daily-time-grid.with-mood-lane.with-location-lane{grid-template-columns:50px minmax(0,1fr) 32px 30px}.ft-daily-time-grid.with-mood-lane.with-photos{grid-template-columns:50px minmax(0,1fr) minmax(70px,28%) 30px}.ft-daily-time-grid.with-mood-lane.with-photos.with-location-lane{grid-template-columns:50px minmax(0,1fr) minmax(70px,28%) 32px 30px}@media(min-width:760px){.ft-daily-time-grid.with-mood-lane.with-location-lane{grid-template-columns:50px minmax(0,1fr) 36px 34px}.ft-daily-time-grid.with-mood-lane.with-photos.with-location-lane{grid-template-columns:50px minmax(0,1fr) minmax(95px,24%) minmax(100px,20%) 34px}}
