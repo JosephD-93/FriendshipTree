@@ -7,7 +7,7 @@ export function useStreetRegions(){const [regions,setRegions]=useState([]),[erro
 export function StreetLayer({regions,view,xy,minimal=false}){
  const shapes=useMemo(()=>visibleFeatures(regions,mapBounds(view)),[regions,view]);
  const major=f=>/motorway|trunk|primary|secondary|tertiary/.test(f.road);
- if(minimal)return <g pointerEvents="none" opacity=".28">{shapes.filter(f=>f.kind==="waterway"||f.kind==="road"&&/motorway|trunk|primary|secondary/.test(f.road)).map(f=><polyline key={f.id+f.points[0].lat} points={f.points.map(p=>xy(p).join(",")).join(" ")} fill="none" stroke="currentColor" strokeWidth={f.kind==="waterway"?1.2:.85} strokeLinecap="round" strokeLinejoin="round"/>)}</g>;
+ if(minimal)return <g pointerEvents="none" opacity=".13">{shapes.filter(f=>f.kind==="road"&&/motorway|trunk|primary|secondary/.test(f.road)).map(f=><polyline key={f.id+f.points[0].lat} points={f.points.map(p=>xy(p).join(",")).join(" ")} fill="none" stroke="currentColor" strokeWidth={f.kind==="waterway"?1.2:.85} strokeLinecap="round" strokeLinejoin="round"/>)}</g>;
  const priority=f=>f.kind==="settlement"?0:f.kind==="road"&&major(f)?1:f.kind==="waterway"?2:f.kind==="poi"?3:4;
  const occupied=[],labels=[];
  const candidates=shapes.filter(f=>f.name&&(f.kind==="settlement"||view.span<.065&&(f.kind==="waterway"||f.kind==="road"&&major(f))||view.span<.025&&["poi","building","site","parking","park","road","railway"].includes(f.kind))).sort((a,b)=>priority(a)-priority(b));
