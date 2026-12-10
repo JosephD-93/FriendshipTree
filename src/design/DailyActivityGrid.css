@@ -204,3 +204,15 @@
 .ft-sleep-bars>.ft-sleep-meter>svg{display:block;position:static;align-self:center;flex:0 0 15px;width:15px;height:15px;margin:0;transform:none;vertical-align:middle}
 .ft-sleep-bars>.ft-sleep-meter>b{display:block;align-self:center;margin:0;line-height:1.1}
 .ft-daily-timed-sleep .ft-sleep-bars>.ft-sleep-meter>svg{flex-basis:13px;width:13px;height:13px}
+
+/* Explicit shared icon centre line; no baseline positioning or inherited margins. */
+.ft-sleep-bars>.ft-sleep-meter{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:center}
+.ft-sleep-bars>.ft-sleep-meter>b{justify-self:end;text-align:right;min-width:0}
+.ft-sleep-bars>.ft-sleep-meter>svg{justify-self:center;align-self:center}
+.ft-sleep-bars>.ft-readiness-meter{background:#222b36}
+.ft-readiness-bolt{opacity:1;transition:opacity .16s ease}
+.ft-readiness-bolt.below.pulse{opacity:.45}
+.ft-readiness-bolt.low.pulse{opacity:.18}
+.ft-readiness-bolt.very-low{opacity:.09}
+.ft-readiness-bolt.very-low.pulse{opacity:.65}
+@media(prefers-reduced-motion:reduce){.ft-readiness-bolt{transition:none;opacity:1!important}}
