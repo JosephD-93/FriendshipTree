@@ -1,7 +1,7 @@
 import {weekMinutes} from "./calendarWeek.js";
 import {locationClearance} from "./locationBoundaries.js";
 import {locationVisitDetails} from "./locationHistory.js";
-export const STAY_BRIDGE_MINUTES=30, SUPPORTED_BRIDGE_MINUTES=60;
+export const STAY_BRIDGE_MINUTES=30, SUPPORTED_BRIDGE_MINUTES=60, SCHOOL_SUPPORTED_BRIDGE_MINUTES=90;
 const overlap=(a,b,c,d)=>Math.max(0,Math.min(b,d)-Math.max(a,c));
 const known=r=>r.status==="recognised"&&!r.ambiguous&&!r.reviewOnly;
 const unique=items=>[...new Map(items.map(r=>[r.id,r])).values()];
@@ -88,7 +88,10 @@ export function consolidateAdventureStays({day,stays=[],journeys=[],places=[],po
    const covered=mergeCoverage(support,a.end,b.start);
    const stationary=motion.some(m=>["walking","still"].includes(m.mode)&&overlap(at(day,a.end),at(day,b.start),m.start,m.end)>=gap*60000*.8);
    const school=gap>0&&schoolSupports(place.id,a.end,b.start);
-   const max=hasCoords(place)?(covered>=gap*.8||stationary||school?SUPPORTED_BRIDGE_MINUTES:STAY_BRIDGE_MINUTES):10;
+   const inside=points.filter(p=>p.t>=at(day,a.end)&&p.t<at(day,b.start)&&Number.isFinite(p.accuracy)&&p.accuracy>0&&p.accuracy<=35&&locationClearance(p,place)>=p.accuracy);
+   const distributed=inside.length>=3&&Math.max(...inside.map(p=>p.t))-Math.min(...inside.map(p=>p.t))>=gap*60000*.5;
+   const corroborated=school&&(covered>=gap*.8||stationary||distributed);
+   const max=hasCoords(place)?(corroborated?SCHOOL_SUPPORTED_BRIDGE_MINUTES:covered>=gap*.8||stationary||school||distributed?SUPPORTED_BRIDGE_MINUTES:STAY_BRIDGE_MINUTES):10;
    if(gap>max||blocked(a.end,b.start,place,between))break;
    a=combine(day,place,[a,...between,b],a.start,b.end,support,now);if(school)a={...a,schoolEvidence:true};
    j=k+1;
@@ -96,4 +99,30 @@ export function consolidateAdventureStays({day,stays=[],journeys=[],places=[],po
   out.push(a);i=j;
  }
  return out.map(r=>known(r)&&schoolPlans.some(p=>p.placeId===r.placeId&&overlap(p.start,p.end,r.start,r.end)>0)?{...r,schoolEvidence:true}:r);
+}
+
+/* Keep real trips, workouts, corrected records and all raw GPS. A short,
+   accurately observed movement wholly within a known site may be absorbed
+   only if same-place anchors and the existing continuity safeguards agree. */
+export function reconcileSiteContinuity(args){
+ const {day,stays=[],journeys=[],places=[],motion=[],edits=[],reviews=[]}=args;
+ const candidates=new Map();
+ for(const j of journeys){
+  if(j.corrected||j.manualEdit||j.learned||j.evidence||!["unknown","walking"].includes(j.mode)||!Number.isFinite(j.distance)||j.distance>350||!(j.end>j.start)||j.end-j.start>15)continue;
+  const before=stays.filter(r=>known(r)&&r.end<=j.start&&j.start-r.end<=8).sort((a,b)=>b.end-a.end)[0],after=stays.filter(r=>known(r)&&r.start>=j.end&&r.start-j.end<=8).sort((a,b)=>a.start-b.start)[0];
+  if(!before||!after||before.placeId!==after.placeId)continue;
+  const place=places.find(p=>p.id===before.placeId&&p.status==="recognised");
+  if(!place||!hasCoords(place)||!(place.boundary?.length>=3||place.radius>=100))continue;
+  const ps=j.points||[];if(ps.length<3||ps.at(-1).t-ps[0].t<30000||ps.some(p=>!Number.isFinite(p.accuracy)||p.accuracy<=0||p.accuracy>35||locationClearance(p,place)<p.accuracy))continue;
+  if([...edits,...reviews].some(r=>r.day===day&&overlap(j.start,j.end,r.start,r.end)>0)||motion.some(m=>["vehicle","car","cycling","running"].includes(m.mode)&&overlap(at(day,j.start),at(day,j.end),m.start,m.end)>0))continue;
+  candidates.set(j.id,{j,place});
+ }
+ let remaining=journeys.filter(j=>!candidates.has(j.id)),combined=consolidateAdventureStays({...args,journeys:remaining});
+ for(let pass=0;pass<=candidates.size;pass++){
+  const rejected=[...candidates.values()].filter(({j,place})=>!combined.some(r=>r.siteContinuity&&r.placeId===place.id&&r.start<=j.start&&r.end>=j.end));
+  if(!rejected.length)break;
+  for(const {j} of rejected)candidates.delete(j.id);
+  remaining=journeys.filter(j=>!candidates.has(j.id));combined=consolidateAdventureStays({...args,journeys:remaining});
+ }
+ return {stays:combined.map(r=>{const inside=[...candidates.values()].filter(({j,place})=>r.placeId===place.id&&r.start<=j.start&&r.end>=j.end);return inside.length?{...r,internalMovement:inside.map(({j})=>({id:j.id,start:j.start,end:j.end,distance:j.distance})),recognitionReason:"Short recorded movement within a known site, between matching stays"}:r}),journeys:remaining};
 }

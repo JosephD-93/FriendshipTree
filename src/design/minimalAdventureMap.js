@@ -73,7 +73,7 @@ function parallelize(ps,reverseRuns,threshold,spacing){
  if(!reverseRuns.length||ps.length<2)return ps;
  const step=Math.max(2,threshold*.8,length(ps)/600),sample=densify(ps,step),opposite=reverseRuns.flatMap(r=>{const q=simplifyRoute(r,Math.max(.1,threshold*.15));return q.slice(1).map((b,i)=>[q[i],b,unit(sub(b,q[i]))])});
  const offsets=sample.map((p,i)=>{const u=unit(sub(sample[Math.min(sample.length-1,i+1)],sample[Math.max(0,i-1)]));return opposite.some(([a,b,v])=>dot(u,v)<-.65&&projection(p,a,b)<=threshold)?spacing:0});
- return sample.map((p,i)=>{const u=unit(sub(sample[Math.min(sample.length-1,i+1)],sample[Math.max(0,i-1)]));const o=(offsets[Math.max(0,i-1)]+2*offsets[i]+offsets[Math.min(sample.length-1,i+1)])/4;return add(p,mul(normal(u),o))});
+ return sample.map((p,i)=>{const u=unit(sub(sample[Math.min(sample.length-1,i+1)],sample[Math.max(0,i-1)]));const o=[-2,-1,0,1,2].reduce((n,k)=>n+offsets[Math.max(0,Math.min(sample.length-1,i+k))]*(3-Math.abs(k)),0)/9;return add(p,mul(normal(u),o))});
 }
 function atDistance(ps,d){for(let i=1;i<ps.length;i++){const n=dist(ps[i-1],ps[i]);if(n>0&&(d<=n||i===ps.length-1)){const u=unit(sub(ps[i],ps[i-1]));return {p:add(ps[i-1],mul(u,Math.max(0,Math.min(n,d)))),u}}d-=n}return null}
 function arrowAt(p,u,tipAtPoint=false){const tip=tipAtPoint?p:add(p,mul(u,4)),base=add(tip,mul(u,-8)),n=mul(normal(u),3.5);return [tip,add(base,n),sub(base,n)].map(q=>q.join(",")).join(" ")}
@@ -81,16 +81,19 @@ function outsideCircle(a,b,c,r){const d=sub(b,a),v=sub(a,c),A=dot(d,d),B=2*dot(v
 function trimStart(ps,c,r){let i=0;while(i<ps.length&&dist(ps[i],c)<r)i++;if(i===0)return ps;if(i===ps.length)return [];return [outsideCircle(ps[i-1],ps[i],c,r),...ps.slice(i)]}
 function trimEnd(ps,c,r){return trimStart(ps.slice().reverse(),c,r).reverse()}
 const path=ps=>"M"+ps.map(p=>p.join(",")).join(" L");
+export function roundedRoutePath(ps,radius=4){if(ps.length<3)return path(ps);let d="M"+ps[0].join(",");for(let i=1;i<ps.length-1;i++){const a=ps[i-1],b=ps[i],c=ps[i+1],r=Math.min(radius,dist(a,b)*.32,dist(b,c)*.32),before=add(b,mul(unit(sub(a,b)),r)),after=add(b,mul(unit(sub(c,b)),r));d+=" L"+before.join(",")+" Q"+b.join(",")+" "+after.join(",")}return d+" L"+ps.at(-1).join(",")}
+// Suppress only overlapping unidentified markers in the minimal map. They remain in the timeline.
+export function visibleAdventureMarkers(markers,xy){const known=markers.filter(p=>p.status==="recognised");return markers.filter(p=>p.status==="recognised"||!known.some(k=>dist(xy(k),xy(p))<minimalMarkerRadius(k)+minimalMarkerRadius(p)+2))}
 // Build projected line pieces, preserving breaks and using two arrowheads total.
 // Missing first/last fixes and internal GPS gaps are visibly dashed, not routes.
 export function routeGeometry(links,markers,xy,{simplified=true,metresPerPixel=100}={}){
  const byId=new Map(markers.map(m=>[m.id,m])),projected=links.map(l=>({...l,projected:(l.runs||[]).map(r=>clean(r.map(xy))).filter(r=>r.length>1)}));
- const threshold=Math.max(.08,Math.min(7,45/Math.max(.01,metresPerPixel)));
+ const threshold=Math.max(.08,Math.min(7,65/Math.max(.01,metresPerPixel)));
  return projected.flatMap(l=>{
   const a=byId.get(l.from),b=byId.get(l.to);if(!a||!b)return [];
   const from=xy(a),to=xy(b),ra=minimalMarkerRadius(a)+2,rb=minimalMarkerRadius(b)+2;
   const reverse=projected.filter(o=>o.id!==l.id&&o.from===l.to&&o.to===l.from).flatMap(o=>o.projected);
-  let runs=l.projected.map(r=>{const q=parallelize(r,reverse,threshold,3.2);return simplified?simplifyRoute(q,1.8):q}).filter(r=>r.length>1);
+  let runs=l.projected.map(r=>{const q=parallelize(r,reverse,threshold,3.2);return simplified?simplifyRoute(q,2.4):q}).filter(r=>r.length>1);
   const pieces=[];let cursor=from;
   for(let i=0;i<runs.length;i++){const r=runs[i];if(dist(cursor,r[0])>.01)pieces.push({points:[cursor,r[0]],dashed:true});pieces.push({points:r,dashed:false});cursor=r.at(-1)}
   if(dist(cursor,to)>.01)pieces.push({points:[cursor,to],dashed:true});
@@ -103,7 +106,7 @@ export function routeGeometry(links,markers,xy,{simplified=true,metresPerPixel=1
   const last=pieces.at(-1).points,finish=atDistance(last,length(last)),arrows=[];
   if(middle&&total>18&&(!finish||dist(middle.p,finish.p)>13))arrows.push(arrowAt(middle.p,middle.u));
   if(finish)arrows.push(arrowAt(finish.p,finish.u,true));
-  return [{...l,pieces:pieces.map(p=>({path:path(p.points),dashed:p.dashed})),arrows,label:middle?add(middle.p,mul(normal(middle.u),10)):null,recorded:known.length>0}];
+  return [{...l,pieces:pieces.map(p=>({path:simplified&&!p.dashed?roundedRoutePath(p.points):path(p.points),dashed:p.dashed})),arrows,label:middle?add(middle.p,mul(normal(middle.u),10)):null,recorded:known.length>0}];
  });
 }
 // Unassociated recorded GPS segments remain available in both route modes;
