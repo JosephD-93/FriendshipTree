@@ -60,3 +60,11 @@ test("social review does not invent a duration or confuse confirmed and unconfir
  assert.equal(socialRows(day,status,{c:d},people,now)[0].state,"confirmed");assert.equal(socialRows(day,null,{c:d},people,now)[0].duration,5);
  assert.equal(socialRows(day,status,{c:{state:"dismissed"}},people,now).length,0);
 });
+
+import {evidenceSourceStates} from "./adventurePresentation.js";
+test("Evidence source status distinguishes keys, history and permission",()=>{
+ const states=evidenceSourceStates({gps:{enabled:true,running:false,permission:true},rail:{configured:true},fit:{rows:23},wallet:{enabled:true,permission:true,connected:true},usage:{enabled:true,granted:false}},null,null,0);
+ assert.equal(states.gps,"attention");assert.equal(states.rail,"configured");assert.equal(states.fit,"history");assert.equal(states.wallet,"enabled");assert.equal(states.usage,"attention");assert.equal(states.history,"empty");assert.equal(states.phone,"manual");
+ for(const path of ["AdventureEvidence.jsx","WalletEvidencePanel.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
+ const grid=readFileSync(new URL("./AdventureEvidence.jsx",import.meta.url),"utf8");assert.match(grid,/ft-evidence-app-row/);assert.match(grid,/role="status" aria-live="polite"/);
+});

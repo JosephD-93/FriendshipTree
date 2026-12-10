@@ -124,3 +124,14 @@
 .ft-social-text{display:grid;min-width:0;overflow-wrap:anywhere}
 .ft-social-editor label{display:grid;gap:4px}
 .ft-social-editor input,.ft-social-editor select{max-width:100%;min-width:0}
+
+.ft-location-dialog .ft-evidence-app-list{display:grid;gap:4px}
+.ft-location-dialog .ft-evidence-app-row{display:grid;grid-template-columns:24px minmax(0,1fr) 24px;align-items:center;gap:10px;min-height:44px;padding:4px 6px}
+.ft-location-dialog .ft-evidence-app-row span{min-width:0;overflow-wrap:anywhere}
+.ft-location-dialog .ft-evidence-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px}
+.ft-location-dialog .ft-evidence-settings input[type=checkbox]{width:20px;height:20px;min-width:20px;max-width:20px;padding:0;margin:0;justify-self:end;accent-color:#36a66e}
+.ft-location-dialog .ft-evidence-source-detail label:has(>input[type=checkbox]):not(.ft-evidence-app-row):not(.ft-evidence-toggle){display:flex;align-items:center;gap:10px;min-height:44px}
+.ft-location-dialog .ft-evidence-source-detail label:has(>input[type=checkbox]):not(.ft-evidence-app-row):not(.ft-evidence-toggle)>input{order:2;margin-left:auto}
+.ft-evidence-grid>button[data-source-state=configured]>svg,.ft-evidence-grid>button[data-source-state=empty]>svg{opacity:.55}
+.ft-evidence-settings small{line-height:1.45}
+.ft-adventure-dialog>header{background:var(--loc-bg);isolation:isolate;z-index:3}
