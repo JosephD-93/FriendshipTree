@@ -60,6 +60,21 @@ public class WalletEvidencePlugin extends Plugin {
             }catch(Exception e){call.reject("Could not clear Wallet evidence");}
         }
     }
+    private void diagnosticResult(PluginCall call){
+        try{if(!permitted()||!WalletEvidenceService.connected)SocialNotificationDiagnostic.stop(true);
+            JSObject r=JSObject.fromJSONObject(SocialNotificationDiagnostic.status());
+            r.put("permission",permitted());r.put("connected",WalletEvidenceService.connected);call.resolve(r);
+        }catch(Exception e){call.reject("Could not read notification diagnostic");}
+    }
+    @PluginMethod public void socialDiagnosticStart(PluginCall call){
+        String app=call.getString("app",""),test=call.getString("test","");
+        if(!ConversationEvidence.supported(app)||!SocialNotificationDiagnostic.validTest(test)){call.reject("Choose a supported app and test");return;}
+        if(!permitted()||!WalletEvidenceService.connected){call.reject("Grant notification access and wait for the listener to connect");return;}
+        SocialNotificationDiagnostic.start(app,test);diagnosticResult(call);
+    }
+    @PluginMethod public void socialDiagnosticStatus(PluginCall call){diagnosticResult(call);}
+    @PluginMethod public void socialDiagnosticStop(PluginCall call){SocialNotificationDiagnostic.stop(false);diagnosticResult(call);}
+    @PluginMethod public void socialDiagnosticClear(PluginCall call){SocialNotificationDiagnostic.clear();diagnosticResult(call);}
     @PluginMethod public void conversationStatus(PluginCall call){
         synchronized(ConversationEvidence.LOCK){
             try{

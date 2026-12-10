@@ -36,13 +36,13 @@ public class WalletEvidenceService extends NotificationListenerService {
         return next;
     }
     @Override public void onListenerConnected(){super.onListenerConnected();connected=true;}
-    @Override public void onListenerDisconnected(){connected=false;ConversationEvidence.interrupted(this);super.onListenerDisconnected();}
-    @Override public void onDestroy(){connected=false;ConversationEvidence.interrupted(this);super.onDestroy();}
-    @Override public void onNotificationRemoved(StatusBarNotification sbn,RankingMap rankingMap,int reason){ConversationEvidence.removed(this,sbn,reason);}
+    @Override public void onListenerDisconnected(){connected=false;SocialNotificationDiagnostic.stop(true);ConversationEvidence.interrupted(this);super.onListenerDisconnected();}
+    @Override public void onDestroy(){connected=false;SocialNotificationDiagnostic.stop(true);ConversationEvidence.interrupted(this);super.onDestroy();}
+    @Override public void onNotificationRemoved(StatusBarNotification sbn,RankingMap rankingMap,int reason){SocialNotificationDiagnostic.observe(sbn,true);ConversationEvidence.removed(this,sbn,reason);}
     @Override public void onNotificationPosted(StatusBarNotification sbn){
         // Independently opted-in evidence processors; unsupported packages are ignored.
         if(sbn==null)return;
-        if(!WALLET.equals(sbn.getPackageName())){ConversationEvidence.posted(this,sbn);return;}
+        if(!WALLET.equals(sbn.getPackageName())){SocialNotificationDiagnostic.observe(sbn,false);ConversationEvidence.posted(this,sbn);return;}
         long now=System.currentTimeMillis(),t=sbn.getPostTime();
         if(t<=0||t>now||now-t>120000L)return;
         synchronized(LOCK){

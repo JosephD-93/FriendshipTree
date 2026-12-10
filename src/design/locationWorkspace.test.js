@@ -79,3 +79,17 @@ test("phone evidence uses exact unique phone matches and groups both SMS directi
  const review=socialRows(day,{sessions:rows}, {},people,t+7200000);assert.equal(review.find(r=>r.id===call.id).duration,32/60);assert.equal(review.find(r=>r.id===call.id).estimated,false);assert.equal(review.find(r=>r.id===missed.id).duration,null);
  assert.throws(()=>validateSocialReview({personId:"p",kind:"call",ts:t,duration:0},day,t+7200000));
 });
+
+import {diagnosticInterpretation} from "./socialDiagnostic.js";
+test("Social diagnostics explain uncertainty and expose limitations in Adventure and profiles",()=>{
+ assert.match(diagnosticInterpretation({app:"com.whatsapp",posts:0}),/No notification/);
+ assert.match(diagnosticInterpretation({app:"com.whatsapp",posts:2,selfMatches:1}),/not proof/);
+ assert.match(diagnosticInterpretation({app:"com.whatsapp",posts:2,noSender:1}),/incomplete metadata/);
+ assert.match(diagnosticInterpretation({app:"com.whatsapp",interrupted:true}),/disconnected/);
+ const component=readFileSync(new URL("./SocialCapabilities.jsx",import.meta.url),"utf8");parse(component,{sourceType:"module",plugins:["jsx"]});
+ assert.match(component,/Outgoing messages/);assert.match(component,/No text, names/);
+ for(const p of ["AdventureEvidence.jsx","ConversationEvidencePanel.jsx"]){const source=readFileSync(new URL("./"+p,import.meta.url),"utf8");parse(source,{sourceType:"module",plugins:["jsx"]});assert.match(source,/<SocialCapabilities\/>/);assert.match(source,/<SocialDiagnostic\/>/)}
+ const nativeSource=readFileSync(new URL("../../android/app/src/main/java/io/github/josephd93/friendshiptree/SocialNotificationDiagnostic.java",import.meta.url),"utf8");
+ assert.doesNotMatch(nativeSource,/getCharSequence|getString\("text"\)|getName\(|getKey\(\).*\.put\(|FileOutputStream|AtomicFile|Log\./);
+ assert.match(nativeSource,/WINDOW_MS=120000L, RESULT_MS=900000L/);
+});

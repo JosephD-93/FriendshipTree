@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from "react";
 import {Capacitor,registerPlugin} from "@capacitor/core";
 import {App} from "@capacitor/app";
+import {SocialCapabilities,SocialDiagnostic} from "./SocialCapabilities.jsx";
 import {CONVERSATION_APPS,conversationReview} from "./conversationEvidence.js";
 const native=registerPlugin("WalletEvidence");
 const date=t=>new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
@@ -19,6 +20,7 @@ export default function ConversationEvidencePanel({node,onLog}){
  <small>{status?.permission?status?.connected?"Notification access connected":"Access granted; listener not connected":"Notification access not granted"}</small>
  {Object.entries(CONVERSATION_APPS).map(([app,label])=><label key={app} style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" disabled={!status||busy} checked={!!status?.apps?.[app]} onChange={e=>{const enabled=e.target.checked;run(()=>native.conversationApp({app,enabled}))}}/>{label}</label>)}
  <div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button disabled={busy} onClick={()=>run(()=>native.settings())}>Notification access</button><button disabled={busy} onClick={refresh}>Refresh</button></div>
+ <SocialCapabilities/><SocialDiagnostic/>
  <strong>Link sender to {node.label}</strong>
  <small>Only link an identity you recognise. Links and unconfirmed evidence stay on this device; evidence expires after 30 days (up to 500 sessions).</small>
  {unknown.length===0&&<small>No unlinked direct senders detected yet.</small>}
