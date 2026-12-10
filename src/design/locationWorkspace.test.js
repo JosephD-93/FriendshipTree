@@ -108,3 +108,18 @@ test("Daily reconstruction separates observations and confirmed activities, queu
  assert.equal(dailyReconstruction({day:"2026-12-09",records,now}).queue.length,0);
  for(const p of ["DailyReviewCentre.jsx","AdventureViewer.jsx","CommunicationHistoryPanel.jsx","AdventureEvidence.jsx"])parse(readFileSync(new URL("./"+p,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
 });
+
+import {adventureMapLinks,minimalMapView,arrowGeometry,minimalLabels} from "./minimalAdventureMap.js";
+test("minimal Adventure map preserves visit order, return journeys and gaps without inventing routes",()=>{
+ const a={id:"a",placeId:"home",start:0,end:480},b={id:"b",placeId:"work",start:505,end:900},c={id:"c",placeId:"home",start:925,end:1200};
+ const markers=[{id:"home",name:"Home",lat:53.37,lng:-2.01,markerRadius:9},{id:"work",name:"Work",lat:53.32,lng:-2.14,markerRadius:6}];
+ const result=adventureMapLinks([c,a,b],[a,b,c],markers,[{start:480,end:505}]);
+ assert.deepEqual(result.orders,{home:[1,3],work:[2]});
+ assert.deepEqual(result.links.map(x=>[x.from,x.to,x.minutes,x.supported]),[["home","work",25,true],["work","home",25,false]]);
+ assert.equal(adventureMapLinks([a,b,c],[a,c],markers,[]).links.length,0);
+ assert.equal(adventureMapLinks([a,{...b,ambiguous:true},c],[a,b,c],markers,[]).links.length,0);
+ const v=minimalMapView(markers);assert.ok(v.span>0);assert.equal(v.lat,(53.37+53.32)/2);
+ assert.ok(arrowGeometry([50,50],[250,170],18,12,1)?.arrow);assert.equal(arrowGeometry([50,50],[51,51],18,12),null);
+ assert.equal(minimalLabels(markers,p=>p.id==="home"?[50,50]:[250,170]).length,2);
+ const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/minimal=\{simple\}/);assert.match(view,/adventureMapLinks\(edited.stays,displayStops,markers,journeys\)/);
+});
