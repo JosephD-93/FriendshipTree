@@ -40,3 +40,9 @@ export function validateSocialReview(d,day,now=Date.now()){
  if(["call","video"].includes(d.kind)&&d.duration==null)throw Error("Enter the call duration, or dismiss if no call took place.");
  return d;
 }
+
+export function evidenceSourceStates(status={},travel=null,healthData=null,historyCount=0){
+ const state=(on,ok)=>on==null?"unknown":!on?"off":ok===true?"enabled":ok===false?"attention":"unknown";
+ const {gps:g,wallet:w,social:s,rail,fit,usage,health}=status,network=travel?.wifi;
+ return {gps:g?.error?"attention":state(g?.enabled,g?.running===true&&g?.permission===true),wifi:state(network?.enabled,network?.running===true&&network?.permission===true),bluetooth:state(travel?!!travel.car:null,travel?.recorderRunning===true&&travel?.bluetoothPermission===true),motion:travel?.motion==null?"unknown":state(travel.motion,travel.motion),wallet:w?.error?"attention":state(w?.enabled,w?.permission===true&&w?.connected===true),social:s?.error?"attention":state(s?.apps?Object.values(s.apps).some(Boolean):null,s?.permission===true&&s?.connected===true),rail:rail?.error?"attention":rail?.configured?"configured":rail?.configured===false?"off":"unknown",fit:fit?.error?"attention":Number.isFinite(fit?.rows)?fit.rows>0?"history":"empty":"unknown",history:historyCount>0?"history":"empty",health:health?.verified?"configured":healthData&&Object.keys(healthData).length?"history":"unknown",phone:"manual",usage:usage?.error?"attention":state(usage?.enabled,usage?.granted)};
+}
