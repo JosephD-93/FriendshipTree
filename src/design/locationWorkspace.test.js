@@ -121,5 +121,21 @@ test("minimal Adventure map preserves visit order, return journeys and gaps with
  const v=minimalMapView(markers);assert.ok(v.span>0);assert.equal(v.lat,(53.37+53.32)/2);
  assert.ok(arrowGeometry([50,50],[250,170],18,12,1)?.arrow);assert.equal(arrowGeometry([50,50],[51,51],18,12),null);
  assert.equal(minimalLabels(markers,p=>p.id==="home"?[50,50]:[250,170]).length,2);
- const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/minimal=\{simple\}/);assert.match(view,/adventureMapLinks\(edited.stays,displayStops,markers,journeys\)/);
+ const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/minimal=\{simple\}/);assert.match(view,/adventureMapLinks\(edited.stays,displayStops,markers,journeys,points\)/);
+});
+
+import {routeRuns,simplifyRoute,routeGeometry} from "./minimalAdventureMap.js";
+test("route detail toggles preserve GPS geometry, split gaps and offset overlapping return paths",()=>{
+ const day="2026-12-10",t=+new Date(day+"T08:00:00"),point=(x,y,i)=>({lat:y,lng:x,t:t+i*60000,accuracy:10});
+ const raw=[point(0,0,0),point(1,0,1),point(2,2,2),point(3,2,3),point(4,4,10),point(5,4,11)];
+ assert.equal(routeRuns(raw,day,480,500).length,2);
+ const p=[[0,0],[1,.1],[2,0],[2,4],[4,4]];assert.deepEqual(simplifyRoute(p,.5),[[0,0],[2,0],[2,4],[4,4]]);
+ const markers=[{id:"a",lat:0,lng:0,markerRadius:4},{id:"b",lat:80,lng:100,markerRadius:4}],xy=p=>[p.lng,p.lat];
+ const route=[[0,0],[30,0],[45,40],[100,80]].map(([lng,lat])=>({lat,lng}));
+ const links=[{id:"out",from:"a",to:"b",runs:[route]},{id:"back",from:"b",to:"a",runs:[route.slice().reverse()]}];
+ const shapes=routeGeometry(links,markers,xy,{simplified:true,metresPerPixel:10});
+ assert.equal(shapes.length,2);assert.ok(shapes.every(r=>r.arrows.length===2&&r.recorded));assert.notEqual(shapes[0].pieces.find(p=>!p.dashed).path,shapes[1].pieces.find(p=>!p.dashed).path);
+ const gap=routeGeometry([{id:"gap",from:"a",to:"b",runs:[]}],markers,xy)[0];assert.ok(gap.pieces.every(p=>p.dashed));assert.equal(gap.arrows.length,2);
+ const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/key=\{day\} minimal=\{simple\} simpleRoute=\{simpleRoute\}/);
+ const plot=readFileSync(new URL("./LocationManager.jsx",import.meta.url),"utf8");parse(plot,{sourceType:"module",plugins:["jsx"]});assert.match(plot,/onClick=\{toggleMap\}/);assert.match(plot,/onClick=\{toggleRoute\}/);
 });
