@@ -29,6 +29,7 @@ export function personalStageRanges(current,history){
  if(rows.length<7)return null;
  return {n:rows.length,matched:rows===comparable,ranges:Object.fromEntries(Object.keys(stageReference).map(k=>{const v=rows.map(x=>x.percentages[k]);return [k,{lo:quantile(v,.1),hi:quantile(v,.9),median:median(v)}]}))};
 }
+export function cycleBarScale(cycles){const lengths=cycles.map(c=>c.minutes).filter(v=>Number.isFinite(v)&&v>0),complete=cycles.filter(c=>c.complete).map(c=>c.minutes).filter(v=>Number.isFinite(v)&&v>0),mid=median(complete.length?complete:lengths);return {median:mid,max:mid?Math.max(mid/.8,...lengths):1};}
 export function cycleComposition(c){
  const total={light:0,deep:0,rem:0,awake:0};
  for(const s of c.segments||[]){if(Object.hasOwn(total,s.state))total[s.state]+=(s.end-s.start)/60000;}
