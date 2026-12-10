@@ -36,7 +36,7 @@ export function socialRows(day,status,decisions={},people=[],now=Date.now()){
  const result=[...out.values()];
  // Overlapping Google Messages and native SMS evidence might describe the same
  // exchange; flag, rather than erase, because RCS and SMS can be different.
- return result.map(r=>({...r,evidenceLabel:socialEvidenceLabel(r),possibleDuplicate:r.kind==="message"&&!!r.personId&&["native.sms","com.google.android.apps.messaging"].includes(r.app)&&result.some(o=>o.id!==r.id&&o.kind==="message"&&o.personId===r.personId&&[r.app,o.app].includes("native.sms")&&[r.app,o.app].includes("com.google.android.apps.messaging")&&r.ts<=(o.endMs??o.ts)+120000&&o.ts<=(r.endMs??r.ts)+120000)})).sort((a,b)=>a.ts-b.ts||a.id.localeCompare(b.id));
+ return result.map(r=>({...r,evidenceLabel:socialEvidenceLabel(r),possibleDuplicate:r.kind==="message"&&!!r.personId&&result.some(o=>o.id!==r.id&&o.kind==="message"&&o.personId===r.personId&&((r.source==="historical"||o.source==="historical")&&r.app===o.app||[r.app,o.app].includes("native.sms")&&[r.app,o.app].includes("com.google.android.apps.messaging"))&&r.ts<=(o.endMs??o.ts)+120000&&o.ts<=(r.endMs??r.ts)+120000)})).sort((a,b)=>a.ts-b.ts||a.id.localeCompare(b.id));
 }
 export function validateSocialReview(d,day,now=Date.now()){
  if(!d.personId||!["message","call","video","inPerson"].includes(d.kind)||!Number.isFinite(d.ts)||dayKey(d.ts)!==day||d.ts>now)throw Error("Choose a person, interaction type and time in this day.");
