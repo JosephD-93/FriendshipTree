@@ -69,7 +69,7 @@ function estimateRecovery(day,rows,source){
  const debt=mean(nights.map(m=>Math.max(0,target-m)));
  const h=clamp(.65+1.5*Math.log(now.hrv/hrv)),r=clamp(.65+3*(1-now.rhr/rhr));
  const sleep=clamp(.85-.55*debt/120-.30*Math.max(0,target-now.mins)/120);
- return {score:Math.round(100*(.45*h+.30*r+.25*sleep)),source,hrv,rhr,recentSleep,target,debt,n:hist.length,recentN:nights.length,missing:[]};
+ return {score:Math.round(100*(.45*h+.30*r+.25*sleep)),source,hrv,rhr,recentSleep,target,debt,components:[{key:"hrv",score:100*h,weight:.45,value:now.hrv,baseline:hrv},{key:"rhr",score:100*r,weight:.30,value:now.rhr,baseline:rhr},{key:"sleep",score:100*sleep,weight:.25,value:now.mins,baseline:target,debt}],n:hist.length,recentN:nights.length,missing:[]};
 }
 function nativeRows(day,main,archive,vitals){const rows={};for(const n of sleepHistory(archive,day,30)){const v=vitals?.[n.day]||{};rows[n.day]={mins:n.mins,hrv:v.heartRateVariability,rhr:v.restingHeartRate}}if(main&&!main.estimated){const v=vitals?.[day]||{};rows[day]={mins:main.mins,hrv:v.heartRateVariability,rhr:v.restingHeartRate}}return rows}
 function googleRows(history){return Object.fromEntries(Object.entries(history||{}).map(([d,v])=>[d,{mins:v?.sleep?.minutes,hrv:v?.["daily-heart-rate-variability"],rhr:v?.["daily-resting-heart-rate"]}]))}
