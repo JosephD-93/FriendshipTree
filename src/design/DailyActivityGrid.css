@@ -197,3 +197,10 @@
 
 /* A one-hour card is 52 CSS pixels tall; retain both metric pills. */
 .ft-daily-timed-sleep .ft-daily-sleep-button{padding:2px 6px;gap:4px}.ft-daily-timed-sleep .ft-daily-sleep-content{gap:2px;min-height:0}.ft-daily-timed-sleep .ft-daily-sleep-title{line-height:1.1;font-size:11px}.ft-daily-timed-sleep .ft-sleep-bars{gap:4px}.ft-daily-timed-sleep .ft-sleep-meter{height:24px;padding:0 5px;font-size:11px}.ft-daily-timed-sleep .ft-sleep-meter svg{width:13px;height:13px}
+
+/* Centre both metric icons and numbers on the actual pill centre line.
+   Scope to direct children so calendar-wide SVG sizing cannot shift them. */
+.ft-sleep-bars>.ft-sleep-meter{display:flex;align-items:center;align-content:center;line-height:1;padding-block:0}
+.ft-sleep-bars>.ft-sleep-meter>svg{display:block;position:static;align-self:center;flex:0 0 15px;width:15px;height:15px;margin:0;transform:none;vertical-align:middle}
+.ft-sleep-bars>.ft-sleep-meter>b{display:block;align-self:center;margin:0;line-height:1.1}
+.ft-daily-timed-sleep .ft-sleep-bars>.ft-sleep-meter>svg{flex-basis:13px;width:13px;height:13px}
