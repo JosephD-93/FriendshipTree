@@ -68,3 +68,14 @@ test("Evidence source status distinguishes keys, history and permission",()=>{
  for(const path of ["AdventureEvidence.jsx","WalletEvidencePanel.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
  const grid=readFileSync(new URL("./AdventureEvidence.jsx",import.meta.url),"utf8");assert.match(grid,/ft-evidence-app-row/);assert.match(grid,/role="status" aria-live="polite"/);
 });
+
+import {phoneNumber,phoneSessions,socialEvidenceLabel} from "./phoneEvidence.js";
+test("phone evidence uses exact unique phone matches and groups both SMS directions without message content",()=>{
+ const day="2026-12-01",t=+new Date(day+"T10:00:00"),people=[{id:"p",phone:"+44 7700 900123"},{id:"q",phone:"07700900124"},{id:"r",phone:"07700900124"}];
+ const rows=phoneSessions(day,{calls:[{id:"calls:1",number:"07700900123",ts:t,direction:"outgoing",durationSeconds:32},{id:"calls:2",number:"07700900124",ts:t+60000,direction:"missed",durationSeconds:0}],sms:[{id:"sms:1",number:"07700900123",ts:t,direction:"incoming"},{id:"sms:2",number:"07700900123",ts:t+60000,direction:"outgoing"},{id:"sms:3",number:"07700900123",ts:t+31*60000,direction:"incoming"}]},people,t+7200000);
+ assert.equal(phoneNumber("00447700900123"),"07700900123");assert.equal(rows.length,3);
+ const call=rows.find(r=>r.id==="native:calls:1"),missed=rows.find(r=>r.id==="native:calls:2"),sms=rows.find(r=>r.app==="native.sms");
+ assert.equal(call.personId,"p");assert.equal(missed.personId,"");assert.equal(missed.outcome,"missed");assert.equal(sms.incomingCount,2);assert.equal(sms.outgoingCount,1);assert.equal(socialEvidenceLabel(sms),"Two-way exchange");assert.ok(!Object.hasOwn(call,"number"));
+ const review=socialRows(day,{sessions:rows}, {},people,t+7200000);assert.equal(review.find(r=>r.id===call.id).duration,32/60);assert.equal(review.find(r=>r.id===call.id).estimated,false);assert.equal(review.find(r=>r.id===missed.id).duration,null);
+ assert.throws(()=>validateSocialReview({personId:"p",kind:"call",ts:t,duration:0},day,t+7200000));
+});
