@@ -1,4 +1,4 @@
-import React,{useState,useId} from "react";
+import React,{useState,useId,useEffect} from "react";
 const format=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString("en-GB"):"Not yet completed";
 export function DataCentreSection({title,summary,help,defaultOpen=false,children}){
   const [open,setOpen]=useState(defaultOpen),[helpOpen,setHelpOpen]=useState(false),id=useId();
@@ -17,7 +17,7 @@ export function DataCentreSection({title,summary,help,defaultOpen=false,children
 export function BackupOverview({localAt,localError,autoLocal,autoCloud,cloudAt,cloudPending,manualCloudAt,cloudError,cloudAccount}){
   return <div style={{fontSize:12,lineHeight:1.45,margin:"8px 0",padding:8,border:"1px solid #64748b",borderRadius:8}}>
     <strong>Recovery copies</strong>
-    <p style={{margin:"5px 0"}}>Device · {autoLocal?"Daily automatic":"Manual"} · full local package<br/>{format(localAt)}</p>
+    <p style={{margin:"5px 0"}}>Device · {autoLocal?"Daily automatic":"Manual"} · local recovery point<br/>{format(localAt)}</p>
     {localError&&<p role="status" style={{color:"#d97706"}}>Device backup: {localError}</p>}
     <p style={{margin:"5px 0"}}>Drive · {autoCloud?"Automatic app data":"Manual snapshots"}<br/>{format(cloudAt)}{cloudPending?" · Changes pending":""}</p>
     {autoCloud&&cloudAccount&&<p style={{margin:"5px 0",overflowWrap:"anywhere"}}>Backup account: {cloudAccount}</p>}
@@ -26,7 +26,65 @@ export function BackupOverview({localAt,localError,autoLocal,autoCloud,cloudAt,c
     <p style={{margin:"5px 0",opacity:.85}}>Automatic Drive backups exclude photo files. Live photo sync is not a dated recovery copy.</p>
   </div>;
 }
-export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false}){
+const backupStages=[
+  ["Preparing backup","Preparing backup"],
+  ["Checking photo journal","Reading photo change journal"],
+  ["Checking app data","Checking app data"],
+  ["Saving changed photos","Saving changed photos"],
+  ["Finalising app data","Writing recovery manifest"],
+  ["Verifying recovery point","Verifying recovery files"],
+  ["Retaining recovery points","Retaining recovery points"]
+];
+const elapsedText=ms=>{
+  const sec=Math.max(0,Math.ceil(ms/1000));
+  return sec<60?sec+"s":Math.floor(sec/60)+"m "+String(sec%60).padStart(2,"0")+"s";
+};
+export function DeviceBackupProgress({progress}){
+  const [now,setNow]=useState(Date.now);
+  const active=progress?.status==="running";
+  useEffect(()=>{
+    if(!active)return;
+    setNow(Date.now());
+    const timer=setInterval(()=>setNow(Date.now()),1000);
+    return()=>clearInterval(timer);
+  },[active]);
+  if(!progress)return null;
+  const {stage,status,done,total,bytes,startedAt,phaseAt,durations={},saved,reused,unchanged,error}=progress;
+  const index=backupStages.findIndex(([key])=>key===stage);
+  const known=Number.isFinite(done)&&Number.isFinite(total)&&total>0;
+  const phaseMs=Math.max(0,now-phaseAt);
+  const eta=active&&known&&done>0&&done<total&&phaseMs>0?phaseMs*(total-done)/done:null;
+  const spent=(active?Math.max(0,now-startedAt):Math.max(0,(progress.finishedAt||now)-startedAt));
+  return <div role="status" aria-live="polite" style={{margin:"8px 0",padding:10,border:"1px solid #64748b",borderRadius:10,fontSize:12,lineHeight:1.45}}>
+    <style>{`@keyframes ft-backup-spin{to{transform:rotate(360deg)}}.ft-backup-spinner{width:14px;height:14px;box-sizing:border-box;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ft-backup-spin .85s linear infinite;display:inline-block;flex-shrink:0}@media(prefers-reduced-motion:reduce){.ft-backup-spinner{animation:none}}`}</style>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:6}}>
+      <strong>{active?"Device backup":status==="failed"?"Backup interrupted":unchanged?"Backup up to date":"Device backup complete"}</strong>
+      <span>{elapsedText(spent)}</span>
+    </div>
+    {backupStages.map(([key,label],i)=>{
+      const complete=Object.hasOwn(durations,key);
+      const current=active&&i===index;
+      const skipped=status==="complete"&&!complete;
+      return <div key={key} style={{display:"flex",alignItems:"center",gap:8,margin:"5px 0",opacity:current||complete?1:.65}}>
+        {current?<span className="ft-backup-spinner" aria-hidden="true"/>:<span aria-hidden="true" style={{width:14,flexShrink:0,textAlign:"center",color:complete?"#22c55e":"inherit"}}>{complete?"✓":skipped?"–":"○"}</span>}
+        <span style={{flex:1,fontWeight:current?700:400}}>{label}{skipped?" · skipped":""}</span>
+        {complete&&<small>{elapsedText(durations[key])}</small>}
+      </div>;
+    })}
+    {active&&<div style={{marginTop:8}}>
+      {known?<progress value={done} max={total} aria-label={stage} style={{width:"100%",accentColor:"#6095ec"}}/>:<progress aria-label={stage} style={{width:"100%",accentColor:"#6095ec"}}/>}
+      <div style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:4}}>
+        <span>{known?done+" / "+total:Number.isFinite(bytes)?(bytes/1048576).toFixed(1)+" MB written":stage}</span>
+        <span>{eta!==null?"Stage ~"+elapsedText(eta)+" left":"Estimating stage time…"}</span>
+      </div>
+      <small style={{opacity:.75}}>Overall remaining time is not yet known.</small>
+    </div>}
+    {status==="complete"&&<div>{saved} photos saved · {reused} reused</div>}
+    {status==="failed"&&<div>{error}</div>}
+  </div>;
+}
+
+export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false,progress=null}){
   const [destination,setDestination]=useState("device"),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
   const run=async()=>{
     if(blocked||busy)return;
@@ -50,7 +108,8 @@ export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false})
       </select>
     </label>
     <button type="button" disabled={blocked||busy||(destination!=="device"&&!connected)} style={{...button,opacity:blocked||busy?0.55:1}} onClick={run}>{busy?"Backing up…":"Back up now"}</button>
-    {status&&<p role="status" aria-live="polite">{status}</p>}
+    {progress&&destination!=="drive"&&<DeviceBackupProgress progress={progress}/>}
+    {status&&(!progress||progress.status!=="running"||destination!=="device")&&<p role="status" aria-live="polite">{status}</p>}
     <button type="button" disabled={blocked||busy||!connected} style={{...button,background:"transparent",border:"1px solid #64748b",color:"inherit",fontWeight:500}} onClick={onSelected}>Choose a dated Drive photo backup…</button>
   </div>;
 }
