@@ -2,6 +2,7 @@ import React,{useState,useRef} from "react";
 import {registerPlugin,CapacitorHttp} from "@capacitor/core";
 import GoogleHealthHistory from "./GoogleHealthHistory.jsx";
 import StateOfMind from "./StateOfMind.jsx";
+import BodyComposition from "./BodyComposition.jsx";
 import PrivateActivities from "./PrivateActivities.jsx";
 import {disconnectGoogleHealth} from "./googleHealthSync.js";
 const auth=registerPlugin("GoogleDriveAuthorization");
@@ -28,7 +29,7 @@ export default function GoogleHealthConnection(){
   }catch(e){localStorage.removeItem(key);setVerified("");setStatus(e?.message||"Google Health connection failed.");}
   finally{lock.current=false;setBusy(false);}
  }
- return <><StateOfMind/><div className="ft-pa-footer"><PrivateActivities icon/></div><section className="ft-gh-connection">
+ return <><BodyComposition/><StateOfMind/><div className="ft-pa-footer"><PrivateActivities icon/></div><section className="ft-gh-connection">
  <strong>Google Health</strong>
  <small>{verified?"Last verified: "+new Date(verified).toLocaleString():"Not connected"} · Read-only</small>
  <div className="ft-gh-connection-actions"><button type="button" disabled={busy} onClick={connect}>{busy?"Connecting…":verified?"Verify connection":"Connect Google Health"}</button>
