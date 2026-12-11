@@ -43,3 +43,71 @@ test("missing shared asset cannot make a recovery point valid and is rewritten",
 test("identity includes photo metadata and unicode",async()=>{
  assert.notEqual((await backupIdentity({dataUrl:"😀",label:"a"})).hash,(await backupIdentity({dataUrl:"😀",label:"b"})).hash);
 });
+
+import {photoWriteTransaction,putPhotoRecord,deletePhotoRecord,clearPhotoStore} from "./photoDatabase.js";
+function indexedDbFor(initial){
+ const tables={photos:new Map(Object.entries(initial.photos)),gallery:new Map(Object.entries(initial.gallery)),backupPhotoIndex:new Map()};
+ const reads=[];
+ const encode=(store,key)=>store==="backupPhotoIndex"?JSON.stringify(key):key;
+ const db={reads,tables,objectStoreNames:{contains:name=>Object.hasOwn(tables,name)},transaction(names){
+   names=Array.isArray(names)?names:[names];
+   let pending=0;
+   const tx={objectStoreNames:{contains:name=>names.includes(name)},objectStore(store){
+     assert.ok(names.includes(store),store+" must be in transaction");
+     const table=tables[store];
+     return {
+       getAllKeys:()=>req(()=>[...table.keys()].sort()),
+       getAll:()=>req(()=>structuredClone([...table.values()])),
+       get:key=>req(()=>{if(store!=="backupPhotoIndex")reads.push([store,key]);return structuredClone(table.get(encode(store,key)));}),
+       put:value=>req(()=>table.set(encode(store,store==="backupPhotoIndex"?[value.store,value.key]:store==="photos"?value.nodeId:value.key),structuredClone(value))),
+       delete:key=>req(()=>table.delete(encode(store,key))),
+       clear:()=>req(()=>table.clear())
+     };
+   }};
+   function req(work){const r={};pending++;queueMicrotask(()=>{r.result=work();r.onsuccess?.();if(--pending===0)queueMicrotask(()=>{if(pending===0)tx.oncomplete?.();});});return r;}
+   return tx;
+ }};
+ return db;
+}
+const finished=tx=>new Promise(resolve=>{tx.oncomplete=resolve;});
+function indexedSetup(){
+ const fs=fakeFs(),db=indexedDbFor({photos:{},gallery:{a:photo("a","AAAA"),b:photo("b","BBBB")}});
+ const run=(id,onProgress)=>writeIncrementalBackup({fs,db,directory:"DOCUMENTS",folder:"backups",rootPath:"backups/friendshiptree-auto-"+id,manifest:{format:"FriendshipTreeBackupPackage",version:5,exportedAt:id},onProgress});
+ return {fs,db,run};
+}
+test("persistent journal skips original reads and invalidates only the edited photo",async()=>{
+ const {db,run}=indexedSetup();
+ await run("1");db.reads.length=0;
+ const same=await run("2");assert.equal(same.unchanged,true);assert.deepEqual(db.reads,[]);
+ const tx=photoWriteTransaction(db,"gallery");putPhotoRecord(tx,"gallery",photo("a","edited"));await finished(tx);
+ const changed=await run("3");assert.equal(changed.saved,1);assert.equal(changed.reused,1);assert.ok(db.reads.length>0);assert.ok(db.reads.every(([,key])=>key==="a"));
+ db.reads.length=0;assert.equal((await run("4")).unchanged,true);assert.equal(db.reads.length,0);
+});
+test("deletions and clear invalidate journal and exclude removed records",async()=>{
+ const {db,run}=indexedSetup();await run("1");
+ let tx=photoWriteTransaction(db,"gallery");deletePhotoRecord(tx,"gallery","a");await finished(tx);
+ db.reads.length=0;const removed=await run("2");assert.equal(removed.reused,1);assert.equal(removed.manifest.galleryFiles.length,1);assert.equal(db.reads.length,0);
+ tx=photoWriteTransaction(db,"gallery");clearPhotoStore(tx,"gallery");await finished(tx);
+ assert.equal((await run("3")).manifest.galleryFiles.length,0);
+});
+test("journal never skips a missing recovery asset",async()=>{
+ const {db,fs,run}=indexedSetup();const first=await run("1");
+ fs.files.delete("backups/incremental-assets/photos/"+first.manifest.galleryFiles[0].split("/").at(-1));
+ db.reads.length=0;const repaired=await run("2");assert.equal(repaired.saved,1);assert.ok(db.reads.length>0);assert.ok(db.reads.every(([,key])=>key==="a"));
+});
+test("mutation during backup cannot acknowledge a stale journal",async()=>{
+ const {db,run}=indexedSetup();await run("1");
+ let mutation=null;
+ await assert.rejects(run("2",({stage})=>{
+   if(stage==="Checking app data"&&!mutation){
+     const tx=photoWriteTransaction(db,"gallery");putPhotoRecord(tx,"gallery",photo("a","concurrent"));mutation=finished(tx);
+   }
+ }),/Photos changed during backup/);
+ await mutation;
+ assert.equal((await run("3")).saved,1);
+});
+test("expired identity cache rechecks originals while still reusing files",async()=>{
+ const {db,run}=indexedSetup();await run("1");
+ for(const entry of db.tables.backupPhotoIndex.values())if(entry.store==="gallery")entry.checkedAt=Date.now()-8*86400000;
+ db.reads.length=0;assert.equal((await run("2")).unchanged,true);assert.equal(db.reads.length,2);
+});
