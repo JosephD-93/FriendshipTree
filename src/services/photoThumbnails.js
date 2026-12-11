@@ -1,3 +1,4 @@
+import {backupPhotoTransaction,markBackupPhotoChange} from "./backupPhotoIndex.js";
 import {photoFileMetadata} from "./photoFileInfo.js";
 // Display derivatives are disposable; the original dataUrl remains authoritative.
 export const THUMBNAIL_SIZE=256;
@@ -103,13 +104,14 @@ export function restoreProfileNodes(nodes,records){
 // cannot overwrite a photo replacement, a deletion or newer tag metadata.
 export function persistPhotoThumbnail(db,store,record){
   return new Promise((resolve,reject)=>{
-    const tx=db.transaction(store,"readwrite"),table=tx.objectStore(store);
+    const tx=backupPhotoTransaction(db,store),table=tx.objectStore(store);
     const key=store==="photos"?record.nodeId:record.key;
     const req=table.get(key);
     const timer=setTimeout(()=>{try{tx.abort();}catch{}reject(new Error("Thumbnail write timed out"));},5000);
     req.onsuccess=()=>{
       const current=req.result;
       if(current?.dataUrl===record.dataUrl&&record.displayThumbnail){
+        markBackupPhotoChange(tx,store,key);
         table.put({...current,displayThumbnail:record.displayThumbnail,thumbnailVersion:VERSION});
       }
     };

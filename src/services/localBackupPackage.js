@@ -27,7 +27,7 @@ export function* jsonTokens(value) {
     yield JSON.stringify(value) ?? "null";
   }
 }
-export async function writeVerifiedJson(fs,{directory,path,value,chunkSize=CHUNK}) {
+export async function writeVerifiedJson(fs,{directory,path,value,chunkSize=CHUNK,onProgress=()=>{}}) {
   if (!Number.isInteger(chunkSize) || chunkSize<2) throw Error("Invalid backup chunk size");
   let buffer="", bytes=0, started=false;
   const flush=async()=>{
@@ -38,6 +38,7 @@ export async function writeVerifiedJson(fs,{directory,path,value,chunkSize=CHUNK
     if (started) await fs.appendFile(args);
     else {await fs.writeFile(args);started=true;}
     bytes+=encoder.encode(data).length;
+    onProgress(bytes);
   };
   for (const token of jsonTokens(value)) {
     let start=0;
