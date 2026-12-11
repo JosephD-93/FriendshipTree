@@ -43,7 +43,7 @@ export async function writeCloudRecovery({request,listFiles,listSnapshots,create
  if(pools.length>1)throw Error("Duplicate backup asset folders; no data changed");
  guard();const pool=pools[0]||await createFolder(poolName,rootId,{backupDeviceId:deviceId,backupKind:"assets-v2"});
  if(!pool?.id)throw Error("Missing cloud backup pool");
- const old=(await listSnapshots()).filter(s=>s.appProperties?.backupDeviceId===deviceId&&s.appProperties?.backupKind===KIND).sort(newestBackupFirst);
+ const old=(await listSnapshots()).filter(s=>s.parents?.includes(rootId)&&s.appProperties?.backupDeviceId===deviceId&&s.appProperties?.backupKind===KIND).sort(newestBackupFirst);
  const files=await listFiles(children(pool.id)),byName=new Map(),byId=new Map();
  for(const file of files){if(!byName.has(file.name))byName.set(file.name,[]);byName.get(file.name).push(file);byId.set(file.id,file);}
  const prior=[];
@@ -95,7 +95,7 @@ export async function writeCloudRecovery({request,listFiles,listSnapshots,create
 export async function downloadCloudRecovery({request,listFiles,snapshot,manifest,write,progress=()=>{}}){
  const refs=cloudRecoveryRefs(manifest,snapshot.id);
  const meta=await metadata(request,manifest.assetFolderId);
- if(meta.name!==prefix+manifest.backupDeviceId||meta.trashed)throw Error("Cloud backup pool identity changed");
+ if(meta.name!==prefix+manifest.backupDeviceId||meta.trashed||!snapshot.parents?.some(parent=>meta.parents?.includes(parent)))throw Error("Cloud backup pool identity changed");
  const files=await listFiles(children(manifest.assetFolderId)),byId=new Map(files.map(f=>[f.id,f]));
  if([...refs.values()].some(r=>!matching(byId.get(r.id),r)))throw Error("Cloud backup has missing or changed assets");
  const read=async name=>{const r=refs.get(name);if(!r)throw Error("Missing recovery asset");return verifyRecord(await media(request,r.id),r.name,r.size);};
