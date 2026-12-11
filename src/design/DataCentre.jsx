@@ -49,11 +49,15 @@ export function DeviceBackupProgress({progress}){
     return()=>clearInterval(timer);
   },[active]);
   if(!progress)return null;
-  const {stage,status,done,total,bytes,startedAt,phaseAt,durations={},saved,reused,unchanged,error}=progress;
+  const {stage,status,done,total,bytes,startedAt,phaseAt,durations={},saved,reused,unchanged,error,history={}}=progress;
   const index=backupStages.findIndex(([key])=>key===stage);
   const known=Number.isFinite(done)&&Number.isFinite(total)&&total>0;
   const phaseMs=Math.max(0,now-phaseAt);
   const eta=active&&known&&done>0&&done<total&&phaseMs>0?phaseMs*(total-done)/done:null;
+  const later=backupStages.slice(index+1).map(([key])=>history[key]);
+  const historicalCurrent=Number.isFinite(history[stage])&&history[stage]>phaseMs?history[stage]-phaseMs:null;
+  const currentRemaining=eta??(known&&done===total?0:historicalCurrent);
+  const overall=active&&index>=0&&currentRemaining!==null&&later.every(v=>Number.isFinite(v)&&v>=0)?currentRemaining+later.reduce((sum,v)=>sum+v,0):null;
   const spent=(active?Math.max(0,now-startedAt):Math.max(0,(progress.finishedAt||now)-startedAt));
   return <div role="status" aria-live="polite" style={{margin:"8px 0",padding:10,border:"1px solid #64748b",borderRadius:10,fontSize:12,lineHeight:1.45}}>
     <style>{`@keyframes ft-backup-spin{to{transform:rotate(360deg)}}.ft-backup-spinner{width:14px;height:14px;box-sizing:border-box;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ft-backup-spin .85s linear infinite;display:inline-block;flex-shrink:0}@media(prefers-reduced-motion:reduce){.ft-backup-spinner{animation:none}}`}</style>
@@ -74,10 +78,10 @@ export function DeviceBackupProgress({progress}){
     {active&&<div style={{marginTop:8}}>
       {known?<progress value={done} max={total} aria-label={stage} style={{width:"100%",accentColor:"#6095ec"}}/>:<progress aria-label={stage} style={{width:"100%",accentColor:"#6095ec"}}/>}
       <div style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:4}}>
-        <span>{known?done+" / "+total:Number.isFinite(bytes)?(bytes/1048576).toFixed(1)+" MB written":stage}</span>
+        <span>{Number.isFinite(bytes)?(bytes/1048576).toFixed(1)+" / "+(total/1048576).toFixed(1)+" MB":known?done+" / "+total:stage}</span>
         <span>{eta!==null?"Stage ~"+elapsedText(eta)+" left":"Estimating stage time…"}</span>
       </div>
-      <small style={{opacity:.75}}>Overall remaining time is not yet known.</small>
+      <small style={{opacity:.75}}>{Number.isFinite(bytes)&&phaseMs>0?(bytes/1048576/(phaseMs/1000)).toFixed(2)+" MB/s · ":""}{overall!==null?"Overall ~"+elapsedText(overall)+" left (estimate)":"Overall time estimating…"}</small>
     </div>}
     {status==="complete"&&<div>{saved} photos saved · {reused} reused</div>}
     {status==="failed"&&<div>{error}</div>}
