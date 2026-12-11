@@ -1,3 +1,4 @@
+import {habitConflictLabel} from "../services/habitConflictMerge.js";
 import {SYNC_GROUPS,useSyncActivity,startSyncActivity,updateSyncActivity,reportSyncStage} from "./SyncActivity.jsx";
 import {exchangeLocations} from "../services/locationDriveSync.js";
 import {exchangePrivateVault} from "../services/privateVaultDrive.js";
@@ -23,6 +24,17 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
   const [transfer,setTransfer]=useState(null),[showIssues,setShowIssues]=useState(false);
   const lock=useRef(false),timing=useRef(null),combinedLock=useRef(false);
   const [combinedBusy,setCombinedBusy]=useState(false),[combinedStatus,setCombinedStatus]=useState("");
+  const [habitReview,setHabitReview]=useState(null),[habitChoices,setHabitChoices]=useState({});
+  const habitReviewResolve=useRef(null),habitReviewPanel=useRef(null);
+  const finishHabitReview=choices=>{const resolve=habitReviewResolve.current;habitReviewResolve.current=null;setHabitReview(null);setHabitChoices({});resolve?.(choices);};
+  useEffect(()=>{setHabitReview(null);setHabitChoices({});return()=>{const resolve=habitReviewResolve.current;habitReviewResolve.current=null;resolve?.(null);};},[account?.permissionId]);
+  useEffect(()=>{if(habitReview)habitReviewPanel.current?.scrollIntoView?.({block:"nearest"});},[habitReview]);
+  const resolveHabits=(conflicts,{local,remote})=>new Promise(resolve=>{
+    if(habitReviewResolve.current){resolve(null);return;}
+    habitReviewResolve.current=resolve;setHabitChoices({});setHabitReview({conflicts,lists:[...(local[0]?.lists||[]),...(remote[0]?.lists||[])]});
+    reportSyncStage("Review habit differences","habits");
+  });
+  const habitValue=value=>value===undefined?"Not present":typeof value==="object"?JSON.stringify(value,null,2):String(value);
   const activity=useSyncActivity();
   const sharedBusy=!!activity?.running;
   const [selection,setSelection]=useState(()=>SYNC_GROUPS.map(([id])=>id)),[selectionOpen,setSelectionOpen]=useState(false);
@@ -111,7 +123,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     const done=[];
     const finishActivity=result=>{finish(result);updateSyncActivity({running:false,eta:null,finished:{ok:result.ok,deferred:!!(result.photosDeferred||result.locationDeferred||result.locationDisabled||result.issues||result.missingOwners),label:completionLabel(result),message:result.message}})};
     try{
-      const result=await runCombinedSync({syncData:()=>sync.run("all"),syncRecords:async group=>{const args=makeArgs();if(group==="privateCalendar"){try{const result=await exchangePrivateActivities({...args,account:account.permissionId,storage:localStorage,progress:report});return {ok:true,...result};}catch(e){return {ok:false,message:e.message};}}return exchangeRecordGroup({request:args.request,account:account.permissionId,storage:localStorage,group,bridge:recordBridge,progress:report,confirmFirst:async (name,counts)=>{if(["wellbeing","health","nutrition","habits","adventure","journals","preferences"].includes(group)&&!localStorage.getItem("friendshiptree_"+group+"_sync_consent:"+account.permissionId)){if(!window.confirm("Sync "+({wellbeing:"mood and body composition",health:"saved sleep and health measurements",nutrition:"food diary",habits:"habit history and goals",adventure:"reviewed location and journey corrections",journals:"film and series journal records (not local poster images)",preferences:"colour palettes, calendar display, route style and task sorting preferences"}[group])+" with "+(account.email||"your linked Google Drive")+"? These are ordinary Drive JSON files, not the encrypted private calendar."))return false;localStorage.setItem("friendshiptree_"+group+"_sync_consent:"+account.permissionId,"1");}return true;}});},syncLocations:()=>{const args=makeArgs();return exchangeLocations({request:args.request,account:account.permissionId,storage:localStorage,bulk:true,progress:report,allowBulk:()=>photoNetworkAllowed({wifiOnly:true,online:navigator.onLine!==false,readNetwork:async()=>native?PhotoUpload.networkStatus():{wifi:navigator.connection?.type==="wifi",validated:navigator.onLine!==false}})})},syncPhotos:()=>run("both",["photos","gallery"],{combined:true}),allowPhotos,report,selected,onStage:group=>reportSyncStage("Checking for changes",group),onDone:group=>{done.push(group);updateSyncActivity({done:[...done]})}});
+      const result=await runCombinedSync({syncData:()=>sync.run("all"),syncRecords:async group=>{const args=makeArgs();if(group==="privateCalendar"){try{const result=await exchangePrivateActivities({...args,account:account.permissionId,storage:localStorage,progress:report});return {ok:true,...result};}catch(e){return {ok:false,message:e.message};}}return exchangeRecordGroup({request:args.request,account:account.permissionId,storage:localStorage,group,bridge:{...recordBridge,resolveHabits},progress:report,confirmFirst:async (name,counts)=>{if(["wellbeing","health","nutrition","habits","adventure","journals","preferences"].includes(group)&&!localStorage.getItem("friendshiptree_"+group+"_sync_consent:"+account.permissionId)){if(!window.confirm("Sync "+({wellbeing:"mood and body composition",health:"saved sleep and health measurements",nutrition:"food diary",habits:"habit history and goals",adventure:"reviewed location and journey corrections",journals:"film and series journal records (not local poster images)",preferences:"colour palettes, calendar display, route style and task sorting preferences"}[group])+" with "+(account.email||"your linked Google Drive")+"? These are ordinary Drive JSON files, not the encrypted private calendar."))return false;localStorage.setItem("friendshiptree_"+group+"_sync_consent:"+account.permissionId,"1");}return true;}});},syncLocations:()=>{const args=makeArgs();return exchangeLocations({request:args.request,account:account.permissionId,storage:localStorage,bulk:true,progress:report,allowBulk:()=>photoNetworkAllowed({wifiOnly:true,online:navigator.onLine!==false,readNetwork:async()=>native?PhotoUpload.networkStatus():{wifi:navigator.connection?.type==="wifi",validated:navigator.onLine!==false}})})},syncPhotos:()=>run("both",["photos","gallery"],{combined:true}),allowPhotos,report,selected,onStage:group=>reportSyncStage("Checking for changes",group),onDone:group=>{done.push(group);updateSyncActivity({done:[...done]})}});
       setCombinedStatus(result.message);finishActivity(result);
     }catch(e){const message=e?.message||String(e);setCombinedStatus(message);finishActivity({ok:false,message});}
     finally{combinedLock.current=false;endSession();setCombinedBusy(false);}
@@ -125,7 +137,20 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
       <button type="button" style={{...button,margin:0,fontSize:16}} aria-label="Choose what to synchronise" aria-expanded={selectionOpen} disabled={sharedBusy} onClick={()=>setSelectionOpen(v=>!v)}>▾</button>
     </div>
     {selectionOpen&&<div style={{padding:8,border:"1px solid #64748b",borderRadius:8}}>{SYNC_GROUPS.map(([id,label])=><label key={id} style={{display:"block",padding:"5px 0"}}><input type="checkbox" checked={selection.includes(id)} onChange={e=>setSelection(prev=>e.target.checked?[...prev,id]:prev.filter(x=>x!==id))}/> {label}</label>)}</div>}
-    {sharedBusy&&<p>Synchronisation is running. You can close Settings and continue using the app.</p>}
+    {habitReview?<div ref={habitReviewPanel} role="region" aria-label="Review habit differences" style={{margin:"8px 0",padding:10,border:"1px solid #d97706",borderRadius:10}}>
+      <strong>Review habit differences ({habitReview.conflicts.length})</strong>
+      <p>Independent changes are combined. Choose the correct value for each overlapping difference. Counts are not added together and accumulated scores are not recalculated. Both pre-review versions are retained before applying.</p>
+      {habitReview.conflicts.map(c=><div key={c.id} style={{borderTop:"1px solid #64748b",padding:"8px 0"}}>
+        <strong>{habitConflictLabel(c.path,habitReview.lists)}</strong>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6}}>
+          {["local","remote"].map(side=><button type="button" key={side} aria-pressed={habitChoices[c.id]===side} onClick={()=>setHabitChoices(prev=>({...prev,[c.id]:side}))} style={{textAlign:"left",border:"1px solid "+(habitChoices[c.id]===side?"#22c55e":"#64748b"),borderRadius:8,padding:6,color:"inherit",background:"transparent",minWidth:0}}>
+            <strong>{side==="local"?"This device":"Shared Drive"} {habitChoices[c.id]===side?"✓":""}</strong><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontFamily:"inherit",fontSize:11,maxHeight:160,overflowY:"auto"}}>{habitValue(c[side])}</pre>
+          </button>)}
+        </div>
+      </div>)}
+      <button type="button" style={button} disabled={!habitReview.conflicts.every(c=>["local","remote"].includes(habitChoices[c.id]))} onClick={()=>finishHabitReview(habitChoices)}>Apply choices and continue</button>
+      <button type="button" style={{...button,background:"transparent",border:"1px solid currentColor",color:"inherit"}} onClick={()=>finishHabitReview(null)}>Not now</button>
+    </div>:sharedBusy&&<p>Synchronisation is running. You can close Settings and continue using the app.</p>}
     {!sync?.ready&&<p>Complete device linking below first.</p>}
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={!!sync?.enabled} disabled={!sync?.ready||sharedBusy||combinedBusy||busy||sync?.busy} onChange={sync?.toggle}/> Automatic data sync while using the app</label>
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={wifi} disabled={sharedBusy||combinedBusy||busy||queued||staging} onChange={e=>changeWifi(e.target.checked)}/> Photos on Wi-Fi only</label>
