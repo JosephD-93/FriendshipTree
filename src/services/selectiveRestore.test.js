@@ -36,3 +36,10 @@ test("original profile photo slots can be restored for an existing person",async
   assert.equal(result[0].key,"a_orig");
   assert.deepEqual(result[0].record,record);
 });
+
+import {sampleTemplates} from "../design/schoolDayModel.js";
+test("calendar recovery includes reusable school templates and rejects malformed templates",()=>{
+ const rows=JSON.stringify(sampleTemplates());const key="ft_school_day_templates_v1";
+ assert.equal(planRecordRestore({...base,localStorageData:{[key]:rows}},["calendar"],local).values[key],rows);
+ assert.throws(()=>planRecordRestore({...base,localStorageData:{[key]:'[{"id":"broken"}]'}},["calendar"],local));
+});
