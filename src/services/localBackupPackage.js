@@ -114,3 +114,8 @@ export async function rotateVerifiedBackups(fs,{directory,folder,keep=7}) {
     await fs.rmdir({path:folder+"/"+name,directory,recursive:true});
   }
 }
+
+// Mirror the regular graph persistence shape without changing the full graph fallback.
+export function compactBackupGraphCopy(nodes){
+  return nodes.map(node=>{const {photos,activePhotoIdx,...rest}=node;if(typeof rest.img==="string"&&rest.img.startsWith("data:image"))delete rest.img;return rest;});
+}

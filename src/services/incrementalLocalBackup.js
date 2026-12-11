@@ -30,7 +30,7 @@ export async function backupIdentity(value) {
   parts.forEach((part,i)=>all.set(part,i*32));
   return {hash:hex(await digest(all)),size};
 }
-const volatile=new Set(["ft_last_backup_at","ft_last_backup_error","ft_backup_folder_name","ft_auto_backup_enabled"]);
+const volatile=new Set(["ft_last_backup_at","ft_last_backup_error","ft_backup_folder_name","ft_auto_backup_enabled","ft_save_meta"]);
 export function stableBackupData(manifest) {
   const {exportedAt,appVersion,sourceDevice,localStorageData,...data}=manifest;
   return {...data,localStorageData:Object.fromEntries(Object.entries(localStorageData||{}).filter(([key])=>!volatile.has(key)).sort(([a],[b])=>a.localeCompare(b)))};
@@ -147,7 +147,11 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
     onProgress({stage:"Saving changed photos",done:++saved,total:missing.length});
   }
   onProgress({stage:"Finalising app data"});
-  const manifestSize=await writeVerifiedJson(fs,{directory,path:rootPath+"/manifest.json",value:result,onProgress:bytes=>onProgress({stage:"Finalising app data",bytes})});
+  // Size the manifest without allocating a second complete JSON string.
+  const {size:expectedBytes}=await backupIdentity(result);
+  onProgress({stage:"Finalising app data",done:0,total:expectedBytes,bytes:0});
+  const manifestSize=await writeVerifiedJson(fs,{directory,path:rootPath+"/manifest.json",value:result,chunkSize:512*1024,onProgress:bytes=>onProgress({stage:"Finalising app data",done:bytes,total:expectedBytes,bytes})});
+  if(manifestSize!==expectedBytes)throw Error("Recovery manifest size changed");
   await write(rootPath+"/"+INDEX,{version:1,stateHash,items,manifestSize});
   // Check all shared references before exposing the point as complete.
   onProgress({stage:"Verifying recovery point",done:0,total:items.length});

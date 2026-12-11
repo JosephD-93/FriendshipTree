@@ -111,3 +111,15 @@ test("expired identity cache rechecks originals while still reusing files",async
  for(const entry of db.tables.backupPhotoIndex.values())if(entry.store==="gallery")entry.checkedAt=Date.now()-8*86400000;
  db.reads.length=0;assert.equal((await run("2")).unchanged,true);assert.equal(db.reads.length,2);
 });
+
+test("save metadata timestamps alone do not trigger a recovery write",async()=>{
+ const {fs,run}=setup();await run("1",{ft_save_meta:'{"savedAt":"1"}'});const n=fs.writes.length;
+ assert.equal((await run("2",{ft_save_meta:'{"savedAt":"2"}'})).unchanged,true);assert.equal(fs.writes.length,n);
+});
+test("manifest byte progress matches verified UTF-8 bytes and preserves full payload",async()=>{
+ const {fs,run}=setup(),updates=[];
+ const result=await run("1",{ft_tasks:"😀".repeat(300000)},p=>{if(p.stage==="Finalising app data"&&Number.isFinite(p.total))updates.push(p)});
+ const path=result.rootPath+"/manifest.json";
+ assert.equal(updates[0].done,0);assert.equal(updates.at(-1).done,Buffer.byteLength(fs.files.get(path)));assert.equal(updates.at(-1).done,updates.at(-1).total);
+ assert.deepEqual(JSON.parse(fs.files.get(path)),result.manifest);
+});
