@@ -31,5 +31,5 @@ export async function readCheckpointedJournal({checkpoint,seed,collection,baseHe
  const root={id:baseHead,value:{version:1,kind:"record-collection",seedId:seed,collection,parent:null,records:tail.records}};
  return {journal:decodeCollection([root,...entries],seed,collection),covered:files.length-tail.files.length};
 }
-export async function loadReplayCheckpoint(storage,account,folder,collection){try{return await cacheAccess(storage,key(account,folder,collection),false)}catch{return null}}
+export async function loadReplayCheckpoint(storage,account,folder,collection){try{const value=await cacheAccess(storage,key(account,folder,collection),false);return value?.version===1?value:null}catch{return null}}
 export async function saveReplayCheckpoint(storage,account,folder,collection,value){try{await cacheAccess(storage,key(account,folder,collection),true,value)}catch{}}
