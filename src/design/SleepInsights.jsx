@@ -2,6 +2,7 @@ import React,{useState,useEffect} from "react";
 import GoogleHealthHistory from "./GoogleHealthHistory.jsx";
 import SleepArchitectureAnalysis from "./SleepArchitectureAnalysis.jsx";
 import {MorningCheckIn} from "./StateOfMind.jsx";
+import PrivateActivities from "./PrivateActivities.jsx";
 import HealthDashboard,{HealthDisplaySettings} from "./HealthDashboard.jsx";
 import {readGoogleHistory,HEALTH_EVENT} from "./googleHealthSync.js";
 import {Moon} from "lucide-react";
@@ -44,6 +45,7 @@ export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness
  return <div className="ft-sleep-insights">
  <HealthDashboard day={day} sleep={dashboardSleep} segments={dashboardSegments} vitals={dashboardVitals} history={dashboardHistory} readiness={readiness} estimated={dashboardEstimated} onRefreshVitals={onRefresh} busyVitals={busy} externalSettings sourceControl={<GoogleHealthHistory day={day} auto controlsOnly compact/>}/>
  <MorningCheckIn day={day} events={events}/>
+ <div className="ft-pa-footer"><PrivateActivities day={day} icon/></div>
  <SleepArchitectureAnalysis day={day} sleep={dashboardSleep} segments={dashboardSegments} archive={archive} google={google} source={useGoogle?"Google Health":"Health Connect"} days={prefs.days} estimated={dashboardEstimated} tasks={tasks} events={events}/>
  {status&&<small role="status">{status}</small>}
  {section("Sleep history",<><div className="ft-sleep-periods">{[7,30,90].map(n=><button type="button" key={n} aria-pressed={period===n} onClick={()=>setPeriod(n)} style={{color:p.text,borderColor:p.grid,background:period===n?p.grid:"transparent"}}>{n} days</button>)}</div>{row("Recorded average",fmt(mean(trend.map(x=>x.mins))),trend.length+" / "+period+" nights")}{trend.length>0&&<div className="ft-sleep-history" aria-label="Measured sleep duration history">{trend.map(x=><i key={x.day} title={x.day+": "+fmt(x.mins)} style={{height:Math.min(100,x.mins/600*100)+"%",background:sleepPaint(x.mins).color}}/>)}</div>}<button type="button" disabled={busy} onClick={onHistory} style={{color:p.text,borderColor:p.grid}}>{busy?"Importing history…":"Import available sleep and recovery history"}</button><small style={{color:p.muted}}>Health Connect may limit access to older records. Missing nights are excluded.</small></>)}

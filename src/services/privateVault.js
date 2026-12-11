@@ -83,3 +83,7 @@ export async function storeVaultRecord(record){
   }));
 }
 export const PRIVATE_IMAGE_MAX_BYTES=MAX_IMAGE;
+
+// Separate activity vault; do not add this payload to photo or ordinary backup exports.
+export async function sealActivityPayload(config,key,value){validateVaultConfig(config);return encrypt(key,enc.encode(JSON.stringify(value)),aad("activities",VERSION,config.vaultId));}
+export async function openActivityPayload(config,key,record){validateVaultConfig(config);return JSON.parse(dec.decode(await decrypt(key,record.iv,record.cipher,aad("activities",VERSION,config.vaultId))));}
