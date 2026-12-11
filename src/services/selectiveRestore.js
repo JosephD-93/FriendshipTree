@@ -11,7 +11,7 @@ export const RESTORE_GROUPS={
   other:{label:"Ideas",keys:["ft_ideas"]},
   photos:{label:"Profile photos and galleries",keys:[]}
 };
-const arrays=new Set(["ft_school_day_templates_v1","ft_nodes","ft_links","ft_fallenLeaves","ft_cal_events","ft_cal_recurring","ft_event_templates","ft_task_routines","ft_activity_goals","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_activities","ft_health_lists","ft_food_diary","ft_body_composition_v1","ft_state_of_mind_v1","ft_habit_categories","ft_flower_presets","ft_ideas"]);
+const arrays=new Set(["ft_planner_tasks","ft_school_day_templates_v1","ft_nodes","ft_links","ft_fallenLeaves","ft_cal_events","ft_cal_recurring","ft_event_templates","ft_task_routines","ft_activity_goals","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_activities","ft_health_lists","ft_food_diary","ft_body_composition_v1","ft_state_of_mind_v1","ft_habit_categories","ft_flower_presets","ft_ideas"]);
 const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const json=v=>JSON.stringify(v);
