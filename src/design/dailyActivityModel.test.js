@@ -79,3 +79,10 @@ test("phone fallback uses overnight inactivity, not a brief screen wake, and mea
 
 import {activityPointerAction} from "./dailyActivityModel.js";
 test("calendar activity taps and horizontal swipes do not steal vertical scrolling",()=>{assert.equal(activityPointerAction(3,4),"tap");assert.equal(activityPointerAction(0,12),null);assert.equal(activityPointerAction(4,90),null);assert.equal(activityPointerAction(-8,-80),null);assert.equal(activityPointerAction(28,28),null);assert.equal(activityPointerAction(80,10),"right");assert.equal(activityPointerAction(-80,10),"left");});
+
+import {dailyAttendeeGroups} from "./dailyAttendeeGroups.js";
+test("attendee rail groups overlaps without duplicating people and ignores missing attendees",()=>{
+ const events=[{id:"a",start:60,end:90,event:{peopleIds:["1","missing"]}},{id:"b",start:80,end:100,event:{nodeIds:["1","2"]}},{id:"c",start:120,end:150,event:{peopleIds:["3"]}}];
+ const groups=dailyAttendeeGroups(events,[{id:"1"},{id:"2"},{id:"3"}],70,1);
+ assert.deepEqual(groups.map(g=>[g.start,g.end,g.ids]),[[70,100,["1","2"]],[120,150,["3"]]]);
+});
