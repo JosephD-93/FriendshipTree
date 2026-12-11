@@ -1,3 +1,4 @@
+import {planBackupSections,sectionFolder,appSectionRefs,hydrateBackupSections,SECTION_FORMAT} from "./backupSections.js";
 import {readBackupPhotoIndex,saveBackupPhotoIndex,assertBackupPhotoRevision} from "./backupPhotoIndex.js";
 import {jsonTokens,readRequest,writeVerifiedJson} from "./localBackupPackage.js";
 const CHUNK=128*1024, encoder=new TextEncoder(), INDEX="backup.incremental.json";
@@ -56,12 +57,22 @@ async function assetValid(fs,directory,folder,assets,item){
   if(!assets.has(name)||!assets.has(name+".ok"))return false;
   return await getSize(fs,directory,pool(folder)+"/"+name,assets.get(name))===item.size;
 }
+async function sectionValid(fs,directory,folder,assets,item){
+  if(!/^app-[a-f0-9]{64}\\.json$/.test(item?.name)||!Number.isSafeInteger(item.size)||item.size<=0||!assets.has(item.name)||!assets.has(item.name+".ok"))return false;
+  return await getSize(fs,directory,sectionFolder(folder)+"/"+item.name,assets.get(item.name))===item.size;
+}
+export async function readSectionedLocalManifest(fs,{directory,folder,name,manifest}){
+  if(manifest.format!==SECTION_FORMAT)return manifest;
+  const point=await inspectIncrementalPoint(fs,{directory,folder,name});
+  if(!point?.complete||point.index.version!==2||JSON.stringify(point.index.sections)!==JSON.stringify(appSectionRefs(manifest)))throw Error("Incomplete app-data recovery point");
+  return hydrateBackupSections(manifest,file=>readJson(fs,directory,sectionFolder(folder)+"/"+file),backupIdentity);
+}
 export async function inspectIncrementalPoint(fs,{directory,folder,name,assets}){
   const root=folder+"/"+name;
   const entries=await list(fs,directory,root);
   if(!entries.has(INDEX))return null;
   const index=await readJson(fs,directory,root+"/"+INDEX);
-  if(index.version!==1||!Array.isArray(index.items)||!Number.isSafeInteger(index.manifestSize)||!/^([a-f0-9]{64})$/.test(index.stateHash))throw Error("Invalid recovery index");
+  if(![1,2].includes(index.version)||!Array.isArray(index.items)||!Number.isSafeInteger(index.manifestSize)||!/^([a-f0-9]{64})$/.test(index.stateHash))throw Error("Invalid recovery index");
   const validManifest=entries.has("manifest.json")&&!entries.has("manifest.json.partial")&&await getSize(fs,directory,root+"/manifest.json",entries.get("manifest.json"))===index.manifestSize;
   const library=assets||await listOrEmpty(fs,directory,pool(folder));
   let profile=0,gallery=0,bytes=0;
@@ -74,9 +85,15 @@ export async function inspectIncrementalPoint(fs,{directory,folder,name,assets})
       bytes+=item.size;
     }
   }
-  return {index,complete:validManifest&&profile+gallery===index.items.length,profile,gallery,bytes,root};
+  let sectionsComplete=true;
+  if(index.version===2){
+    if(!Array.isArray(index.sections)||index.sections.length<3)throw Error("Invalid app-data recovery index");
+    const records=await listOrEmpty(fs,directory,sectionFolder(folder)),names=new Set();
+    for(const item of index.sections){if(names.has(item.name)||!await sectionValid(fs,directory,folder,records,item)){sectionsComplete=false;break}names.add(item.name);}
+  }
+  return {index,complete:validManifest&&sectionsComplete&&profile+gallery===index.items.length,profile,gallery,bytes,root};
 }
-export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,manifest,onProgress=()=>{}}) {
+export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,manifest,sectioned=false,onProgress=()=>{}}) {
   const assets=await listOrEmpty(fs,directory,pool(folder));
   const snapshot=await readBackupPhotoIndex(db);
   const updates=[],now=Date.now(),maxAge=7*24*60*60*1000;
@@ -120,10 +137,10 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
     const listing=await listOrEmpty(fs,directory,folder);
     const names=[...listing.keys()].filter(n=>/^friendshiptree-auto-/.test(n)).sort().reverse();
     for(const name of names){
-      try{const point=await inspectIncrementalPoint(fs,{directory,folder,name,assets});if(point?.complete){latest=point;break}}catch{}
+      try{const point=await inspectIncrementalPoint(fs,{directory,folder,name,assets});if(point?.complete&&point.index.version===(sectioned?2:1)){latest=point;break}}catch{}
     }
   }
-  const result={...manifest,photoFiles,galleryFiles,counts:{profilePhotos:photoFiles.length,galleryPhotos:galleryFiles.length},incrementalRecovery:{version:1,assetFolder:"incremental-assets/photos"}};
+  const result={...manifest,photoFiles,galleryFiles,counts:{profilePhotos:photoFiles.length,galleryPhotos:galleryFiles.length},incrementalRecovery:{version:sectioned?2:1,assetFolder:"incremental-assets/photos"}};
   if(!missing.length&&latest?.index.stateHash===stateHash){
     await assertBackupPhotoRevision(db,snapshot);
     await saveBackupPhotoIndex(db,snapshot,updates).catch(()=>false);
@@ -148,16 +165,35 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
   }
   onProgress({stage:"Finalising app data"});
   // Size the manifest without allocating a second complete JSON string.
-  const {size:expectedBytes}=await backupIdentity(result);
-  onProgress({stage:"Finalising app data",done:0,total:expectedBytes,bytes:0});
-  const manifestSize=await writeVerifiedJson(fs,{directory,path:rootPath+"/manifest.json",value:result,chunkSize:512*1024,onProgress:bytes=>onProgress({stage:"Finalising app data",done:bytes,total:expectedBytes,bytes})});
-  if(manifestSize!==expectedBytes)throw Error("Recovery manifest size changed");
-  await write(rootPath+"/"+INDEX,{version:1,stateHash,items,manifestSize});
+  const plan=sectioned?await planBackupSections(result,backupIdentity):null;
+  const diskManifest=plan?.manifest||result;
+  const {size:manifestBytes}=await backupIdentity(diskManifest);
+  const missingSections=[];
+  if(plan){
+    const existing=await listOrEmpty(fs,directory,sectionFolder(folder));
+    for(const entry of plan.records)if(!await sectionValid(fs,directory,folder,existing,entry.ref))missingSections.push(entry);
+  }
+  const expectedBytes=manifestBytes+missingSections.reduce((n,e)=>n+e.ref.size,0);
+  let written=0;
+  const progress=bytes=>onProgress({stage:"Finalising app data",done:written+bytes,total:expectedBytes,bytes:written+bytes});
+  progress(0);
+  for(const {ref,record} of missingSections){
+    const path=sectionFolder(folder)+"/"+ref.name;
+    await fs.deleteFile({directory,path:path+".ok"}).catch(()=>{});
+    const size=await writeVerifiedJson(fs,{directory,path,value:record,chunkSize:512*1024,onProgress:progress});
+    if(size!==ref.size)throw Error("Recovery data section size changed");
+    await write(path+".ok",{version:1,size});
+    written+=size;
+  }
+  const manifestSize=await writeVerifiedJson(fs,{directory,path:rootPath+"/manifest.json",value:diskManifest,chunkSize:512*1024,onProgress:progress});
+  if(manifestSize!==manifestBytes)throw Error("Recovery manifest size changed");
+  await write(rootPath+"/"+INDEX,{version:sectioned?2:1,stateHash,items,manifestSize,...(plan?{sections:plan.manifest.appDataSections}:{})});
   // Check all shared references before exposing the point as complete.
   onProgress({stage:"Verifying recovery point",done:0,total:items.length});
   const fresh=await listOrEmpty(fs,directory,pool(folder));
   let verified=0;
   for(const item of items){if(!await assetValid(fs,directory,folder,fresh,item))throw Error("Recovery photo missing or incomplete");onProgress({stage:"Verifying recovery point",done:++verified,total:items.length});}
+  if(plan){const freshSections=await listOrEmpty(fs,directory,sectionFolder(folder));for(const ref of plan.manifest.appDataSections)if(!await sectionValid(fs,directory,folder,freshSections,ref))throw Error("Recovery app-data section missing");}
   await assertBackupPhotoRevision(db,snapshot);
   await fs.deleteFile({directory,path:rootPath+"/manifest.json.partial"});
   await saveBackupPhotoIndex(db,snapshot,updates).catch(()=>false);
@@ -168,13 +204,13 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
 export async function rotateIncrementalPoints(fs,{directory,folder,keep=2,onProgress=()=>{}}){
   const entries=await list(fs,directory,folder);
   const assets=await listOrEmpty(fs,directory,pool(folder));
-  const complete=[];
+  const complete={1:[],2:[]};
   const names=[...entries.keys()].filter(n=>/^friendshiptree-auto-/.test(n)).sort().reverse();
   let checked=0;onProgress({stage:"Retaining recovery points",done:0,total:names.length});
   for(const name of names){
     const point=await inspectIncrementalPoint(fs,{directory,folder,name,assets});
-    if(point?.complete)complete.push(name);
+    if(point?.complete)complete[point.index.version].push(name);
     onProgress({stage:"Retaining recovery points",done:++checked,total:names.length});
   }
-  for(const name of complete.slice(keep))await fs.rmdir({directory,path:folder+"/"+name,recursive:true});
+  for(const name of [...complete[1].slice(keep),...complete[2].slice(keep)])await fs.rmdir({directory,path:folder+"/"+name,recursive:true});
 }
