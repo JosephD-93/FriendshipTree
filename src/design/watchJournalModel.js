@@ -42,3 +42,8 @@ export function watchTaskCards(entries,day,color){
   return [{id:"watch-task:"+entry.id+":"+session.id+":"+day,kind:"watch-task",start:from,end:to,title:entry.title,detail:[entry.director,entry.year,session.episode].filter(Boolean).join(" · "),durationLabel:"("+Math.round(session.minutes/10)*10+")",continuation:continued?"Continued":end>1440?"Continues tomorrow":"",color,completed:true,dimensionId:"rest",watchEntry:entry,watchSession:session,watchPoster:photo}];
  }));
 }
+
+// URL posters only; embedded images stay local pending a Wi-Fi media exchange.
+export function watchSyncRows(rows){return rows.map(r=>({...r,poster:safeWebUrl(r.poster)})).sort((a,b)=>String(a.id).localeCompare(String(b.id)));}
+export function validateWatchSyncRows(rows){for(const r of rows){if(!r||typeof r.id!=="string"||!r.id||typeof r.title!=="string"||!r.title.trim()||!["film","series"].includes(r.kind)||!Array.isArray(r.sessions)||typeof r.poster!=="string"||r.poster&&!safeWebUrl(r.poster)||r.sessions.some(s=>!s||typeof s.id!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s.day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.start)||!Number.isInteger(s.minutes)||s.minutes<1||s.minutes>1440))throw Error("Invalid watch journal record");}return rows;}
+export function restoreWatchPoster(row,previous){return {...row,poster:row.poster||(/^data:image\/(?:jpeg|png|webp);base64,/i.test(previous?.poster||"")?previous.poster:"")};}

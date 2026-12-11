@@ -50,13 +50,9 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
   useEffect(()=>{paused.current=null;setStatus({kind:"idle",message:""});},[id]);
   useEffect(()=>{
     if(!id||!enabled||!ready||settingsOpen)return;
-    const tick=()=>{void runRef.current("all",true);};
-    const first=setTimeout(tick,3000),interval=setInterval(tick,30000);
-    const resume=()=>{if(!document.hidden)tick();};
-    document.addEventListener("visibilitychange",resume);window.addEventListener("online",tick);
-    return()=>{clearTimeout(first);clearInterval(interval);document.removeEventListener("visibilitychange",resume);window.removeEventListener("online",tick);};
+    let active=true,timer=null,inFlight=false,delay=60000;const schedule=ms=>{clearTimeout(timer);if(active&&!document.hidden&&navigator.onLine!==false)timer=setTimeout(check,ms)};const check=async()=>{if(!active||inFlight||document.hidden||navigator.onLine===false)return;inFlight=true;try{const result=await runRef.current("all",true);if(!active)return;const changed=result?.ok&&[result.stackResult,result.detailResult,result.locationResult].some(r=>(r?.sent||0)+(r?.received||0)>0);delay=changed?60000:Math.min(15*60000,Math.max(60000,delay*2));}finally{inFlight=false;schedule(delay)}};const resume=()=>{if(document.hidden)clearTimeout(timer);else if(!inFlight)schedule(3000)};schedule(3000);document.addEventListener("visibilitychange",resume);window.addEventListener("online",resume);return()=>{active=false;clearTimeout(timer);document.removeEventListener("visibilitychange",resume);window.removeEventListener("online",resume)};
   },[id,enabled,ready,settingsOpen]);
-  useEffect(()=>{if(!id||!enabled||!ready||settingsOpen)return;const timer=setTimeout(()=>void runRef.current("all",true),3000);return()=>clearTimeout(timer);},[id,enabled,ready,settingsOpen,changeKey]);
+  useEffect(()=>{if(!id||!enabled||!ready||settingsOpen)return;const timer=setTimeout(()=>void runRef.current("all",true),10000);return()=>clearTimeout(timer);},[id,enabled,ready,settingsOpen,changeKey]);
   const toggle=()=>{
     if(!id||!ready||busy)return;
     if(!enabled&&!window.confirm("Enable foreground Stack and personal-detail sync on this device? Changes to shared fields can apply automatically. Missing people and connections still use manual exchange."))return;

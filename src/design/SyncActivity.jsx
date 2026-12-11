@@ -1,7 +1,7 @@
 import React,{useSyncExternalStore,useState,useEffect} from "react";
 import "./SyncActivity.css";
 import "./DailyActivityGrid.css";
-export const SYNC_GROUPS=[["people","People and relationships"],["planner","Tasks and calendar"],["wellbeing","Mood and body composition"],["health","Sleep and health history"],["nutrition","Food and nutrition"],["habits","Habits and goals"],["privateCalendar","Encrypted calendar"],["maps","Maps and location history"],["photos","Photos and associations"]];
+export const SYNC_GROUPS=[["people","People and relationships"],["planner","Tasks and calendar"],["wellbeing","Mood and body composition"],["health","Sleep and health history"],["nutrition","Food and nutrition"],["habits","Habits and goals"],["adventure","Adventure corrections"],["journals","Film and series journal"],["privateCalendar","Encrypted calendar"],["maps","Maps and location history"],["photos","Photos and associations"]];
 let current=null;const listeners=new Set();
 const subscribe=fn=>{listeners.add(fn);return()=>listeners.delete(fn)};
 const snapshot=()=>current;
