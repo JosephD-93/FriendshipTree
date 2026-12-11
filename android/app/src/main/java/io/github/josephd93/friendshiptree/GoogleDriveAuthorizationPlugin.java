@@ -80,7 +80,7 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
                 if (result.hasResolution()) {
                     if (Boolean.FALSE.equals(call.getBoolean("interactive", true))) {
                         pendingCall = null;
-                        call.reject("Google Health needs your permission again", "AUTH_REQUIRED");
+                        call.reject("Google needs your permission again", "AUTH_REQUIRED");
                         return;
                     }
                     try {
