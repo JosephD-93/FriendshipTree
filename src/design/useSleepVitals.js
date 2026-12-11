@@ -1,10 +1,12 @@
 import {useEffect,useState,useRef,useCallback} from "react";
 import {VITALS,VITAL_KEY,readVitals,vitalMean,sleepHistory} from "./sleepInsights.js";
 import {sleepBlocks} from "./dailyActivityModel.js";
+import {HEALTH_RECORD_EVENT} from "./healthRecordSyncModel.js";
 const plugin=()=>window.Capacitor?.Plugins?.Health||window.Capacitor?.Plugins?.CapgoHealth;
 const types=VITALS.map(x=>x[0]);
 export function useSleepVitals(day,today,main,archive){
  const [vitals,setVitals]=useState(()=>readVitals(localStorage)),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
+ useEffect(()=>{const reload=()=>setVitals(readVitals(localStorage));window.addEventListener(HEALTH_RECORD_EVENT,reload);return()=>window.removeEventListener(HEALTH_RECORD_EVENT,reload)},[]);
  const lock=useRef(false),latest=useRef({day,today,main,archive});latest.current={day,today,main,archive};
  const refresh=useCallback(async({interactive=false,history=false,archiveOverride}={})=>{
   const health=plugin(),{day,today,main,archive:currentArchive}=latest.current;const archive=archiveOverride||currentArchive;
