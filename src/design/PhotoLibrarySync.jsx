@@ -27,7 +27,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
   const [habitReview,setHabitReview]=useState(null),[habitChoices,setHabitChoices]=useState({});
   const habitReviewResolve=useRef(null),habitReviewPanel=useRef(null);
   const finishHabitReview=choices=>{const resolve=habitReviewResolve.current;habitReviewResolve.current=null;setHabitReview(null);setHabitChoices({});resolve?.(choices);};
-  useEffect(()=>()=>{const resolve=habitReviewResolve.current;habitReviewResolve.current=null;resolve?.(null);},[account?.permissionId]);
+  useEffect(()=>{setHabitReview(null);setHabitChoices({});return()=>{const resolve=habitReviewResolve.current;habitReviewResolve.current=null;resolve?.(null);};},[account?.permissionId]);
   useEffect(()=>{if(habitReview)habitReviewPanel.current?.scrollIntoView?.({block:"nearest"});},[habitReview]);
   const resolveHabits=(conflicts,{local,remote})=>new Promise(resolve=>{
     if(habitReviewResolve.current){resolve(null);return;}
