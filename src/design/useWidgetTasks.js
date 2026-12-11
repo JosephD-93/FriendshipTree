@@ -52,5 +52,6 @@ export default function useWidgetTasks(){
   if(enabled)App.addListener("appStateChange",({isActive})=>{if(isActive)void sync()}).then(l=>{if(disposed)l.remove();else listener=l}).catch(()=>{});
   return()=>{disposed=true;mounted.current=false;clearInterval(timer);window.removeEventListener(TEMPLATE_EVENT,resume);window.removeEventListener(LOCATION_EVENT,resume);document.removeEventListener("visibilitychange",resume);window.removeEventListener("focus",resume);listener?.remove()};
  },[enabled,sync,publish]);
- return [tasks,setTasks];
+ const cloud={get:()=>current.current,prepare:async()=>{if(!enabled)return;await sync();if(busy.current)throw Error("Task widget exchange is in progress; retry when finished");},apply:(records,expected)=>{if(JSON.stringify(current.current)!==JSON.stringify(expected))throw Error("Local tasks changed; retry");publish(records);void sync();}};
+ return [tasks,setTasks,cloud];
 }

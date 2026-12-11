@@ -4,13 +4,15 @@ export async function photoNetworkAllowed({wifiOnly=true,online=true,readNetwork
   if(!wifiOnly)return true;
   try{const state=await readNetwork();return state?.wifi===true&&state?.validated===true;}catch{return false;}
 }
-export async function runCombinedSync({syncData,syncLocations,syncPhotos,allowPhotos,report=()=>{},selected=["people","maps","photos"],onStage=()=>{},onDone=()=>{}}){
+export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRecords,allowPhotos,report=()=>{},selected=["people","maps","photos"],onStage=()=>{},onDone=()=>{}}){
   const chosen=new Set(selected);
   if(!chosen.size)return {ok:false,message:"Select at least one sync category."};
   let data={ok:true};
   if(chosen.has("people")){onStage("people");report("Synchronising data…");data=await syncData();}
   if(!data?.ok)return {ok:false,message:data?.message||"Data sync could not start."};
   if(chosen.has("people"))onDone("people");
+  let recordSent=0,recordReceived=0,recordGroups=0;
+  for(const group of ["planner","wellbeing","privateCalendar"]){if(!chosen.has(group))continue;onStage(group);if(!syncRecords)return {ok:false,message:"Selected record exchange is unavailable"};const r=await syncRecords(group);recordSent+=r?.sent||0;recordReceived+=r?.received||0;if(!r?.ok)return {ok:false,dataSynced:chosen.has("people")||recordGroups>0,dataSent:recordSent,dataReceived:recordReceived,message:r?.message||"Selected collection exchange incomplete."};recordGroups++;onDone(group);}
   let location=null;
   if(chosen.has("maps")&&syncLocations){
     onStage("maps");
@@ -18,9 +20,9 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,allowPh
     try{location=await syncLocations()}catch(e){return {ok:false,dataSynced:chosen.has("people"),message:"Location sync incomplete: "+(e?.message||String(e))}}
   }
   if(location&&!location.disabled&&!location.bulkDeferred)onDone("maps");
-  const dataSent=(data.stackResult?.sent||0)+(data.detailResult?.sent||0)+(location?.sent||0);
-  const dataReceived=(data.stackResult?.received||0)+(data.detailResult?.received||0)+(location?.received||0);
-  const base={dataSynced:chosen.has("people"),dataSent,dataReceived,...(location?{locationsSynced:!location.disabled,locationDeferred:!!location.bulkDeferred,locationDisabled:!!location.disabled,mapFilesSent:location.bulkSent||0,mapFilesReceived:location.bulkReceived||0}:{})};
+  const dataSent=recordSent+(data.stackResult?.sent||0)+(data.detailResult?.sent||0)+(location?.sent||0);
+  const dataReceived=recordReceived+(data.stackResult?.received||0)+(data.detailResult?.received||0)+(location?.received||0);
+  const base={dataSynced:chosen.has("people")||recordGroups>0,dataSent,dataReceived,...(location?{locationsSynced:!location.disabled,locationDeferred:!!location.bulkDeferred,locationDisabled:!!location.disabled,mapFilesSent:location.bulkSent||0,mapFilesReceived:location.bulkReceived||0}:{})};
   const note=location?.bulkDeferred?" Location history and maps waiting for Wi-Fi.":location?.disabled?" Location exchange not enabled.":"";
   if(!chosen.has("photos"))return {...base,ok:true,message:(dataSent+dataReceived===0?"Up to date — no changes to transfer.":"Selected data exchange complete.")+note};
   onStage("photos");
