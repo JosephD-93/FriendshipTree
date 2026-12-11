@@ -48,7 +48,7 @@ async function readJson(fs,directory,path){
 }
 async function getSize(fs,directory,path,entry){
   if(Number.isFinite(entry?.size))return entry.size;
-  try{return (await fs.stat({directory,path})).size}catch{return -1}
+  try{const size=(await fs.stat({directory,path})).size;if(entry&&Number.isFinite(size))entry.size=size;return size}catch{return -1}
 }
 async function assetValid(fs,directory,folder,assets,item){
   if(!validName(item.name)||!Number.isSafeInteger(item.size)||item.size<=0)return false;
@@ -82,18 +82,18 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
   const updates=[],now=Date.now(),maxAge=7*24*60*60*1000;
   const groups=snapshot?.groups||await Promise.all(["photos","gallery"].map(async store=>({store,keys:await readRequest(db,store,"getAllKeys")})));
   const total=groups.reduce((n,g)=>n+g.keys.length,0);
-  const items=[],missing=[],photoFiles=[],galleryFiles=[];
+  const items=[],missing=[],photoFiles=[],galleryFiles=[],seen=new Set();
   let checked=0;
   onProgress({stage:"Checking photo journal",done:0,total});
   for(const {store,keys} of groups){
     for(const key of keys){
       const cached=snapshot?.entries.get(JSON.stringify([store,key]));
-      let identity=null;
+      let identity=null,reusable=false;
       const prefix="photos/"+(store==="photos"?"profile":"gallery")+"-";
       const fresh=cached&&Number.isFinite(cached.checkedAt)&&now-cached.checkedAt>=0&&now-cached.checkedAt<maxAge;
       if(fresh&&cached.empty===true){/* no original data in this record */}
       else if(fresh&&/^[a-f0-9]{64}$/.test(cached.hash)&&await assetValid(fs,directory,folder,assets,{name:prefix+cached.hash+".json",size:cached.size})){
-        identity={hash:cached.hash,size:cached.size};
+        identity={hash:cached.hash,size:cached.size};reusable=true;
       }else{
         const record=await readRequest(db,store,"get",key);
         if(!record)throw Error("Photo collection changed during backup; retry");
@@ -104,21 +104,24 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
         const {hash,size}=identity;
         const name="photos/"+(store==="photos"?"profile":"gallery")+"-"+hash+".json";
         const item={name,size};
-        if(items.some(x=>x.name===name))throw Error("Duplicate photo record identity");
+        if(seen.has(name))throw Error("Duplicate photo record identity");
+        seen.add(name);
         items.push(item);
         (store==="photos"?photoFiles:galleryFiles).push(name);
-        if(!await assetValid(fs,directory,folder,assets,item))missing.push({...item,store,key,hash});
+        if(!reusable&&!await assetValid(fs,directory,folder,assets,item))missing.push({...item,store,key,hash});
       }
       onProgress({stage:"Checking photo journal",done:++checked,total});
     }
   }
   onProgress({stage:"Checking app data"});
   const {hash:stateHash}=await backupIdentity({...stableBackupData(manifest),photoFiles,galleryFiles});
-  const listing=await listOrEmpty(fs,directory,folder);
-  const names=[...listing.keys()].filter(n=>/^friendshiptree-auto-/.test(n)).sort().reverse();
   let latest=null;
-  for(const name of names){
-    try{const point=await inspectIncrementalPoint(fs,{directory,folder,name,assets});if(point?.complete){latest=point;break}}catch{}
+  if(!missing.length){
+    const listing=await listOrEmpty(fs,directory,folder);
+    const names=[...listing.keys()].filter(n=>/^friendshiptree-auto-/.test(n)).sort().reverse();
+    for(const name of names){
+      try{const point=await inspectIncrementalPoint(fs,{directory,folder,name,assets});if(point?.complete){latest=point;break}}catch{}
+    }
   }
   const result={...manifest,photoFiles,galleryFiles,counts:{profilePhotos:photoFiles.length,galleryPhotos:galleryFiles.length},incrementalRecovery:{version:1,assetFolder:"incremental-assets/photos"}};
   if(!missing.length&&latest?.index.stateHash===stateHash){
