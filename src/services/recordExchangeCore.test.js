@@ -11,3 +11,15 @@ test("delta preserves additions, deletions and explicit reorder",()=>{const befo
 test("empty first cloud can use delta root; duplicate edits and divergent branches fail closed",()=>{const root=makeRecordPacket({seedId:"seed",collection:"tasks",parent:null,before:[],after:[task("a","A")]});assert.deepEqual(journal([{id:"a",value:root}]).records,[task("a","A")]);assert.throws(()=>journal([{id:"a",value:{...root,upserts:[task("a","A"),task("a","B")]}}]),/duplicate/);const b=makeRecordPacket({seedId:"seed",collection:"tasks",parent:"a",before:[task("a","A")],after:[task("a","B")]});assert.throws(()=>journal([{id:"a",value:root},{id:"b",value:b},{id:"c",value:b}]),/Concurrent/);});
 
 test("deleted mood entry is an explicit incremental tombstone",()=>{const row={id:"mood-1",mood:3};const delta=makeRecordPacket({seedId:"seed",collection:"mood",parent:"a",before:[row],after:[]});assert.deepEqual(delta.removals,["mood-1"]);assert.deepEqual(decodeCollection([{id:"a",value:{...wrap([row]),collection:"mood"}},{id:"b",value:delta}],"seed","mood").records,[]);});
+
+import {GROUP_COLLECTIONS,STORAGE_KEYS} from "./recordExchangeCore.js";
+import {sampleTemplates,validateSchoolTemplates} from "../design/schoolDayModel.js";
+test("school templates participate in planner delta exchange and conflicts are retained",()=>{
+ const [a,b]=sampleTemplates(),changed={...a,title:"Phone school timetable"};
+ assert.ok(GROUP_COLLECTIONS.planner.includes("schoolTemplates"));assert.equal(STORAGE_KEYS.schoolTemplates,"ft_school_day_templates_v1");
+ const packet=makeRecordPacket({seedId:"seed",collection:"schoolTemplates",parent:"first",before:[a,b],after:[changed,b]});
+ assert.deepEqual(packet.upserts,[changed]);assert.deepEqual(packet.removals,[]);
+ assert.equal(validateSchoolTemplates([changed,b]).length,2);assert.throws(()=>validateSchoolTemplates([a,a]),/duplicate/);
+ const j=decodeCollection([{id:"first",value:{version:1,kind:"record-collection",seedId:"seed",collection:"schoolTemplates",parent:null,records:[a,b]}},{id:"second",value:packet}],"seed","schoolTemplates");
+ assert.equal(planCollection({local:[{...a,title:"Tablet school timetable"},b],journal:j,baseHead:"first",collection:"schoolTemplates"}).ok,false);
+});
