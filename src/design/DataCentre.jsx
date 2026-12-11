@@ -49,7 +49,7 @@ export function DeviceBackupProgress({progress}){
     return()=>clearInterval(timer);
   },[active]);
   if(!progress)return null;
-  const {stage,status,done,total,bytes,startedAt,phaseAt,durations={},saved,reused,unchanged,error,history={}}=progress;
+  const {stage,status,done,total,bytes,startedAt,phaseAt,durations={},saved,reused,unchanged,error,history={},sectionsSaved,sectionsReused}=progress;
   const index=backupStages.findIndex(([key])=>key===stage);
   const known=Number.isFinite(done)&&Number.isFinite(total)&&total>0;
   const phaseMs=Math.max(0,now-phaseAt);
@@ -83,19 +83,19 @@ export function DeviceBackupProgress({progress}){
       </div>
       <small style={{opacity:.75}}>{Number.isFinite(bytes)&&phaseMs>0?(bytes/1048576/(phaseMs/1000)).toFixed(2)+" MB/s · ":""}{overall!==null?"Overall ~"+elapsedText(overall)+" left (estimate)":"Overall time estimating…"}</small>
     </div>}
-    {status==="complete"&&<div>{saved} photos saved · {reused} reused</div>}
+    {status==="complete"&&<div>{saved} photos saved · {reused} reused{Number.isFinite(sectionsSaved)&&<div>{sectionsSaved} data sections saved · {sectionsReused} reused</div>}</div>}
     {status==="failed"&&<div>{error}</div>}
   </div>;
 }
 
 export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false,progress=null}){
-  const [destination,setDestination]=useState("device"),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
+  const [destination,setDestination]=useState("device"),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[sectioned,setSectioned]=useState(false);
   const run=async()=>{
     if(blocked||busy)return;
     if(destination!=="device"&&!connected){setStatus("Connect Google Drive first.");return;}
     setBusy(true);setStatus("Creating recovery copy…");
     try{
-      const local=destination==="drive"?null:await onDevice();
+      const local=destination==="drive"?null:await onDevice({sectioned});
       if(destination!=="drive"&&local!==true){setStatus("Device backup could not complete. No Drive backup started.");return;}
       const cloud=destination==="device"?null:await onDrive();
       setStatus(destination!=="device"&&cloud!==true?"Device backup "+(local?"saved; ":"not requested; ")+"Drive app-data backup incomplete.":destination==="both"?"Device package and Drive app-data backup saved.":destination==="device"?"Device backup saved.":"Drive app-data backup saved.");
@@ -111,6 +111,7 @@ export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false,p
         <option value="both" disabled={!connected}>Both — device full, Drive app data</option>
       </select>
     </label>
+    {destination!=="drive"&&<label style={{display:"flex",gap:7,alignItems:"flex-start",margin:"8px 0"}}><input type="checkbox" checked={sectioned} disabled={blocked||busy} onChange={e=>setSectioned(e.target.checked)}/><span>Trial incremental app-data backup<br/><small>Reuses unchanged sections. Existing recovery copies stay protected. Restore through Find device backups.</small></span></label>}
     <button type="button" disabled={blocked||busy||(destination!=="device"&&!connected)} style={{...button,opacity:blocked||busy?0.55:1}} onClick={run}>{busy?"Backing up…":"Back up now"}</button>
     {progress&&destination!=="drive"&&<DeviceBackupProgress progress={progress}/>}
     {status&&(!progress||progress.status!=="running"||destination!=="device")&&<p role="status" aria-live="polite">{status}</p>}
