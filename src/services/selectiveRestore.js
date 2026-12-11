@@ -1,4 +1,4 @@
-import {backupIdentity,inspectIncrementalPoint} from "./incrementalLocalBackup.js";
+import {backupIdentity,inspectIncrementalPoint,readSectionedLocalManifest} from "./incrementalLocalBackup.js";
 import {newestBackupFirst} from "./backupLabels.js";
 import {summariseMigrationManifest} from "./migrationPreview.js";
 import {fingerprintPhoto} from "./photoInventory.js";
@@ -89,7 +89,9 @@ async function readJson(fs,path){
   return JSON.parse(r.data);
 }
 export async function readLocalManifest(fs,path){
-  const m=await readJson(fs,apiPath(path,"manifest.json"));
+  const raw=await readJson(fs,apiPath(path,"manifest.json"));
+  const split=path.lastIndexOf("/");
+  const m=await readSectionedLocalManifest(fs,{directory:"DOCUMENTS",folder:path.slice(0,split),name:path.slice(split+1),manifest:raw});
   summariseMigrationManifest(m);
   if(m.incrementalRecovery){const split=path.lastIndexOf("/");if(split<1)throw Error("Invalid shared recovery location");const point=await inspectIncrementalPoint(fs,{directory:"DOCUMENTS",folder:path.slice(0,split),name:path.slice(split+1)});if(!point?.complete)throw Error("Shared recovery point is incomplete");}
   return m;
