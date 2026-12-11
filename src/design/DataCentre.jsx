@@ -14,10 +14,10 @@ export function DataCentreSection({title,summary,help,defaultOpen=false,children
     <div id={id} hidden={!open} style={{display:open?"block":"none",marginTop:6}}>{children}</div>
   </section>;
 }
-export function BackupOverview({localAt,localError,autoLocal,autoCloud,cloudAt,cloudPending,manualCloudAt,cloudError,cloudAccount}){
+export function BackupOverview({localAt,localPointAt,localError,autoLocal,autoCloud,cloudAt,cloudPending,manualCloudAt,cloudError,cloudAccount}){
   return <div style={{fontSize:12,lineHeight:1.45,margin:"8px 0",padding:8,border:"1px solid #64748b",borderRadius:8}}>
     <strong>Recovery copies</strong>
-    <p style={{margin:"5px 0"}}>Device · {autoLocal?"Daily automatic":"Manual"} · local recovery point<br/>{format(localAt)}</p>
+    <p style={{margin:"5px 0"}}>Device · {autoLocal?"Daily automatic":"Manual"} · recovery point<br/>{format(localPointAt)}<br/><small>Last checked: {format(localAt)}</small></p>
     {localError&&<p role="status" style={{color:"#d97706"}}>Device backup: {localError}</p>}
     <p style={{margin:"5px 0"}}>Drive · {autoCloud?"Automatic app data":"Manual snapshots"}<br/>{format(cloudAt)}{cloudPending?" · Changes pending":""}</p>
     {autoCloud&&cloudAccount&&<p style={{margin:"5px 0",overflowWrap:"anywhere"}}>Backup account: {cloudAccount}</p>}
@@ -89,13 +89,13 @@ export function DeviceBackupProgress({progress}){
 }
 
 export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false,progress=null}){
-  const [destination,setDestination]=useState("device"),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[sectioned,setSectioned]=useState(false);
+  const [destination,setDestination]=useState("device"),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
   const run=async()=>{
     if(blocked||busy)return;
     if(destination!=="device"&&!connected){setStatus("Connect Google Drive first.");return;}
     setBusy(true);setStatus("Creating recovery copy…");
     try{
-      const local=destination==="drive"?null:await onDevice({sectioned});
+      const local=destination==="drive"?null:await onDevice();
       if(destination!=="drive"&&local!==true){setStatus("Device backup could not complete. No Drive backup started.");return;}
       const cloud=destination==="device"?null:await onDrive();
       setStatus(destination!=="device"&&cloud!==true?"Device backup "+(local?"saved; ":"not requested; ")+"Drive app-data backup incomplete.":destination==="both"?"Device package and Drive app-data backup saved.":destination==="device"?"Device backup saved.":"Drive app-data backup saved.");
@@ -111,10 +111,9 @@ export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false,p
         <option value="both" disabled={!connected}>Both — device full, Drive app data</option>
       </select>
     </label>
-    {destination!=="drive"&&<label style={{display:"flex",gap:7,alignItems:"flex-start",margin:"8px 0"}}><input type="checkbox" checked={sectioned} disabled={blocked||busy} onChange={e=>setSectioned(e.target.checked)}/><span>Trial incremental app-data backup<br/><small>Reuses unchanged sections. Existing recovery copies stay protected. Restore through Find device backups.</small></span></label>}
     <button type="button" disabled={blocked||busy||(destination!=="device"&&!connected)} style={{...button,opacity:blocked||busy?0.55:1}} onClick={run}>{busy?"Backing up…":"Back up now"}</button>
     {progress&&destination!=="drive"&&<DeviceBackupProgress progress={progress}/>}
     {status&&(!progress||progress.status!=="running"||destination!=="device")&&<p role="status" aria-live="polite">{status}</p>}
-    <button type="button" disabled={blocked||busy||!connected} style={{...button,background:"transparent",border:"1px solid #64748b",color:"inherit",fontWeight:500}} onClick={onSelected}>Choose a dated Drive photo backup…</button>
+    <button type="button" disabled={blocked||busy||!connected} style={{...button,background:"transparent",border:"1px solid #64748b",color:"inherit",fontWeight:500}} onClick={onSelected}>Advanced: selected Drive photo export…</button>
   </div>;
 }
