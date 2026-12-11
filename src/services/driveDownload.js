@@ -6,7 +6,7 @@ const children=id=>"'"+quote(id)+"' in parents and trashed=false";
 export async function listDriveFiles(request,q){
   const files=[];const seen=new Set();let pageToken;
   do{
-    const params=new URLSearchParams({q,spaces:"drive",fields:"nextPageToken,files(id,name,mimeType,createdTime,appProperties,version)",pageSize:"1000",...(pageToken?{pageToken}:{})});
+    const params=new URLSearchParams({q,spaces:"drive",fields:"nextPageToken,files(id,name,mimeType,createdTime,appProperties,version,size,md5Checksum)",pageSize:"1000",...(pageToken?{pageToken}:{})});
     const page=await request(API+"?"+params);
     if(!Array.isArray(page?.files))throw new Error("Invalid Drive file listing");
     files.push(...page.files);
@@ -23,7 +23,7 @@ export async function listDriveSnapshots(request){
     for(const f of folders){
       if(!f.name.startsWith("snapshot-"))continue;
       const manifests=await listDriveFiles(request,children(f.id)+" and name='manifest.json'");
-      if(manifests.length===1)snapshots.push({...f,manifestId:manifests[0].id});
+      if(manifests.length===1)snapshots.push({...f,manifestId:manifests[0].id,location:"drive",status:"Manifest found · review to verify"});
     }
   }
   return snapshots.sort(newestBackupFirst);
