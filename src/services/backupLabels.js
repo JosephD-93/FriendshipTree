@@ -34,16 +34,16 @@ export function newestBackupFirst(a,b){return (backupDate(b)?.getTime()??-Infini
 // The same folder normalisation must be used by the writer and discovery.
 export function backupFolder(value){const name=String(value||"FriendshipTree Backups").trim().replace(/[\\/:*?"<>|]/g,"-").slice(0,80);return name&&![".",".."].includes(name)?name:"FriendshipTree Backups";}
 export function groupRecoveryPoints(items){
- const latest=[],history=[],seen=new Set();
- for(const item of [...items].sort(newestBackupFirst)){
-  const location=item.location||"device";
-  const device=cleanDeviceName(item.sourceDevice||item.appProperties?.sourceDevice);
-  const id=item.appProperties?.backupDeviceId||item.backupDeviceId;
-  // Old cloud records without reliable source identity and imported packages
-  // remain available in history rather than being silently combined.
-  const key=location==="device"&&!item.imported?"device:current":location==="drive"&&(id||device&&device!=="Unknown device")?"drive:"+(id||device):null;
+ const latest=[],history=[],seen=new Set(),byModel=new Map();
+ const model=item=>cleanDeviceName(item.sourceDevice||item.appProperties?.sourceDevice);
+ const identity=item=>item.appProperties?.backupDeviceId||item.backupDeviceId;
+ const full=item=>item.appProperties?.backupKind==="full-v2";
+ for(const item of items){if(item.location==="drive"&&identity(item)&&full(item)){const ids=byModel.get(model(item))||new Set();ids.add(identity(item));byModel.set(model(item),ids);}}
+ for(const item of [...items].sort((a,b)=>Number(full(b))-Number(full(a))||newestBackupFirst(a,b))){
+  const location=item.location||"device",device=model(item),id=identity(item),known=byModel.get(device);
+  const key=location==="device"&&!item.imported?"device:current":location==="drive"?(id?"drive:"+id:known?.size===1?"drive:"+[...known][0]:known?.size>1?null:device&&device!=="Unknown device"?"drive:legacy:"+device:null):null;
   if(!key||seen.has(key)||item.incomplete){history.push(item);continue;}
   seen.add(key);latest.push(item);
  }
- return {latest,history};
+ return {latest:latest.sort(newestBackupFirst),history:history.sort(newestBackupFirst)};
 }
