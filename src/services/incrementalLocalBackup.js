@@ -1,3 +1,4 @@
+import {readBackupPhotoIndex,saveBackupPhotoIndex,assertBackupPhotoRevision} from "./backupPhotoIndex.js";
 import {jsonTokens,readRequest,writeVerifiedJson} from "./localBackupPackage.js";
 const CHUNK=128*1024, encoder=new TextEncoder(), INDEX="backup.incremental.json";
 const pool=folder=>folder+"/incremental-assets/photos";
@@ -77,17 +78,30 @@ export async function inspectIncrementalPoint(fs,{directory,folder,name,assets})
 }
 export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,manifest,onProgress=()=>{}}) {
   const assets=await listOrEmpty(fs,directory,pool(folder));
-  const groups=await Promise.all(["photos","gallery"].map(async store=>({store,keys:await readRequest(db,store,"getAllKeys")})));
+  const snapshot=await readBackupPhotoIndex(db);
+  const updates=[],now=Date.now(),maxAge=7*24*60*60*1000;
+  const groups=snapshot?.groups||await Promise.all(["photos","gallery"].map(async store=>({store,keys:await readRequest(db,store,"getAllKeys")})));
   const total=groups.reduce((n,g)=>n+g.keys.length,0);
   const items=[],missing=[],photoFiles=[],galleryFiles=[];
   let checked=0;
-  onProgress({stage:"Checking photos",done:0,total});
+  onProgress({stage:"Checking photo journal",done:0,total});
   for(const {store,keys} of groups){
     for(const key of keys){
-      const record=await readRequest(db,store,"get",key);
-      if(!record)throw Error("Photo collection changed during backup; retry");
-      if(record.dataUrl){
-        const {hash,size}=await backupIdentity(record);
+      const cached=snapshot?.entries.get(JSON.stringify([store,key]));
+      let identity=null;
+      const prefix="photos/"+(store==="photos"?"profile":"gallery")+"-";
+      const fresh=cached&&Number.isFinite(cached.checkedAt)&&now-cached.checkedAt>=0&&now-cached.checkedAt<maxAge;
+      if(fresh&&cached.empty===true){/* no original data in this record */}
+      else if(fresh&&/^[a-f0-9]{64}$/.test(cached.hash)&&await assetValid(fs,directory,folder,assets,{name:prefix+cached.hash+".json",size:cached.size})){
+        identity={hash:cached.hash,size:cached.size};
+      }else{
+        const record=await readRequest(db,store,"get",key);
+        if(!record)throw Error("Photo collection changed during backup; retry");
+        if(record.dataUrl)identity=await backupIdentity(record);
+        updates.push({store,key,checkedAt:now,...(identity||{empty:true})});
+      }
+      if(identity){
+        const {hash,size}=identity;
         const name="photos/"+(store==="photos"?"profile":"gallery")+"-"+hash+".json";
         const item={name,size};
         if(items.some(x=>x.name===name))throw Error("Duplicate photo record identity");
@@ -95,7 +109,7 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
         (store==="photos"?photoFiles:galleryFiles).push(name);
         if(!await assetValid(fs,directory,folder,assets,item))missing.push({...item,store,key,hash});
       }
-      onProgress({stage:"Checking photos",done:++checked,total});
+      onProgress({stage:"Checking photo journal",done:++checked,total});
     }
   }
   onProgress({stage:"Checking app data"});
@@ -108,6 +122,8 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
   }
   const result={...manifest,photoFiles,galleryFiles,counts:{profilePhotos:photoFiles.length,galleryPhotos:galleryFiles.length},incrementalRecovery:{version:1,assetFolder:"incremental-assets/photos"}};
   if(!missing.length&&latest?.index.stateHash===stateHash){
+    await assertBackupPhotoRevision(db,snapshot);
+    await saveBackupPhotoIndex(db,snapshot,updates).catch(()=>false);
     onProgress({stage:"No changes",done:0,total:0});
     return {manifest:result,rootPath:latest.root,unchanged:true,saved:0,reused:items.length};
   }
@@ -128,24 +144,30 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
     onProgress({stage:"Saving changed photos",done:++saved,total:missing.length});
   }
   onProgress({stage:"Finalising app data"});
-  const manifestSize=await write(rootPath+"/manifest.json",result);
+  const manifestSize=await writeVerifiedJson(fs,{directory,path:rootPath+"/manifest.json",value:result,onProgress:bytes=>onProgress({stage:"Finalising app data",bytes})});
   await write(rootPath+"/"+INDEX,{version:1,stateHash,items,manifestSize});
   // Check all shared references before exposing the point as complete.
-  onProgress({stage:"Verifying recovery point"});
+  onProgress({stage:"Verifying recovery point",done:0,total:items.length});
   const fresh=await listOrEmpty(fs,directory,pool(folder));
-  for(const item of items)if(!await assetValid(fs,directory,folder,fresh,item))throw Error("Recovery photo missing or incomplete");
+  let verified=0;
+  for(const item of items){if(!await assetValid(fs,directory,folder,fresh,item))throw Error("Recovery photo missing or incomplete");onProgress({stage:"Verifying recovery point",done:++verified,total:items.length});}
+  await assertBackupPhotoRevision(db,snapshot);
   await fs.deleteFile({directory,path:rootPath+"/manifest.json.partial"});
+  await saveBackupPhotoIndex(db,snapshot,updates).catch(()=>false);
   return {manifest:result,rootPath,unchanged:false,saved,reused:items.length-saved};
 }
 // Only rotate the new shared recovery points, after two newer valid points
 // exist. Preserve independent legacy packages and incomplete recovery points.
-export async function rotateIncrementalPoints(fs,{directory,folder,keep=2}){
+export async function rotateIncrementalPoints(fs,{directory,folder,keep=2,onProgress=()=>{}}){
   const entries=await list(fs,directory,folder);
   const assets=await listOrEmpty(fs,directory,pool(folder));
   const complete=[];
-  for(const name of [...entries.keys()].filter(n=>/^friendshiptree-auto-/.test(n)).sort().reverse()){
+  const names=[...entries.keys()].filter(n=>/^friendshiptree-auto-/.test(n)).sort().reverse();
+  let checked=0;onProgress({stage:"Retaining recovery points",done:0,total:names.length});
+  for(const name of names){
     const point=await inspectIncrementalPoint(fs,{directory,folder,name,assets});
     if(point?.complete)complete.push(name);
+    onProgress({stage:"Retaining recovery points",done:++checked,total:names.length});
   }
   for(const name of complete.slice(keep))await fs.rmdir({directory,path:folder+"/"+name,recursive:true});
 }
