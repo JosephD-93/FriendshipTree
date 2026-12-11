@@ -1,7 +1,7 @@
 // Bounded local package writer. Keep the existing v5 JSON format and restore paths.
 const CHUNK = 128 * 1024;
 const encoder = new TextEncoder();
-function* jsonTokens(value) {
+export function* jsonTokens(value) {
   if (value && typeof value.toJSON === "function") value = value.toJSON();
   if (Array.isArray(value)) {
     yield "[";
@@ -55,7 +55,7 @@ export async function writeVerifiedJson(fs,{directory,path,value,chunkSize=CHUNK
   if (stat?.size!==bytes) throw Error("Backup file size verification failed: "+path.split("/").pop());
   return bytes;
 }
-function readRequest(db,store,method,key) {
+export function readRequest(db,store,method,key) {
   return new Promise((resolve,reject)=>{
     const tx=db.transaction(store,"readonly");
     const objectStore=tx.objectStore(store);
