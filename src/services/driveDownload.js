@@ -1,3 +1,4 @@
+import {downloadCloudRecovery} from "./cloudRecovery.js";
 import {newestBackupFirst} from "./backupLabels.js";
 const API="https://www.googleapis.com/drive/v3/files";
 const FOLDER="application/vnd.google-apps.folder";
@@ -6,7 +7,7 @@ const children=id=>"'"+quote(id)+"' in parents and trashed=false";
 export async function listDriveFiles(request,q){
   const files=[];const seen=new Set();let pageToken;
   do{
-    const params=new URLSearchParams({q,spaces:"drive",fields:"nextPageToken,files(id,name,mimeType,createdTime,appProperties,version)",pageSize:"1000",...(pageToken?{pageToken}:{})});
+    const params=new URLSearchParams({q,spaces:"drive",fields:"nextPageToken,files(id,name,mimeType,createdTime,appProperties,version,size,md5Checksum,parents)",pageSize:"1000",...(pageToken?{pageToken}:{})});
     const page=await request(API+"?"+params);
     if(!Array.isArray(page?.files))throw new Error("Invalid Drive file listing");
     files.push(...page.files);
@@ -16,15 +17,20 @@ export async function listDriveFiles(request,q){
   return files;
 }
 export async function listDriveSnapshots(request){
-  const roots=await listDriveFiles(request,"name='FriendshipTree Sync' and mimeType='"+FOLDER+"' and trashed=false");
-  const snapshots=[];
+  const roots=await listDriveFiles(request,"(name='FriendshipTree Sync' or name='FriendshipTree Recovery') and mimeType='"+FOLDER+"' and trashed=false");
+  const snapshots=[],folders=[];
   for(const root of roots){
-    const folders=await listDriveFiles(request,children(root.id)+" and mimeType='"+FOLDER+"' and name contains 'snapshot-'");
-    for(const f of folders){
-      if(!f.name.startsWith("snapshot-"))continue;
-      const manifests=await listDriveFiles(request,children(f.id)+" and name='manifest.json'");
-      if(manifests.length===1)snapshots.push({...f,manifestId:manifests[0].id});
-    }
+    const rows=await listDriveFiles(request,children(root.id)+" and mimeType='"+FOLDER+"' and name contains 'snapshot-'");
+    folders.push(...rows.filter(f=>f.name.startsWith("snapshot-")));
+  }
+  if(!folders.length)return [];
+  // One paginated metadata lookup instead of a round trip per old snapshot.
+  const manifests=await listDriveFiles(request,"name='manifest.json' and trashed=false");
+  const byParent=new Map();
+  for(const m of manifests)for(const parent of m.parents||[]){if(!byParent.has(parent))byParent.set(parent,[]);byParent.get(parent).push(m);}
+  for(const f of folders){
+    const found=byParent.get(f.id)||[];
+    if(found.length===1)snapshots.push({...f,manifestId:found[0].id,location:"drive",status:"Manifest found · review to verify"});
   }
   return snapshots.sort(newestBackupFirst);
 }
@@ -39,7 +45,9 @@ export function validateDriveManifest(m,folderId){
   return m;
 }
 export async function downloadDriveSnapshot({request,snapshot,write,progress=()=>{}}){
-  const m=validateDriveManifest(await getJson(request,snapshot.manifestId),snapshot.id);
+  const raw=await getJson(request,snapshot.manifestId);
+  if(raw?.format==="FriendshipTreeCloudRecovery")return downloadCloudRecovery({request,listFiles:q=>listDriveFiles(request,q),snapshot,manifest:raw,write,progress});
+  const m=validateDriveManifest(raw,snapshot.id);
   const folders=await listDriveFiles(request,children(snapshot.id)+" and mimeType='"+FOLDER+"'");
   if(!folders.some(f=>f.id===m.driveSnapshot.photosFolderId&&f.name==="photos"))throw new Error("Snapshot photos folder is missing");
   const files=await listDriveFiles(request,children(m.driveSnapshot.photosFolderId));

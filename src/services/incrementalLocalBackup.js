@@ -31,7 +31,7 @@ export async function backupIdentity(value) {
   parts.forEach((part,i)=>all.set(part,i*32));
   return {hash:hex(await digest(all)),size};
 }
-const volatile=new Set(["ft_last_backup_at","ft_last_backup_error","ft_backup_folder_name","ft_auto_backup_enabled","ft_save_meta"]);
+const volatile=new Set(["ft_last_backup_at","ft_last_backup_error","ft_backup_folder_name","ft_auto_backup_enabled","ft_save_meta","ft_last_backup_point_at","ft_drive_last_upload_at"]);
 export function stableBackupData(manifest) {
   const {exportedAt,appVersion,sourceDevice,localStorageData,...data}=manifest;
   return {...data,localStorageData:Object.fromEntries(Object.entries(localStorageData||{}).filter(([key])=>!volatile.has(key)).sort(([a],[b])=>a.localeCompare(b)))};
@@ -140,12 +140,12 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
       try{const point=await inspectIncrementalPoint(fs,{directory,folder,name,assets});if(point?.complete&&point.index.version===(sectioned?2:1)){latest=point;break}}catch{}
     }
   }
-  const result={...manifest,photoFiles,galleryFiles,counts:{profilePhotos:photoFiles.length,galleryPhotos:galleryFiles.length},incrementalRecovery:{version:sectioned?2:1,assetFolder:"incremental-assets/photos"}};
+  const result={...manifest,...(sectioned?{localStorageData:Object.fromEntries(Object.entries(manifest.localStorageData||{}).filter(([key])=>!volatile.has(key)))}:{}),photoFiles,galleryFiles,counts:{profilePhotos:photoFiles.length,galleryPhotos:galleryFiles.length},incrementalRecovery:{version:sectioned?2:1,assetFolder:"incremental-assets/photos"}};
   if(!missing.length&&latest?.index.stateHash===stateHash){
     await assertBackupPhotoRevision(db,snapshot);
     await saveBackupPhotoIndex(db,snapshot,updates).catch(()=>false);
     onProgress({stage:"No changes",done:0,total:0});
-    return {manifest:result,rootPath:latest.root,unchanged:true,saved:0,reused:items.length,...(sectioned?{sectionsSaved:0,sectionsReused:latest.index.sections.length}:{})};
+    return {manifest:result,rootPath:latest.root,recoveryAt:latest.index.exportedAt||null,unchanged:true,saved:0,reused:items.length,...(sectioned?{sectionsSaved:0,sectionsReused:latest.index.sections.length}:{})};
   }
   const write=(path,value)=>writeVerifiedJson(fs,{directory,path,value});
   await write(rootPath+"/manifest.json.partial",{format:manifest.format,exportedAt:manifest.exportedAt,status:"writing"});
@@ -187,7 +187,7 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
   }
   const manifestSize=await writeVerifiedJson(fs,{directory,path:rootPath+"/manifest.json",value:diskManifest,chunkSize:512*1024,onProgress:progress});
   if(manifestSize!==manifestBytes)throw Error("Recovery manifest size changed");
-  await write(rootPath+"/"+INDEX,{version:sectioned?2:1,stateHash,items,manifestSize,...(plan?{sections:plan.manifest.appDataSections}:{})});
+  await write(rootPath+"/"+INDEX,{version:sectioned?2:1,stateHash,items,manifestSize,exportedAt:manifest.exportedAt,sourceDevice:manifest.sourceDevice||"",...(plan?{sections:plan.manifest.appDataSections}:{})});
   // Check all shared references before exposing the point as complete.
   onProgress({stage:"Verifying recovery point",done:0,total:items.length});
   const fresh=await listOrEmpty(fs,directory,pool(folder));
@@ -197,7 +197,7 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
   await assertBackupPhotoRevision(db,snapshot);
   await fs.deleteFile({directory,path:rootPath+"/manifest.json.partial"});
   await saveBackupPhotoIndex(db,snapshot,updates).catch(()=>false);
-  return {manifest:result,rootPath,unchanged:false,saved,reused:items.length-saved,...(plan?{sectionsSaved:missingSections.length,sectionsReused:plan.records.length-missingSections.length}:{})};
+  return {manifest:result,rootPath,recoveryAt:manifest.exportedAt,unchanged:false,saved,reused:items.length-saved,...(plan?{sectionsSaved:missingSections.length,sectionsReused:plan.records.length-missingSections.length}:{})};
 }
 // Only rotate the new shared recovery points, after two newer valid points
 // exist. Preserve independent legacy packages and incomplete recovery points.

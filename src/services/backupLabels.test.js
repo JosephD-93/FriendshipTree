@@ -10,3 +10,13 @@ test("manifest source and date win over folder metadata",()=>assert.equal(backup
 test("new metadata supports readable labels before opening manifest",()=>assert.equal(backupLabel({appProperties:{sourceDevice:"SM-X820",exportedAt:"2026-11-29T07:26:00Z"}},"UTC"),"29th Nov 26 - 07:26 - Galaxy Tab S10+"));
 test("sorts by actual backup date newest first",()=>assert.deepEqual([{name:"z"},{name:"a",exportedAt:"2026-11-28T00:00:00Z"},{name:"b",exportedAt:"2026-11-29T00:00:00Z"}].sort(newestBackupFirst).map(x=>x.name),["b","a","z"]));
 test("device fallback and UTF8 metadata size",async()=>{assert.equal(await getBackupDeviceName({getBackupDeviceName:async()=>({name:"Pixel 10"})}),"Pixel 10");assert.equal(await getBackupDeviceName({}),"Unknown device");assert.ok(new TextEncoder().encode(cleanDeviceName("😀".repeat(100))).length<=80);});
+
+import {backupFolder,groupRecoveryPoints} from "./backupLabels.js";
+test("backup folder normalisation matches storage and rejects dot traversal",()=>{
+ assert.equal(backupFolder(" My backups "),"My backups");assert.equal(backupFolder("../"),"..-");assert.equal(backupFolder(".."),"FriendshipTree Backups");assert.equal(backupFolder("a/b"),"a-b");
+});
+test("current recovery list groups by installation and destination, preserving legacy and imported history",()=>{
+ const make=(id,location,device,exportedAt,props={})=>({id,location,sourceDevice:device,exportedAt,appProperties:props});
+ const rows=[make("local","device","Pixel 10","2026-12-11T12:00:00Z"),make("previous","device","Pixel 10","2026-12-10T12:00:00Z"),{...make("download","device","Tablet","2026-12-11T13:00:00Z"),imported:true},make("cloud","drive","Pixel 10","2026-12-10T12:00:00Z",{backupDeviceId:"a",backupKind:"full-v2"}),make("legacy","drive","Pixel 10","2026-12-11T13:00:00Z"),make("tablet","drive","Galaxy Tab S10+","2026-12-11T12:00:00Z",{backupDeviceId:"b",backupKind:"full-v2"}),make("unknown","drive","Unknown device","2026-12-11T12:00:00Z")];
+ const result=groupRecoveryPoints(rows);assert.deepEqual(new Set(result.latest.map(r=>r.id)),new Set(["local","cloud","tablet"]));assert.deepEqual(new Set(result.history.map(r=>r.id)),new Set(["previous","download","legacy","unknown"]));
+});

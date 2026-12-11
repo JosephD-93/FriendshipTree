@@ -1,17 +1,17 @@
 import {validateSchoolTemplates} from "../design/schoolDayModel.js";
 import {backupIdentity,inspectIncrementalPoint,readSectionedLocalManifest} from "./incrementalLocalBackup.js";
-import {newestBackupFirst} from "./backupLabels.js";
+import {newestBackupFirst,backupFolder,backupDate} from "./backupLabels.js";
 import {summariseMigrationManifest} from "./migrationPreview.js";
 import {fingerprintPhoto} from "./photoInventory.js";
 export const RESTORE_GROUPS={
   graph:{label:"People, groups, connections and Map/Stack positions",keys:["ft_nodes","ft_links","ft_dimensions","ft_feed_positions","ft_mole_pos","ft_fallenLeaves"]},
-  calendar:{label:"Calendar, activities and planner",keys:["ft_cal_events","ft_cal_recurring","ft_event_templates","ft_school_day_templates_v1","ft_task_routines","ft_activity_goals","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_activities","ft_planner_notes"]},
+  calendar:{label:"Calendar, activities and planner",keys:["ft_cal_events","ft_cal_recurring","ft_planner_tasks","ft_event_templates","ft_school_day_templates_v1","ft_task_routines","ft_activity_goals","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_activities","ft_planner_notes"]},
   health:{label:"Health, food and habits",keys:["ft_health_data","ft_body_composition_v1","ft_state_of_mind_v1","ft_calendar_measured_sleep_v1","ft_sleep_vitals_v1","ft_heart_chart_cache_v1","ft_health_summary_archive_v1","ft_health_lists","ft_food_diary","ft_list_scores","ft_habit_categories","ft_habit_history_v2","ft_habit_today","ft_habit_today_v2","ft_habit_last_reset"]},
   appearance:{label:"Appearance and preferences",keys:["ft_settings","ft_flower_presets","ft_calendar_layout","ft_planner_preference"]},
   other:{label:"Ideas",keys:["ft_ideas"]},
   photos:{label:"Profile photos and galleries",keys:[]}
 };
-const arrays=new Set(["ft_school_day_templates_v1","ft_nodes","ft_links","ft_fallenLeaves","ft_cal_events","ft_cal_recurring","ft_event_templates","ft_task_routines","ft_activity_goals","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_activities","ft_health_lists","ft_food_diary","ft_body_composition_v1","ft_state_of_mind_v1","ft_habit_categories","ft_flower_presets","ft_ideas"]);
+const arrays=new Set(["ft_planner_tasks","ft_school_day_templates_v1","ft_nodes","ft_links","ft_fallenLeaves","ft_cal_events","ft_cal_recurring","ft_event_templates","ft_task_routines","ft_activity_goals","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_activities","ft_health_lists","ft_food_diary","ft_body_composition_v1","ft_state_of_mind_v1","ft_habit_categories","ft_flower_presets","ft_ideas"]);
 const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const json=v=>JSON.stringify(v);
@@ -67,19 +67,36 @@ export function planRecordRestore(manifest,groups,storage){
   return {values,changes,missing,graphIds:[...graphIds],summary};
 }
 const apiPath=(root,name)=>root+"/"+name;
-export async function listLocalRestorePackages(fs,customRoot=""){
+export async function listLocalRestorePackages(fs,customRoot="",progress=()=>{}){
   const results=[];
-  const safeRoot=typeof customRoot==="string"&&customRoot.trim()&&!/[\\/:*?"<>|]/.test(customRoot)&&![".",".."].includes(customRoot)?customRoot.trim():"";
-  for(const root of new Set(["FriendshipTree Downloads","FriendshipTree Backups",...(safeRoot?[safeRoot]:[])])){
+  const safeRoot=typeof customRoot==="string"&&customRoot.trim()&&!/[\\/:*?"<>|]/.test(customRoot)&&![".",".."].includes(customRoot.trim())?backupFolder(customRoot):"";
+  const roots=[...new Set(["FriendshipTree Backups",...(safeRoot?[safeRoot]:[]),"FriendshipTree Downloads"])];
+  for(const root of roots){
     let listing;
     try{listing=await fs.readdir({directory:"DOCUMENTS",path:root});}catch{continue;}
     for(const item of listing.files||[]){
       const name=typeof item==="string"?item:item.name;
-      if(typeof name!=="string"||!name||!/^[A-Za-z0-9._-]+$/.test(name)||name==="."||name===".."||name==="incremental-assets"||(typeof item==="object"&&item.type&&item.type!=="directory"))continue;
-      const path=apiPath(root,name);
-      let metadata={};
-      try{const m=await readLocalManifest(fs,path);metadata={exportedAt:m.exportedAt,sourceDevice:m.sourceDevice};}catch{/* keep unreadable entries visible for inspection */}
-      results.push({path,name,root,...metadata});
+      if(typeof name!=="string"||!name||!/^[A-Za-z0-9._-]+$/.test(name)||[".","..","incremental-assets"].includes(name)||(typeof item==="object"&&item.type&&item.type!=="directory"))continue;
+      const path=apiPath(root,name),imported=root==="FriendshipTree Downloads";
+      const entry={path,name,root,location:"device",imported,status:"Review required"};
+      // Only inspect tiny index metadata here; never hydrate app data or photos
+      // just to list recovery points. Older directories stay accessible.
+      if(name.startsWith("friendshiptree-auto-")){
+        try{
+          const index=await readJson(fs,apiPath(path,"backup.incremental.json"));
+          const children=await fs.readdir({directory:"DOCUMENTS",path});
+          const files=new Set((children.files||[]).map(f=>typeof f==="string"?f:f.name));
+          entry.incomplete=!files.has("manifest.json")||files.has("manifest.json.partial");
+          entry.status=entry.incomplete?"Interrupted backup":"Indexed · review to verify";
+          if([1,2].includes(index.version)){
+            entry.exportedAt=index.exportedAt||backupDate({name})?.toISOString();entry.sourceDevice=index.sourceDevice;
+            entry.formatVersion=index.version;entry.bytes=index.manifestSize;
+            entry.photoCount=Array.isArray(index.items)?index.items.length:undefined;
+            entry.sectionCount=Array.isArray(index.sections)?index.sections.length:undefined;
+          }
+        }catch{/* Old or interrupted package: retain name and require review. */}
+      }
+      results.push(entry);progress(results.length);
     }
   }
   return results.sort(newestBackupFirst);
