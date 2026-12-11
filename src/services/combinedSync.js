@@ -11,8 +11,8 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
   if(chosen.has("people")){onStage("people");report("Synchronising data…");data=await syncData();}
   if(!data?.ok)return {ok:false,message:data?.message||"Data sync could not start."};
   if(chosen.has("people"))onDone("people");
-  let recordSent=0,recordReceived=0,recordGroups=0;
-  for(const group of ["planner","wellbeing","health","nutrition","habits","privateCalendar"]){if(!chosen.has(group))continue;onStage(group);if(!syncRecords)return {ok:false,message:"Selected record exchange is unavailable"};const r=await syncRecords(group);recordSent+=r?.sent||0;recordReceived+=r?.received||0;if(!r?.ok)return {ok:false,dataSynced:chosen.has("people")||recordGroups>0,dataSent:recordSent,dataReceived:recordReceived,message:r?.message||"Selected collection exchange incomplete."};recordGroups++;onDone(group);}
+  let recordSent=0,recordReceived=0,recordGroups=0;const recordErrors=[];
+  for(const group of ["planner","wellbeing","health","nutrition","habits","privateCalendar"]){if(!chosen.has(group))continue;onStage(group);if(!syncRecords)return {ok:false,message:"Selected record exchange is unavailable"};let r;try{r=await syncRecords(group)}catch(e){r={ok:false,message:e?.message||String(e)}}recordSent+=r?.sent||0;recordReceived+=r?.received||0;if(!r?.ok){recordErrors.push(group+": "+(r?.message||"Selected collection exchange incomplete."));continue;}recordGroups++;onDone(group);}
   let location=null;
   if(chosen.has("maps")&&syncLocations){
     onStage("maps");
@@ -23,18 +23,19 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
   const dataSent=recordSent+(data.stackResult?.sent||0)+(data.detailResult?.sent||0)+(location?.sent||0);
   const dataReceived=recordReceived+(data.stackResult?.received||0)+(data.detailResult?.received||0)+(location?.received||0);
   const base={dataSynced:chosen.has("people")||recordGroups>0,dataSent,dataReceived,...(location?{locationsSynced:!location.disabled,locationDeferred:!!location.bulkDeferred,locationDisabled:!!location.disabled,mapFilesSent:location.bulkSent||0,mapFilesReceived:location.bulkReceived||0}:{})};
+  const errorNote=recordErrors.length?" Some categories need attention: "+recordErrors.join("; "):"";
   const note=location?.bulkDeferred?" Location history and maps waiting for Wi-Fi.":location?.disabled?" Location exchange not enabled.":"";
-  if(!chosen.has("photos"))return {...base,ok:true,message:(dataSent+dataReceived===0?"Up to date — no changes to transfer.":"Selected data exchange complete.")+note};
+  if(!chosen.has("photos"))return {...base,ok:!recordErrors.length,message:(dataSent+dataReceived===0&&!recordErrors.length?"Up to date — no changes to transfer.":"Selected data exchange checked.")+note+errorNote};
   onStage("photos");
-  if(!await allowPhotos())return {...base,ok:true,photosDeferred:true,message:(chosen.has("people")||location?"Selected data checked. ":"")+"Photos waiting for Wi-Fi."+note};
+  if(!await allowPhotos())return {...base,ok:!recordErrors.length,photosDeferred:true,message:(chosen.has("people")||location?"Selected data checked. ":"")+"Photos waiting for Wi-Fi."+note+errorNote};
   report("Synchronising photos…");
   const photos=await syncPhotos();
-  if(!photos?.ok)return {...base,ok:false,message:(chosen.has("people")||location?"Selected data checked. ":"")+note+" "+(photos?.message||"Photo sync incomplete; retry.")};
+  if(!photos?.ok)return {...base,ok:false,message:(chosen.has("people")||location?"Selected data checked. ":"")+note+" "+(photos?.message||"Photo sync incomplete; retry.")+errorNote};
   onDone("photos");
   const issues=photos.issues||0,missingOwners=photos.missingOwners||0,uploaded=photos.uploaded||0,downloaded=photos.downloaded||0;
-  return {...base,ok:true,photosSynced:true,issues,missingOwners,uploaded,downloaded,newImages:photos.blobsUploaded||0,
+  return {...base,ok:!recordErrors.length,photosSynced:true,issues,missingOwners,uploaded,downloaded,newImages:photos.blobsUploaded||0,
     localReused:photos.localReused||0,localChecked:photos.localChecked||0,cloudReused:photos.cloudReused||0,cloudFetched:photos.cloudFetched||0,
-    message:(issues||missingOwners?"Data and photo exchange finished; some photo records need attention. See Advanced photo tools.":dataSent+dataReceived+uploaded+downloaded===0?"Up to date — no changes to transfer.":"Selected synchronisation complete.")+note};
+    message:(issues||missingOwners?"Data and photo exchange finished; some photo records need attention. See Advanced photo tools.":dataSent+dataReceived+uploaded+downloaded===0?"Up to date — no changes to transfer.":"Selected synchronisation complete.")+note+errorNote};
 }
 export function completionLabel(result){
   if(!result?.ok)return "Sync incomplete";
