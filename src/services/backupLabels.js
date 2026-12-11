@@ -30,3 +30,20 @@ export function backupLabel(item={},timeZone){
   return day+tail+" "+MONTHS[Number(parts.month)-1]+" "+parts.year.slice(-2)+" - "+parts.hour+":"+parts.minute+" - "+device;
 }
 export function newestBackupFirst(a,b){return (backupDate(b)?.getTime()??-Infinity)-(backupDate(a)?.getTime()??-Infinity)||String(b.name||"").localeCompare(String(a.name||""));}
+
+// The same folder normalisation must be used by the writer and discovery.
+export function backupFolder(value){return String(value||"FriendshipTree Backups").trim().replace(/[\\/:*?"<>|]/g,"-").slice(0,80)||"FriendshipTree Backups";}
+export function groupRecoveryPoints(items){
+ const latest=[],history=[],seen=new Set();
+ for(const item of [...items].sort(newestBackupFirst)){
+  const location=item.location||"device";
+  const device=cleanDeviceName(item.sourceDevice||item.appProperties?.sourceDevice);
+  const id=item.appProperties?.backupDeviceId||item.backupDeviceId;
+  // Old cloud records without reliable source identity and imported packages
+  // remain available in history rather than being silently combined.
+  const key=location==="device"&&!item.imported?"device:current":location==="drive"&&(id||device&&device!=="Unknown device")?"drive:"+(id||device):null;
+  if(!key||seen.has(key)||item.incomplete){history.push(item);continue;}
+  seen.add(key);latest.push(item);
+ }
+ return {latest,history};
+}
