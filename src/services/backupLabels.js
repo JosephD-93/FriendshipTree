@@ -32,7 +32,7 @@ export function backupLabel(item={},timeZone){
 export function newestBackupFirst(a,b){return (backupDate(b)?.getTime()??-Infinity)-(backupDate(a)?.getTime()??-Infinity)||String(b.name||"").localeCompare(String(a.name||""));}
 
 // The same folder normalisation must be used by the writer and discovery.
-export function backupFolder(value){return String(value||"FriendshipTree Backups").trim().replace(/[\\/:*?"<>|]/g,"-").slice(0,80)||"FriendshipTree Backups";}
+export function backupFolder(value){const name=String(value||"FriendshipTree Backups").trim().replace(/[\\/:*?"<>|]/g,"-").slice(0,80);return name&&![".",".."].includes(name)?name:"FriendshipTree Backups";}
 export function groupRecoveryPoints(items){
  const latest=[],history=[],seen=new Set();
  for(const item of [...items].sort(newestBackupFirst)){
