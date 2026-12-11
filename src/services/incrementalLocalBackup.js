@@ -140,7 +140,7 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
       try{const point=await inspectIncrementalPoint(fs,{directory,folder,name,assets});if(point?.complete&&point.index.version===(sectioned?2:1)){latest=point;break}}catch{}
     }
   }
-  const result={...manifest,photoFiles,galleryFiles,counts:{profilePhotos:photoFiles.length,galleryPhotos:galleryFiles.length},incrementalRecovery:{version:sectioned?2:1,assetFolder:"incremental-assets/photos"}};
+  const result={...manifest,...(sectioned?{localStorageData:Object.fromEntries(Object.entries(manifest.localStorageData||{}).filter(([key])=>!volatile.has(key)))}:{}),photoFiles,galleryFiles,counts:{profilePhotos:photoFiles.length,galleryPhotos:galleryFiles.length},incrementalRecovery:{version:sectioned?2:1,assetFolder:"incremental-assets/photos"}};
   if(!missing.length&&latest?.index.stateHash===stateHash){
     await assertBackupPhotoRevision(db,snapshot);
     await saveBackupPhotoIndex(db,snapshot,updates).catch(()=>false);
