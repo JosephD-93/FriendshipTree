@@ -43,3 +43,10 @@ test("rotation preserves legacy and interrupted copies",async()=>{
   await rotateVerifiedBackups(fs,{directory:"DOCUMENTS",folder,keep:1});
   assert.deepEqual(removed,[folder+"/"+names[2]]);
 });
+
+test("compact duplicate graph copy removes inline images but preserves full source and non-image references",async()=>{
+ const {compactBackupGraphCopy}=await import("./localBackupPackage.js");
+ const nodes=[{id:"a",img:"data:image/png;base64,AAAA",photos:[{orig:"original"}],activePhotoIdx:0,label:"A"},{id:"b",img:"https://example.com/a.png",label:"B"}];
+ assert.deepEqual(compactBackupGraphCopy(nodes),[{id:"a",label:"A"},{id:"b",img:"https://example.com/a.png",label:"B"}]);
+ assert.equal(nodes[0].photos[0].orig,"original");assert.equal(nodes[0].img,"data:image/png;base64,AAAA");
+});
