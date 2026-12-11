@@ -123,7 +123,8 @@ export function queryProfilePhotos(db,nodeId){
 export const hasPhotoIndex=db=>db.objectStoreNames?.contains("syncPhotoIndex")===true;
 export function photoWriteTransaction(db,stores){
   const names=Array.isArray(stores)?stores:[stores];
-  return db.transaction([...names,...(hasPhotoIndex(db)?["syncPhotoIndex"]:[]),...(hasBackupPhotoIndex(db)?["backupPhotoIndex"]:[])],"readwrite");
+  const indexes=[...(hasPhotoIndex(db)?["syncPhotoIndex"]:[]),...(hasBackupPhotoIndex(db)?["backupPhotoIndex"]:[])];
+  return db.transaction(indexes.length?[...names,...indexes]:stores,"readwrite");
 }
 export function putPhotoRecord(tx,store,record,method="put"){
   const key=store==="photos"?record.nodeId:record.key;
