@@ -1,3 +1,4 @@
+import {backupIdentity,inspectIncrementalPoint,readSectionedLocalManifest} from "./incrementalLocalBackup.js";
 import {newestBackupFirst} from "./backupLabels.js";
 import {summariseMigrationManifest} from "./migrationPreview.js";
 import {fingerprintPhoto} from "./photoInventory.js";
@@ -72,7 +73,7 @@ export async function listLocalRestorePackages(fs,customRoot=""){
     try{listing=await fs.readdir({directory:"DOCUMENTS",path:root});}catch{continue;}
     for(const item of listing.files||[]){
       const name=typeof item==="string"?item:item.name;
-      if(typeof name!=="string"||!name||!/^[A-Za-z0-9._-]+$/.test(name)||name==="."||name===".."||(typeof item==="object"&&item.type&&item.type!=="directory"))continue;
+      if(typeof name!=="string"||!name||!/^[A-Za-z0-9._-]+$/.test(name)||name==="."||name===".."||name==="incremental-assets"||(typeof item==="object"&&item.type&&item.type!=="directory"))continue;
       const path=apiPath(root,name);
       let metadata={};
       try{const m=await readLocalManifest(fs,path);metadata={exportedAt:m.exportedAt,sourceDevice:m.sourceDevice};}catch{/* keep unreadable entries visible for inspection */}
@@ -88,25 +89,32 @@ async function readJson(fs,path){
   return JSON.parse(r.data);
 }
 export async function readLocalManifest(fs,path){
-  const m=await readJson(fs,apiPath(path,"manifest.json"));
+  const raw=await readJson(fs,apiPath(path,"manifest.json"));
+  const split=path.lastIndexOf("/");
+  const m=await readSectionedLocalManifest(fs,{directory:"DOCUMENTS",folder:path.slice(0,split),name:path.slice(split+1),manifest:raw});
   summariseMigrationManifest(m);
+  if(m.incrementalRecovery){const split=path.lastIndexOf("/");if(split<1)throw Error("Invalid shared recovery location");const point=await inspectIncrementalPoint(fs,{directory:"DOCUMENTS",folder:path.slice(0,split),name:path.slice(split+1)});if(!point?.complete)throw Error("Shared recovery point is incomplete");}
   return m;
 }
 export async function readLocalPhotos(fs,path,m,ids,progress=()=>{}){
   const s=summariseMigrationManifest(m);
   if(s.profilePhotos+s.galleryPhotos===0)return [];
-  const legacy=s.kind==="Legacy package", allowed=new Set(ids), entries=[];
+  const shared=s.kind==="Shared recovery point",legacy=s.kind==="Legacy package"||shared, allowed=new Set(ids), entries=[];
   let totalBytes=0;
-  const listing=await fs.readdir({directory:"DOCUMENTS",path:apiPath(path,"photos")});
-  const names=(listing.files||[]).map(f=>typeof f==="string"?f:f.name);
+  const split=path.lastIndexOf("/");
+  if(shared&&split<1)throw Error("Invalid shared recovery location");
+  const photoRoot=shared?path.slice(0,split)+"/incremental-assets/photos":apiPath(path,"photos");
+  const listing=shared?null:await fs.readdir({directory:"DOCUMENTS",path:photoRoot});
+  const names=shared?s.paths.map(f=>f.slice(7)):(listing.files||[]).map(f=>typeof f==="string"?f:f.name);
   const expected=legacy?new Set(s.paths.map(p=>p.slice(7))):null;
   if(names.length!==s.profilePhotos+s.galleryPhotos||new Set(names).size!==names.length||expected&&names.some(n=>!expected.has(n)))throw new Error("Backup photo files are missing or duplicated");
   const profiles=new Set(m.profilePhotoKeys||[]),gallery=new Set(m.galleryPhotoKeys||[]),seen=new Set();
   for(const name of names){
-    const match=/^(profile|photos|gallery)-\d+-[A-Za-z0-9._-]*\.json$/.exec(name);
+    const match=(shared?/^(profile|gallery)-([a-f0-9]{64})\.json$/:/^(profile|photos|gallery)-\d+-[A-Za-z0-9._-]*\.json$/).exec(name);
     if(!match)throw new Error("Invalid photo filename");
     const store=match[1]==="gallery"?"gallery":"photos";
-    const record=await readJson(fs,apiPath(path,"photos/"+name));
+    const record=await readJson(fs,apiPath(photoRoot,name));
+    if(shared&&(await backupIdentity(record)).hash!==match[2])throw Error("Recovery photo content verification failed");
     const key=store==="photos"?record?.nodeId:record?.key;
     if(typeof key!=="string"||!key||seen.has(store+":"+key))throw new Error("Invalid or duplicate photo record");
     seen.add(store+":"+key);

@@ -27,12 +27,14 @@ export function summariseMigrationManifest(m,folderId){
   if(!object(m)||!object(m.localStorageData)||!Array.isArray(m.nodes)||!Array.isArray(m.links)||!object(m.dimensions))throw new Error("Invalid backup record structure");
   let kind,appData,paths=null;
   if(m.format==="FriendshipTreeBackupPackage"&&m.version===5){
-    kind="Legacy package";appData=true;
+    const shared=m.incrementalRecovery?.version===1||m.incrementalRecovery?.version===2;
+    if(shared&&m.incrementalRecovery.assetFolder!=="incremental-assets/photos")throw Error("Invalid shared photo folder");
+    kind=shared?"Shared recovery point":"Legacy package";appData=true;
     const groups=[["photoFiles","profilePhotos","profile"],["galleryFiles","galleryPhotos","gallery"]];
     paths=[];
     for(const [field,count,prefix] of groups){
       const files=m[field];
-      if(!Array.isArray(files)||!validCount(m.counts?.[count])||files.length!==m.counts[count]||new Set(files).size!==files.length||files.some(f=>typeof f!=="string"||!new RegExp("^photos/"+prefix+"-\\d+-[A-Za-z0-9._-]*\\.json$").test(f)))throw new Error("Invalid legacy photo index: "+field);
+      if(!Array.isArray(files)||!validCount(m.counts?.[count])||files.length!==m.counts[count]||new Set(files).size!==files.length||files.some(f=>typeof f!=="string"||!new RegExp(shared?"^photos/"+prefix+"-[a-f0-9]{64}\\.json$":"^photos/"+prefix+"-\\d+-[A-Za-z0-9._-]*\\.json$").test(f)))throw new Error("Invalid legacy photo index: "+field);
       paths.push(...files);
     }
   }else if(m.format==="FriendshipTreeDriveSnapshot"&&m.version===1){

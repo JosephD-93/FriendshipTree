@@ -123,3 +123,59 @@ test("manifest byte progress matches verified UTF-8 bytes and preserves full pay
  assert.equal(updates[0].done,0);assert.equal(updates.at(-1).done,Buffer.byteLength(fs.files.get(path)));assert.equal(updates.at(-1).done,updates.at(-1).total);
  assert.deepEqual(JSON.parse(fs.files.get(path)),result.manifest);
 });
+
+import {readLocalManifest,readLocalPhotos} from "./selectiveRestore.js";
+import {markBackupMutation,readBackupMutations,acknowledgeBackupMutations} from "./backupMutationJournal.js";
+function sectionSetup(){
+ const fs=fakeFs(),db=dbFor({photos:{a:{nodeId:"a",dataUrl:"data:image/png;base64,AAE="}},gallery:{}});
+ const run=(id,data,sectioned=true)=>writeIncrementalBackup({fs,db,directory:"DOCUMENTS",folder:"backups",rootPath:"backups/friendshiptree-auto-"+id,manifest:{format:"FriendshipTreeBackupPackage",version:5,exportedAt:id,localStorageData:data,nodes:[{id:"me"},{id:"a"}],links:[],dimensions:{}},sectioned});
+ return {fs,run};
+}
+test("sectioned recovery reuses unchanged sections and hydrates exact prior versions",async()=>{
+ const {fs,run}=sectionSetup(),data={ft_cal_events:"[]",ft_planner_notes:"{}"};
+ const first=await run("1",data);
+ assert.equal(first.sectionsSaved,5);
+ const n=fs.writes.length;
+ const same=await run("2",data);assert.equal(same.unchanged,true);assert.equal(same.sectionsSaved,0);assert.equal(fs.writes.length,n);
+ const next=await run("3",{...data,ft_cal_events:'[{"id":"new"}]'});
+ assert.equal(next.sectionsSaved,1);assert.equal(next.sectionsReused,4);assert.equal(next.saved,0);
+ const a=await readLocalManifest(fs,first.rootPath),b=await readLocalManifest(fs,next.rootPath);
+ assert.deepEqual(a.localStorageData,data);assert.equal(b.localStorageData.ft_cal_events,'[{"id":"new"}]');
+ assert.deepEqual(a.nodes,[{id:"me"},{id:"a"}]);
+ const photos=await readLocalPhotos(fs,next.rootPath,b,["me","a"]);
+ assert.equal(photos.length,1);assert.equal(photos[0].record.nodeId,"a");
+});
+test("missing app section makes recovery incomplete and next backup repairs it",async()=>{
+ const {fs,run}=sectionSetup();const first=await run("1",{ft_cal_events:"[]"});
+ const raw=JSON.parse(fs.files.get(first.rootPath+"/manifest.json")),ref=raw.appDataSections.find(r=>r.key==="ft_cal_events");
+ fs.files.delete("backups/incremental-assets/records/"+ref.name);
+ assert.equal((await inspectIncrementalPoint(fs,{directory:"DOCUMENTS",folder:"backups",name:"friendshiptree-auto-1"})).complete,false);
+ await assert.rejects(readLocalManifest(fs,first.rootPath),/Incomplete app-data/);
+ const next=await run("2",{ft_cal_events:"[]"});assert.equal(next.sectionsSaved,1);
+ assert.equal((await readLocalManifest(fs,next.rootPath)).localStorageData.ft_cal_events,"[]");
+});
+test("same-size tampered section is rejected before recovery",async()=>{
+ const {fs,run}=sectionSetup();const result=await run("1",{ft_cal_events:"[1]"});
+ const raw=JSON.parse(fs.files.get(result.rootPath+"/manifest.json")),ref=raw.appDataSections.find(r=>r.key==="ft_cal_events"),path="backups/incremental-assets/records/"+ref.name;
+ fs.files.set(path,fs.files.get(path).replace("[1]","[2]"));
+ await assert.rejects(readLocalManifest(fs,result.rootPath),/content verification failed/);
+});
+test("sectioned rotation retains old-format recovery points independently",async()=>{
+ const {fs,run}=sectionSetup();const old=await run("1",{ft_cal_events:"[]"},false);
+ await run("2",{ft_cal_events:"[]"});await run("3",{ft_cal_events:"[1]"});await run("4",{ft_cal_events:"[2]"});
+ await rotateIncrementalPoints(fs,{directory:"DOCUMENTS",folder:"backups",keep:2});
+ assert.ok(fs.files.has(old.rootPath+"/manifest.json"));
+ assert.ok(!fs.files.has("backups/friendshiptree-auto-2/manifest.json"));
+ assert.ok(fs.files.has("backups/friendshiptree-auto-3/manifest.json"));
+});
+test("persistent advisory mutations retain newer writes after acknowledging an earlier snapshot",()=>{
+ const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ markBackupMutation("ft_cal_events","[]","[1]",storage);
+ markBackupMutation("ft_tasks","[]","[1]",storage);
+ const snapshot=readBackupMutations(storage);
+ markBackupMutation("ft_cal_events","[1]","[2]",storage);
+ acknowledgeBackupMutations(snapshot,storage);
+ assert.ok(readBackupMutations(storage).ft_cal_events);assert.equal(readBackupMutations(storage).ft_tasks,undefined);
+ acknowledgeBackupMutations(readBackupMutations(storage),storage);
+ assert.deepEqual(readBackupMutations(storage),{});
+});

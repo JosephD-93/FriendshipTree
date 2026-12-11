@@ -220,17 +220,11 @@
 .ft-daily-time-grid.with-mood-lane{grid-template-columns:50px minmax(0,1fr) 30px}.ft-daily-time-grid.with-mood-lane.with-location-lane{grid-template-columns:50px minmax(0,1fr) 32px 30px}.ft-daily-time-grid.with-mood-lane.with-photos{grid-template-columns:50px minmax(0,1fr) minmax(70px,28%) 30px}.ft-daily-time-grid.with-mood-lane.with-photos.with-location-lane{grid-template-columns:50px minmax(0,1fr) minmax(70px,28%) 32px 30px}@media(min-width:760px){.ft-daily-time-grid.with-mood-lane.with-location-lane{grid-template-columns:50px minmax(0,1fr) 36px 34px}.ft-daily-time-grid.with-mood-lane.with-photos.with-location-lane{grid-template-columns:50px minmax(0,1fr) minmax(95px,24%) minmax(100px,20%) 34px}}
 
 
-/* Attendees belong to the activity, not the separate location/photo lane. */
-.ft-daily-timed-card:has(.ft-daily-attendees){container-type:inline-size}
-.ft-daily-attendees{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:flex;align-items:center;max-width:42%;overflow:hidden;pointer-events:none;z-index:1}
-.ft-daily-attendee{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border:1px solid currentColor;border-radius:50%;overflow:hidden;background:#334155;color:white;font-size:9px;box-sizing:border-box}
-.ft-daily-attendee+.ft-daily-attendee{margin-left:-6px}
+/* Fixed column order: hours, activities, optional photos/mood, attendees, locations. */
+.ft-daily-time-grid{--ft-daily-photo-column:minmax(60px,26%);--ft-daily-location-column:32px}
+@media(min-width:760px){.ft-daily-time-grid{--ft-daily-photo-column:minmax(95px,24%);--ft-daily-location-column:36px}}
+.ft-daily-attendee-rail{position:relative;min-width:0;overflow:hidden}
+.ft-daily-attendee-stack{position:absolute;left:0;right:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}
+.ft-daily-attendee{display:grid;place-items:center;width:var(--ft-face-size);height:var(--ft-face-size);flex:0 0 var(--ft-face-size);border:1px solid currentColor;border-radius:50%;overflow:hidden;background:#334155;color:white;font-size:9px;box-sizing:border-box}
+.ft-daily-attendee+.ft-daily-attendee{margin-top:-6px}
 .ft-daily-attendee img{width:100%;height:100%;object-fit:cover}
-.ft-daily-timed-card:has(.ft-daily-attendees) .ft-daily-card-title{left:4px;transform:translateY(-50%);width:calc(58% - 8px);max-width:calc(58% - 8px)}
-.ft-daily-timed-card.compact .ft-daily-attendee,.ft-daily-timed-card.short-duration .ft-daily-attendee{width:14px;height:14px;flex-basis:14px;font-size:7px}
-.ft-daily-timed-card.compact .ft-daily-attendees,.ft-daily-timed-card.short-duration .ft-daily-attendees{right:35px;max-width:30%}
-.ft-daily-timed-card.compact:has(.ft-daily-attendees) .ft-daily-card-title,.ft-daily-timed-card.short-duration:has(.ft-daily-attendees) .ft-daily-card-title{width:calc(55% - 8px);max-width:calc(55% - 8px)}
-.ft-daily-timed-card:has(.ft-daily-corner-tick) .ft-daily-attendees{right:30px;max-width:32%}
-.ft-daily-timed-card.photo-shared .ft-daily-attendees{right:46%;max-width:24%}
-.ft-daily-timed-card.photo-shared:has(.ft-daily-attendees) .ft-daily-card-title{width:28%;max-width:28%}
-@container(max-width:100px){.ft-daily-attendee:nth-child(n+2){display:none}.ft-daily-timed-card .ft-daily-attendee{width:14px;height:14px;flex-basis:14px}}

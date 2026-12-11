@@ -1,3 +1,4 @@
+import {markBackupMutation} from "./backupMutationJournal.js";
 const FT_SAVE_SIZE_WARNING = 2_000_000;
 let ftDiagBuffer = null;
 
@@ -40,7 +41,9 @@ export function saveData(key, value) {
   try {
     const json = JSON.stringify(value);
     if (json.length > FT_SAVE_SIZE_WARNING) log(`⚠️ [Persistence] key="${key}" unexpectedly large: ${json.length} chars`);
+    const before=localStorage.getItem(key);
     localStorage.setItem(key, json);
+    markBackupMutation(key,before,json);
     return true;
   } catch (error) {
     log(`❌ [Persistence] SAVE FAILED key="${key}": ${error.message}`);
@@ -61,7 +64,9 @@ export function loadData(key, fallback) {
 
 export function saveRaw(key, value) {
   try {
+    const before=localStorage.getItem(key);
     localStorage.setItem(key, value);
+    markBackupMutation(key,before,String(value));
     return true;
   } catch (error) {
     log(`❌ [Persistence] SAVE FAILED (raw) key="${key}": ${error.message}`);
