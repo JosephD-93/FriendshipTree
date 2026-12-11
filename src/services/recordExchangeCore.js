@@ -12,11 +12,47 @@ export const STORAGE_KEYS={templates:"ft_event_templates",routines:"ft_task_rout
 export const canonical=value=>{if(value===null||typeof value==="boolean"||typeof value==="string"||typeof value==="number"&&Number.isFinite(value))return JSON.stringify(value);if(Array.isArray(value))return "["+value.map(v=>canonical(v===undefined?null:v)).join(",")+"]";if(value&&Object.getPrototypeOf(value)===Object.prototype)return "{"+Object.keys(value).filter(k=>value[k]!==undefined).sort().map(k=>JSON.stringify(k)+":"+canonical(value[k])).join(",")+"}";throw Error("Invalid JSON record");};
 export const equal=(a,b)=>a===undefined||b===undefined?a===b:canonical(a)===canonical(b);
 export function normalizeRecords(value){if(!Array.isArray(value)||value.length>50000)throw Error("Invalid or oversized record collection");const seen=new Set();for(const r of value){if(!r||Object.getPrototypeOf(r)!==Object.prototype||!(typeof r.id==="string"&&r.id.length>0&&r.id.length<=12000||Number.isSafeInteger(r.id))||seen.has(String(r.id)))throw Error("Record has missing or duplicate ID; sync paused");seen.add(String(r.id));}if(canonical(value).length>4*1024*1024)throw Error("Collection exceeds current exchange limit");return JSON.parse(JSON.stringify(value));}
-export function decodeCollection(entries,seed,collection){if(!Object.hasOwn(STORAGE_KEYS,collection))throw Error("Unsupported collection");const map=new Map(),used=new Set();for(const {id,value:v} of entries){if(typeof id!=="string"||!id||map.has(id)||!v||v.version!==1||v.kind!=="record-collection"||v.seedId!==seed||v.collection!==collection||v.parent!==null&&typeof v.parent!=="string"||Object.keys(v).sort().join(",")!=="collection,kind,parent,records,seedId,version")throw Error("Invalid collection revision");normalizeRecords(v.records);map.set(id,v);}
+const validId=id=>typeof id==="string"&&id.length>0&&id.length<=12000;
+const recordIndex=rows=>new Map(rows.map(r=>[String(r.id),r]));
+// A v2 packet contains only edited records, explicit deletions, and ordering
+// only when natural append order cannot reproduce the intended collection.
+export function makeRecordPacket({seedId,collection,parent,before,after}){
+ before=normalizeRecords(before);after=normalizeRecords(after);
+ const old=recordIndex(before),next=recordIndex(after),upserts=after.filter(r=>!equal(old.get(String(r.id)),r)),removals=[...old.keys()].filter(id=>!next.has(id));
+ const natural=new Map(old);for(const id of removals)natural.delete(id);for(const r of upserts)natural.set(String(r.id),r);
+ const order=after.map(r=>String(r.id)),naturalOrder=[...natural.keys()];
+ return {version:2,kind:"record-delta",seedId,collection,parent,upserts,removals,...(!equal(order,naturalOrder)?{order}:{})};
+}
+function validatePacket(v,seed,collection){
+ if(!v||v.seedId!==seed||v.collection!==collection||v.parent!==null&&!validId(v.parent))throw Error("Invalid collection revision");
+ if(v.version===1&&v.kind==="record-collection"&&Object.keys(v).sort().join(",")==="collection,kind,parent,records,seedId,version"){normalizeRecords(v.records);return;}
+ if(v.version!==2||v.kind!=="record-delta"||Object.keys(v).sort().join(",")!==(Object.hasOwn(v,"order")?"collection,kind,order,parent,removals,seedId,upserts,version":"collection,kind,parent,removals,seedId,upserts,version"))throw Error("Unsupported collection revision. Update both devices.");
+ normalizeRecords(v.upserts);
+ if(!Array.isArray(v.removals)||v.removals.length>50000||v.removals.some(id=>!validId(id))||new Set(v.removals).size!==v.removals.length||v.upserts.some(r=>v.removals.includes(String(r.id))))throw Error("Invalid record removals");
+ if(Object.hasOwn(v,"order")&&(!Array.isArray(v.order)||v.order.length>50000||v.order.some(id=>!validId(id))||new Set(v.order).size!==v.order.length))throw Error("Invalid record order");
+ if(canonical(v).length>5*1024*1024)throw Error("Record change packet exceeds current limit");
+}
+function replayPacket(index,v){
+ if(v.version===1)return recordIndex(v.records);
+ for(const id of v.removals){if(!index.has(id))throw Error("Record deletion has no predecessor");index.delete(id);}
+ for(const r of v.upserts)index.set(String(r.id),r);
+ if(index.size>50000)throw Error("Collection exceeds current exchange limit");
+ if(v.order){if(v.order.length!==index.size||v.order.some(id=>!index.has(id)))throw Error("Record order does not match collection");return new Map(v.order.map(id=>[id,index.get(id)]));}
+ return index;
+}
+export function decodeCollection(entries,seed,collection){
+ if(!Object.hasOwn(STORAGE_KEYS,collection))throw Error("Unsupported collection");
+ const map=new Map(),used=new Set();
+ for(const {id,value:v} of entries){if(!validId(id)||map.has(id))throw Error("Invalid collection revision");validatePacket(v,seed,collection);map.set(id,v);}
  for(const [id,v] of map)if(v.parent!==null){if(v.parent===id||!map.has(v.parent))throw Error("Missing collection predecessor");used.add(v.parent);}
  const heads=[...map.keys()].filter(id=>!used.has(id));if(heads.length>1||map.size&&!heads.length)throw Error("Concurrent cloud revisions; both copies retained. Resolve before continuing.");
- const head=heads[0]||null,seen=new Set();let cur=head;while(cur!==null){if(seen.has(cur))throw Error("Cyclic collection history");seen.add(cur);cur=map.get(cur).parent;}if(seen.size!==map.size)throw Error("Disconnected collection history");return {head,map,records:head?map.get(head).records:[]};}
-export function planCollection({local,journal,baseHead=null,collection}){normalizeRecords(local);if(baseHead!==null&&!journal.map.has(baseHead))throw Error("Previously synced revision is missing; nothing overwritten");const base=baseHead===null?null:journal.map.get(baseHead).records;// Provider history is not a user deletion log: a missing cached day must not erase a known day.
+ const head=heads[0]||null,seen=new Set(),chain=[];let cur=head;while(cur!==null){if(seen.has(cur))throw Error("Cyclic collection history");seen.add(cur);chain.push(cur);cur=map.get(cur).parent;}if(seen.size!==map.size)throw Error("Disconnected collection history");
+ chain.reverse();
+ const snapshots=new Map();
+ const recordsAt=id=>{if(id===null)return [];if(!map.has(id))throw Error("Previously synced revision is missing; nothing overwritten");if(snapshots.has(id))return snapshots.get(id);let index=new Map();for(const step of chain){index=replayPacket(index,map.get(step));if(step===id){const rows=normalizeRecords([...index.values()]);snapshots.set(id,rows);return rows;}}throw Error("Missing collection revision");};
+ return {head,map,records:recordsAt(head),recordsAt};
+}
+export function planCollection({local,journal,baseHead=null,collection}){normalizeRecords(local);if(baseHead!==null&&!journal.map.has(baseHead))throw Error("Previously synced revision is missing; nothing overwritten");const base=baseHead===null?null:journal.recordsAt(baseHead);// Provider history is not a user deletion log: a missing cached day must not erase a known day.
  const preserve=["sleepArchive","sleepVitals","googleHistory","heartCharts","nativeHealth"].includes(collection);const restoreMissing=rows=>{const ids=new Set(rows.map(r=>String(r.id)));return preserve?[...rows,...(base||[]).filter(r=>!ids.has(String(r.id)))]:rows;};const left=restoreMissing(local),right=restoreMissing(journal.records);const result=mergeRecords({base,local:left,remote:right});if(!result.ok)return {ok:false,conflicts:result.conflicts};const merged=new Map(result.records.map(r=>[String(r.id),r]));const ids=rows=>rows.map(r=>String(r.id));const baseIds=ids(base||[]),localIds=ids(local),remoteIds=ids(journal.records);const common=baseIds.filter(id=>localIds.includes(id)&&remoteIds.includes(id)),relative=order=>order.filter(id=>common.includes(id));const localReordered=!equal(relative(localIds),common),remoteReordered=!equal(relative(remoteIds),common);if(localReordered&&remoteReordered&&!equal(relative(localIds),relative(remoteIds)))return {ok:false,conflicts:[{id:"collection-order"}]};const preferred=localReordered?localIds:remoteIds,other=localReordered?remoteIds:localIds;const records=[...new Set([...preferred,...other,...merged.keys()])].filter(id=>merged.has(id)).map(id=>merged.get(id));if(preserve)records.sort((a,b)=>String(a.id).localeCompare(String(b.id)));return {ok:true,records,upload:!equal(records,journal.records),apply:!equal(records,local),sent:changes(journal.records,records),received:changes(local,records)};}
 function changes(before,after){const a=new Map(before.map(r=>[String(r.id),r])),b=new Map(after.map(r=>[String(r.id),r]));return [...new Set([...a.keys(),...b.keys()])].filter(k=>!equal(a.get(k),b.get(k))).length;}
 export function notesToRecords(value){if(!value||Object.getPrototypeOf(value)!==Object.prototype)throw Error("Invalid planner notes");return Object.entries(value).map(([id,value])=>({id,value}));}
