@@ -58,7 +58,7 @@ async function assetValid(fs,directory,folder,assets,item){
   return await getSize(fs,directory,pool(folder)+"/"+name,assets.get(name))===item.size;
 }
 async function sectionValid(fs,directory,folder,assets,item){
-  if(!/^app-[a-f0-9]{64}\\.json$/.test(item?.name)||!Number.isSafeInteger(item.size)||item.size<=0||!assets.has(item.name)||!assets.has(item.name+".ok"))return false;
+  if(!/^app-[a-f0-9]{64}\.json$/.test(item?.name)||!Number.isSafeInteger(item.size)||item.size<=0||!assets.has(item.name)||!assets.has(item.name+".ok"))return false;
   return await getSize(fs,directory,sectionFolder(folder)+"/"+item.name,assets.get(item.name))===item.size;
 }
 export async function readSectionedLocalManifest(fs,{directory,folder,name,manifest}){
@@ -145,7 +145,7 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
     await assertBackupPhotoRevision(db,snapshot);
     await saveBackupPhotoIndex(db,snapshot,updates).catch(()=>false);
     onProgress({stage:"No changes",done:0,total:0});
-    return {manifest:result,rootPath:latest.root,unchanged:true,saved:0,reused:items.length};
+    return {manifest:result,rootPath:latest.root,unchanged:true,saved:0,reused:items.length,...(sectioned?{sectionsSaved:0,sectionsReused:latest.index.sections.length}:{})};
   }
   const write=(path,value)=>writeVerifiedJson(fs,{directory,path,value});
   await write(rootPath+"/manifest.json.partial",{format:manifest.format,exportedAt:manifest.exportedAt,status:"writing"});
@@ -197,7 +197,7 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
   await assertBackupPhotoRevision(db,snapshot);
   await fs.deleteFile({directory,path:rootPath+"/manifest.json.partial"});
   await saveBackupPhotoIndex(db,snapshot,updates).catch(()=>false);
-  return {manifest:result,rootPath,unchanged:false,saved,reused:items.length-saved};
+  return {manifest:result,rootPath,unchanged:false,saved,reused:items.length-saved,...(plan?{sectionsSaved:missingSections.length,sectionsReused:plan.records.length-missingSections.length}:{})};
 }
 // Only rotate the new shared recovery points, after two newer valid points
 // exist. Preserve independent legacy packages and incomplete recovery points.
