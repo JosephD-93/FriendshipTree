@@ -4,7 +4,7 @@
 const keyFor=(account,folder,kind)=>"friendshiptree_delta_index_v1:"+JSON.stringify([account,folder,kind]);
 const limit=12*1024*1024;
 // Keep large disposable indexes away from the app's limited localStorage.
-async function cacheAccess(storage,key,write,value){
+export async function cacheAccess(storage,key,write,value){
   if(typeof indexedDB==="undefined"){
     if(write){storage?.setItem(key,JSON.stringify(value));return;}
     return JSON.parse(storage?.getItem(key)||"{}");
