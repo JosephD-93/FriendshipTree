@@ -86,3 +86,10 @@ test("attendee rail groups overlaps without duplicating people and ignores missi
  const groups=dailyAttendeeGroups(events,[{id:"1"},{id:"2"},{id:"3"}],70,1);
  assert.deepEqual(groups.map(g=>[g.start,g.end,g.ids]),[[70,100,["1","2"]],[120,150,["3"]]]);
 });
+
+import {schoolPeriodFields} from "./schoolDayModel.js";
+test("work timetable retains period, class, subject, topic and room independently",()=>{
+ const event={schoolDay:{subjects:[{id:"science",name:"Science"},{id:"registration",name:"Registration"}]}};
+ assert.deepEqual(schoolPeriodFields(event,{start:"09:05",label:"Period 1",subjectId:"science",className:"10S1",topic:"Energy",room:"S2"}),{time:"09:05",type:"1",className:"10S1",subject:"Science",topic:"Energy",room:"S2"});
+ assert.deepEqual(schoolPeriodFields(event,{start:"08:45",label:"Registration",subjectId:"registration"}),{time:"08:45",type:"Reg",className:"",subject:"",topic:"",room:""});
+});
