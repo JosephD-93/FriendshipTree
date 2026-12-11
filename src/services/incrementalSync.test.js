@@ -114,3 +114,20 @@ test("checkpoint cannot conceal old-ancestor branches or new roots; fallback rea
 import {acknowledgeRecordHeads,mergeAcknowledgedHeads,validateDeviceAcknowledgement} from "./recordDeviceAcknowledgement.js";
 test("device acknowledgement updates one ledger and does nothing when heads are unchanged",async()=>{const storage=memoryStorage(),calls=[],files=new Map();const uuid=()=>"12345678-1234-1234-1234-123456789abc";let creates=0;const request=async(url,opt={})=>{const u=new URL(url),id=u.pathname.split("/").at(-1);calls.push([u.pathname,opt.method||"GET"]);if(u.pathname.endsWith("generateIds"))return {ids:["file"+(++creates)]};if(opt.method==="POST"){const parts=opt.body.split("\r\n");const meta=JSON.parse(parts[3]),value=JSON.parse(parts[7]);files.set(meta.id,{meta,value});return {id:meta.id};}const f=files.get(id);if(!f)throw Error("not found");if(opt.method==="PATCH"){f.value=JSON.parse(opt.body);return {id};}return u.searchParams.get("alt")==="media"?f.value:f.meta;};const opts={request,storage,account:"a",folder:"folder",seed:"seed",uuid};assert.equal((await acknowledgeRecordHeads({...opts,completed:{tasks:"r1"}})).changed,true);assert.equal(files.size,1);calls.length=0;assert.equal((await acknowledgeRecordHeads({...opts,completed:{tasks:"r1"}})).changed,false);assert.equal(calls.length,0);await acknowledgeRecordHeads({...opts,completed:{mood:"r2"}});assert.equal(files.size,1);assert.deepEqual(files.get("file1").value.heads,{tasks:"r1",mood:"r2"});assert.equal(creates,1);});
 test("acknowledgements validate collection IDs and retain previous heads",()=>{assert.deepEqual(mergeAcknowledgedHeads({tasks:"a"},{mood:"b"}),{tasks:"a",mood:"b"});assert.throws(()=>mergeAcknowledgedHeads({},{"ft_gcal_token":"x"}));assert.throws(()=>validateDeviceAcknowledgement({version:1},{seed:"s",device:"bad"}));});
+
+test("fresh post-upload listing bypasses a delayed change feed and invalidates its old cursor",async()=>{
+ const storage=memoryStorage(),calls=[];
+ const file=id=>({id,name:"records-v1-googleHistory-"+id+".json",version:"1"});
+ let visible=[file("a")];
+ const request=async url=>{const p=new URL(url).pathname;calls.push(p);if(p.endsWith("startPageToken"))return {startPageToken:"start"};if(p.endsWith("/files"))return {files:visible};if(p.endsWith("/changes"))return {changes:[],newStartPageToken:"next"};throw Error("unexpected request");};
+ const opts={request,storage,account:"account",folder:"folder",seed:"seed",now:()=>1000},index=createDriveRecordIndex(opts);
+ assert.deepEqual((await index.read()).files.map(f=>f.id),["a"]);
+ visible=[file("a"),file("new")];
+ assert.deepEqual((await index.read()).files.map(f=>f.id),["a"]);
+ calls.length=0;
+ assert.deepEqual((await index.read({fresh:true})).files.map(f=>f.id),["a","new"]);
+ assert.deepEqual(calls,["/drive/v3/files"]);
+ calls.length=0;
+ assert.deepEqual((await createDriveRecordIndex(opts).read()).files.map(f=>f.id),["a","new"]);
+ assert.equal(calls[0],"/drive/v3/changes/startPageToken");
+});
