@@ -2,7 +2,7 @@
 // session tokens, device state, backup timestamps or other incidental storage keys.
 export const AUTO_KEYS=[
   "ft_nodes","ft_links","ft_dimensions","ft_settings","ft_activities","ft_cal_events","ft_cal_recurring","ft_event_templates","ft_task_routines","ft_activity_goals",
-  "ft_planner_notes","ft_planner_tasks","ft_food_diary","ft_health_data","ft_health_lists","ft_list_scores","ft_habit_categories",
+  "ft_planner_notes","ft_planner_tasks","ft_food_diary","ft_health_data","ft_body_composition_v1","ft_health_lists","ft_list_scores","ft_habit_categories",
   "ft_habit_history_v2","ft_habit_today","ft_habit_today_v2","ft_habit_last_reset","ft_ideas","ft_flower_presets",
   "ft_fallenLeaves","ft_feed_positions","ft_mole_pos","ft_calendar_layout","ft_planner_preference"
 ];
