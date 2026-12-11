@@ -30,6 +30,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         registerPlugin(TravelEvidencePlugin.class);
         registerPlugin(RailHistoryPlugin.class);
         registerPlugin(PhoneSleepPlugin.class);
+        registerPlugin(PrivateActivityBiometricPlugin.class);
         super.onCreate(savedInstanceState);
 
         // FriendshipTree can hold many decoded profile/gallery images. Android may otherwise

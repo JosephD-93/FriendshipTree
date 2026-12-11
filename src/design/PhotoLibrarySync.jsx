@@ -1,6 +1,7 @@
 import {SYNC_GROUPS,useSyncActivity,startSyncActivity,updateSyncActivity,reportSyncStage} from "./SyncActivity.jsx";
 import {exchangeLocations} from "../services/locationDriveSync.js";
 import {exchangePrivateVault} from "../services/privateVaultDrive.js";
+import {exchangePrivateActivities} from "../services/privateActivityDrive.js";
 import {photoNetworkAllowed,runCombinedSync,completionLabel} from "../services/combinedSync.js";
 import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import {photoIssueLabel} from "../services/nativePhotoAccess.js";
@@ -98,6 +99,8 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     }catch(e){setVaultStatus(e.message||"Private gallery sync failed. Retry; saved files are retained.")}
     finally{lock.current=false;setVaultBusy(false);setBusy(false);endSession()}
   };
+  const [calendarVaultStatus,setCalendarVaultStatus]=useState("");
+  const syncCalendarVault=async()=>{if(!account||!linked||sharedBusy||busy||vaultBusy||lock.current||nativeBlocked)return;if(!window.confirm("Exchange encrypted calendar records with "+(account.email||"the connected Google account")+"? Use a strong passphrase. The actual data and calibration are encrypted; fingerprint enrolment stays on this device."))return;if(!beginSession())return;lock.current=true;setVaultBusy(true);setBusy(true);try{const args=makeArgs(),result=await exchangePrivateActivities({...args,account:account.permissionId,storage:localStorage,progress:setCalendarVaultStatus});setCalendarVaultStatus(result.configured?"Encrypted calendar synced: "+result.sent+" sent · "+result.received+" received.":"No encrypted calendar on either device.");}catch(e){setCalendarVaultStatus(e.message||"Calendar sync incomplete");}finally{lock.current=false;setVaultBusy(false);setBusy(false);endSession();}};
   const syncNow=async()=>{
     if(sharedBusy||combinedLock.current||lock.current||!sync?.ready||!account||!selection.length)return;
     if(!beginSession()){finish({ok:false,message:"Another data operation is running. Retry when it finishes."});return;}
@@ -168,6 +171,7 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
       <p>Separate from ordinary photos and backups. Sync here before creating a vault on another device. A PIN or passphrase is needed to view photos, not to transfer them.</p>
       <button type="button" style={button} disabled={!account||!linked||sharedBusy||busy||vaultBusy||nativeBlocked} onClick={syncVault}>{vaultBusy?"Syncing encrypted photos…":"Sync private gallery"}</button>
       {vaultStatus&&<p role="status">{vaultStatus}</p>}
+      <strong>Encrypted personal calendar</strong><p>Sync before creating access on another device. If both devices edited independently, exchange stops without overwriting either copy.</p><button type="button" style={button} disabled={!account||!linked||sharedBusy||busy||vaultBusy||nativeBlocked} onClick={syncCalendarVault}>Sync encrypted calendar</button>{calendarVaultStatus&&<p role="status">{calendarVaultStatus}</p>}
     </div>
     {preview&&<div style={{padding:8,marginTop:8,border:"1px solid #64748b",borderRadius:8}}>
       <p>Device: {preview.localUnique} unique images / {preview.localRefs} associations</p>
