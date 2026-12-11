@@ -2,6 +2,7 @@ import {SYNC_GROUPS,useSyncActivity,startSyncActivity,updateSyncActivity,reportS
 import {exchangeLocations} from "../services/locationDriveSync.js";
 import {exchangePrivateVault} from "../services/privateVaultDrive.js";
 import {exchangePrivateActivities} from "../services/privateActivityDrive.js";
+import {exchangeRecordGroup} from "../services/recordDriveSync.js";
 import {photoNetworkAllowed,runCombinedSync,completionLabel} from "../services/combinedSync.js";
 import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import {photoIssueLabel} from "../services/nativePhotoAccess.js";
@@ -17,7 +18,7 @@ const estimate=(done,total,bytes,totalBytes,started)=>{
   const work=bytes+done*65536,remaining=Math.max(0,totalBytes-bytes)+(total-done)*65536;
   return remaining===0?0:work>0?Math.ceil((Date.now()-started)/1000*remaining/work):-1;
 };
-export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwners,getPeople=()=>[],onDownloadProgress=()=>{},sync,beginSession=()=>true,endSession=()=>{}}){
+export default function PhotoLibrarySync({account,makeArgs,recordBridge,openDatabase,getOwners,getPeople=()=>[],onDownloadProgress=()=>{},sync,beginSession=()=>true,endSession=()=>{}}){
   const [stores,setStores]=useState(["photos","gallery"]),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[preview,setPreview]=useState(null),[reload,setReload]=useState(false);
   const [transfer,setTransfer]=useState(null),[showIssues,setShowIssues]=useState(false);
   const lock=useRef(false),timing=useRef(null),combinedLock=useRef(false);
@@ -110,7 +111,7 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
     const done=[];
     const finishActivity=result=>{finish(result);updateSyncActivity({running:false,eta:null,finished:{ok:result.ok,deferred:!!(result.photosDeferred||result.locationDeferred||result.locationDisabled||result.issues||result.missingOwners),label:completionLabel(result),message:result.message}})};
     try{
-      const result=await runCombinedSync({syncData:()=>sync.run("all"),syncLocations:()=>{const args=makeArgs();return exchangeLocations({request:args.request,account:account.permissionId,storage:localStorage,bulk:true,progress:report,allowBulk:()=>photoNetworkAllowed({wifiOnly:true,online:navigator.onLine!==false,readNetwork:async()=>native?PhotoUpload.networkStatus():{wifi:navigator.connection?.type==="wifi",validated:navigator.onLine!==false}})})},syncPhotos:()=>run("both",["photos","gallery"],{combined:true}),allowPhotos,report,selected,onStage:group=>reportSyncStage("Checking for changes",group),onDone:group=>{done.push(group);updateSyncActivity({done:[...done]})}});
+      const result=await runCombinedSync({syncData:()=>sync.run("all"),syncRecords:async group=>{const args=makeArgs();if(group==="privateCalendar"){try{const result=await exchangePrivateActivities({...args,account:account.permissionId,storage:localStorage,progress:report});return {ok:true,...result};}catch(e){return {ok:false,message:e.message};}}return exchangeRecordGroup({request:args.request,account:account.permissionId,storage:localStorage,group,bridge:recordBridge,progress:report,confirmFirst:async (name,counts)=>{if(group==="wellbeing"&&!localStorage.getItem("friendshiptree_wellbeing_sync_consent:"+account.permissionId)){if(!window.confirm("Sync mood and body composition with "+(account.email||"your linked Google Drive")+"? These are ordinary Drive JSON files, not the encrypted private calendar."))return false;localStorage.setItem("friendshiptree_wellbeing_sync_consent:"+account.permissionId,"1");}return true;}});},syncLocations:()=>{const args=makeArgs();return exchangeLocations({request:args.request,account:account.permissionId,storage:localStorage,bulk:true,progress:report,allowBulk:()=>photoNetworkAllowed({wifiOnly:true,online:navigator.onLine!==false,readNetwork:async()=>native?PhotoUpload.networkStatus():{wifi:navigator.connection?.type==="wifi",validated:navigator.onLine!==false}})})},syncPhotos:()=>run("both",["photos","gallery"],{combined:true}),allowPhotos,report,selected,onStage:group=>reportSyncStage("Checking for changes",group),onDone:group=>{done.push(group);updateSyncActivity({done:[...done]})}});
       setCombinedStatus(result.message);finishActivity(result);
     }catch(e){const message=e?.message||String(e);setCombinedStatus(message);finishActivity({ok:false,message});}
     finally{combinedLock.current=false;endSession();setCombinedBusy(false);}
@@ -118,7 +119,7 @@ export default function PhotoLibrarySync({account,makeArgs,openDatabase,getOwner
   const choose=(store,checked)=>{setStores(prev=>checked?[...prev,store]:prev.filter(x=>x!==store));setPreview(null);};
   const last=account?localStorage.getItem("friendshiptree_photo_last_v1:"+account.permissionId):null;
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
-    <SyncSectionTitle title="Synchronise devices"><p>Sync Stack layout, linked personal details and location assignments over Wi-Fi or mobile data. Imported visit history, recorded routes and offline maps transfer on Wi-Fi, followed by photos under their own network policy. Existing map files are reused. New people, connections, tasks and journals still use their existing tools or are not yet supported.</p></SyncSectionTitle>
+    <SyncSectionTitle title="Synchronise devices"><p>Sync Stack layout, linked personal details and location assignments over Wi-Fi or mobile data. Imported visit history, recorded routes and offline maps transfer on Wi-Fi, followed by photos under their own network policy. Existing map files are reused. Manual Sync Now also merges tasks, shopping, routines, templates, calendar entries, notes, mood and body composition. Encrypted calendar data uses its separate protected format. New people, connections and other journals still need their existing tools or further integration. Automatic foreground sync is unchanged.</p></SyncSectionTitle>
     <div style={{display:"flex",gap:3,margin:"5px 0"}}>
       <button type="button" style={{...button,flex:1,fontSize:14,padding:"12px 8px",margin:0,background:selection.length===SYNC_GROUPS.length?"#2563eb":"#0e7490"}} disabled={sharedBusy||busy||sync?.busy||!sync?.ready||!account||!selection.length} onClick={syncNow}>Sync Now</button>
       <button type="button" style={{...button,margin:0,fontSize:16}} aria-label="Choose what to synchronise" aria-expanded={selectionOpen} disabled={sharedBusy} onClick={()=>setSelectionOpen(v=>!v)}>▾</button>

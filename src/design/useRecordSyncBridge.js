@@ -1,0 +1,9 @@
+import {useRef} from "react";
+import {STORAGE_KEYS,normalizeRecords,notesToRecords,recordsToNotes,equal} from "../services/recordExchangeCore.js";
+import {TEMPLATE_EVENT} from "./taskRoutines.js";
+import {MOOD_EVENT} from "./stateOfMind.js";
+import {BODY_EVENT} from "./bodyComposition.js";
+const raw=(key)=>{const value=localStorage.getItem(key);return value===null?[]:JSON.parse(value);};
+export default function useRecordSyncBridge({taskCloud,events,setEvents,recurring,setRecurring,notes,setNotes}){const live=useRef(null);live.current={taskCloud,events,setEvents,recurring,setRecurring,notes,setNotes};const get=collection=>{const l=live.current;if(collection==="tasks")return l.taskCloud.get();if(collection==="events")return l.events;if(collection==="recurring")return l.recurring;if(collection==="notes")return notesToRecords(l.notes);return raw(STORAGE_KEYS[collection]);};
+ return {get,prepare:async collection=>{if(collection==="tasks")await live.current.taskCloud.prepare();},apply:(collection,records,expected)=>{normalizeRecords(records);if(!equal(get(collection),expected))throw Error("Local records changed; retry");const l=live.current;if(collection==="tasks"){l.taskCloud.apply(records,expected);return;}if(collection==="events"){localStorage.setItem(STORAGE_KEYS[collection],JSON.stringify(records));l.events=records;l.setEvents(records);return;}if(collection==="recurring"){localStorage.setItem(STORAGE_KEYS[collection],JSON.stringify(records));l.recurring=records;l.setRecurring(records);return;}if(collection==="notes"){const value=recordsToNotes(records);localStorage.setItem(STORAGE_KEYS[collection],JSON.stringify(value));l.notes=value;l.setNotes(value);return;}localStorage.setItem(STORAGE_KEYS[collection],JSON.stringify(records));const event=collection==="mood"?MOOD_EVENT:collection==="body"?BODY_EVENT:TEMPLATE_EVENT;window.dispatchEvent(new Event(event));}};
+}
