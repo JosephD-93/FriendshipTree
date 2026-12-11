@@ -12,7 +12,7 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
   if(!data?.ok)return {ok:false,message:data?.message||"Data sync could not start."};
   if(chosen.has("people"))onDone("people");
   let recordSent=0,recordReceived=0,recordGroups=0;
-  for(const group of ["planner","wellbeing","privateCalendar"]){if(!chosen.has(group))continue;onStage(group);if(!syncRecords)return {ok:false,message:"Selected record exchange is unavailable"};const r=await syncRecords(group);recordSent+=r?.sent||0;recordReceived+=r?.received||0;if(!r?.ok)return {ok:false,dataSynced:chosen.has("people")||recordGroups>0,dataSent:recordSent,dataReceived:recordReceived,message:r?.message||"Selected collection exchange incomplete."};recordGroups++;onDone(group);}
+  for(const group of ["planner","wellbeing","health","nutrition","habits","privateCalendar"]){if(!chosen.has(group))continue;onStage(group);if(!syncRecords)return {ok:false,message:"Selected record exchange is unavailable"};const r=await syncRecords(group);recordSent+=r?.sent||0;recordReceived+=r?.received||0;if(!r?.ok)return {ok:false,dataSynced:chosen.has("people")||recordGroups>0,dataSent:recordSent,dataReceived:recordReceived,message:r?.message||"Selected collection exchange incomplete."};recordGroups++;onDone(group);}
   let location=null;
   if(chosen.has("maps")&&syncLocations){
     onStage("maps");

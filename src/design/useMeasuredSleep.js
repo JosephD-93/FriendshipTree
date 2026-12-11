@@ -1,10 +1,12 @@
 import {useEffect,useRef,useState} from "react";
 import {App} from "@capacitor/app";
+import {HEALTH_RECORD_EVENT} from "./healthRecordSyncModel.js";
 import {readSleepArchive,rememberSleep,normalizeSleepSamples,measuredSleepWindow} from "./sleepArchive.js";
 const plugin=()=>window.Capacitor?.Plugins?.Health||window.Capacitor?.Plugins?.CapgoHealth;
 export function useMeasuredSleep(day,today,latestSegments){
  const [state,setState]=useState(()=>({archive:readSleepArchive(localStorage),busy:false,status:""}));
  const refreshRef=useRef(null);
+ useEffect(()=>{const reload=()=>setState(p=>({...p,archive:readSleepArchive(localStorage)}));window.addEventListener(HEALTH_RECORD_EVENT,reload);return()=>window.removeEventListener(HEALTH_RECORD_EVENT,reload)},[]);
  useEffect(()=>{if(latestSegments?.length){const archive=rememberSleep(localStorage,latestSegments);setState(p=>({...p,archive}));}else setState(p=>({...p,archive:readSleepArchive(localStorage)}));},[latestSegments]);
  useEffect(()=>{
   let active=true,listener,sequence=0;

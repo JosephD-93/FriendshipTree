@@ -3,6 +3,7 @@ import {Info,Settings2,HeartPulse,Activity,Moon,Zap} from "lucide-react";
 import {stageSummary,median} from "./sleepInsights.js";
 import {GROUPS,recommended,allMetrics,displayPrefs,HEALTH_PREF_KEY,cycleColors,sleepCycles,groupHeart,nightStagePath,sleepStageRing,heartChartScale,stageRingLabels,NIGHT_CURVATURE,roundHealthMinutes,hrvDisplay,efficiencyDisplay,heartRefreshState} from "./healthDashboardModel.js";
 import {normalizeSleepSamples} from "./sleepArchive.js";
+import {HEALTH_RECORD_EVENT} from "./healthRecordSyncModel.js";
 import "./HealthDashboard.css";
 const stages=["awake","rem","light","deep"],colors=["#b3a18d","#b2b9de","#729ca9","#8290bc"],label=s=>s[0].toUpperCase()+s.slice(1),finite=Number.isFinite;
 const fmt=(v,u="")=>finite(v)?Math.round(v*10)/10+(u?" "+u:""):"—";
@@ -15,7 +16,7 @@ function SleepTiming({start,end,minutes,timing=true,showDuration=true}){return <
 function VitalTile({name,value,paint,base,icon,info}){return <div className="ft-hd-vital-tile" style={{"--vital-color":paint.color}}><svg viewBox="0 0 60 30" width="43" height="25" aria-hidden="true">{icon==="hrv"?<path d="M2 15 C8 15 8 2 15 2 S22 28 29 28 S36 2 43 2 S50 28 57 28 L59 15" stroke="currentColor" strokeWidth="2.5" fill="none" strokeLinecap="round"/>:<><g stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none"><circle cx="17" cy="8" r="3.5"/><path d="M17 1v2 M17 13v2 M10 8h2 M22 8h2 M12 3l1.5 1.5 M20.5 11.5 22 13 M12 13l1.5-1.5 M20.5 4.5 22 3"/><path d="M16 25 44 5" strokeWidth="2.5"/><path d="M43 16a6 6 0 1 0 6 9 6 6 0 0 1-6-9Z" fill="currentColor" stroke="none"/></g></>}</svg><span>{name}<InfoTip name={name}>{info}</InfoTip></span><b>{value}</b><small>{paint.label}</small>{finite(base)&&<small>Usual {fmt(base,"ms")}</small>}</div>}
 const HEART_CACHE="ft_heart_chart_cache_v1";
 const readHeart=key=>{try{return JSON.parse(localStorage.getItem(HEART_CACHE)||"{}")[key]||null}catch{return null}};
-const saveHeart=(key,entry)=>{try{const all=JSON.parse(localStorage.getItem(HEART_CACHE)||"{}");all[key]=entry;localStorage.setItem(HEART_CACHE,JSON.stringify(Object.fromEntries(Object.entries(all).sort((a,b)=>b[1].at-a[1].at).slice(0,40))))}catch{}};
+const saveHeart=(key,entry)=>{try{const all=JSON.parse(localStorage.getItem(HEART_CACHE)||"{}");all[key]=entry;localStorage.setItem(HEART_CACHE,JSON.stringify(all))}catch{}};
 function InfoTip({children,name="this section"}){
  const ref=useRef(null);
  const open=e=>{const dialog=ref.current;if(!dialog)return;const style=getComputedStyle(e.currentTarget);dialog.style.color=style.color;
@@ -93,6 +94,7 @@ export default function HealthDashboard({day,sleep,segments=[],vitals={},history
  const architecture=actual?.classified>0?actual:null,analysis=architecture?sleepCycles(architecture.timeline):null;
  const load=async interactive=>{const id=++generation.current;setBusy(true);setStatus("");try{const v=await nativeHeart(day,estimated?null:sleep,interactive);if(id!==generation.current)return;if(v){const entry={key:cacheKey,data:v,at:Date.now(),connected:true};saveHeart(cacheKey,{data:v,at:entry.at});setReceipt(entry)}else{setReceipt(old=>({...old,key:cacheKey,connected:false}));setStatus("Heart rate permission or data source unavailable.")}if(interactive&&onRefreshVitals)await onRefreshVitals();}catch(e){if(id===generation.current){setReceipt(old=>({...old,connected:false}));setStatus(e.message||"Heart rate unavailable")}}finally{if(id===generation.current){setBusy(false);setTick(Date.now())}}};
  useEffect(()=>{setReceipt({key:cacheKey,...readHeart(cacheKey),connected:false});void load(false);return()=>{generation.current++}},[cacheKey]);
+ useEffect(()=>{const reload=()=>{const cached=readHeart(cacheKey);if(cached)setReceipt(old=>({...old,key:cacheKey,...cached,connected:old.connected&&old.key===cacheKey}))};window.addEventListener(HEALTH_RECORD_EVENT,reload);return()=>window.removeEventListener(HEALTH_RECORD_EVENT,reload)},[cacheKey]);
  useEffect(()=>{const t=setInterval(()=>setTick(Date.now()),60000);return()=>clearInterval(t)},[]);
  const refresh=()=>load(true);
  const heartState=heartRefreshState({connected:receipt.key===cacheKey&&receipt.connected,verifiedAt:receipt.at,hasData:!!(heart?.sleep||heart?.day||heart?.exercise||finite(vitals.restingHeartRate)||finite(vitals.heartRateVariability)),now:tick,historical:day<new Date().toLocaleDateString("sv-SE")});

@@ -29,3 +29,5 @@ test("photos-only skips data and locations",async()=>{const r=await runCombinedS
 test("empty selection never syncs",async()=>{assert.equal((await runCombinedSync({selected:[]})).ok,false)});
 
 test("manual record groups can sync independently without people or photos",async()=>{const calls=[];const r=await runCombinedSync({selected:["planner","wellbeing"],syncData:async()=>{throw Error("unexpected")},syncRecords:async g=>{calls.push(g);return {ok:true,sent:2,received:1};}});assert.deepEqual(calls,["planner","wellbeing"]);assert.equal(r.ok,true);assert.equal(r.dataSent,4);assert.equal(r.dataReceived,2);});
+
+test("health, food and habits can be selected without other data",async()=>{const calls=[];const r=await runCombinedSync({selected:["health","nutrition","habits"],syncRecords:async g=>{calls.push(g);return {ok:true,sent:1,received:2}}});assert.equal(r.ok,true);assert.deepEqual(calls,["health","nutrition","habits"]);assert.equal(r.dataSent,3);assert.equal(r.dataReceived,6);});
