@@ -42,3 +42,6 @@ test("viewing bar uses compact duration, director and year without start/end lab
  const older=watchEntry({...draft,year:"2014"},null,now);
  assert.equal(watchTaskCards([older],draft.day,"#123456")[0].detail,"2014");
 });
+
+import {watchSyncRows,validateWatchSyncRows,restoreWatchPoster} from "./watchJournalModel.js";
+test("journal sync preserves metadata and excludes embedded poster bytes",()=>{const row={id:"film:x",title:"X",kind:"film",poster:"data:image/png;base64,AAAA",sessions:[{id:"a",day:"2026-01-01",start:"10:00",minutes:20}]};const [packet]=watchSyncRows([row]);assert.equal(packet.poster,"");assert.deepEqual(packet.sessions,row.sessions);assert.deepEqual(validateWatchSyncRows([packet]),[packet]);assert.equal(restoreWatchPoster(packet,row).poster,row.poster);assert.throws(()=>validateWatchSyncRows([row]));});

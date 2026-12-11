@@ -136,7 +136,7 @@ test("route detail toggles preserve GPS geometry, split gaps and offset overlapp
  const shapes=routeGeometry(links,markers,xy,{simplified:true,metresPerPixel:10});
  assert.equal(shapes.length,2);assert.ok(shapes.every(r=>r.arrows.length===2&&r.recorded));assert.notEqual(shapes[0].pieces.find(p=>!p.dashed).path,shapes[1].pieces.find(p=>!p.dashed).path);
  const gap=routeGeometry([{id:"gap",from:"a",to:"b",runs:[]}],markers,xy)[0];assert.ok(gap.pieces.every(p=>p.dashed));assert.equal(gap.arrows.length,2);
- const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/key=\{day\} minimal=\{simple\} simpleRoute=\{simpleRoute\}/);
+ const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/key=\{"map:"\+day\} minimal=\{simple\} simpleRoute=\{simpleRoute\}/);
  const plot=readFileSync(new URL("./LocationManager.jsx",import.meta.url),"utf8");parse(plot,{sourceType:"module",plugins:["jsx"]});assert.match(plot,/onClick=\{toggleMap\}/);assert.match(plot,/onClick=\{toggleRoute\}/);
 });
 
@@ -153,3 +153,7 @@ test("simplified route rounds corners without altering endpoints and hides only 
 
 import {createAdventureOwner} from "./adventureViewOwner.js";
 test("Adventure owns one portal across calendar entry points and old cleanup cannot close the new view",()=>{const owner=createAdventureOwner(),seen=[];owner.subscribe(()=>seen.push(owner.snapshot()));let closed=0;owner.claim("toolbar",()=>closed++);owner.claim("journey",()=>{});assert.equal(closed,1);assert.equal(owner.snapshot(),"journey");owner.release("toolbar");assert.equal(owner.snapshot(),"journey");owner.release("journey");assert.equal(owner.snapshot(),null);assert.deepEqual(seen,["toolbar","journey",null]);const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.equal((view.match(/<Plot\b/g)||[]).length,1);assert.match(view,/owner===id\?<AdventureViewerContent/);parse(view,{sourceType:"module",plugins:["jsx"]});});
+
+import {readRouteStyle,nextRouteStyle} from "./minimalAdventureMap.js";
+test("Adventure map and review have distinct keys and map remains mounted",()=>{const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.ok(view.includes('<Plot key={"map:"+day}'));assert.ok(view.includes('<DailyReviewCentre key={"review:"+day}'));assert.equal(readRouteStyle({getItem:()=>null}),"cartoon");assert.equal(nextRouteStyle("cartoon"),"detailed");assert.equal(nextRouteStyle("detailed"),"smoothed");assert.equal(nextRouteStyle("smoothed"),"cartoon");});
+test("three route styles retain GPS gaps",()=>{const markers=[{id:"a",lat:0,lng:0},{id:"b",lat:0,lng:100}],xy=p=>[p.lng,p.lat],links=[{id:"j",from:"a",to:"b",runs:[[{lat:0,lng:0},{lat:8,lng:20},{lat:20,lng:40}],[{lat:15,lng:55},{lat:0,lng:100}]]}];const shapes=["detailed","smoothed","cartoon"].map(style=>routeGeometry(links,markers,xy,{style})[0]);for(const s of shapes){assert.ok(s.pieces.some(p=>p.dashed));assert.ok(s.pieces.some(p=>!p.dashed));assert.ok(s.arrows.length>0);}assert.notDeepEqual(shapes[0].pieces,shapes[2].pieces);});
