@@ -12,7 +12,7 @@
     "test:balance": "node --test src/design/balanceGeometry.test.js",
     "test:drive": "node --test src/services/driveDownload.test.js",
     "test:drive-auto": "node --test src/services/driveAutoPayload.test.js",
-    "test:sync": "node --test src/services/syncFoundation.test.js src/services/recordExchangeCore.test.js",
+    "test:sync": "node --test src/services/syncFoundation.test.js src/services/recordExchangeCore.test.js src/services/habitConflictMerge.test.js",
     "test:migration": "node --test src/services/migrationPreview.test.js",
     "test:photo-inventory": "node --test src/services/photoInventory.test.js",
     "test:stack-transfer": "node --test src/services/stackLayoutRestore.test.js",
