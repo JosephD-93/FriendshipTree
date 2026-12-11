@@ -1,11 +1,13 @@
+import {hasBackupPhotoIndex,markBackupPhotoChange} from "./backupPhotoIndex.js";
 import {createThumbnail,persistPhotoThumbnail} from "./photoThumbnails.js";
 // Shared database opener: additive indexes, no record rewriting or deletion.
-export const PHOTO_DB_VERSION=4;
+export const PHOTO_DB_VERSION=5;
 export function openPhotoDatabase(){
   return new Promise((resolve,reject)=>{
     const req=indexedDB.open("FriendTreePhotos",PHOTO_DB_VERSION);
     req.onupgradeneeded=()=>{
       const db=req.result;
+      if(!db.objectStoreNames.contains("backupPhotoIndex"))db.createObjectStore("backupPhotoIndex",{keyPath:["store","key"]});
       if(!db.objectStoreNames.contains("syncPhotoIndex"))db.createObjectStore("syncPhotoIndex",{keyPath:["store","key"]});
       if(!db.objectStoreNames.contains("photos"))db.createObjectStore("photos",{keyPath:"nodeId"});
       const gallery=db.objectStoreNames.contains("gallery")?req.transaction.objectStore("gallery"):db.createObjectStore("gallery",{keyPath:"key"});
@@ -121,18 +123,21 @@ export function queryProfilePhotos(db,nodeId){
 export const hasPhotoIndex=db=>db.objectStoreNames?.contains("syncPhotoIndex")===true;
 export function photoWriteTransaction(db,stores){
   const names=Array.isArray(stores)?stores:[stores];
-  return db.transaction(hasPhotoIndex(db)?[...names,"syncPhotoIndex"]:stores,"readwrite");
+  return db.transaction([...names,...(hasPhotoIndex(db)?["syncPhotoIndex"]:[]),...(hasBackupPhotoIndex(db)?["backupPhotoIndex"]:[])],"readwrite");
 }
 export function putPhotoRecord(tx,store,record,method="put"){
   const key=store==="photos"?record.nodeId:record.key;
   if(tx.objectStoreNames?.contains("syncPhotoIndex"))tx.objectStore("syncPhotoIndex").delete([store,key]);
+  markBackupPhotoChange(tx,store,key);
   return tx.objectStore(store)[method](record);
 }
 export function deletePhotoRecord(tx,store,key){
   if(tx.objectStoreNames?.contains("syncPhotoIndex"))tx.objectStore("syncPhotoIndex").delete([store,key]);
+  markBackupPhotoChange(tx,store,key);
   return tx.objectStore(store).delete(key);
 }
 export function clearPhotoStore(tx,store){
   if(tx.objectStoreNames?.contains("syncPhotoIndex"))tx.objectStore("syncPhotoIndex").clear();
+  markBackupPhotoChange(tx,store,null,true);
   return tx.objectStore(store).clear();
 }
