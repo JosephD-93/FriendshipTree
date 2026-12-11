@@ -1,3 +1,6 @@
+export const ROUTE_STYLES=["detailed","smoothed","cartoon"];
+export function readRouteStyle(storage){const v=storage.getItem("ft_adventure_route_style_v2");return ROUTE_STYLES.includes(v)?v:storage.getItem("ft_adventure_simple_route")==="off"?"detailed":"cartoon";}
+export function nextRouteStyle(style){return ROUTE_STYLES[(ROUTE_STYLES.indexOf(style)+1)%ROUTE_STYLES.length];}
 // Chronological links use recorded GPS where present; missing portions remain explicitly dashed.
 const valid=r=>Number.isFinite(r.start)&&Number.isFinite(r.end)&&r.end>r.start;
 const coords=p=>Number.isFinite(p.lat)&&Number.isFinite(p.lng);
@@ -86,14 +89,14 @@ export function roundedRoutePath(ps,radius=4){if(ps.length<3)return path(ps);let
 export function visibleAdventureMarkers(markers,xy){const known=markers.filter(p=>p.status==="recognised");return markers.filter(p=>p.status==="recognised"||!known.some(k=>dist(xy(k),xy(p))<minimalMarkerRadius(k)+minimalMarkerRadius(p)+2))}
 // Build projected line pieces, preserving breaks and using two arrowheads total.
 // Missing first/last fixes and internal GPS gaps are visibly dashed, not routes.
-export function routeGeometry(links,markers,xy,{simplified=true,metresPerPixel=100}={}){
+export function routeGeometry(links,markers,xy,{simplified=true,style=simplified?"smoothed":"detailed",metresPerPixel=100}={}){
  const byId=new Map(markers.map(m=>[m.id,m])),projected=links.map(l=>({...l,projected:(l.runs||[]).map(r=>clean(r.map(xy))).filter(r=>r.length>1)}));
  const threshold=Math.max(.08,Math.min(7,65/Math.max(.01,metresPerPixel)));
  return projected.flatMap(l=>{
   const a=byId.get(l.from),b=byId.get(l.to);if(!a||!b)return [];
   const from=xy(a),to=xy(b),ra=minimalMarkerRadius(a)+2,rb=minimalMarkerRadius(b)+2;
   const reverse=projected.filter(o=>o.id!==l.id&&o.from===l.to&&o.to===l.from).flatMap(o=>o.projected);
-  let runs=l.projected.map(r=>{const q=parallelize(r,reverse,threshold,3.2);return simplified?simplifyRoute(q,2.4):q}).filter(r=>r.length>1);
+  let runs=l.projected.map(r=>{const q=parallelize(r,reverse,threshold,3.2);return style==="cartoon"?simplifyRoute(q,6):style==="smoothed"?simplifyRoute(q,2.4):q}).filter(r=>r.length>1);
   const pieces=[];let cursor=from;
   for(let i=0;i<runs.length;i++){const r=runs[i];if(dist(cursor,r[0])>.01)pieces.push({points:[cursor,r[0]],dashed:true});pieces.push({points:r,dashed:false});cursor=r.at(-1)}
   if(dist(cursor,to)>.01)pieces.push({points:[cursor,to],dashed:true});
@@ -106,7 +109,7 @@ export function routeGeometry(links,markers,xy,{simplified=true,metresPerPixel=1
   const last=pieces.at(-1).points,finish=atDistance(last,length(last)),arrows=[];
   if(middle&&total>18&&(!finish||dist(middle.p,finish.p)>13))arrows.push(arrowAt(middle.p,middle.u));
   if(finish)arrows.push(arrowAt(finish.p,finish.u,true));
-  return [{...l,pieces:pieces.map(p=>({path:simplified&&!p.dashed?roundedRoutePath(p.points):path(p.points),dashed:p.dashed})),arrows,label:middle?add(middle.p,mul(normal(middle.u),10)):null,recorded:known.length>0}];
+  return [{...l,pieces:pieces.map(p=>({path:style!=="detailed"&&!p.dashed?roundedRoutePath(p.points,style==="cartoon"?18:4):path(p.points),dashed:p.dashed})),arrows,label:middle?add(middle.p,mul(normal(middle.u),10)):null,recorded:known.length>0}];
  });
 }
 // Unassociated recorded GPS segments remain available in both route modes;
