@@ -1,9 +1,9 @@
-import React,{useState} from "react";
+import React,{useState,useEffect} from "react";
 import {createPortal} from "react-dom";
 import {ChevronDown,ChevronUp,Check,X,Plus,Pencil} from "lucide-react";
 import {weekMinutes} from "./calendarWeek.js";
 import {getPlaces} from "./locationHistory.js";
-import {LESSON_MOODS,schoolAttendance,setSchoolAttendance,canConfirmSchool,readSchoolTemplates,saveSchoolTemplates,validateTemplate,schoolDates,subjectFor,newPeriod,updateSchoolDay,schoolPeriodFields} from "./schoolDayModel.js";
+import {SCHOOL_TEMPLATE_EVENT,LESSON_MOODS,schoolAttendance,setSchoolAttendance,canConfirmSchool,readSchoolTemplates,saveSchoolTemplates,validateTemplate,schoolDates,subjectFor,newPeriod,updateSchoolDay,schoolPeriodFields} from "./schoolDayModel.js";
 import "./SchoolDayTemplates.css";
 const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2);
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -19,6 +19,7 @@ function Fields({draft,setDraft,template=false,focus,day,now}){
 }
 export function SchoolDayTemplatePanel({day,palette,onApply,onSaved}){
  const [templates,setTemplates]=useState(()=>readSchoolTemplates(localStorage)),[chosen,setChosen]=useState(()=>readSchoolTemplates(localStorage)[0]?.id||""),[draft,setDraft]=useState(null),[repeat,setRepeat]=useState(false),[last,setLast]=useState(day),[weekdays,setWeekdays]=useState([1,2,3,4,5]),[alternate,setAlternate]=useState(false),[error,setError]=useState("");
+ useEffect(()=>{const refresh=()=>{const rows=readSchoolTemplates(localStorage);setTemplates(rows);setChosen(old=>rows.some(t=>t.id===old)?old:rows[0]?.id||"")};window.addEventListener(SCHOOL_TEMPLATE_EVENT,refresh);return()=>window.removeEventListener(SCHOOL_TEMPLATE_EVENT,refresh)},[]);
  const selected=templates.find(t=>t.id===chosen);
  const save=()=>{try{const t=validateTemplate(draft),next=[...templates.filter(x=>x.id!==t.id),t];saveSchoolTemplates(localStorage,next);setTemplates(next);setChosen(t.id);setDraft(null);setError("")}catch(e){setError(e.message)}};
  const apply=()=>{try{if(!selected)throw Error("Choose a template.");const dates=schoolDates(day,repeat?last:day,weekdays,alternate);if(!dates.length)throw Error("No dates match.");onApply(selected,dates);onSaved()}catch(e){setError(e.message)}};

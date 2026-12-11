@@ -1,5 +1,6 @@
 import {weekMinutes,weekTime,calendarDateKey} from "./calendarWeek.js";
 export const SCHOOL_KEY="ft_school_day_templates_v1";
+export const SCHOOL_TEMPLATE_EVENT="friendshiptree:school-templates";
 const clone=x=>JSON.parse(JSON.stringify(x));
 export const LESSON_MOODS=[{label:"Angry",color:"#e36b69",mouth:"M-12 10 Q0 -12 12 10"},{label:"Sad",color:"#dc9b65",mouth:"M-12 8 Q0 -7 12 8"},{label:"Neutral",color:"#a5ada8",mouth:"M-12 3 H12"},{label:"Happy",color:"#82b99a",mouth:"M-12 -2 Q0 15 12 -2"},{label:"Grinning",color:"#3fc78b",mouth:"M-13 -1 H13 Q0 24 -13 -1 Z"}];
 export const canConfirmSchool=(event,now=Date.now())=>{const end=weekMinutes(event.endTime),d=new Date(event.date+"T00:00:00");if(end===null||!Number.isFinite(+d))return false;d.setMinutes(end);return +d<=now};
@@ -15,8 +16,9 @@ export function validateTemplate(t){
  for(let i=0;i<rows.length;i++){const s=rows[i],a=weekMinutes(s.start),b=weekMinutes(s.end);if(!s.id||!s.label?.trim()||a===null||b===null||b<=a||b>1439)throw Error("Each period needs a name and valid start/end.");if(i&&a<weekMinutes(rows[i-1].end))throw Error("Periods cannot overlap.");if(s.subjectId&&!t.subjects.some(x=>x.id===s.subjectId))throw Error("Invalid subject.");}
  return {...clone(t),title:t.title.trim(),slots:clone(rows)};
 }
-export function readSchoolTemplates(storage){try{const raw=storage.getItem(SCHOOL_KEY);return raw===null?sampleTemplates():JSON.parse(raw).map(validateTemplate)}catch{return sampleTemplates()}}
-export function saveSchoolTemplates(storage,rows){storage.setItem(SCHOOL_KEY,JSON.stringify(rows.map(validateTemplate)))}
+export function readSchoolTemplates(storage){try{const raw=storage.getItem(SCHOOL_KEY);return raw===null?sampleTemplates():validateSchoolTemplates(JSON.parse(raw))}catch{return sampleTemplates()}}
+export function validateSchoolTemplates(rows){if(!Array.isArray(rows)||rows.length>1000||rows.some(r=>typeof r?.id!=="string"||!r.id)||new Set(rows.map(r=>r.id)).size!==rows.length)throw Error("Invalid or duplicate school templates");return rows.map(validateTemplate)}
+export function saveSchoolTemplates(storage,rows){storage.setItem(SCHOOL_KEY,JSON.stringify(validateSchoolTemplates(rows)));if(typeof window!=="undefined")window.dispatchEvent(new Event(SCHOOL_TEMPLATE_EVENT));}
 const validDay=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||"")&&Number.isFinite(+new Date(d+"T12:00:00"))&&calendarDateKey(new Date(d+"T12:00:00"))===d;
 export function schoolDates(first,last=first,weekdays=[1,2,3,4,5],alternate=false){
  if(!validDay(first)||!validDay(last)||last<first)throw Error("Choose a valid date range.");if(first===last)return [first];
