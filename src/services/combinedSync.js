@@ -12,7 +12,7 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
   if(!data?.ok)return {ok:false,message:data?.message||"Data sync could not start."};
   if(chosen.has("people"))onDone("people");
   let recordSent=0,recordReceived=0,recordGroups=0;const recordErrors=[];
-  for(const group of ["planner","wellbeing","health","nutrition","habits","adventure","journals","preferences","privateCalendar"]){if(!chosen.has(group))continue;onStage(group);if(!syncRecords)return {ok:false,message:"Selected record exchange is unavailable"};let r;try{r=await syncRecords(group)}catch(e){r={ok:false,message:e?.message||String(e)}}recordSent+=r?.sent||0;recordReceived+=r?.received||0;if(!r?.ok){recordErrors.push(group+": "+(r?.message||"Selected collection exchange incomplete."));continue;}recordGroups++;onDone(group);}
+  for(const group of ["planner","wellbeing","health","nutrition","habits","adventure","journals","preferences","privateCalendar"]){if(!chosen.has(group))continue;onStage(group);if(!syncRecords)return {ok:false,message:"Selected record exchange is unavailable"};let r;try{r=await syncRecords(group)}catch(e){r={ok:false,message:e?.message||String(e)}}recordSent+=r?.sent||0;recordReceived+=r?.received||0;if(r?.acknowledgement?.error)recordErrors.push(group+": Device acknowledgement not saved; retry sync ("+r.acknowledgement.error+")");if(!r?.ok){recordErrors.push(group+": "+(r?.message||"Selected collection exchange incomplete."));continue;}recordGroups++;onDone(group);}
   let location=null;
   if(chosen.has("maps")&&syncLocations){
     onStage("maps");
