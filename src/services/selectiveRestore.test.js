@@ -43,3 +43,14 @@ test("calendar recovery includes reusable school templates and rejects malformed
  assert.equal(planRecordRestore({...base,localStorageData:{[key]:rows}},["calendar"],local).values[key],rows);
  assert.throws(()=>planRecordRestore({...base,localStorageData:{[key]:'[{"id":"broken"}]'}},["calendar"],local));
 });
+
+test("device catalogue reads lightweight indexes, never loads graph, sections or photos during discovery",async()=>{
+ const name="friendshiptree-auto-2026-12-11T20-42-00-000Z",root="FriendshipTree Backups",reads=[];
+ const fs={readdir:async({path})=>({files:path===root?[{name,type:"directory"}]:path===root+"/"+name?[{name:"manifest.json"},{name:"backup.incremental.json"}]:[]}),readFile:async({path})=>{reads.push(path);if(!path.endsWith("backup.incremental.json"))throw Error("heavy read");return {data:JSON.stringify({version:2,items:[{name:"photo"}],sections:[{}],manifestSize:100,sourceDevice:"Pixel 10"})};}};
+ const rows=await listLocalRestorePackages(fs);assert.equal(rows.length,1);assert.equal(rows[0].exportedAt,"2026-12-11T20:42:00.000Z");assert.equal(rows[0].photoCount,1);assert.equal(rows[0].sourceDevice,"Pixel 10");assert.equal(reads.length,1);assert.ok(reads[0].endsWith("backup.incremental.json"));
+});
+test("calendar recovery includes planner tasks without requiring a graph restore",()=>{
+ const tasks='[{"id":"test","text":"Sync Test"}]';const key="ft_planner_tasks";
+ assert.equal(planRecordRestore({...base,localStorageData:{[key]:tasks}},["calendar"],local).values[key],tasks);
+ assert.throws(()=>planRecordRestore({...base,localStorageData:{[key]:"{}"}},["calendar"],local),/Invalid saved structure/);
+});
