@@ -29,3 +29,12 @@ export function applySchoolDays(events,template,dates,idFor){
 export function updateSchoolDay(event,draft){const t=validateTemplate(draft);return {...event,title:t.title,startTime:t.slots[0].start,endTime:t.slots.at(-1).end,schoolDay:{...event.schoolDay,placeId:t.placeId||"",subjects:t.subjects,slots:t.slots},plannerStatus:event.plannerStatus}}
 export const subjectFor=(event,s)=>event.schoolDay.subjects.find(x=>x.id===s.subjectId);
 export function newPeriod(slots,id){const start=Math.min(1380,weekMinutes(slots.at(-1)?.end)??480);return {id,start:weekTime(start),end:weekTime(Math.min(1439,start+45)),label:"Period "+(slots.length+1),subjectId:"",className:"",topic:"",room:"",confirmed:false}}
+
+// Display period independently of the assigned subject, preserving custom labels.
+export function schoolPeriodFields(event,slot){
+ const label=String(slot.label||"").trim(),match=/^period\s+(\d+)$/i.exec(label);
+ const type=match?match[1]:/^registration$/i.test(label)?"Reg":label;
+ const subject=subjectFor(event,slot)?.name||"";
+ const nonLesson=/^(reg(?:istration)?|lunch|break)$/i.test(label);
+ return {time:slot.start,type,className:slot.className||"",subject:nonLesson&&subject.toLowerCase()===label.toLowerCase()?"":subject,topic:slot.topic||"",room:slot.room||""};
+}
