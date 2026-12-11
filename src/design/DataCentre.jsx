@@ -19,11 +19,11 @@ export function BackupOverview({localAt,localPointAt,localError,autoLocal,autoCl
     <strong>Recovery copies</strong>
     <p style={{margin:"5px 0"}}>Device · {autoLocal?"Daily automatic":"Manual"} · recovery point<br/>{format(localPointAt)}<br/><small>Last checked: {format(localAt)}</small></p>
     {localError&&<p role="status" style={{color:"#d97706"}}>Device backup: {localError}</p>}
-    <p style={{margin:"5px 0"}}>Drive · {autoCloud?"Automatic app data":"Manual snapshots"}<br/>{format(cloudAt)}{cloudPending?" · Changes pending":""}</p>
+    <p style={{margin:"5px 0"}}>Drive · {autoCloud?"Background app-data backup":"Background backup off"}<br/>{format(cloudAt)}{cloudPending?" · Changes pending":""}</p>
     {autoCloud&&cloudAccount&&<p style={{margin:"5px 0",overflowWrap:"anywhere"}}>Backup account: {cloudAccount}</p>}
     {cloudError&&<p role="status" style={{color:"#d97706"}}>Drive backup: {cloudError}</p>}
-    {manualCloudAt&&<p style={{margin:"5px 0"}}>Last selected Drive snapshot: {format(manualCloudAt)}</p>}
-    <p style={{margin:"5px 0",opacity:.85}}>Automatic Drive backups exclude photo files. Live photo sync is not a dated recovery copy.</p>
+    {manualCloudAt&&<p style={{margin:"5px 0"}}>Last manual Drive recovery: {format(manualCloudAt)}</p>}
+    <p style={{margin:"5px 0",opacity:.85}}>Manual Drive recovery includes supported app records and local photos. Background Drive backups remain app-data only.</p>
   </div>;
 }
 const backupStages=[
@@ -98,7 +98,7 @@ export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false,p
       const local=destination==="drive"?null:await onDevice();
       if(destination!=="drive"&&local!==true){setStatus("Device backup could not complete. No Drive backup started.");return;}
       const cloud=destination==="device"?null:await onDrive();
-      setStatus(destination!=="device"&&cloud!==true?"Device backup "+(local?"saved; ":"not requested; ")+"Drive app-data backup incomplete.":destination==="both"?"Device package and Drive app-data backup saved.":destination==="device"?"Device backup saved.":"Drive app-data backup saved.");
+      setStatus(destination!=="device"&&cloud!==true?"Device backup "+(local?"saved; ":"not requested; ")+"Drive recovery incomplete.":destination==="both"?"Device and Drive recovery saved.":destination==="device"?"Device backup saved.":"Drive recovery saved.");
     }catch(e){setStatus(e?.message||String(e));}
     finally{setBusy(false);}
   };
@@ -107,12 +107,13 @@ export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false,p
     <label style={{display:"block",margin:"8px 0"}}>Backup destination
       <select aria-label="Backup destination" value={destination} onChange={e=>setDestination(e.target.value)} disabled={blocked||busy} style={{display:"block",width:"100%",marginTop:4,padding:8,border:"1px solid #64748b",borderRadius:8,color:"inherit",background:"transparent"}}>
         <option value="device">Device — app data and local photos</option>
-        <option value="drive" disabled={!connected}>Drive — app data only</option>
-        <option value="both" disabled={!connected}>Both — device full, Drive app data</option>
+        <option value="drive" disabled={!connected}>Drive — incremental data and photos</option>
+        <option value="both" disabled={!connected}>Both — device and Drive recovery</option>
       </select>
     </label>
+    {destination!=="device"&&<small>Drive uses a verified local recovery point first. Initial upload may transfer all photos; later runs reuse unchanged assets.</small>}
     <button type="button" disabled={blocked||busy||(destination!=="device"&&!connected)} style={{...button,opacity:blocked||busy?0.55:1}} onClick={run}>{busy?"Backing up…":"Back up now"}</button>
-    {progress&&destination!=="drive"&&<DeviceBackupProgress progress={progress}/>}
+    {progress&&<DeviceBackupProgress progress={progress}/>}
     {status&&(!progress||progress.status!=="running"||destination!=="device")&&<p role="status" aria-live="polite">{status}</p>}
     <button type="button" disabled={blocked||busy||!connected} style={{...button,background:"transparent",border:"1px solid #64748b",color:"inherit",fontWeight:500}} onClick={onSelected}>Advanced: selected Drive photo export…</button>
   </div>;
