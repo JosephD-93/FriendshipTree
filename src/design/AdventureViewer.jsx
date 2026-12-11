@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useState,useRef,useId,useLayoutEffect,useSyncExternalStore} from "react";
 import {adventureOwner} from "./adventureViewOwner.js";
 import {adventureMapLinks,readRouteStyle,nextRouteStyle} from "./minimalAdventureMap.js";
+import {PREFERENCES_EVENT} from "./sharedPreferences.js";
 import WalletEvidencePanel from "./WalletEvidencePanel.jsx";
 import {useAdventureEvidence,EvidenceGrid,EvidenceIcons,SocialMarkers,SocialEditor} from "./AdventureEvidence.jsx";
 import {reviewState,needsReview} from "./adventurePresentation.js";
@@ -46,6 +47,7 @@ function AdventureViewerContent({day,palette,onClose,tasks=[],setTasks,events=[]
  useEffect(()=>{const refresh=()=>{try{setTemplates(readTemplates(localStorage))}catch(e){setNotice(e.message)}};window.addEventListener(TEMPLATE_EVENT,refresh);return()=>window.removeEventListener(TEMPLATE_EVENT,refresh)},[]);
  useEffect(()=>{let live=true,seq=0;setLoading(true);setPoints([]);const load=()=>{const token=++seq;getDay(day).then(p=>{if(live&&token===seq){setPoints(p);setLoading(false);setError("")}}).catch(e=>{if(live&&token===seq){setError(e.message||"Route storage unavailable");setLoading(false)}})};load();window.addEventListener(ADVENTURE_EVENT,load);return()=>{live=false;window.removeEventListener(ADVENTURE_EVENT,load)}},[day]);
  const simpleRoute=routeStyle!=="detailed";
+ useEffect(()=>{const refresh=()=>{setRouteStyle(readRouteStyle(localStorage));setSimple(localStorage.getItem("ft_adventure_simple_map")!=="off")};window.addEventListener(PREFERENCES_EVENT,refresh);return()=>window.removeEventListener(PREFERENCES_EVENT,refresh)},[]);
  const [edits,setEdits]=useState(()=>readAdventureEdits(localStorage)),[joining,setJoining]=useState(false),[joinEnd,setJoinEnd]=useState("");
  useEffect(()=>{const reload=()=>setEdits(readAdventureEdits(localStorage)),correct=()=>setJourneyCorrections(readArray(localStorage,JOURNEY_CORRECTIONS_KEY));window.addEventListener(ADVENTURE_EDITS_EVENT,reload);window.addEventListener(JOURNEY_CORRECTIONS_EVENT,correct);return()=>{window.removeEventListener(ADVENTURE_EDITS_EVENT,reload);window.removeEventListener(JOURNEY_CORRECTIONS_EVENT,correct)}},[]);
  const evidence=useTravelEvidence(true,day);
