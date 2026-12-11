@@ -179,3 +179,9 @@ test("persistent advisory mutations retain newer writes after acknowledging an e
  acknowledgeBackupMutations(readBackupMutations(storage),storage);
  assert.deepEqual(readBackupMutations(storage),{});
 });
+
+test("unchanged check retains original recovery creation time instead of the new check time",async()=>{
+ const {run}=sectionSetup(),data={ft_cal_events:"[]"};
+ const first=await run("1",data),same=await run("2",{...data,ft_last_backup_point_at:"new"});
+ assert.equal(same.unchanged,true);assert.equal(same.recoveryAt,first.recoveryAt);
+});
