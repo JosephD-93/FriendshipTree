@@ -22,3 +22,15 @@ test("automatic records require prior complete linking and existing consent",()=
  assert.deepEqual(eligibleRecordGroups({storage,account,groups}),["planner","health"]);
  assert.deepEqual(eligibleRecordGroups({storage,account:"b",groups}),[]);
 });
+
+import {handoffDelay,chooseAutomaticGroup} from "./adaptiveSyncSchedule.js";
+test("automatic sessions yield to the other device and stagger retry timing",()=>{
+ assert.equal(handoffDelay({result:{ok:true},random:0}),60000);
+ assert.equal(handoffDelay({result:{ok:true},random:1}),90000);
+ assert.equal(handoffDelay({result:{ok:false},random:0}),45000);
+});
+test("automatic records rotate without monopolising the session",()=>{
+ const groups=["planner","health","habits"];let cursor=0;const visited=[];
+ for(let i=0;i<4;i++){const result=chooseAutomaticGroup(groups,cursor);visited.push(result.group);cursor=result.next;}
+ assert.deepEqual(visited,["planner","health","habits","planner"]);assert.equal(chooseAutomaticGroup([],cursor).group,null);
+});
