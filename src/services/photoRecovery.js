@@ -102,10 +102,21 @@ export async function applyPhotoRepair(db,store,key,original,replacement,{decode
   get.onsuccess=()=>{try{
    const current=get.result;if(!current||JSON.stringify(current)!==JSON.stringify(original)){tx.abort();return;}
    const {fp,...record}=verified;
-   const {displayThumbnail,thumbnailVersion,...next}=record;
+   const {displayThumbnail,thumbnailVersion,repairOriginal,repairAt,...next}=record;
    putPhotoRecord(tx,store,{...next,repairOriginal:current,repairAt:new Date().toISOString()});changed=true;
   }catch{tx.abort();}};
   tx.oncomplete=()=>changed?resolve(true):reject(Error("Photo changed; recheck before repair"));
   tx.onabort=tx.onerror=()=>reject(tx.error||Error("Photo changed or repair could not be saved"));
+ });
+}
+
+export async function retainUnreadablePhoto(db,store,key,original){
+ if(!["photos","gallery"].includes(store)||keyOf(store,original)!==key)throw Error("Invalid retained photo identity");
+ const tx=db.transaction([store,"syncPhotoIndex"],"readwrite");
+ return new Promise((resolve,reject)=>{
+  let saved=false;const get=tx.objectStore(store).get(key);
+  get.onsuccess=()=>{if(JSON.stringify(get.result)!==JSON.stringify(original)){tx.abort();return;}tx.objectStore("syncPhotoIndex").put({store,key,ref:null,issue:{message:"Retained for recovery",retained:true}});saved=true;};
+  tx.oncomplete=()=>saved?resolve(true):reject(Error("Photo changed; recheck"));
+  tx.onabort=tx.onerror=()=>reject(tx.error||Error("Photo changed; recheck"));
  });
 }
