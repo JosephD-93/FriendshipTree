@@ -11,8 +11,8 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
   if(chosen.has("people")){onStage("people");report("Synchronising data…");data=await syncData();}
   if(!data?.ok)return {ok:false,message:data?.message||"Data sync could not start."};
   if(chosen.has("people"))onDone("people");
-  let recordSent=0,recordReceived=0,recordGroups=0;const recordErrors=[];
-  for(const group of ["planner","wellbeing","health","nutrition","habits","adventure","journals","preferences","privateCalendar"]){if(!chosen.has(group))continue;onStage(group);if(!syncRecords)return {ok:false,message:"Selected record exchange is unavailable"};let r;try{r=await syncRecords(group)}catch(e){r={ok:false,message:e?.message||String(e)}}recordSent+=r?.sent||0;recordReceived+=r?.received||0;if(r?.acknowledgement?.error)recordErrors.push(group+": Device acknowledgement not saved; retry sync ("+r.acknowledgement.error+")");if(!r?.ok){recordErrors.push(group+": "+(r?.message||"Selected collection exchange incomplete."));continue;}recordGroups++;if(!r.acknowledgement?.error)onDone(group);}
+  let recordSent=0,recordReceived=0,recordGroups=0,recordSkipped=0;const recordErrors=[];
+  for(const group of ["planner","wellbeing","health","nutrition","habits","adventure","journals","preferences","privateCalendar"]){if(!chosen.has(group))continue;onStage(group);if(!syncRecords)return {ok:false,message:"Selected record exchange is unavailable"};let r;try{r=await syncRecords(group)}catch(e){r={ok:false,message:e?.message||String(e)}}recordSent+=r?.sent||0;recordReceived+=r?.received||0;recordSkipped+=r?.skipped||0;if(r?.acknowledgement?.error)recordErrors.push(group+": Device acknowledgement not saved; retry sync ("+r.acknowledgement.error+")");if(!r?.ok){recordErrors.push(group+": "+(r?.message||"Selected collection exchange incomplete."));continue;}recordGroups++;if(!r.acknowledgement?.error)onDone(group);}
   let location=null;
   if(chosen.has("maps")&&syncLocations){
     onStage("maps");
@@ -22,7 +22,7 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
   if(location&&!location.disabled&&!location.bulkDeferred)onDone("maps");
   const dataSent=recordSent+(data.stackResult?.sent||0)+(data.detailResult?.sent||0)+(location?.sent||0);
   const dataReceived=recordReceived+(data.stackResult?.received||0)+(data.detailResult?.received||0)+(location?.received||0);
-  const base={dataSynced:chosen.has("people")||recordGroups>0,dataSent,dataReceived,...(location?{locationsSynced:!location.disabled,locationDeferred:!!location.bulkDeferred,locationDisabled:!!location.disabled,mapFilesSent:location.bulkSent||0,mapFilesReceived:location.bulkReceived||0}:{})};
+  const base={dataSynced:chosen.has("people")||recordGroups>0,dataSent,dataReceived,recordSkipped,...(location?{locationsSynced:!location.disabled,locationDeferred:!!location.bulkDeferred,locationDisabled:!!location.disabled,mapFilesSent:location.bulkSent||0,mapFilesReceived:location.bulkReceived||0}:{})};
   const errorNote=recordErrors.length?" Some categories need attention: "+recordErrors.join("; "):"";
   const note=location?.bulkDeferred?" Location history and maps waiting for Wi-Fi.":location?.disabled?" Location exchange not enabled.":"";
   if(!chosen.has("photos"))return {...base,ok:!recordErrors.length,message:(dataSent+dataReceived===0&&!recordErrors.length?"Up to date — no changes to transfer.":"Selected data exchange checked.")+note+errorNote};
