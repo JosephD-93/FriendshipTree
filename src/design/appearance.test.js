@@ -174,3 +174,20 @@ test("legacy menu and event editor surfaces follow shared appearance",async()=>{
  }
  assert.match(read("./EventEditor.jsx"),/designVariables\(p\)/);assert.match(read("./EventEditor.css"),/--ft-ui-panel-radius/);
 });
+
+
+test("studio controls and profile secondary content follow local display settings",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ const settings=read("./AppearanceSettings.jsx"),studio=read("./StudioPreview.jsx"),profile=read("./ProfileRedesign.css");
+ assert.match(settings,/\.\.\.designVariables\(p\),background:p.background/);
+ assert.match(settings,/fontSize:S.body,minWidth:0/);
+ assert.match(settings,/borderRadius:S.radiusCard/);
+ assert.match(settings,/flexWrap:"wrap"/);
+ assert.match(studio,/previewViews\.map/);
+ assert.match(studio,/view==="tasks"\?"calendar":view/);
+ assert.match(studio,/TASK_CATEGORIES\.find/);
+ assert.match(studio,/taskCard\([^\n]+"Now","now"/);
+ assert.match(profile,/\.ft-profile-info-row\{font-size:var\(--ft-ui-body,14px\);padding:var\(--ft-ui-space,8px\)/);
+ assert.match(profile,/\.ft-profile-thumb\{border-radius:var\(--ft-ui-radius,10px\)/);
+ assert.match(profile,/\.ft-profile-section-heading\{font-size:var\(--ft-ui-body,14px\);min-height:var\(--ft-ui-touch,44px\)/);
+});
