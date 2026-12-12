@@ -1,0 +1,7 @@
+// Persistent advisory mutation hints. Exact record and cloud verification
+// remain authoritative, including writes outside the shared persistence helpers.
+const KEY="friendshiptree_sync_mutation_hints_v1";
+const keys=new Set(["ft_event_templates","ft_task_routines","ft_planner_tasks","ft_cal_events","ft_cal_recurring","ft_planner_notes","ft_school_day_templates_v1","ft_state_of_mind_v1","ft_body_composition_v1","ft_calendar_measured_sleep_v1","ft_sleep_vitals_v1","friendshiptree.googleHealth.history.v1","ft_heart_chart_cache_v1","ft_health_summary_archive_v1","ft_food_diary","ft_habit_history_v2","ft_activity_goals","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_health_data","ft_health_lists","ft_habit_today_v2","ft_list_scores"]);
+export function readSyncHints(storage=globalThis.localStorage){try{const value=JSON.parse(storage.getItem(KEY)||"{}");return value&&Object.getPrototypeOf(value)===Object.prototype?value:{}}catch{return {}}}
+export function markSyncHint(key,before,after,storage=globalThis.localStorage){if(!keys.has(key)||before===after)return;try{const value=readSyncHints(storage);value[key]=globalThis.crypto.randomUUID();storage.setItem(KEY,JSON.stringify(value));}catch{}}
+export function acknowledgeSyncHints(snapshot,keys,storage=globalThis.localStorage){try{const value=readSyncHints(storage);for(const key of keys)if(value[key]===snapshot[key])delete value[key];if(Object.keys(value).length)storage.setItem(KEY,JSON.stringify(value));else storage.removeItem(KEY);}catch{}}

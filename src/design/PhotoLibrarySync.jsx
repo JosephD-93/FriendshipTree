@@ -1,3 +1,4 @@
+import {searchPhotoRecovery,applyPhotoRepair,retainUnreadablePhoto,verifiedRepairCandidate} from "../services/photoRecovery.js";
 import {beginCoordinatedSync,coordinatedRequest} from "../services/cloudSyncSession.js";
 import {inspectDeviceAcknowledgements} from "../services/recordDeviceAcknowledgement.js";
 import {OperationProgressFrame,OperationStageRow} from "./OperationProgress.jsx";
@@ -108,7 +109,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
       if(result.cancelled)setStatus("Cancelled; no photos transferred.");
       else if(mode==="inspect")setStatus("Library checked. Choose an exchange direction.");
       else{if(result.downloaded>0)onDownloadProgress({kind:"download",status:"complete",done:result.downloaded,total:result.downloaded});setStatus("Exchange complete: "+result.uploaded+" associations uploaded, "+result.blobsUploaded+" new unique images uploaded, "+result.downloaded+" associations downloaded.");if(result.downloaded)setReload(true);}
-      return {ok:!result.cancelled,message:result.cancelled?"Photo exchange cancelled.":(result.preview?.missingOwners||result.preview?.issues)?"Photo exchange finished; some records need attention.":"Photo exchange complete.",issues:result.preview?.issues||0,missingOwners:result.preview?.missingOwners||0,uploaded:result.uploaded||0,downloaded:result.downloaded||0,blobsUploaded:result.blobsUploaded||0,localReused:result.preview?.localReused||0,localChecked:result.preview?.localChecked||0,cloudReused:result.preview?.cloudReused||0,cloudFetched:result.preview?.cloudFetched||0,issueDetails:result.preview?.issueDetails||[]};
+      return {ok:!result.cancelled,message:result.cancelled?"Photo exchange cancelled.":(result.preview?.missingOwners||result.preview?.issues)?"Photo exchange finished; some records need attention.":"Photo exchange complete.",issues:result.preview?.issues||0,missingOwners:result.preview?.missingOwners||0,uploaded:result.uploaded||0,downloaded:result.downloaded||0,blobsUploaded:result.blobsUploaded||0,localReused:result.preview?.localReused||0,localChecked:result.preview?.localChecked||0,cloudReused:result.preview?.cloudReused||0,cloudFetched:result.preview?.cloudFetched||0,issueDetails:result.preview?.issueDetails||[],retainedDetails:result.preview?.retainedDetails||[]};
     }catch(e){onDownloadProgress(null);setStatus((e?.message||String(e))+" Successfully saved photos remain intact. Reconnect and retry or resume any unfinished exchange.");if(didDownload)setReload(true);return {ok:false,message:e?.message||String(e)};}
     finally{lock.current=false;setBusy(false);}
   };
@@ -146,6 +147,40 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     }catch(e){const message=e?.message||String(e);setCombinedStatus(message);finishActivity({ok:false,message,waitingForDevice:/^Another device is synchronising/.test(message)});}
     finally{try{await session?.release();}finally{combinedLock.current=false;endSession();setCombinedBusy(false);}}
   };
+  const [repair,setRepair]=useState(null),[repairBusy,setRepairBusy]=useState(false),[repairMessage,setRepairMessage]=useState("");
+  const repairPanel=useRef(null);useEffect(()=>{if(repair||repairBusy)repairPanel.current?.scrollIntoView?.({block:"nearest"});},[repair,repairBusy]);
+  const searchRepair=async(issue,cloud=false)=>{
+    if(repairBusy||busy||sharedBusy||lock.current||!beginSession())return;
+    lock.current=true;setBusy(true);setRepairBusy(true);setRepairMessage("Checking original…");setRepair(null);
+    try{
+      const db=await openDatabase(),fs=window.Capacitor?.Plugins?.Filesystem;
+      const folder=localStorage.getItem("ft_backup_folder_name")||"FriendshipTree Backups";
+      const result=await searchPhotoRecovery({db,store:issue.store,key:issue.key,fs,folder,request:cloud?makeArgs().request:null,progress:setRepairMessage});
+      setRepair({issue,...result});setRepairMessage(result.candidates.length?"Verified candidate found. Check the image before applying.":"No verified copy found in the sources checked. "+result.notes.join(" "));
+    }catch(e){setRepairMessage(e.message||String(e));}
+    finally{lock.current=false;setRepairBusy(false);setBusy(false);endSession();}
+  };
+  const commitRepair=async(candidate,retain=false)=>{
+    if(!repair||repairBusy||busy||sharedBusy||lock.current||!beginSession())return;
+    lock.current=true;setBusy(true);setRepairBusy(true);
+    try{
+      const db=await openDatabase();
+      if(retain){await retainUnreadablePhoto(db,repair.issue.store,repair.issue.key,repair.original);setRepairMessage("Original retained. Routine sync will skip it until edited or explicitly rechecked.");}
+      else{await applyPhotoRepair(db,repair.issue.store,repair.issue.key,repair.original,candidate.record);setRepairMessage("Verified photo saved. Original retained in the record. Reopen to display the repaired image.");setReload(true);}
+      setRepair(null);
+    }catch(e){setRepairMessage(e.message||String(e));}
+    finally{lock.current=false;setRepairBusy(false);setBusy(false);endSession();}
+  };
+  const replacementFile=async(file)=>{
+    if(!file||!repair||repairBusy)return;
+    if(file.size>30*1024*1024){setRepairMessage("Choose an image smaller than 30 MiB.");return;}
+    try{
+      const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+      const record=await verifiedRepairCandidate({...repair.original,dataUrl,originalFilename:file.name,originalMime:file.type,originalSizeBytes:String(file.size)});
+      setRepair(prev=>prev?{...prev,candidates:[...prev.candidates,{source:"Selected replacement",record}]}:prev);setRepairMessage("Check the selected image before applying.");
+    }catch(e){setRepairMessage(e.message||String(e));}
+  };
+  const repairButton=issue=><button type="button" style={button} disabled={sharedBusy||busy||repairBusy} onClick={()=>searchRepair(issue)}>Repair photo</button>;
   const choose=(store,checked)=>{setStores(prev=>checked?[...prev,store]:prev.filter(x=>x!==store));setPreview(null);};
   const last=account?localStorage.getItem("friendshiptree_photo_last_v1:"+account.permissionId):null;
   return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
@@ -183,10 +218,19 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
        {active&&<p><strong>{activity.stage}</strong>{Number.isFinite(activity.eta)&&activity.eta>0&&<small> · Transfer ~{formatElapsed(activity.eta*1000)} left</small>}</p>}
        {transferNow&&<div>{transferNow.uploadTotal>0&&<><small>Upload {transferNow.uploadDone}/{transferNow.uploadTotal} · {mb(transferNow.uploadBytes)} / {mb(transferNow.totalUploadBytes)} MiB</small><progress aria-label="Photo upload" value={transferNow.uploadDone} max={transferNow.uploadTotal} style={{width:"100%"}}/></>}{transferNow.downloadTotal>0&&<><small>Download {transferNow.downloadDone}/{transferNow.downloadTotal} · {mb(transferNow.downloadBytes)} / {mb(transferNow.totalDownloadBytes)} MiB</small><progress aria-label="Photo download" value={transferNow.downloadDone} max={transferNow.downloadTotal} style={{width:"100%"}}/></>}</div>}
        {!active&&<><p>{completion.message}</p>{completion.dataSynced&&<p>Data: {completion.dataSent} changes sent · {completion.dataReceived} received</p>}{completion.photosSynced&&<p>Photos: {completion.uploaded} associations sent · {completion.downloaded} received</p>}{completion.retry?.length>0&&<button style={button} disabled={sharedBusy||busy||sync?.busy||!sync?.ready} onClick={()=>syncNow(completion.retry)}>Retry remaining categories ({completion.retry.length})</button>}
-       {completion.issueDetails?.length>0&&<details><summary>{completion.issueDetails.length} unreadable photo records</summary><ul style={{overflowWrap:"anywhere"}}>{completion.issueDetails.map((issue,i)=><li key={i}>{photoIssueLabel(issue,getPeople())} · {issue.key}: {issue.message}</li>)}</ul><p>Check the original photo in its profile or gallery and review your recovery copies. Recheck photos after recovery. No unreadable record is removed automatically.</p></details>}
+       {completion.issueDetails?.length>0&&<details><summary>{completion.issueDetails.length} unreadable photo records</summary><ul style={{overflowWrap:"anywhere"}}>{completion.issueDetails.map((issue,i)=><li key={i}>{photoIssueLabel(issue,getPeople())} · {issue.message}<div>{repairButton(issue)}</div></li>)}</ul><p>Repair searches the stored image and device recovery copies first. No unreadable record is removed automatically.</p></details>}
+       {completion.retainedDetails?.length>0&&<details><summary>{completion.retainedDetails.length} damaged photos retained for recovery</summary><ul>{completion.retainedDetails.map((issue,i)=><li key={i}>{photoIssueLabel(issue,getPeople())}<div>{repairButton(issue)}</div></li>)}</ul></details>}
        <p style={{opacity:.8}}>Finished: {new Date(completion.at).toLocaleString("en-GB")}</p></>}
        {details&&<details><summary>Performance details</summary>{PHASES.filter(([key])=>Object.hasOwn(details.phaseTimes||{},key)||active&&activity.phase===key).map(([key,label])=><OperationStageRow key={key} label={label} status={active&&activity.phase===key?"running":"complete"} duration={(details.phaseTimes?.[key]||0)+(active&&activity.phase===key?Math.max(0,now-activity.phaseAt):0)}/>)}{!active&&completion.photosSynced&&<p>Local photo index: {completion.localReused} reused · {completion.localChecked} checked<br/>Drive photo index: {completion.cloudReused} reused · {completion.cloudFetched} fetched</p>}</details>}
       </OperationProgressFrame>;})()}
+    {(repair||repairMessage)&&<div ref={repairPanel} style={{margin:"8px 0",padding:10,border:"1px solid #64748b",borderRadius:10}} role="region" aria-label="Photo recovery">
+      <strong>{repair?photoIssueLabel(repair.issue,getPeople()):"Photo recovery"}</strong>
+      <p role="status">{repairMessage}</p>
+      {repair&&<>{repair.candidates.map((c,i)=><div key={i} style={{margin:"8px 0"}}><img src={c.record.dataUrl} alt="Candidate recovery image" style={{display:"block",maxWidth:"100%",maxHeight:160,objectFit:"contain",borderRadius:8}}/><small>{c.source} · {c.record.fp.bytes.toLocaleString("en-GB")} bytes</small><div><button style={button} disabled={repairBusy} onClick={()=>commitRepair(c)}>Use this verified image</button></div></div>)}
+      {!repair.candidates.length&&<><button style={button} disabled={repairBusy||!account} onClick={()=>searchRepair(repair.issue,true)}>Search Drive recovery copies</button><label style={{display:"block",marginTop:8}}>Choose a replacement image<input type="file" accept="image/*" disabled={repairBusy} onChange={e=>replacementFile(e.target.files?.[0])}/></label></>}
+      <button style={button} disabled={repairBusy} onClick={()=>commitRepair(null,true)}>Retain damaged record for later</button>
+      <button style={{...button,background:"transparent",border:"1px solid currentColor",color:"inherit"}} disabled={repairBusy} onClick={()=>{setRepair(null);setRepairMessage("");}}>Close</button></>}
+    </div>}
     {!combinedBusy&&status&&<p role="status" aria-live="polite">{status}</p>}
     {sync?.lastSync&&<p>Last data exchange: {new Date(sync.lastSync).toLocaleString("en-GB")}</p>}
     {last&&<p>Last photo exchange: {new Date(last).toLocaleString("en-GB")}</p>}
@@ -246,7 +290,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
       {transfer.downloadTotal>0&&<><p>Download: {transfer.downloadDone}/{transfer.downloadTotal} associations · {mb(transfer.downloadBytes)} / {mb(transfer.totalDownloadBytes)} unique image bytes saved</p><progress style={{width:"100%"}} max={transfer.downloadTotal} value={transfer.downloadDone}/>{busy&&<p>Estimated download remaining: {eta(transfer.downloadEta)}</p>}</>}
       <p>Counts refer to this attempt; actual network traffic may be higher.</p>
     </div>}
-    {preview?.issueDetails?.length>0&&<><button style={button} disabled={busy} onClick={()=>setShowIssues(v=>!v)}>{showIssues?"Hide":"Show"} unreadable photo details</button>{showIssues&&<ul style={{overflowWrap:"anywhere"}}>{preview.issueDetails.map((issue,i)=><li key={i}>{photoIssueLabel(issue,getPeople())} · {issue.key}: {issue.message}</li>)}</ul>}</>}
+    {preview?.issueDetails?.length>0&&<><button style={button} disabled={busy} onClick={()=>setShowIssues(v=>!v)}>{showIssues?"Hide":"Show"} unreadable photo details</button>{showIssues&&<ul style={{overflowWrap:"anywhere"}}>{preview.issueDetails.map((issue,i)=><li key={i}>{photoIssueLabel(issue,getPeople())} · {issue.message}<div>{repairButton(issue)}</div></li>)}</ul>}</>}
     </fieldset></details>
   </div>;
 }
