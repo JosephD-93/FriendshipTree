@@ -1,3 +1,4 @@
+import {inspectDeviceAcknowledgements} from "../services/recordDeviceAcknowledgement.js";
 import {OperationProgressFrame,OperationStageRow} from "./OperationProgress.jsx";
 import {PHASES,formatElapsed,retryGroups} from "../services/syncProgressModel.js";
 import {healthConflictLabel} from "../services/nativeSummaryMerge.js";
@@ -49,6 +50,8 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
   const photoConsentKey="friendshiptree_photo_sync_consent_v2:"+account?.permissionId;
   const [routinePhotos,setRoutinePhotos]=useState(()=>localStorage.getItem(photoConsentKey)==="1");
   const changeRoutinePhotos=checked=>{if(checked&&!window.confirm("Allow future ordinary photo transfers with this linked Google Drive without asking each time? Downloads can restore locally removed photos. Existing photos are never deleted or replaced. Private galleries remain separate."))return;localStorage.setItem(photoConsentKey,checked?"1":"0");setRoutinePhotos(checked);};
+  const [deviceStatus,setDeviceStatus]=useState(null),[deviceStatusBusy,setDeviceStatusBusy]=useState(false),[deviceStatusError,setDeviceStatusError]=useState("");
+  const refreshDevices=async()=>{if(deviceStatusBusy||sharedBusy||busy||!account||!sync?.ready)return;setDeviceStatusBusy(true);setDeviceStatusError("");try{setDeviceStatus(await inspectDeviceAcknowledgements({request:makeArgs().request,storage:localStorage,account:account.permissionId}));}catch(e){setDeviceStatusError(e.message||String(e));}finally{setDeviceStatusBusy(false);}};
   const native=Capacitor.getPlatform()==="android"&&Capacitor.isPluginAvailable("PhotoUpload");
   const [nativeStatus,setNativeStatus]=useState(null),[nativeError,setNativeError]=useState(""),[wifi,setWifi]=useState(()=>{try{return localStorage.getItem("ft_photo_wifi_only")!=="0"}catch{return true}});
   const changeWifi=checked=>{setWifi(checked);try{localStorage.setItem("ft_photo_wifi_only",checked?"1":"0")}catch{}};
@@ -164,6 +167,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={wifi} disabled={sharedBusy||combinedBusy||busy||queued||staging} onChange={e=>changeWifi(e.target.checked)}/> Photos on Wi-Fi only</label>
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={routinePhotos} disabled={sharedBusy||busy||!account} onChange={e=>changeRoutinePhotos(e.target.checked)}/> Remember approval for routine photo exchange</label>
     {(combinedBusy||completion)&&(()=>{const active=combinedBusy&&activity?.running,details=active?activity:completion?.timing,selected=active?activity.selected:completion?.selected||[],done=active?activity.done:completion?.done||[],transferNow=active?activity.transfer:null,warning=!active&&!!(completion?.issues||completion?.missingOwners||completion?.photosDeferred||completion?.locationDeferred||completion?.locationDisabled);
+      if(!active&&!completion)return null;
       return <OperationProgressFrame title={active?"Synchronising…":completionLabel(completion)} elapsed={details?(active?now:details.finishedAt)-details.startedAt:0} tone={active?"#64748b":!completion?.ok?"#ef4444":warning?"#d97706":"#16a34a"}>
        {selected.length>0&&<><progress aria-label="Completed selected categories" value={done.length} max={selected.length} style={{width:"100%"}}/><small>{done.length} / {selected.length} categories complete</small></>}
        {selected.map(id=><OperationStageRow key={id} label={SYNC_GROUPS.find(g=>g[0]===id)?.[1]||id} status={done.includes(id)?!active&&completion?.retry?.includes(id)?"attention":"complete":active&&activity.group===id?"running":active?"pending":"attention"} duration={active&&activity.group===id?now-activity.groupAt:details?.groupTimes?.[id]}/>)}
@@ -177,6 +181,14 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     {!combinedBusy&&status&&<p role="status" aria-live="polite">{status}</p>}
     {sync?.lastSync&&<p>Last data exchange: {new Date(sync.lastSync).toLocaleString("en-GB")}</p>}
     {last&&<p>Last photo exchange: {new Date(last).toLocaleString("en-GB")}</p>}
+    <details style={{marginTop:10}}><summary style={{cursor:"pointer",fontWeight:700}}>Linked device status</summary>
+    <button style={button} disabled={deviceStatusBusy||sharedBusy||busy||!account||!sync?.ready} onClick={refreshDevices}>{deviceStatusBusy?"Checking…":"Check device acknowledgements"}</button>
+    {deviceStatusError&&<p role="status">{deviceStatusError}</p>}
+    {deviceStatus&&<><small>Last checked: {new Date(deviceStatus.checkedAt).toLocaleString("en-GB")}</small><p>Comparison with this device's last confirmed record revisions, not a complete check of photos, maps or other collections.</p>
+    {deviceStatus.devices.length===0&&<p>No device acknowledgements found yet.</p>}
+    {deviceStatus.devices.map(d=><div key={d.device} style={{padding:"6px 0",borderTop:"1px solid #64748b"}}><strong>{d.isLocal?"This device":"Linked installation · "+d.device.slice(-6)}</strong><div>{d.at?"Acknowledgement updated "+new Date(d.at).toLocaleString("en-GB"):"Update time unavailable"}</div><small>{d.matching} / {d.compared} known record revisions match · {d.acknowledged} acknowledged collections</small></div>)}
+    {deviceStatus.localPending&&<p>Local acknowledgement pending. Retry synchronisation.</p>}</>}
+    </details>
     {reload&&<><p>New photos are saved. Reopen to display them.</p><button style={button} disabled={combinedBusy||busy} onClick={()=>{if(window.confirm("Reload FriendshipTree to display downloaded photos?"))window.location.reload();}}>Reload photos</button></>}
     <details style={{marginTop:12}}><summary style={{cursor:"pointer",fontWeight:700}}>Photo transfer details & advanced tools</summary><fieldset disabled={sharedBusy||combinedBusy||sync?.busy} style={{border:0,padding:0,margin:0,minWidth:0}}>
     <SyncSectionTitle title="Google Drive photo library"><p>Photos stay on this device. Exchange missing images and associations only when requested. Same bytes are shared across people and galleries; existing dated backups are not modified. {native?"Upload missing photos uses Android background work after preparation. Two-way Sync Now can continue while you use the app; keep the app running.":"Keep the app open during large transfers; Wi-Fi is recommended."}</p></SyncSectionTitle>
