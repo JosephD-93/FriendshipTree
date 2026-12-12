@@ -29,7 +29,13 @@ export function makeRecordPacket({seedId,collection,parent,before,after}){
  const order=after.map(r=>String(r.id)),naturalOrder=[...natural.keys()];
  return {version:2,kind:"record-delta",seedId,collection,parent,upserts,removals,...(!equal(order,naturalOrder)?{order}:{})};
 }
+export const supportsConcurrentMerge=collection=>["tasks","events"].includes(collection);
+const parentsOf=v=>v.version===3?v.parents:v.parent===null?[]:[v.parent];
 function validatePacket(v,seed,collection){
+ if(v?.version===3){
+  if(!supportsConcurrentMerge(collection)||v.kind!=="record-merge"||v.seedId!==seed||v.collection!==collection||Object.keys(v).sort().join(",")!=="collection,kind,parents,records,seedId,version"||!Array.isArray(v.parents)||v.parents.length!==2||v.parents.some(id=>!validId(id))||v.parents[0]>=v.parents[1])throw Error("Invalid concurrent merge revision. Update both devices.");
+  normalizeRecords(v.records);return;
+ }
  if(!v||v.seedId!==seed||v.collection!==collection||v.parent!==null&&!validId(v.parent))throw Error("Invalid collection revision");
  if(v.version===1&&v.kind==="record-collection"&&Object.keys(v).sort().join(",")==="collection,kind,parent,records,seedId,version"){normalizeRecords(v.records);return;}
  if(v.version!==2||v.kind!=="record-delta"||Object.keys(v).sort().join(",")!==(Object.hasOwn(v,"order")?"collection,kind,order,parent,removals,seedId,upserts,version":"collection,kind,parent,removals,seedId,upserts,version"))throw Error("Unsupported collection revision. Update both devices.");
@@ -46,17 +52,67 @@ function replayPacket(index,v){
  if(v.order){if(v.order.length!==index.size||v.order.some(id=>!index.has(id)))throw Error("Record order does not match collection");return new Map(v.order.map(id=>[id,index.get(id)]));}
  return index;
 }
-export function decodeCollection(entries,seed,collection){
+export function decodeCollection(entries,seed,collection,{allowConcurrent=false}={}){
  if(!Object.hasOwn(STORAGE_KEYS,collection))throw Error("Unsupported collection");
  const map=new Map(),used=new Set();
  for(const {id,value:v} of entries){if(!validId(id)||map.has(id))throw Error("Invalid collection revision");validatePacket(v,seed,collection);map.set(id,v);}
- for(const [id,v] of map)if(v.parent!==null){if(v.parent===id||!map.has(v.parent))throw Error("Missing collection predecessor");used.add(v.parent);}
- const heads=[...map.keys()].filter(id=>!used.has(id));if(heads.length>1||map.size&&!heads.length)throw Error("Concurrent cloud revisions; both copies retained. Resolve before continuing.");
+ for(const [id,v] of map)for(const parent of parentsOf(v)){if(parent===id||!map.has(parent))throw Error("Missing collection predecessor");used.add(parent);}
+ const heads=[...map.keys()].filter(id=>!used.has(id)).sort();
+ if([...map.values()].some(v=>v.version===3)||heads.length>1&&allowConcurrent&&supportsConcurrentMerge(collection))return decodeMergeGraph(map,heads,seed,collection,allowConcurrent);
+ if(heads.length>1||map.size&&!heads.length)throw Error("Concurrent cloud revisions; both copies retained. Resolve before continuing.");
  const head=heads[0]||null,seen=new Set(),chain=[];let cur=head;while(cur!==null){if(seen.has(cur))throw Error("Cyclic collection history");seen.add(cur);chain.push(cur);cur=map.get(cur).parent;}if(seen.size!==map.size)throw Error("Disconnected collection history");
  chain.reverse();
  const snapshots=new Map();
  const recordsAt=id=>{if(id===null)return [];if(!map.has(id))throw Error("Previously synced revision is missing; nothing overwritten");if(snapshots.has(id))return snapshots.get(id);let index=new Map();for(const step of chain){index=replayPacket(index,map.get(step));if(step===id){const rows=normalizeRecords([...index.values()]);snapshots.set(id,rows);return rows;}}throw Error("Missing collection revision");};
  return {head,map,records:recordsAt(head),recordsAt};
+}
+// A merge revision names both parents, leaving the original immutable revisions
+// intact. Replay independently verifies its deterministic three-way result.
+function decodeMergeGraph(map,heads,seed,collection,allowConcurrent){
+ const ancestors=new Map(),visiting=new Set(),roots=new Set();
+ function ancestry(id){
+  if(ancestors.has(id))return ancestors.get(id);
+  if(visiting.has(id))throw Error("Cyclic collection history");
+  visiting.add(id);const all=new Set([id]),parents=parentsOf(map.get(id));
+  if(!parents.length)roots.add(id);
+  for(const p of parents)for(const a of ancestry(p))all.add(a);
+  visiting.delete(id);ancestors.set(id,all);return all;
+ }
+ for(const id of map.keys())ancestry(id);
+ if(roots.size!==1||!heads.length)throw Error("Concurrent cloud revisions have no unique shared root; copies retained");
+ const snapshots=new Map();
+ function recordsAt(id){
+  if(id===null)return [];
+  if(!map.has(id))throw Error("Previously synced revision is missing; nothing overwritten");
+  if(snapshots.has(id))return snapshots.get(id);
+  const v=map.get(id);let records;
+  if(v.version===3){
+   const verified=mergeHeads(v.parents);
+   if(!equal(verified,v.records))throw Error("Concurrent merge revision does not match its parents");
+   records=verified;
+  }else{
+   const prior=v.parent===null?[]:recordsAt(v.parent);
+   records=normalizeRecords([...replayPacket(recordIndex(prior),v).values()]);
+  }
+  // Bound the materialized cache; the immutable graph remains authoritative.
+  if(snapshots.size>=8)snapshots.delete(snapshots.keys().next().value);
+  snapshots.set(id,records);return records;
+ }
+ function mergeHeads(parents){
+  const [left,right]=parents,la=ancestry(left),ra=ancestry(right);
+  if(la.has(right)||ra.has(left))throw Error("Invalid concurrent merge parents");
+  const common=new Set([...la].filter(id=>ra.has(id))),nonMax=new Set();
+  for(const id of common)for(const p of parentsOf(map.get(id)))if(common.has(p))nonMax.add(p);
+  const bases=[...common].filter(id=>!nonMax.has(id));
+  if(bases.length!==1)throw Error("Concurrent cloud revisions have ambiguous merge base; copies retained");
+  const result=planCollection({local:recordsAt(left),journal:{head:right,map,records:recordsAt(right),recordsAt},baseHead:bases[0],collection});
+  if(!result.ok)throw Error("Concurrent cloud revisions require review; both copies retained ("+result.conflicts.length+" conflict(s))");
+  return normalizeRecords(result.records);
+ }
+ if(heads.length===1)return {head:heads[0],map,records:recordsAt(heads[0]),recordsAt};
+ if(!allowConcurrent||heads.length!==2||!supportsConcurrentMerge(collection))throw Error("Concurrent cloud revisions; both copies retained. Resolve before continuing.");
+ const records=mergeHeads(heads);
+ return {head:null,map,records,recordsAt,merge:{version:3,kind:"record-merge",seedId:seed,collection,parents:heads,records}};
 }
 export function planCollection({local,journal,baseHead=null,collection,choices=null}){normalizeRecords(local);if(baseHead!==null&&!journal.map.has(baseHead))throw Error("Previously synced revision is missing; nothing overwritten");if(baseHead===journal.head&&equal(local,journal.records))return {ok:true,records:local,upload:false,apply:false,sent:0,received:0};const base=baseHead===null?null:journal.recordsAt(baseHead);// Provider history is not a user deletion log: a missing cached day must not erase a known day.
  const preserve=["sleepArchive","sleepVitals","googleHistory","heartCharts","nativeHealth"].includes(collection);const restoreMissing=rows=>{const ids=new Set(rows.map(r=>String(r.id)));return preserve?[...rows,...(base||[]).filter(r=>!ids.has(String(r.id)))]:rows;};const left=restoreMissing(local),right=restoreMissing(journal.records);let result=mergeRecords({base,local:left,remote:right});if(!result.ok&&["tasks","events"].includes(collection)){
