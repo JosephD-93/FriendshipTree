@@ -43,7 +43,7 @@ function safeSleepUnion(a,b){
 }
 function comparableSources(a,b){
  const x=new Set(a.flatMap(sleepOrigins)),y=new Set(b.flatMap(sleepOrigins));
- return x.size>0&&y.size>0&&[...x].every(v=>y.has(v))&&[...y].every(v=>x.has(v));
+ return x.size===1&&y.size===1&&[...x].every(v=>y.has(v))&&a.every(s=>sleepOrigins(s).length===1)&&b.every(s=>sleepOrigins(s).length===1);
 }
 export function reconcileHealthObservations({collection,base,local,remote,equal}){
  if(collection==="googleHistory")verifyGoogleOwners(base,local,remote);
@@ -67,6 +67,6 @@ export function reconcileHealthObservations({collection,base,local,remote,equal}
   }
  }
  if(conflicts.length)return {ok:false,conflicts};
- const substitute=rows=>rows.map(r=>resolved.get(String(r.id))||r).concat([...resolved].filter(([id])=>!rows.some(r=>String(r.id)===id)).map(([,r])=>r));
+ const substitute=rows=>{const ids=new Set(rows.map(r=>String(r.id)));return rows.map(r=>resolved.get(String(r.id))||r).concat([...resolved].filter(([id])=>!ids.has(id)).map(([,r])=>r));};
  return {ok:true,local:substitute(local),remote:substitute(remote)};
 }
