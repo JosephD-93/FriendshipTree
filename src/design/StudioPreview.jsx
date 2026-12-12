@@ -1,5 +1,5 @@
 import React,{useState} from "react";
-import {DESIGN_SCALE,identityPaint,identityColour,contrastRatio} from "./appearance.js";
+import {DESIGN_SCALE,identityPaint,identityColour,contrastRatio,categoryColour} from "./appearance.js";
 import {DesignButton,DesignCard} from "./DesignControls.jsx";
 import DesignIcon from "./DesignIcon.jsx";
 import {TASK_CATEGORIES} from "./taskOrganiser.js";
@@ -38,13 +38,13 @@ function HealthSample({p}){
  const S=p.scale,success=contrastRatio("#10b981",p.surface)>=4.5?"#10b981":p.text;
  return <div className="ft-studio-example" style={{display:"grid",gap:S.space}}>
   <DesignCard palette={p} style={{padding:S.space}}><div style={{display:"flex",justifyContent:"space-between",gap:S.space,flexWrap:"wrap"}}><strong>Daily nutrition</strong><span style={{color:success,fontSize:S.caption}}>12 pts this week</span></div><div style={{color:p.muted,fontSize:S.caption,marginTop:S.space}}>Doing well · Fruit and vegetables</div></DesignCard>
-  <DesignCard palette={p} style={{padding:S.space}}><strong>Health</strong><div style={{color:p.muted,fontSize:S.caption,marginBlock:S.spaceSmall}}>70% health · 2/3 pts this week</div><div style={{height:7,background:p.grid,borderRadius:5}}><div style={{width:"70%",height:"100%",background:identityColour(p,p.health),borderRadius:5}}/></div></DesignCard>
+  <DesignCard palette={p} style={{padding:S.space}}><strong>Health</strong><div style={{color:p.muted,fontSize:S.caption,marginBlock:S.spaceSmall}}>70% health · 2/3 pts this week</div><div style={{height:7,background:p.grid,borderRadius:5}}><div style={{width:"70%",height:"100%",background:categoryColour(p,"health"),borderRadius:5}}/></div></DesignCard>
  </div>;
 }
 export default function StudioPreview({palette:p}){
  const [view,setView]=useState("calendar"),[perfect,setPerfect]=useState(false);
  const S=p.scale||DESIGN_SCALE;
- const colors=Object.fromEntries(DIMENSIONS.map(([id,label,c])=>[id,identityColour(p,c)]));
+ const colors=Object.fromEntries(DIMENSIONS.map(([id,label,c])=>[id,categoryColour(p,id,c)]));
  return <section className="ft-studio-device-preview" style={{color:p.text,fontSize:S.body}}>
   <nav className="ft-studio-preview-choices" aria-label="Demo sections">{previewViews.map(([id,name])=><DesignButton key={id} palette={p} compact selected={view===id} aria-pressed={view===id} onClick={()=>setView(id)} style={{fontSize:S.caption,padding:S.spaceSmall}}><DesignIcon name={id==="tasks"?"calendar":id} size={S.iconSmall}/>{name}</DesignButton>)}</nav>
   <div className="ft-studio-example-content" style={{marginTop:S.space}}>

@@ -1,3 +1,5 @@
+import {DIMENSIONS} from "./balanceGeometry.js";
+import {normalizeHex,normalizeSavedColours,MAX_CUSTOM_PALETTES} from "./colourPickerModel.js";
 // Shared semantic appearance tokens. Existing relationship and dimension colours are not changed.
 export const ROLES = [
   ["background","Background"],["frame","Frame"],["surface","Surface"],["grid","Grid lines / borders"],
@@ -19,10 +21,12 @@ const legacy=preset("Current appearance","#0F172A #1E293B #1E293B #334155 #E2E8F
 const hex=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
 function cleanTokens(input,base){return Object.fromEntries(keys.map(k=>[k,hex(input?.[k])?input[k]:base[k]]));}
 export function normalizeAppearance(raw){
-  const custom=Array.isArray(raw?.custom)?raw.custom.filter(x=>x&&typeof x.id==="string"&&x.id.startsWith("custom-")&&typeof x.name==="string").slice(0,30).map(x=>({id:x.id,name:x.name.trim().slice(0,48)||"Custom palette",dark:cleanTokens(x.dark,PRESETS.botanical.dark),light:cleanTokens(x.light,PRESETS.botanical.light)})):[];
+  const custom=Array.isArray(raw?.custom)?raw.custom.filter(x=>x&&typeof x.id==="string"&&x.id.startsWith("custom-")&&typeof x.name==="string").slice(0,MAX_CUSTOM_PALETTES).map(x=>({id:x.id,name:x.name.trim().slice(0,48)||"Custom palette",dark:cleanTokens(x.dark,PRESETS.botanical.dark),light:cleanTokens(x.light,PRESETS.botanical.light)})):[];
   const selected=typeof raw?.selected==="string"&&(Object.hasOwn(PRESETS,raw.selected)||custom.some(x=>x.id===raw.selected))?raw.selected:"legacy";
   const presentation=normalizePresentation(raw?.presentation);
-  return {selected,custom,...(presentation?{presentation}:{})};
+  const categoryColours=Object.fromEntries(DIMENSIONS.flatMap(([id])=>{const color=normalizeHex(raw?.categoryColours?.[id]);return color?[[id,color]]:[]}));
+  const savedColours=normalizeSavedColours(raw?.savedColours);
+  return {selected,custom,...(presentation?{presentation}:{}),...(Object.keys(categoryColours).length?{categoryColours}:{}),...(savedColours.length?{savedColours}:{})};
 }
 export function resolvePalette(raw,darkMode){
   const a=normalizeAppearance(raw);
@@ -49,7 +53,7 @@ export function mixColour(a,b,t){
 }
 export function resolveDesignPalette(raw,darkMode,display){
  const a=normalizeAppearance(raw),p=resolvePalette(a,darkMode);
- return {...p,presentation:a.presentation||null,scale:resolveDisplayScale(display)};
+ return {...p,presentation:a.presentation||null,categoryColours:a.categoryColours||{},scale:resolveDisplayScale(display)};
 }
 export function identityColour(p,original){
  if(!p?.presentation||!hex(original))return original||p?.accent||"#64748B";
@@ -95,3 +99,9 @@ export function applyDesignVariables(style,palette){
  for(const [key,value] of Object.entries(vars))style.setProperty(key,value);
  return ()=>{for(const [key,value,priority] of previous){if(value)style.setProperty(key,value,priority);else style.removeProperty(key)}};
 }
+
+// Life category IDs are independent of task urgency, calendar activity types and stored relationships.
+export function categoryBaseColour(p,id,original){return p?.categoryColours?.[id]||original||DIMENSIONS.find(d=>d[0]===id)?.[2]||p?.accent||"#64748B"}
+export function categoryColour(p,id,original){return identityColour(p,categoryBaseColour(p,id,original))}
+export function categoryPaint(p,id,original){return identityPaint(p,categoryBaseColour(p,id,original))}
+export function categoryView(p,id,dim){return dim?{...dim,color:categoryColour(p,id,dim.color)}:dim}
