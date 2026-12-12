@@ -38,3 +38,18 @@ export function hexagonColours(){
  }
  return rows;
 }
+
+// Pointy-top regular hexagons on an axial lattice. Each adjacent pair
+// shares exactly one edge; a single SVG scales the entire honeycomb uniformly.
+export function hexagonLayout(size=16){
+ const radius=4,rows=hexagonColours(),width=9*Math.sqrt(3)*size+4,height=14*size+4,cells=[];
+ for(let r=-radius;r<=radius;r++){
+  let column=0;
+  for(let q=Math.max(-radius,-r-radius);q<=Math.min(radius,-r+radius);q++){
+   const x=width/2+Math.sqrt(3)*size*(q+r/2),y=height/2+1.5*size*r;
+   const vertices=Array.from({length:6},(_,i)=>{const angle=(60*i-30)*Math.PI/180;return [x+size*Math.cos(angle),y+size*Math.sin(angle)]});
+   cells.push({q,r,x,y,color:rows[r+radius][column++],vertices});
+  }
+ }
+ return {width,height,cells};
+}
