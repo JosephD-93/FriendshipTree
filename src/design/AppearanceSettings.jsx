@@ -3,7 +3,7 @@ import StudioPreview from "./StudioPreview.jsx";
 import React,{useState} from "react";
 import BalanceWheel from "./BalanceWheel.jsx";
 import {EXAMPLE_POSITIONS,DIMENSIONS} from "./balanceGeometry.js";
-import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,DESIGN_SCALE} from "./appearance.js";
+import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,DESIGN_SCALE,normalizeDisplay,DISPLAY_DEFAULTS} from "./appearance.js";
 
 function PlannerPreview({p}){
   const events=[["Morning routine","routine",0,1.5],["Work","work",2,2],["Lunch with friends","social",4.5,1.5],["Gym","health",7,2]];
@@ -19,14 +19,16 @@ function PlannerPreview({p}){
     {["Map","Planner","Overview","More"].map((n,i)=><text key={n} x={23+i*45} y="221" textAnchor="middle" fontSize="7" fill={i===1?p.accent:p.muted}>{n}</text>)}
   </svg>;
 }
-export default function AppearanceSettings({value,onChange,darkMode}){
+export default function AppearanceSettings({value,onChange,darkMode,display,onDisplayChange}){
   const a=normalizeAppearance(value);
   const [previewDark,setPreviewDark]=useState(darkMode);
   const [name,setName]=useState("");
   const [perfect,setPerfect]=useState(false);
   const [editing,setEditing]=useState(null);
   const mode=previewDark?"dark":"light";
-  const p=resolveDesignPalette(a,previewDark);
+  const d=normalizeDisplay(display);
+  const p=resolveDesignPalette(a,previewDark,d);
+  const setDisplay=patch=>onDisplayChange?.(normalizeDisplay({...d,...patch}));
   const presentation=a.presentation||{strength:100,placement:"filled"};
   const updatePresentation=patch=>onChange({...a,presentation:{...presentation,...patch}});
   const choices=[["legacy","Current appearance"],...Object.entries(PRESETS).map(([k,v])=>[k,v.name]),...a.custom.map(v=>[v.id,v.name])];
@@ -54,6 +56,14 @@ export default function AppearanceSettings({value,onChange,darkMode}){
       {a.presentation&&<button type="button" style={{...button,marginTop:8}} onClick={()=>{const {presentation:removed,...rest}=a;onChange(rest)}}>Restore original category styling</button>}
       <small style={{display:"block",color:p.muted,marginTop:8}}>Status colours and stored relationship colours are not changed.</small>
     </div>
+    <DesignCard palette={p} style={{marginTop:12}}>
+      <strong>Display on this device</strong>
+      <p style={{fontSize:p.scale.caption,color:p.muted,margin:"6px 0"}}>Independent of your other devices. Applies to supported controls and cards; calendar time scale and map zoom stay separate.</p>
+      <div role="group" aria-label="Display density" style={{display:"flex",gap:4,margin:"8px 0"}}>{["compact","balanced","spacious"].map(key=><button type="button" key={key} aria-pressed={d.density===key} onClick={()=>setDisplay({density:key})} style={{...button,flex:1,borderColor:d.density===key?p.accent:p.grid}}>{key[0].toUpperCase()+key.slice(1)}</button>)}</div>
+      <label style={{display:"block",marginTop:12}}>Text size <span style={{float:"right"}}>{d.text}%</span><input type="range" min={90} max={125} step={5} value={d.text} onChange={e=>setDisplay({text:Number(e.target.value)})} style={{display:"block",width:"100%",accentColor:p.accent}}/></label>
+      <label style={{display:"block",marginTop:12}}>Corner rounding <span style={{float:"right"}}>{d.rounding}px</span><input type="range" min={0} max={20} step={2} value={d.rounding} onChange={e=>setDisplay({rounding:Number(e.target.value)})} style={{display:"block",width:"100%",accentColor:p.accent}}/></label>
+      <button type="button" style={{...button,marginTop:8}} onClick={()=>onDisplayChange?.({...DISPLAY_DEFAULTS})}>Reset display settings</button>
+    </DesignCard>
     <StudioPreview palette={p}/>
     <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1.2fr)",gap:8,marginTop:12,alignItems:"start"}}>
       <div>{ROLES.map(([key,label])=><div key={key} style={{display:"flex",alignItems:"center",gap:4,minHeight:21,fontSize:10}}><span style={{width:12,height:12,borderRadius:2,background:p[key],border:"1px solid "+p.grid,flexShrink:0}}/>{label}</div>)}</div>
