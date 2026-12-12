@@ -70,3 +70,13 @@
 .ft-event-template-buttons button,.ft-event-template-action {min-height:36px;padding:6px 10px;font:inherit;font-size:12px;border:1px solid var(--ee-border);border-radius:8px;background:var(--ee-field);color:var(--ee-text);}
 
 .ft-event-learn-title{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ee-muted)}.ft-event-learn-title input{width:auto;accent-color:var(--ee-accent)}
+
+/* Shared control geometry; colour swatches, time selection and group rings retain their meaning. */
+.ft-event-sheet{border-radius:var(--ft-ui-panel-radius,20px)}
+.ft-event-content{gap:var(--ft-ui-space,8px)}
+.ft-event-sheet input:not([type=checkbox]):not([type=radio]),.ft-event-sheet textarea,.ft-event-template select,.ft-event-people-toggle,.ft-event-footer button,.ft-event-template-buttons button,.ft-event-template-action{border-radius:var(--ft-ui-radius,10px);min-height:var(--ft-ui-touch,44px);font-size:var(--ft-ui-body,14px)}
+.ft-event-template,.ft-event-people{border-radius:var(--ft-ui-card-radius,14px)}
+.ft-event-template{padding:var(--ft-ui-space-large,16px)}
+.ft-event-head h2{font-size:var(--ft-ui-heading,18px)}
+.ft-event-icon{min-width:var(--ft-ui-touch,44px);min-height:var(--ft-ui-touch,44px)}
+.ft-event-label small,.ft-event-template small{font-size:var(--ft-ui-caption,12px)}
