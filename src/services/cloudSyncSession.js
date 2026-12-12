@@ -50,7 +50,7 @@ export async function acquireSyncTicket({request,cleanupRequest=request,folder,s
  const serialized=opts=>{const next=serial.catch(()=>{}).then(()=>check(opts));serial=next;return next;};
  try{
   // Reserve a unique ID so an uncertain create never creates duplicate tickets.
-  try{await request(API+"?fields="+fields,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,name,mimeType:"application/json",parents:[folder],appProperties:props})});}catch(e){const existing=await get().catch(()=>null);if(!valid(existing))throw e;}
+  try{await request(API+"?fields="+fields,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,name,mimeType:"application/json",parents:[folder],appProperties:props})});}catch(e){const existing=await cleanupRequest(url).catch(()=>null);if(!valid(existing))throw e;}
   created=true;
   const start=now();lastBeat=start;
   let consecutive=0;
