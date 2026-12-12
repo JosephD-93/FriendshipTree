@@ -52,7 +52,7 @@ async function cacheRef(db,store,key,record,ref,issue=null){
   });
 }
 export async function scanLocal(db,ids,stores,progress=()=>{},{full=false}={}){
-  const refs=new Map(),keys={photos:new Set(),gallery:new Set()},issues=[];
+  const refs=new Map(),keys={photos:new Set(),gallery:new Set()},issues=[],retained=[];
   let cached=new Map(),keyLists=new Map(),reused=0,hashed=0;
   if(hasPhotoIndex(db)){
     // Read lightweight primary keys and index rows in one consistent snapshot.
@@ -70,7 +70,7 @@ export async function scanLocal(db,ids,stores,progress=()=>{},{full=false}={}){
       const key=list[i],row=cached.get(JSON.stringify([store,key])),prior=row?.ref;let record=null;
       try{
         let ref;
-        if(row?.issue?.retained){reused++;continue;}
+        if(row?.issue?.retained){retained.push({store,key,message:row.issue.message});reused++;continue;}
         if(row?.issue){issues.push({store,key,message:row.issue.message});reused++;continue;}
         if(indexRefStillApplies(store,key,prior,ids)){ref=prior;reused++;}
         else{
@@ -84,7 +84,7 @@ export async function scanLocal(db,ids,stores,progress=()=>{},{full=false}={}){
       if(i===list.length-1||i%25===0)progress("Checking "+store+" "+(i+1)+"/"+list.length+" · "+reused+" cached, "+hashed+" checked");
     }
   }
-  return {refs,keys,issues,reused,hashed};
+  return {refs,keys,issues,retained,reused,hashed};
 }
 export const readLocalPhoto=(db,store,key)=>req(db.transaction(store,"readonly").objectStore(store).get(key)).then(readNativePhoto);
 export function allocatePhotoKey(ref,keys){
