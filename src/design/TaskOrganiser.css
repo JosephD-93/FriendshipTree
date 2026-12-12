@@ -123,3 +123,8 @@
  grid-column:1/-1!important;grid-row:auto!important;width:100%;box-sizing:border-box;min-height:0
 }
 .ft-photo-journal-view-toggle{display:flex;align-items:center;gap:8px;margin:8px 12px;padding:9px 12px;border:1px solid var(--cal-grid,#486656);border-radius:10px;background:#263e31;color:#b5dfc4;font:inherit}
+
+/* Shared geometry for the calendar Add portal, without resizing timed events. */
+.ft-task-dialog:has(.ft-calendar-add-option){border-radius:var(--ft-ui-card-radius,14px);gap:var(--ft-ui-space,8px)}
+.ft-task-dialog .ft-calendar-add-option{min-height:var(--ft-ui-touch,44px);border-radius:var(--ft-ui-radius,10px);gap:var(--ft-ui-space,8px);color:var(--ft-ui-text,var(--task-text))}
+.ft-calendar-add-option svg{width:var(--ft-ui-icon,20px);height:var(--ft-ui-icon,20px);flex-shrink:0;color:var(--ft-ui-accent,var(--task-text))}

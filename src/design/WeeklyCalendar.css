@@ -58,3 +58,6 @@
 /* The weekly canvas is the page; activity cards retain their own contrast. */
 .ft-calendar-page .ft-week-day,.ft-calendar-page .ft-week-day-head,.ft-calendar-page .ft-week-timeline-scroll,.ft-calendar-page .ft-week-axis-head,.ft-calendar-page .ft-week-hour-axis,.ft-calendar-page .ft-week-timeline-date,.ft-calendar-page .ft-week-time-column{background:var(--cal-page-bg)}
 .ft-calendar-page .ft-week-time-column[data-today=true],.ft-calendar-page .ft-week-all-day[data-today=true]{background:color-mix(in srgb,var(--cal-page-bg) 94%,var(--wk-accent))}
+
+/* Event identity paint has its own readable foreground; keep default time labels otherwise. */
+.ft-week-event .ft-week-time,.ft-week-timed-item span{color:var(--event-text,var(--wk-muted))}
