@@ -148,6 +148,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     finally{try{await session?.release();}finally{combinedLock.current=false;endSession();setCombinedBusy(false);}}
   };
   const [repair,setRepair]=useState(null),[repairBusy,setRepairBusy]=useState(false),[repairMessage,setRepairMessage]=useState("");
+  const repairPanel=useRef(null);useEffect(()=>{if(repair||repairBusy)repairPanel.current?.scrollIntoView?.({block:"nearest"});},[repair,repairBusy]);
   const searchRepair=async(issue,cloud=false)=>{
     if(repairBusy||busy||sharedBusy||lock.current||!beginSession())return;
     lock.current=true;setBusy(true);setRepairBusy(true);setRepairMessage("Checking original…");setRepair(null);
@@ -222,7 +223,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
        <p style={{opacity:.8}}>Finished: {new Date(completion.at).toLocaleString("en-GB")}</p></>}
        {details&&<details><summary>Performance details</summary>{PHASES.filter(([key])=>Object.hasOwn(details.phaseTimes||{},key)||active&&activity.phase===key).map(([key,label])=><OperationStageRow key={key} label={label} status={active&&activity.phase===key?"running":"complete"} duration={(details.phaseTimes?.[key]||0)+(active&&activity.phase===key?Math.max(0,now-activity.phaseAt):0)}/>)}{!active&&completion.photosSynced&&<p>Local photo index: {completion.localReused} reused · {completion.localChecked} checked<br/>Drive photo index: {completion.cloudReused} reused · {completion.cloudFetched} fetched</p>}</details>}
       </OperationProgressFrame>;})()}
-    {(repair||repairMessage)&&<div style={{margin:"8px 0",padding:10,border:"1px solid #64748b",borderRadius:10}} role="region" aria-label="Photo recovery">
+    {(repair||repairMessage)&&<div ref={repairPanel} style={{margin:"8px 0",padding:10,border:"1px solid #64748b",borderRadius:10}} role="region" aria-label="Photo recovery">
       <strong>{repair?photoIssueLabel(repair.issue,getPeople()):"Photo recovery"}</strong>
       <p role="status">{repairMessage}</p>
       {repair&&<>{repair.candidates.map((c,i)=><div key={i} style={{margin:"8px 0"}}><img src={c.record.dataUrl} alt="Candidate recovery image" style={{display:"block",maxWidth:"100%",maxHeight:160,objectFit:"contain",borderRadius:8}}/><small>{c.source} · {c.record.fp.bytes.toLocaleString("en-GB")} bytes</small><div><button style={button} disabled={repairBusy} onClick={()=>commitRepair(c)}>Use this verified image</button></div></div>)}
