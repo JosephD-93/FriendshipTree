@@ -38,6 +38,7 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
     message:(issues||missingOwners?"Data and photo exchange finished; some photo records need attention. See Advanced photo tools.":dataSent+dataReceived+uploaded+downloaded===0?"Up to date — no changes to transfer.":"Selected synchronisation complete.")+note+errorNote};
 }
 export function completionLabel(result){
+  if(result?.waitingForDevice)return "Waiting for other device";
   if(!result?.ok)return "Sync incomplete";
   if(result.photosDeferred||result.locationDeferred)return "Waiting · "+(result.photosDeferred&&result.locationDeferred?"maps and photos waiting":result.locationDeferred?"maps waiting":"photos waiting");
   if(result.issues||result.missingOwners)return "Sync complete · attention needed";
