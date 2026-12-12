@@ -20,8 +20,8 @@ export function reconcileNativeSummary(conflict,{equal,choices={}}){
  const known=new Set(groups.flat()),fields=[...groups,...keys.filter(k=>!known.has(k)&&!historyKeys.has(k)).map(k=>[k])];
  const pick=(source,group)=>Object.fromEntries(group.filter(k=>present(read(source,k))).map(k=>[k,source[k]]));
  const choose=(path,x,y,old,has=present)=>{
-  if(equal(x,y))return x;
   if(!has(x))return has(y)?y:old;
+  if(equal(x,y))return x;
   if(!has(y))return x;
   if(equal(x,old))return y;
   if(equal(y,old))return x;
@@ -31,7 +31,11 @@ export function reconcileNativeSummary(conflict,{equal,choices={}}){
   conflicts.push({id:key,path,local:x,remote:y,base:old,localFetched:l.lastFetched,remoteFetched:r.lastFetched});return undefined;
  };
  for(const group of fields){
-  const value=choose([id,group[0]],pick(l,group),pick(r,group),pick(b,group));
+  const x=pick(l,group),y=pick(r,group),old=pick(b,group);
+  // Fill complementary fields in a related group when no measured field
+  // disagrees; do not combine inconsistent sleep sessions.
+  const compatible=group.every(k=>!present(x[k])||!present(y[k])||equal(x[k],y[k]));
+  const value=compatible?{...old,...x,...y}:choose([id,group[0]],x,y,old);
   if(value)Object.assign(merged,value);
  }
  for(const key of keys.filter(k=>historyKeys.has(k))){
