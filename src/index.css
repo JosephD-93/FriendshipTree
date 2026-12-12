@@ -35,3 +35,10 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .ft-daily-actions-head>button,.ft-daily-sleep-overlay>section>header>button,.ft-location-dialog>header>button{
  flex-shrink:0;min-width:44px;min-height:44px;
 }
+
+/* Main control geometry is shared; preserve existing compact calendar time lanes. */
+.ft-bottom-tab{min-height:var(--ft-ui-touch,44px)}
+.ft-bottom-tab:focus-visible,.ft-overview-section-tab:focus-visible,.ft-add-menu button:focus-visible{outline:2px solid var(--ft-ui-accent,#10b981);outline-offset:-2px}
+.ft-overview-section-tab{scroll-snap-align:nearest;white-space:nowrap}
+.ft-overview-tab-label{font-size:10px;line-height:1.1}
+.ft-add-menu button{color:var(--ft-ui-text);}
