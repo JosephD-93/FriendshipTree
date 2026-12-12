@@ -29,7 +29,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
       const args=l.makeArgs(automatic);
       if(!existingSession&&l.ready&&mode==="all")ownSession=await beginCoordinatedSync({request:args.request,cleanupRequest:args.cleanupRequest,storage:localStorage,account:accountId,automatic,progress:update});
       const session=existingSession||ownSession,base={request:session?coordinatedRequest(args.request,session):args.request,account:accountId,storage:localStorage,progress:update};
-      let stackResult=null,detailResult=null,locationResult=null;const recordResults=[],recordErrors=[];
+      let stackResult=null,detailResult=null,locationResult=null;const recordResults=[],recordErrors=[];let rotationPending=false;
       if(mode==="all")stackResult=await exchangeStack({...base,mode:"sync",getCurrent:args.getCurrent,getNodes:args.getNodes,apply:args.applyStack});
       if(mode==="initial"||latest.current.ready)detailResult=await exchangeDetails({...base,getNodes:args.getNodes,apply:args.applyDetails,automatic,
         confirmInitial:async(plan,nodes)=>{
@@ -42,7 +42,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
       if(automatic&&mode==="all"&&l.recordsEnabled&&args.recordBridge){
         const {resolvePreferences,resolveHabits,resolveHealth,...bridge}=args.recordBridge;
         const groups=eligibleRecordGroups({storage:localStorage,account:accountId,groups:GROUP_COLLECTIONS}).filter(g=>!blockedGroups.current.has(g));
-        const selected=chooseAutomaticGroup(groups,groupCursor.current);groupCursor.current=selected.next;
+        const selected=chooseAutomaticGroup(groups,groupCursor.current);groupCursor.current=selected.next;rotationPending=selected.next!==0;
         for(const group of selected.group?[selected.group]:[]){
           if(blockedGroups.current.has(group))continue;
           if(document.hidden||navigator.onLine===false||latest.current.id!==accountId||!latest.current.recordsEnabled)break;
@@ -58,7 +58,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
       if(latest.current.id!==accountId)return {ok:false,message:"Google account changed."};
       if(detailResult?.cancelled)setStatus({kind:"idle",message:"Initial review cancelled; no details changed."});
       else setStatus({kind:blockedGroups.current.size?"paused":recordErrors.length?"idle":"synced",message:"Stack "+(stackResult?stackResult.sent+" sent, "+stackResult.received+" received":"unchanged")+"; details "+(detailResult?detailResult.sent+" sent, "+detailResult.received+" received":"not linked")+(recordErrors.length?" · "+recordErrors.join("; "):recordResults.length?" · Linked records checked.":"")+(blockedGroups.current.size?" · Some categories paused; use Sync Now to review.":""),at:new Date().toISOString()});
-      return {ok:!detailResult?.cancelled&&!recordErrors.length,stackResult,detailResult,locationResult,recordResults,message:detailResult?.cancelled?"Initial review cancelled.":"Data exchange complete."};
+      return {ok:!detailResult?.cancelled&&!recordErrors.length,stackResult,detailResult,locationResult,recordResults,rotationPending,message:detailResult?.cancelled?"Initial review cancelled.":"Data exchange complete."};
     }catch(e){
       if(latest.current.id===accountId){
         const message=e?.message||String(e);
@@ -90,7 +90,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
         if(!active)return;
         failures=result?.ok?0:failures+1;
         delay=nextSyncDelay({previous:delay,result,failures:Math.max(0,failures-1),dirty});
-        const handoff=handoffDelay({result,random:Math.random()});delay=Math.max(delay,handoff);notBefore=Date.now()+handoff; if(!result?.ok)notBefore=Date.now()+delay;
+        const handoff=handoffDelay({result,random:Math.random()});if(result?.ok&&result.rotationPending)delay=Math.min(delay,SYNC_DELAY.active);delay=Math.max(delay,handoff);notBefore=Date.now()+handoff; if(!result?.ok)notBefore=Date.now()+delay;
       }catch{failures++;delay=nextSyncDelay({previous:delay,failures:failures-1});notBefore=Date.now()+delay;}finally{inFlight=false;schedule(delay);}
     };
     wake.current=()=>{dirty=true;if(!inFlight)schedule(SYNC_DELAY.edit);};
