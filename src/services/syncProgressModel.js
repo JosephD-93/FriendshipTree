@@ -3,9 +3,10 @@
 export function startProgress(selected,now=Date.now()){
  return {startedAt:now,phaseAt:now,phase:"prepare",group:null,groupAt:now,phaseTimes:{},groupTimes:{},selected:[...selected],done:[],transfer:null};
 }
-export const PHASES=[["prepare","Preparing synchronisation"],["local","Checking local changes"],["cloud","Checking Drive changes"],["reconcile","Reconciling records"],["upload","Uploading changed records"],["download","Downloading changed records"],["photoLocal","Checking local photos"],["photoCloud","Checking Drive photos"],["photoUpload","Uploading photos"],["photoDownload","Downloading photos"],["verify","Verifying synchronisation"],["ack","Confirming device acknowledgements"],["review","Waiting for review"],["exchange","Exchanging records"]];
+export const PHASES=[["prepare","Preparing synchronisation"],["queue","Waiting for other device"],["local","Checking local changes"],["cloud","Checking Drive changes"],["reconcile","Reconciling records"],["upload","Uploading changed records"],["download","Downloading changed records"],["photoLocal","Checking local photos"],["photoCloud","Checking Drive photos"],["photoUpload","Uploading photos"],["photoDownload","Downloading photos"],["verify","Verifying synchronisation"],["ack","Confirming device acknowledgements"],["review","Waiting for review"],["exchange","Exchanging records"]];
 export function classifyStage(message,group){
  const m=String(message||"");
+ if(/waiting for other device/i.test(m))return "queue";
  if(/review|approval|confirm transfer/i.test(m))return "review";
  if(/acknowledg/i.test(m))return "ack";
  if(/verif|waiting for drive revision/i.test(m)&&!/download/i.test(m))return "verify";
