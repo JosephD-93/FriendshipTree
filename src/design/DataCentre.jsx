@@ -3,20 +3,20 @@ import React,{useState,useId,useEffect} from "react";
 const format=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString("en-GB"):"Not yet completed";
 export function DataCentreSection({title,summary,help,defaultOpen=false,children}){
   const [open,setOpen]=useState(defaultOpen),[helpOpen,setHelpOpen]=useState(false),id=useId();
-  return <section style={{marginTop:12,border:"1px solid #64748b",borderRadius:12,padding:10,minWidth:0}}>
+  return <section className="ft-data-centre-section" style={{marginTop:"var(--ft-ui-space-large,16px)",border:"1px solid var(--ft-ui-grid,#64748b)",borderRadius:"var(--ft-ui-card-radius,14px)",padding:"var(--ft-ui-space,8px)",background:"var(--ft-ui-surface,transparent)",minWidth:0}}>
     <div style={{display:"flex",alignItems:"flex-start",gap:6}}>
       <button type="button" aria-expanded={open} aria-controls={id} onClick={()=>setOpen(v=>!v)} style={{flex:1,minWidth:0,background:"transparent",border:0,color:"inherit",padding:"4px 0",textAlign:"left",cursor:"pointer"}}>
-        <strong style={{display:"block",fontSize:14}}>{open?"▾":"▸"} {title}</strong>
-        {summary&&<span style={{display:"block",fontSize:11,opacity:.8,marginTop:4}}>{summary}</span>}
+        <strong style={{display:"block",fontSize:"var(--ft-ui-body,14px)"}}>{open?"▾":"▸"} {title}</strong>
+        {summary&&<span style={{display:"block",fontSize:"var(--ft-ui-caption,12px)",opacity:.8,marginTop:4}}>{summary}</span>}
       </button>
       <button type="button" aria-label={"Information about "+title} aria-expanded={helpOpen} onClick={()=>setHelpOpen(v=>!v)} style={{border:"1px solid currentColor",borderRadius:"50%",width:26,height:26,flexShrink:0,background:"transparent",color:"inherit",fontWeight:700,cursor:"pointer"}}>?</button>
     </div>
-    <div hidden={!helpOpen} style={{fontSize:12,lineHeight:1.45,padding:8,border:"1px solid #64748b",borderRadius:8,marginTop:6}}>{help}</div>
+    <div hidden={!helpOpen} style={{fontSize:"var(--ft-ui-caption,12px)",lineHeight:1.45,padding:8,border:"1px solid var(--ft-ui-grid,#64748b)",borderRadius:"var(--ft-ui-radius,8px)",marginTop:6}}>{help}</div>
     <div id={id} hidden={!open} style={{display:open?"block":"none",marginTop:6}}>{children}</div>
   </section>;
 }
 export function BackupOverview({localAt,localPointAt,localError,autoLocal,autoCloud,cloudAt,cloudPending,manualCloudAt,cloudError,cloudAccount}){
-  return <div style={{fontSize:12,lineHeight:1.45,margin:"8px 0",padding:8,border:"1px solid #64748b",borderRadius:8}}>
+  return <div style={{fontSize:"var(--ft-ui-caption,12px)",lineHeight:1.45,margin:"8px 0",padding:8,border:"1px solid var(--ft-ui-grid,#64748b)",borderRadius:"var(--ft-ui-radius,8px)"}}>
     <strong>Recovery copies</strong>
     <p style={{margin:"5px 0"}}>Device · {autoLocal?"Daily automatic":"Manual"} · recovery point<br/>{format(localPointAt)}<br/><small>Last checked: {format(localAt)}</small></p>
     {localError&&<p role="status" style={{color:"#d97706"}}>Device backup: {localError}</p>}
@@ -68,7 +68,7 @@ export function DeviceBackupProgress({progress}){
       return <OperationStageRow key={key} label={label} status={current?"running":complete?"complete":skipped?"skipped":"pending"} duration={complete?durations[key]:undefined}/>;
     })}
     {active&&<div style={{marginTop:8}}>
-      {known?<progress value={done} max={total} aria-label={stage} style={{width:"100%",accentColor:"#6095ec"}}/>:<progress aria-label={stage} style={{width:"100%",accentColor:"#6095ec"}}/>}
+      {known?<progress value={done} max={total} aria-label={stage} style={{width:"100%",accentColor:"var(--ft-ui-accent,#6095ec)"}}/>:<progress aria-label={stage} style={{width:"100%",accentColor:"var(--ft-ui-accent,#6095ec)"}}/>}
       <div style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:4}}>
         <span>{Number.isFinite(bytes)?(bytes/1048576).toFixed(1)+" / "+(total/1048576).toFixed(1)+" MB":known?done+" / "+total:stage}</span>
         <span>{eta!==null?"Stage ~"+elapsedText(eta)+" left":"Estimating stage time…"}</span>
@@ -94,10 +94,10 @@ export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false,p
     }catch(e){setStatus(e?.message||String(e));}
     finally{setBusy(false);}
   };
-  const button={padding:"10px",border:0,borderRadius:8,background:"#2563eb",color:"white",fontWeight:700,width:"100%",fontSize:13,marginTop:6};
-  return <div style={{fontSize:12}}>
+  const button={padding:"10px",border:0,borderRadius:"var(--ft-ui-radius,8px)",background:"var(--ft-ui-accent,#2563eb)",color:"var(--ft-ui-on-accent,white)",fontWeight:700,width:"100%",fontSize:"var(--ft-ui-body,14px)",marginTop:6};
+  return <div style={{fontSize:"var(--ft-ui-caption,12px)"}}>
     <label style={{display:"block",margin:"8px 0"}}>Backup destination
-      <select aria-label="Backup destination" value={destination} onChange={e=>setDestination(e.target.value)} disabled={blocked||busy} style={{display:"block",width:"100%",marginTop:4,padding:8,border:"1px solid #64748b",borderRadius:8,color:"inherit",background:"transparent"}}>
+      <select aria-label="Backup destination" value={destination} onChange={e=>setDestination(e.target.value)} disabled={blocked||busy} style={{display:"block",width:"100%",marginTop:4,padding:8,border:"1px solid var(--ft-ui-grid,#64748b)",borderRadius:"var(--ft-ui-radius,8px)",color:"inherit",background:"transparent"}}>
         <option value="device">Device — app data and local photos</option>
         <option value="drive" disabled={!connected}>Drive — incremental data and photos</option>
         <option value="both" disabled={!connected}>Both — device and Drive recovery</option>
@@ -107,6 +107,6 @@ export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false,p
     <button type="button" disabled={blocked||busy||(destination!=="device"&&!connected)} style={{...button,opacity:blocked||busy?0.55:1}} onClick={run}>{busy?"Backing up…":"Back up now"}</button>
     {progress&&<DeviceBackupProgress progress={progress}/>}
     {status&&(!progress||progress.status!=="running"||destination!=="device")&&<p role="status" aria-live="polite">{status}</p>}
-    <button type="button" disabled={blocked||busy||!connected} style={{...button,background:"transparent",border:"1px solid #64748b",color:"inherit",fontWeight:500}} onClick={onSelected}>Advanced: selected Drive photo export…</button>
+    <button type="button" disabled={blocked||busy||!connected} style={{...button,background:"transparent",border:"1px solid var(--ft-ui-grid,#64748b)",color:"inherit",fontWeight:500}} onClick={onSelected}>Advanced: selected Drive photo export…</button>
   </div>;
 }

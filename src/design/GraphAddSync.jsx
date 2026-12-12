@@ -17,10 +17,10 @@ export default function GraphAddSync({account,makeRequest,getCurrent,stage}){
     finally{lock.current=false;setBusy(false);}
   };
   let linked=false;try{linked=getStackSyncStatus(localStorage,account?.permissionId)?.joined===true}catch{}
-  return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
+  return <div style={{marginTop:10,borderTop:"1px solid var(--ft-ui-grid,#64748b)",paddingTop:8,fontSize:"var(--ft-ui-caption,12px)"}}>
     <SyncSectionTitle title="People and connections sync (pilot)"><p>Exchange missing people, groups, connections and their initial details. Existing records and notes are not overwritten. Photos and deletions are not synchronised. Link Stack first; turn off automatic backup before receiving additions.</p></SyncSectionTitle>
     
-    <button disabled={!account||!linked||busy} style={{padding:"8px 10px",border:0,borderRadius:8,background:"#2563eb",color:"white",fontSize:11}} onClick={run}>Exchange people and connections</button>
+    <button disabled={!account||!linked||busy} style={{padding:"8px 10px",border:0,borderRadius:"var(--ft-ui-radius,8px)",background:"var(--ft-ui-accent,#2563eb)",color:"var(--ft-ui-on-accent,white)",fontSize:"var(--ft-ui-caption,12px)"}} onClick={run}>Exchange people and connections</button>
     {status&&<p role="status" aria-live="polite">{status}</p>}
   </div>;
 }

@@ -24,15 +24,15 @@ export default function StackSyncPilot({account,makeRequest,getCurrent,getNodes,
     }catch(error){setStatus(error?.message||String(error));}
     finally{lock.current=false;setBusy(false);setRevision(v=>v+1);}
   };
-  const button={margin:"5px 5px 0 0",padding:"8px 10px",border:0,borderRadius:8,background:"#2563eb",color:"white",fontSize:11};
-  return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
+  const button={margin:"5px 5px 0 0",padding:"8px 10px",border:0,borderRadius:"var(--ft-ui-radius,8px)",background:"var(--ft-ui-accent,#2563eb)",color:"var(--ft-ui-on-accent,white)",fontSize:"var(--ft-ui-caption,12px)"};
+  return <div style={{marginTop:10,borderTop:"1px solid var(--ft-ui-grid,#64748b)",paddingTop:8,fontSize:"var(--ft-ui-caption,12px)"}}>
     <SyncSectionTitle title="Stack linking & layout repair"><p>Manual two-way exchange for normal Stack positions of people/groups already present on both devices. Health list cards and other records are not synchronised yet. Existing backups are unaffected.</p></SyncSectionTitle>
     <p>{account?.email||"Connect Google Drive first"}</p>
     
     {!linked?.joined&&!linked?.pending&&<>
       <p>On your primary phone, open Stack and initialise once. On your tablet, link to the same shared layout.</p>
       <button disabled={busy} style={button} onClick={reviewRepair}>Review overlapping positions</button>
-      {repair?.changes.length>0&&<div style={{border:"1px solid #64748b",padding:8,marginTop:8}}><p>{repair.changes.length} saved positions to correct. Visible positions will match the layout you see. Hidden overlapping positions may move to the nearest free cell.</p>{repair.changes.slice(0,40).map(c=><p key={c.key}>{c.name} ({c.key.split(":")[0]}) · {c.visible?"visible":"hidden"} · {c.before?`row ${c.before.row+1}, column ${c.before.col+1}`:"not saved"} → row {c.after.row+1}, column {c.after.col+1}</p>)}{repair.changes.length>40&&<p>Additional changes not shown. Review is limited to 40; repair disabled.</p>}<button style={button} disabled={busy||repair.changes.length>40} onClick={applyRepair}>Save corrected positions</button><button style={button} onClick={()=>setRepair(null)}>Cancel</button></div>}
+      {repair?.changes.length>0&&<div style={{border:"1px solid var(--ft-ui-grid,#64748b)",padding:8,marginTop:8}}><p>{repair.changes.length} saved positions to correct. Visible positions will match the layout you see. Hidden overlapping positions may move to the nearest free cell.</p>{repair.changes.slice(0,40).map(c=><p key={c.key}>{c.name} ({c.key.split(":")[0]}) · {c.visible?"visible":"hidden"} · {c.before?`row ${c.before.row+1}, column ${c.before.col+1}`:"not saved"} → row {c.after.row+1}, column {c.after.col+1}</p>)}{repair.changes.length>40&&<p>Additional changes not shown. Review is limited to 40; repair disabled.</p>}<button style={button} disabled={busy||repair.changes.length>40} onClick={applyRepair}>Save corrected positions</button><button style={button} onClick={()=>setRepair(null)}>Cancel</button></div>}
       {localStorage.getItem(REPAIR_UNDO)&&<button style={button} disabled={busy} onClick={undoRepair}>Undo position repair</button>}
       <button disabled={!account||busy} style={button} onClick={()=>run("seed")}>Initialise from this device</button>
       <button disabled={!account||busy} style={button} onClick={()=>run("join")}>Link this device</button>
