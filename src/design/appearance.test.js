@@ -279,3 +279,38 @@ test("honeycomb cells have equal edges, shared vertices and fit the viewbox",()=
  }
  assert.equal(shared/2,156);
 });
+
+import {COLOUR_FAMILIES,familyHsv,familyCoordinates,familyRange,familyColour,inFamily,normalizeFamily,PICKER_PREF_KEY,readPickerPreferences,writePickerPreferences} from "./colourPickerModel.js";
+test("all nine families recolour both swatch layouts without modifying honeycomb coordinates",()=>{
+ const base=hexagonLayout();
+ for(const id of Object.keys(COLOUR_FAMILIES)){
+  const grid=gridColours(id),wheel=hexagonLayout(16,id),r=familyRange(id);
+  assert.equal(grid.flat().length,70);assert.equal(wheel.cells.length,61);
+  assert.deepEqual(wheel.cells.map(c=>c.vertices),base.cells.map(c=>c.vertices));
+  for(const c of [...grid.flat(),...wheel.cells.map(c=>c.color)]){assert.match(c,/^#[0-9A-F]{6}$/);const v=hexToHsv(c).v;assert.ok(v>=r.v[0]-.005&&v<=r.v[1]+.005)}
+  const hsv=familyHsv(id,120,.35,.75),pos=familyCoordinates(id,hsv);
+  assert.ok(Math.abs(pos.s-.35)<1e-9&&Math.abs(pos.v-.75)<1e-9);assert.ok(inFamily(id,hsv));
+ }
+ assert.equal(normalizeFamily("__proto__"),"full");
+ assert.equal(familyColour("full","#123456"),"#123456");
+ assert.notEqual(familyColour("pastel","#FF0000"),familyColour("neon","#FF0000"));
+});
+test("category family is reversible and synced, picker choices stay device-local",()=>{
+ const raw=normalizeAppearance({categoryColours:{health:"#FF0000"},savedColours:["#123456"],categoryFamily:"pastel"}),p=resolveDesignPalette(raw,true);
+ assert.equal(categoryBaseColour(p,"health"),"#FF0000");assert.equal(categoryColour(p,"overall","#d4a017"),"#d4a017");
+ assert.notEqual(categoryColour(p,"health"),"#FF0000");
+ assert.equal(categoryColour(resolveDesignPalette({...raw,categoryFamily:"full"},true),"health"),"#FF0000");
+ const storage=preferenceStorage();writePickerPreferences(storage,{mode:"gradient",family:"neon"});
+ assert.deepEqual(readPickerPreferences(storage),{mode:"gradient",family:"neon"});
+ assert.deepEqual(readPickerPreferences(preferenceStorage()),{mode:"hexagon",family:"full"});
+ const rows=preferenceRows(storage,{appearance:raw});assert.deepEqual(validatePreferenceRows(rows).palette,raw);assert.equal(JSON.stringify(rows).includes("gradient"),false);
+ assert.equal(Object.hasOwn(normalizeAppearance({categoryFamily:"invalid"}),"categoryFamily"),false);
+});
+test("picker family controls are separate from selection and saved HEX values",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ const picker=read("./ColourPicker.jsx"),ui=read("./AppearanceSettings.jsx");
+ assert.match(picker,/gridColours\(family\)/);assert.match(picker,/hexagonLayout\(16,family\)/);
+ assert.match(picker,/aria-label="Picker colour family"/);assert.match(picker,/familyHsv\(family,hsv.h,x,y\)/);
+ assert.match(ui,/aria-label="Category colour family"/);
+ assert.match(picker,/onClick=\{\(\)=>onSave\(current\)\}/);
+});
