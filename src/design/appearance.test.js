@@ -82,3 +82,31 @@ import {planCollection,decodeCollection} from "../services/recordExchangeCore.js
 function preferenceStorage(values={}){const m=new Map(Object.entries(values));return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};}
 test("shared preferences are allowlisted and preserve unrelated local settings",()=>{const s=preferenceStorage({ft_settings:JSON.stringify({theme:{darkMode:false},designAppearance:{selected:"earth"},deviceSecret:"local"}),ft_pin:"secret",ft_daily_hour_format_v1:"12",ft_task_sort_method:JSON.stringify("tap")});const rows=preferenceRows(s);assert.equal(rows.length,7);assert.equal(JSON.stringify(rows).includes("secret"),false);assert.equal(JSON.stringify(rows).includes("darkMode"),false);const target=preferenceStorage({ft_settings:JSON.stringify({theme:{darkMode:true},deviceSecret:"keep"})});writePreferenceRows(target,rows);assert.deepEqual(preferenceRows(target),rows);assert.equal(JSON.parse(target.getItem("ft_settings")).theme.darkMode,true);assert.equal(JSON.parse(target.getItem("ft_settings")).deviceSecret,"keep");assert.throws(()=>validatePreferenceRows([...rows,{id:"password",value:"x"}]));assert.throws(()=>validatePreferenceRows(rows.filter(r=>r.id!=="palette")));});
 test("preference conflicts require an explicit choice; independent edits merge",()=>{const s=preferenceStorage(),base=preferenceRows(s),local=base.map(r=>r.id==="hourFormat"?{...r,value:"12"}:r.id==="routeStyle"?{...r,value:"detailed"}:r),remote=base.map(r=>r.id==="routeStyle"?{...r,value:"smoothed"}:r.id==="taskSorting"?{...r,value:"tap"}:r);const wrap=(records,parent)=>({version:1,kind:"record-collection",seedId:"seed",collection:"sharedPreferences",parent,records}),journal=decodeCollection([{id:"a",value:wrap(base,null)},{id:"b",value:wrap(remote,"a")}],"seed","sharedPreferences");const args={local,journal,baseHead:"a",collection:"sharedPreferences"};assert.equal(planCollection(args).ok,false);const p=planCollection({...args,choices:{routeStyle:"remote"}});assert.equal(p.ok,true);const v=validatePreferenceRows(p.records);assert.equal(v.routeStyle,"smoothed");assert.equal(v.hourFormat,"12");assert.equal(v.taskSorting,"tap");assert.equal(planCollection({...args,choices:{}}).ok,false);});
+
+import {normalizePresentation,resolveDesignPalette,identityColour,identityPaint,calendarIdentityStyle,designVariables,DESIGN_SCALE} from "./appearance.js";
+test("presentation is optional, bounded, and does not rewrite saved identity colours",()=>{
+ const old=normalizeAppearance({selected:"botanical"});assert.equal(Object.hasOwn(old,"presentation"),false);
+ assert.deepEqual(normalizePresentation({strength:120,placement:"invalid"}),{strength:100,placement:"filled"});
+ const raw={...old,presentation:{strength:0,placement:"outline"}},p=resolveDesignPalette(raw,true);
+ const original="#EF4444";assert.equal(identityColour(p,original).toLowerCase(),p.accent.toLowerCase());
+ assert.equal(identityPaint(p,original).background,p.surface);
+ assert.equal(identityColour(resolveDesignPalette({...raw,presentation:{strength:100,placement:"filled"}},true),original).toLowerCase(),original.toLowerCase());
+ assert.equal(original,"#EF4444");assert.deepEqual(normalizeAppearance(raw),raw);
+});
+test("every category placement selects readable event text, with protected semantic activities unchanged",()=>{
+ for(const selected of Object.keys(PRESETS))for(const dark of [true,false])for(const placement of ["outline","tinted","filled"]){
+ const p=resolveDesignPalette({selected,presentation:{strength:80,placement}},dark);
+ const paint=identityPaint(p,"#9333EA");assert.ok(contrastRatio(paint.text,paint.background)>=4.5);
+ const style=calendarIdentityStyle(p,{title:"Ordinary event"},"#9333EA");assert.equal(style.background,paint.background);
+ assert.deepEqual(calendarIdentityStyle(p,{activityKind:"unavailable"},"#000000"),{});
+ assert.deepEqual(calendarIdentityStyle(p,{schoolDay:true},"#9333EA"),{});
+ }
+ assert.deepEqual(calendarIdentityStyle(resolveDesignPalette(undefined,true),{title:"Legacy"},"#9333EA"),{});
+});
+test("geometry tokens are shared and new appearance preferences round-trip through linked palette data",()=>{
+ const p=resolveDesignPalette({selected:"botanical"},true);const vars=designVariables(p);
+ assert.equal(vars["--ft-ui-bg"],p.background);assert.equal(vars["--ft-ui-touch"],DESIGN_SCALE.touch+"px");
+ const storage=preferenceStorage(),appearance={selected:"botanical",presentation:{strength:80,placement:"filled"}};
+ const rows=preferenceRows(storage,{appearance});assert.deepEqual(validatePreferenceRows(rows).palette.presentation,appearance.presentation);
+ writePreferenceRows(storage,rows);assert.deepEqual(preferenceRows(storage),rows);
+});
