@@ -283,3 +283,12 @@ test("queue falls back on overflow, invalid records, legacy hints and complex pr
  markSyncHint("ft_gcal_token","old","new",storage);
  assert.equal(readSyncHints(storage).ft_gcal_token,undefined);
 });
+
+test("enabled reconciliation falls back to full history for a branch from a hidden ancestor",async()=>{
+ const base=[{id:"a",text:"A"},{id:"b",text:"B"}],left=[{id:"a",text:"Phone"},base[1]],right=[base[0],{id:"b",text:"Tablet"}];
+ const entries=[{id:"root",value:snapshot(base)},{id:"left",value:packet("root",base,left)},{id:"right",value:packet("root",base,right)}];
+ const files=entries.map(e=>checkpointFile(e.id)),checkpoint=makeReplayCheckpoint({seed:"seed",collection:"tasks",head:"left",records:left,files:files.slice(0,2)}),requests=[];
+ const result=await readCheckpointedJournal({checkpoint,seed:"seed",collection:"tasks",baseHead:"left",files,allowConcurrent:true,fetchEntries:async subset=>{requests.push(subset.map(f=>f.id));return entries.filter(e=>subset.some(f=>f.id===e.id));}});
+ assert.deepEqual(requests,[["right"],["root","left","right"]]);assert.equal(result.covered,0);
+ assert.deepEqual(result.journal.records,[left[0],right[1]]);assert.deepEqual(result.journal.merge.parents,["left","right"]);
+});

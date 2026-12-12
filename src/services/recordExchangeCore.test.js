@@ -23,3 +23,51 @@ test("school templates participate in planner delta exchange and conflicts are r
  const j=decodeCollection([{id:"first",value:{version:1,kind:"record-collection",seedId:"seed",collection:"schoolTemplates",parent:null,records:[a,b]}},{id:"second",value:packet}],"seed","schoolTemplates");
  assert.equal(planCollection({local:[{...a,title:"Tablet school timetable"},b],journal:j,baseHead:"first",collection:"schoolTemplates"}).ok,false);
 });
+
+const allowFork=entries=>decodeCollection(entries,"seed","tasks",{allowConcurrent:true});
+const fork=(base,left,right)=>[{id:"root",value:wrap(base)},{id:"left",value:makeRecordPacket({seedId:"seed",collection:"tasks",parent:"root",before:base,after:left})},{id:"right",value:makeRecordPacket({seedId:"seed",collection:"tasks",parent:"root",before:base,after:right})}];
+test("concurrent independent changes converge in either listing order and both original revisions survive",()=>{
+ const base=[task("a","A"),task("b","B")],left=[task("a","Phone"),base[1],task("c","Added")],right=[base[0],task("b","Tablet")];
+ const entries=fork(base,left,right),j=allowFork(entries),reverse=allowFork([...entries].reverse());
+ assert.deepEqual(j.merge,reverse.merge);assert.deepEqual(j.merge.parents,["left","right"]);assert.equal(j.head,null);
+ assert.deepEqual(j.records,[task("a","Phone"),task("b","Tablet"),task("c","Added")]);
+ const merged=journal([...entries,{id:"merged",value:j.merge}]);assert.equal(merged.head,"merged");assert.deepEqual(merged.records,j.records);
+ assert.deepEqual(merged.recordsAt("left"),left);assert.deepEqual(merged.recordsAt("right"),right);
+ const p=planCollection({local:right,journal:merged,baseHead:"right",collection:"tasks"});assert.equal(p.apply,true);assert.equal(p.upload,false);
+ const next=[...merged.records,task("d","Next")],delta=makeRecordPacket({seedId:"seed",collection:"tasks",parent:"merged",before:merged.records,after:next});
+ assert.deepEqual(journal([...entries,{id:"merged",value:j.merge},{id:"next",value:delta}]).records,next);
+});
+test("compatible same-record edits merge, genuine competing edits and deletion-versus-edit do not",()=>{
+ const base=[{id:"t",text:"Old",notes:"",done:false,awards:{}}],left=[{...base[0],text:"New"}],right=[{...base[0],done:true,completedDay:"2026-12-12",awards:{completion:20}}];
+ assert.deepEqual(allowFork(fork(base,left,right)).records,[{...right[0],text:"New"}]);
+ assert.throws(()=>allowFork(fork(base,left,[{...base[0],text:"Other"}])),/require review/);
+ assert.throws(()=>allowFork(fork(base,[],left)),/require review/);
+});
+test("tampered merge contents, reversed parents, multiple roots and third head fail closed",()=>{
+ const entries=fork([], [task("a","A")],[task("b","B")]),j=allowFork(entries);
+ assert.throws(()=>journal([...entries,{id:"merged",value:{...j.merge,records:[]}}]),/does not match/);
+ assert.throws(()=>journal([...entries,{id:"merged",value:{...j.merge,parents:["right","left"]}}]),/Invalid concurrent/);
+ assert.throws(()=>allowFork([{id:"a",value:wrap([])},{id:"b",value:wrap([])}]),/unique shared root/);
+ assert.throws(()=>allowFork([...entries,{id:"third",value:wrap([],"root")}]),/Concurrent/);
+});
+test("a second divergence after a verified merge can be reconciled without deleting history",()=>{
+ const entries=fork([], [task("a","A")],[task("b","B")]),first=allowFork(entries);
+ const nextEntries=[...entries,{id:"merged",value:first.merge},{id:"x",value:wrap([...first.records,task("x","X")],"merged")},{id:"y",value:wrap([...first.records,task("y","Y")],"merged")}];
+ const second=allowFork(nextEntries);assert.deepEqual(second.merge.parents,["x","y"]);
+ assert.equal(second.records.length,4);assert.equal(journal([...nextEntries,{id:"final",value:second.merge}]).map.size,7);
+});
+test("unsupported collections retain the original fail-closed concurrent policy",()=>{
+ const entries=fork([], [task("a","A")],[task("b","B")]).map(e=>({...e,value:{...e.value,collection:"mood"}}));
+ assert.throws(()=>decodeCollection(entries,"seed","mood",{allowConcurrent:true}),/Concurrent/);
+});
+
+test("calendar revisions combine independent activities but preserve conflicting edits for review",()=>{
+ const base=[{id:"a",title:"Work"},{id:"b",title:"Gym"}],left=[{...base[0],title:"School"},base[1]],right=[base[0],{...base[1],title:"Swim"}];
+ const entries=fork(base,left,right).map(e=>({...e,value:{...e.value,collection:"events"}})),j=decodeCollection(entries,"seed","events",{allowConcurrent:true});
+ assert.deepEqual(j.records,[left[0],right[1]]);
+ assert.deepEqual(decodeCollection([...entries,{id:"merged",value:j.merge}],"seed","events").records,j.records);
+});
+test("opposing reorders of the same records are not silently reconciled",()=>{
+ const base=[task("a","A"),task("b","B"),task("c","C")];
+ assert.throws(()=>allowFork(fork(base,[base[1],base[0],base[2]],[base[0],base[2],base[1]])),/require review/);
+});
