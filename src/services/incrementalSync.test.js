@@ -198,7 +198,7 @@ test("live ticket ordering is deterministic and scoped to the linked seed",()=>{
 });
 
 import {normalizeRepairData,verifiedRepairCandidate,retainUnreadablePhoto} from "./photoRecovery.js";
-import {markSyncHint,readSyncHints,acknowledgeSyncHints} from "./syncMutationJournal.js";
+import {markSyncHint,readSyncHints,acknowledgeSyncHints,describeSyncHint} from "./syncMutationJournal.js";
 test("repair accepts a recognisable signature with whitespace or missing base64 padding, not arbitrary bytes",async()=>{
  const jpeg=btoa(String.fromCharCode(255,216,255,224,1,2,3));
  const broken="data:image/png;base64, "+jpeg.replace(/=+$/,"")+"\n";
@@ -238,4 +238,48 @@ test("persistent sync hints survive backup acknowledgements and preserve changes
  markSyncHint("ft_cal_events","[1]","[2]",storage);
  acknowledgeSyncHints(before,["ft_cal_events"],storage);assert.notEqual(readSyncHints(storage).ft_cal_events,before.ft_cal_events);
  acknowledgeSyncHints(readSyncHints(storage),["ft_cal_events"],storage);assert.deepEqual(readSyncHints(storage),{});
+});
+
+test("persistent record queue coalesces edits, explicit deletion and recreation across reads",()=>{
+ const storage=memoryStorage(),key="ft_planner_tasks",a=[{id:"a",text:"old"},{id:"b"}],b=[{id:"a",text:"new"},{id:"c"}],c=[{id:"a",text:"newer"},{id:"b"}];
+ const write=(x,y)=>markSyncHint(key,JSON.stringify(x),JSON.stringify(y),storage);
+ write(a,b);
+ const first=readSyncHints(storage);
+ assert.deepEqual(new Map(first[key].records),new Map([["b","remove"],["a","upsert"],["c","upsert"]]));
+ write(b,c);
+ const second=readSyncHints(storage);
+ assert.deepEqual(new Map(second[key].records),new Map([["b","upsert"],["a","upsert"],["c","remove"]]));
+ assert.deepEqual(describeSyncHint(second[key]),{fullScan:false,count:3,order:false});
+ acknowledgeSyncHints(first,[key],storage);
+ assert.deepEqual(readSyncHints(storage),second);
+ acknowledgeSyncHints(second,[key],storage);
+ assert.deepEqual(readSyncHints(storage),{});
+});
+test("queue retains order changes and independent collection acknowledgements",()=>{
+ const storage=memoryStorage(),key="ft_cal_events",other="ft_planner_notes";
+ markSyncHint(key,'[{"id":"a"},{"id":"b"}]','[{"id":"b"},{"id":"a"}]',storage);
+ markSyncHint(other,'{"day":"old"}','{"day":"new"}',storage);
+ const snapshot=readSyncHints(storage);
+ assert.deepEqual(describeSyncHint(snapshot[key]),{fullScan:false,count:0,order:true});
+ assert.deepEqual(snapshot[other].records,[["day","upsert"]]);
+ acknowledgeSyncHints(snapshot,[key],storage);
+ assert.deepEqual(readSyncHints(storage),{[other]:snapshot[other]});
+});
+test("queue falls back on overflow, invalid records, legacy hints and complex provider data",()=>{
+ const storage=memoryStorage(),key="ft_planner_tasks";
+ const many=JSON.stringify(Array.from({length:129},(_,i)=>({id:String(i)})));
+ markSyncHint(key,"[]",many,storage);
+ assert.equal(describeSyncHint(readSyncHints(storage)[key]).fullScan,true);
+ markSyncHint(key,many,"[]",storage);
+ assert.equal(readSyncHints(storage)[key].fullScan,true);
+ acknowledgeSyncHints(readSyncHints(storage),[key],storage);
+ markSyncHint(key,"[]",'[{"id":"x"},{"id":"x"}]',storage);
+ assert.equal(readSyncHints(storage)[key].fullScan,true);
+ const legacy=memoryStorage();legacy.setItem("friendshiptree_sync_mutation_hints_v1",JSON.stringify({[key]:"legacy"}));
+ markSyncHint(key,"[]",'[{"id":"a"}]',legacy);
+ assert.equal(readSyncHints(legacy)[key].fullScan,true);
+ markSyncHint("ft_health_data","{}",'{"steps":3}',storage);
+ assert.equal(readSyncHints(storage).ft_health_data.fullScan,true);
+ markSyncHint("ft_gcal_token","old","new",storage);
+ assert.equal(readSyncHints(storage).ft_gcal_token,undefined);
 });
