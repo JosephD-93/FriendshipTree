@@ -152,3 +152,20 @@
 .ft-facebook-contact-form input,.ft-facebook-contact-form button{border-radius:var(--ft-ui-radius,10px);font-size:var(--ft-ui-body,14px)}
 .ft-profile-social-four>button,.ft-profile-phonebook-trigger,.ft-profile-phonebook-pop>button{border-radius:var(--ft-ui-radius,10px)!important}
 .ft-profile-phonebook-pop{border-radius:var(--ft-ui-card-radius,14px)}
+
+
+/* Device display settings apply to information, gallery and secondary controls.
+   The birthday ring, score rail and portrait geometry intentionally stay fixed. */
+.ft-profile-details,.ft-profile-photos,.ft-profile-sheet,.ft-profile-ribbon{font-size:var(--ft-ui-body,14px)}
+.ft-profile-section-heading{font-size:var(--ft-ui-body,14px);min-height:var(--ft-ui-touch,44px);padding-bottom:var(--ft-ui-space,8px)}
+.ft-profile-section-heading button,.ft-profile-link{font-size:var(--ft-ui-caption,12px);min-height:var(--ft-ui-touch,44px)}
+.ft-profile-info-group{margin:var(--ft-ui-space,8px) 0 var(--ft-ui-space-large,16px);padding-top:var(--ft-ui-space,8px)}
+.ft-profile-info-group h3,.ft-profile-sheet h3{font-size:var(--ft-ui-caption,12px)}
+.ft-profile-info-row{font-size:var(--ft-ui-body,14px);padding:var(--ft-ui-space,8px) 0}
+.ft-profile-info-row small,.ft-profile-tags span,.ft-profile-ribbon form label{font-size:var(--ft-ui-caption,12px)}
+.ft-profile-info-row textarea,.ft-profile-ribbon input{border-radius:var(--ft-ui-radius,10px);padding:var(--ft-ui-space,8px)}
+.ft-profile-thumb{border-radius:var(--ft-ui-radius,10px)}
+.ft-profile-ribbon-icons button{border-radius:var(--ft-ui-radius,10px);min-height:var(--ft-ui-touch,44px)}
+.ft-profile-ribbon-icons small{font-size:var(--ft-ui-caption,12px);overflow-wrap:anywhere}
+.ft-profile-calendar-row{gap:var(--ft-ui-space,8px);padding:var(--ft-ui-space,8px) 0}
+.ft-profile-details button:focus-visible,.ft-profile-photos button:focus-visible,.ft-profile-sheet button:focus-visible,.ft-profile-ribbon button:focus-visible{outline:2px solid var(--pp-accent);outline-offset:2px}
