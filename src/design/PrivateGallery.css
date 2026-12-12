@@ -13,3 +13,8 @@
 .ft-private-dialog button:disabled{opacity:.45;cursor:default}
 .ft-private-image{display:block;max-width:100%;max-height:48dvh;margin:auto;object-fit:contain}
 .ft-private-dialog [role=alert]{color:#fca5a5}
+
+
+.ft-private-dialog{border-radius:var(--ft-ui-panel-radius,20px);padding:var(--ft-ui-space-large,16px);gap:var(--ft-ui-space,8px)}
+.ft-private-dialog p,.ft-private-dialog form label{font-size:var(--ft-ui-caption,12px)}
+.ft-private-dialog button,.ft-private-import,.ft-private-dialog input[type=password]{border-radius:var(--ft-ui-radius,10px);font-size:var(--ft-ui-body,14px);min-height:var(--ft-ui-touch,44px)}

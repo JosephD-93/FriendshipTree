@@ -7,3 +7,7 @@
 .ft-task-overlay:has(.ft-design-dialog){padding-top:calc(max(env(safe-area-inset-top,0px),24px) + 12px);padding-bottom:calc(max(env(safe-area-inset-bottom,0px),24px) + 12px)}
 .ft-design-dialog .ft-design-dialog-header{position:sticky;top:0;z-index:2;background:var(--task-bg)}
 .ft-design-dialog .ft-task-primary{background:var(--ft-ui-accent);color:var(--ft-ui-on-accent);min-height:var(--ft-ui-touch,44px);border-radius:var(--ft-ui-radius,10px)}
+
+.ft-design-button>svg{flex:none;vertical-align:middle}
+.ft-design-dialog-header{gap:var(--ft-ui-space,8px)}
+.ft-design-dialog-header>button{display:grid;place-items:center}

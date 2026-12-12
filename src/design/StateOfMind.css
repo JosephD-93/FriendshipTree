@@ -4,3 +4,12 @@
 .ft-mood-editor-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}.ft-mood-editor-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1}.ft-mood-delete{color:#f18b8b!important;border-color:#d47272!important}
 
 .ft-mood-timeline.ft-mood-timeline-overlay{position:absolute;top:0;right:8px;width:26px;border:0;z-index:8;pointer-events:none}.ft-mood-timeline-overlay button{pointer-events:auto;background:color-mix(in srgb,var(--ft-mood-backdrop,#1f2937) 70%,transparent);border-radius:50%;touch-action:manipulation}.ft-mood-timeline-overlay .ft-mood-overlay{pointer-events:auto}
+
+
+/* Neutral surfaces follow appearance, while mood faces and emotions retain their colours. */
+.ft-mood-card,.ft-mood-dialog{border-color:var(--ft-ui-grid,currentColor);border-radius:var(--ft-ui-card-radius,14px);gap:var(--ft-ui-space,8px);padding:var(--ft-ui-space,8px)}
+.ft-mood-dialog{background:var(--ft-ui-surface,#202b28);color:var(--ft-ui-text,#f2f6f2);border-radius:var(--ft-ui-panel-radius,20px);padding:var(--ft-ui-space-large,16px);font-size:var(--ft-ui-body,14px)}
+.ft-mood-card small,.ft-mood-dialog small,.ft-mood-editor small{font-size:var(--ft-ui-caption,12px)}
+.ft-mood-dialog header>button{min-height:var(--ft-ui-touch,44px);min-width:var(--ft-ui-touch,44px);display:grid;place-items:center}
+.ft-mood-dialog button,.ft-mood-card button{border-radius:var(--ft-ui-radius,10px)}
+.ft-mood-dialog button:focus-visible,.ft-mood-card button:focus-visible{outline:2px solid var(--ft-ui-accent,currentColor);outline-offset:2px}

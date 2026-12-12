@@ -3,7 +3,7 @@ import StudioPreview from "./StudioPreview.jsx";
 import React,{useState} from "react";
 import BalanceWheel from "./BalanceWheel.jsx";
 import {EXAMPLE_POSITIONS,DIMENSIONS} from "./balanceGeometry.js";
-import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,DESIGN_SCALE,normalizeDisplay,DISPLAY_DEFAULTS} from "./appearance.js";
+import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables} from "./appearance.js";
 
 function PlannerPreview({p}){
   const events=[["Morning routine","routine",0,1.5],["Work","work",2,2],["Lunch with friends","social",4.5,1.5],["Gym","health",7,2]];
@@ -36,22 +36,23 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   function create(){if(a.custom.length>=30)return;const id="custom-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);const item={id,name:name.trim()||"My palette",dark:resolvePalette(a,true),light:resolvePalette(a,false)};onChange({...a,selected:id,custom:[...a.custom,item]});setEditing(id);setName("");}
   const current=a.custom.find(x=>x.id===a.selected);
   const changeColour=(key,colour)=>onChange({...a,custom:a.custom.map(x=>x.id===current.id?{...x,[mode]:{...x[mode],[key]:colour}}:x)});
-  const button={...controlStyle(p),cursor:"pointer",fontSize:12};
+  const S=p.scale;
+  const button={...controlStyle(p),cursor:"pointer",fontSize:S.body,minWidth:0,overflowWrap:"anywhere"};
   const warning=[[p.text,p.background],[p.text,p.surface],[p.text,p.frame],[p.muted,p.background],[p.muted,p.surface],[p.muted,p.frame]].some(([fg,bg])=>contrastRatio(fg,bg)<4.5);
-  return <section style={{background:p.background,color:p.text,padding:10,borderRadius:12,margin:"12px 0",border:"1px solid "+p.grid}}>
-    <h3 style={{fontSize:18,margin:"0 0 4px"}}>Appearance Studio</h3>
-    <p style={{fontSize:12,color:p.muted,margin:"0 0 10px"}}>Choose a shared palette. Adjust how distinct category colours look without changing their saved colours. Visual coverage is being extended across the app.</p>
-    <div style={{display:"flex",gap:6,marginBottom:8}}>
+  return <section style={{...designVariables(p),background:p.background,color:p.text,padding:S.space,borderRadius:S.radiusCard,margin:"12px 0",border:"1px solid "+p.grid,minWidth:0,fontSize:S.body}}>
+    <h3 style={{fontSize:S.heading,margin:"0 0 4px"}}>Appearance Studio</h3>
+    <p style={{fontSize:S.caption,color:p.muted,margin:"0 0 10px"}}>Choose a shared palette. Adjust how distinct category colours look without changing their saved colours. Visual coverage is being extended across the app.</p>
+    <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,marginBottom:S.space}}>
       {[true,false].map(d=><button key={String(d)} type="button" aria-pressed={previewDark===d} onClick={()=>setPreviewDark(d)} style={{...button,flex:1,borderColor:previewDark===d?p.accent:p.grid}}>{d?"Dark preview":"Light preview"}</button>)}
     </div>
-    <div style={{display:"grid",gap:7}}>
-      {choices.map(([id,label])=>{const q=resolvePalette({...a,selected:id},previewDark);return <button key={id} type="button" aria-pressed={a.selected===id} onClick={()=>select(id)} style={{...button,textAlign:"left",borderColor:a.selected===id?p.accent:p.grid,display:"flex",alignItems:"center",gap:8}}><span style={{flex:1,minWidth:0}}>{label}{a.selected===id?" ✓":""}</span><span style={{display:"flex",gap:2}}>{["background","frame","accent","routine","work","health"].map(k=><span key={k} style={{width:12,height:17,borderRadius:2,background:q[k],border:"1px solid "+p.grid}}/>)}</span></button>})}
+    <div style={{display:"grid",gap:S.space}}>
+      {choices.map(([id,label])=>{const q=resolvePalette({...a,selected:id},previewDark);return <button key={id} type="button" aria-pressed={a.selected===id} onClick={()=>select(id)} style={{...button,textAlign:"left",borderColor:a.selected===id?p.accent:p.grid,display:"flex",flexWrap:"wrap",alignItems:"center",gap:S.space}}><span style={{flex:1,minWidth:0}}>{label}{a.selected===id?" ✓":""}</span><span style={{display:"flex",gap:2}}>{["background","frame","accent","routine","work","health"].map(k=><span key={k} style={{width:12,height:17,borderRadius:2,background:q[k],border:"1px solid "+p.grid}}/>)}</span></button>})}
     </div>
-    <div style={{marginTop:12,padding:12,border:"1px solid "+p.grid,borderRadius:DESIGN_SCALE.radiusCard,background:p.surface}}>
+    <div style={{marginTop:S.spaceLarge,padding:S.space,border:"1px solid "+p.grid,borderRadius:S.radiusCard,background:p.surface}}>
       <label style={{display:"block",fontWeight:600}}>Category colour individuality <span style={{float:"right"}}>{presentation.strength}%</span><input type="range" min={0} max={100} step={5} value={presentation.strength} onChange={e=>updatePresentation({strength:Number(e.target.value)})} aria-label="Category colour individuality" style={{display:"block",width:"100%",accentColor:p.accent,margin:"10px 0"}}/></label>
-      <div style={{display:"flex",justifyContent:"space-between",color:p.muted,fontSize:11}}><span>Uniform</span><span>Individual / vibrant</span></div>
-      <p style={{fontSize:12,margin:"12px 0 6px"}}>Colour placement</p>
-      <div style={{display:"flex",gap:4}}>{[["outline","Outline"],["tinted","Tinted"],["filled","Filled"]].map(([key,label])=><button key={key} type="button" aria-pressed={presentation.placement===key} onClick={()=>updatePresentation({placement:key})} style={{...button,flex:1,borderColor:presentation.placement===key?p.accent:p.grid}}>{label}</button>)}</div>
+      <div style={{display:"flex",justifyContent:"space-between",color:p.muted,fontSize:S.caption}}><span>Uniform</span><span>Individual / vibrant</span></div>
+      <p style={{fontSize:S.caption,margin:"12px 0 6px"}}>Colour placement</p>
+      <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall}}>{[["outline","Outline"],["tinted","Tinted"],["filled","Filled"]].map(([key,label])=><button key={key} type="button" aria-pressed={presentation.placement===key} onClick={()=>updatePresentation({placement:key})} style={{...button,flex:1,borderColor:presentation.placement===key?p.accent:p.grid}}>{label}</button>)}</div>
       <div style={{display:"flex",gap:5,marginTop:12}}>{DIMENSIONS.slice(0,6).map(([id,label,color])=>{const paint=identityPaint(p,color);return <span key={id} title={label} aria-label={label} style={{flex:1,height:22,borderRadius:6,background:paint.background,border:"2px solid "+paint.color}}/>})}</div>
       {a.presentation&&<button type="button" style={{...button,marginTop:8}} onClick={()=>{const {presentation:removed,...rest}=a;onChange(rest)}}>Restore original category styling</button>}
       <small style={{display:"block",color:p.muted,marginTop:8}}>Status colours and stored relationship colours are not changed.</small>
@@ -59,20 +60,20 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
     <DesignCard palette={p} style={{marginTop:12}}>
       <strong>Display on this device</strong>
       <p style={{fontSize:p.scale.caption,color:p.muted,margin:"6px 0"}}>Independent of your other devices. Applies to supported controls and cards; calendar time scale and map zoom stay separate.</p>
-      <div role="group" aria-label="Display density" style={{display:"flex",gap:4,margin:"8px 0"}}>{["compact","balanced","spacious"].map(key=><button type="button" key={key} aria-pressed={d.density===key} onClick={()=>setDisplay({density:key})} style={{...button,flex:1,borderColor:d.density===key?p.accent:p.grid}}>{key[0].toUpperCase()+key.slice(1)}</button>)}</div>
+      <div role="group" aria-label="Display density" style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,margin:"8px 0"}}>{["compact","balanced","spacious"].map(key=><button type="button" key={key} aria-pressed={d.density===key} onClick={()=>setDisplay({density:key})} style={{...button,flex:1,borderColor:d.density===key?p.accent:p.grid}}>{key[0].toUpperCase()+key.slice(1)}</button>)}</div>
       <label style={{display:"block",marginTop:12}}>Text size <span style={{float:"right"}}>{d.text}%</span><input type="range" min={90} max={125} step={5} value={d.text} onChange={e=>setDisplay({text:Number(e.target.value)})} style={{display:"block",width:"100%",accentColor:p.accent}}/></label>
       <label style={{display:"block",marginTop:12}}>Corner rounding <span style={{float:"right"}}>{d.rounding}px</span><input type="range" min={0} max={20} step={2} value={d.rounding} onChange={e=>setDisplay({rounding:Number(e.target.value)})} style={{display:"block",width:"100%",accentColor:p.accent}}/></label>
       <button type="button" style={{...button,marginTop:8}} onClick={()=>onDisplayChange?.({...DISPLAY_DEFAULTS})}>Reset display settings</button>
     </DesignCard>
     <StudioPreview palette={p}/>
-    <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1.2fr)",gap:8,marginTop:12,alignItems:"start"}}>
-      <div>{ROLES.map(([key,label])=><div key={key} style={{display:"flex",alignItems:"center",gap:4,minHeight:21,fontSize:10}}><span style={{width:12,height:12,borderRadius:2,background:p[key],border:"1px solid "+p.grid,flexShrink:0}}/>{label}</div>)}</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,150px),1fr))",gap:S.space,marginTop:S.spaceLarge,alignItems:"start"}}>
+      <div>{ROLES.map(([key,label])=><div key={key} style={{display:"flex",alignItems:"center",gap:4,minHeight:21,fontSize:S.caption}}><span style={{width:12,height:12,borderRadius:2,background:p[key],border:"1px solid "+p.grid,flexShrink:0}}/>{label}</div>)}</div>
       <PlannerPreview p={p}/>
     </div>
-    <div style={{display:"flex",gap:6,marginTop:10}}><input aria-label="New palette name" value={name} onChange={e=>setName(e.target.value)} maxLength={48} placeholder="Palette name" style={{...button,flex:1,minWidth:0}}/><button type="button" disabled={a.custom.length>=30} onClick={create} style={button}>Create</button></div>
+    <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,marginTop:S.space}}><input aria-label="New palette name" value={name} onChange={e=>setName(e.target.value)} maxLength={48} placeholder="Palette name" style={{...button,flex:"1 1 120px",minWidth:0}}/><button type="button" disabled={a.custom.length>=30} onClick={create} style={button}>Create</button></div>
     {current&&<><button type="button" onClick={()=>setEditing(editing===current.id?null:current.id)} style={{...button,width:"100%",marginTop:6}}>{editing===current.id?"Done editing":"Edit selected palette"}</button>
-      {editing===current.id&&<div style={{marginTop:8}}>{ROLES.map(([key,label])=><label key={key} style={{display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:12,minHeight:44}}>{label}<input type="color" aria-label={label} value={p[key]} onChange={e=>changeColour(key,e.target.value)} style={{width:44,height:44,padding:3,border:0,background:"transparent"}}/></label>)}</div>}</>}
-    <details style={{marginTop:12}}><summary style={{cursor:"pointer",minHeight:44,display:"flex",alignItems:"center",fontWeight:600,fontSize:13}}>Balance wheel design preview</summary><p style={{fontSize:11,color:p.muted}}>Example data only. Your existing Overview scores are unchanged.</p><BalanceWheel positions={perfect?Object.fromEntries(DIMENSIONS.map(([key])=>[key,3])):EXAMPLE_POSITIONS} score={perfect?100:78} palette={p} colors={Object.fromEntries(DIMENSIONS.map(([id,label,color])=>[id,identityColour(p,color)]))}/><label style={{display:"flex",alignItems:"center",gap:8,minHeight:44,fontSize:12}}><input type="checkbox" checked={perfect} onChange={e=>setPerfect(e.target.checked)}/>Preview perfect balance</label></details>
-    {warning&&<p role="status" style={{fontSize:12,color:p.text}}>Some text colours may be difficult to read. Try increasing contrast.</p>}
+      {editing===current.id&&<div style={{marginTop:8}}>{ROLES.map(([key,label])=><label key={key} style={{display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:S.body,minHeight:S.touch}}>{label}<input type="color" aria-label={label} value={p[key]} onChange={e=>changeColour(key,e.target.value)} style={{width:44,height:44,padding:3,border:0,background:"transparent"}}/></label>)}</div>}</>}
+    <details style={{marginTop:12}}><summary style={{cursor:"pointer",minHeight:S.touch,display:"flex",alignItems:"center",fontWeight:600,fontSize:S.body}}>Balance wheel design preview</summary><p style={{fontSize:S.caption,color:p.muted}}>Example data only. Your existing Overview scores are unchanged.</p><BalanceWheel positions={perfect?Object.fromEntries(DIMENSIONS.map(([key])=>[key,3])):EXAMPLE_POSITIONS} score={perfect?100:78} palette={p} colors={Object.fromEntries(DIMENSIONS.map(([id,label,color])=>[id,identityColour(p,color)]))}/><label style={{display:"flex",alignItems:"center",gap:S.space,minHeight:S.touch,fontSize:S.body}}><input type="checkbox" checked={perfect} onChange={e=>setPerfect(e.target.checked)}/>Preview perfect balance</label></details>
+    {warning&&<p role="status" style={{fontSize:S.caption,color:p.text}}>Some text colours may be difficult to read. Try increasing contrast.</p>}
   </section>;
 }

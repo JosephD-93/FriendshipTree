@@ -174,3 +174,36 @@ test("legacy menu and event editor surfaces follow shared appearance",async()=>{
  }
  assert.match(read("./EventEditor.jsx"),/designVariables\(p\)/);assert.match(read("./EventEditor.css"),/--ft-ui-panel-radius/);
 });
+
+
+test("studio controls and profile secondary content follow local display settings",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ const settings=read("./AppearanceSettings.jsx"),studio=read("./StudioPreview.jsx"),profile=read("./ProfileRedesign.css");
+ assert.match(settings,/\.\.\.designVariables\(p\),background:p.background/);
+ assert.match(settings,/fontSize:S.body,minWidth:0/);
+ assert.match(settings,/borderRadius:S.radiusCard/);
+ assert.match(settings,/flexWrap:"wrap"/);
+ assert.match(studio,/previewViews\.map/);
+ assert.match(studio,/view==="tasks"\?"calendar":view/);
+ assert.match(studio,/TASK_CATEGORIES\.find/);
+ assert.match(studio,/taskCard\([^\n]+"Now","now"/);
+ assert.match(profile,/\.ft-profile-info-row\{font-size:var\(--ft-ui-body,14px\);padding:var\(--ft-ui-space,8px\)/);
+ assert.match(profile,/\.ft-profile-thumb\{border-radius:var\(--ft-ui-radius,10px\)/);
+ assert.match(profile,/\.ft-profile-section-heading\{font-size:var\(--ft-ui-body,14px\);min-height:var\(--ft-ui-touch,44px\)/);
+});
+
+import {applyDesignVariables} from "./appearance.js";
+test("document appearance bridge applies and restores root variables for portals",()=>{
+ const values=new Map([["--ft-ui-bg",["#123456","important"]]]),style={getPropertyValue:key=>values.get(key)?.[0]||"",getPropertyPriority:key=>values.get(key)?.[1]||"",setProperty:(key,value,priority="")=>values.set(key,[value,priority]),removeProperty:key=>values.delete(key)};
+ const palette=resolveDesignPalette({selected:"pastel"},false,{density:"spacious",text:125,rounding:20});
+ const reset=applyDesignVariables(style,palette);
+ assert.equal(style.getPropertyValue("--ft-ui-bg"),palette.background);assert.equal(style.getPropertyValue("--ft-ui-panel-radius"),"40px");assert.equal(style.getPropertyValue("--ft-ui-icon-small"),"16px");
+ reset();assert.deepEqual([...values],[["--ft-ui-bg",["#123456","important"]]]);
+});
+test("tablet preview and portal surfaces share appearance without touching private records",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ assert.match(read("../App.jsx"),/applyDesignVariables\(document.documentElement.style,resolveDesignPalette\(/);
+ assert.match(read("./StudioPreview.jsx"),/STUDIO_TABLET=\{width:960,height:600\}/);assert.match(read("./StudioPreview.jsx"),/device==="tablet"/);
+ for(const path of ["./LocationManager.css","./StateOfMind.css","./PrivateActivities.css","./PrivateGallery.css"])assert.match(read(path),/var\(--ft-ui-panel-radius,20px\)/);
+ assert.match(read("./CalendarNavigation.css"),/\.ft-cal-notebook \.ft-cal-tabs button\{font-size:var\(--ft-ui-caption,12px\)/);
+});
