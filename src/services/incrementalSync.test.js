@@ -150,7 +150,7 @@ test("sync timing accumulates repeated phases and keeps category time",()=>{
 test("acknowledgement errors keep their category eligible for retry and photo diagnostics persist",async()=>{
  const done=[];
  const result=await runCombinedSync({selected:["health","photos"],syncRecords:async()=>({ok:true,sent:1,acknowledgement:{error:"not saved"}}),allowPhotos:async()=>true,syncPhotos:async()=>({ok:true,issues:1,issueDetails:[{store:"photos",key:"p",message:"unreadable"}]}),onDone:id=>done.push(id)});
- assert.equal(result.ok,false);assert.deepEqual(done,["photos"]);assert.equal(result.issueDetails[0].key,"p");
+ assert.equal(result.ok,false);assert.deepEqual(done,[]);assert.equal(result.issueDetails[0].key,"p");
  assert.deepEqual(retryGroups(["health","photos"],done,result),["health","photos"]);
 });
 
