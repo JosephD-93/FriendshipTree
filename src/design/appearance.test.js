@@ -110,3 +110,12 @@ test("geometry tokens are shared and new appearance preferences round-trip throu
  const rows=preferenceRows(storage,{appearance});assert.deepEqual(validatePreferenceRows(rows).palette.presentation,appearance.presentation);
  writePreferenceRows(storage,rows);assert.deepEqual(preferenceRows(storage),rows);
 });
+
+test("primary controls use the shared icon vocabulary and accessible labels",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ const icon=read("./DesignIcon.jsx"),app=read("../App.jsx");
+ assert.match(icon,/strokeWidth=\{1\.8\}/);assert.match(icon,/aria-hidden="true"/);
+ assert.match(app,/DesignIcon,\{name:icon\}/);assert.match(app,/DesignIcon,\{name:tab.id/);
+ assert.match(app,/DesignIcon,\{name:opt.kind/);assert.match(app,/aria-label":fabOpen\?"Close map tools"/);
+ assert.match(app,/photoBorderMode==="group"\?identityColour\(designPalette,getPhotoBorderColor\(node\)\):getPhotoBorderColor\(node\)/);
+});
