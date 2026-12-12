@@ -47,9 +47,9 @@ export function mixColour(a,b,t){
  const amount=Math.max(0,Math.min(1,Number.isFinite(t)?t:0));
  return "#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-amount)+parseInt(b.slice(i,i+2),16)*amount).toString(16).padStart(2,"0")).join("");
 }
-export function resolveDesignPalette(raw,darkMode){
+export function resolveDesignPalette(raw,darkMode,display){
  const a=normalizeAppearance(raw),p=resolvePalette(a,darkMode);
- return {...p,presentation:a.presentation||null,scale:DESIGN_SCALE};
+ return {...p,presentation:a.presentation||null,scale:resolveDisplayScale(display)};
 }
 export function identityColour(p,original){
  if(!p?.presentation||!hex(original))return original||p?.accent||"#64748B";
@@ -63,7 +63,7 @@ export function identityPaint(p,original){
 }
 export function designVariables(p){
  const s=p.scale||DESIGN_SCALE;
- return {"--ft-ui-bg":p.background,"--ft-ui-frame":p.frame,"--ft-ui-surface":p.surface,"--ft-ui-grid":p.grid,"--ft-ui-text":p.text,"--ft-ui-muted":p.muted,"--ft-ui-accent":p.accent,"--ft-ui-on-accent":onColour(p.accent),"--ft-ui-space":s.space+"px","--ft-ui-radius":s.radiusButton+"px","--ft-ui-card-radius":s.radiusCard+"px","--ft-ui-icon":s.icon+"px","--ft-ui-touch":s.touch+"px"};
+ return {"--ft-ui-bg":p.background,"--ft-ui-frame":p.frame,"--ft-ui-surface":p.surface,"--ft-ui-grid":p.grid,"--ft-ui-text":p.text,"--ft-ui-muted":p.muted,"--ft-ui-accent":p.accent,"--ft-ui-on-accent":onColour(p.accent),"--ft-ui-space":s.space+"px","--ft-ui-radius":s.radiusButton+"px","--ft-ui-card-radius":s.radiusCard+"px","--ft-ui-icon":s.icon+"px","--ft-ui-touch":s.touch+"px","--ft-ui-space-large":s.spaceLarge+"px","--ft-ui-body":s.body+"px","--ft-ui-caption":s.caption+"px","--ft-ui-heading":s.heading+"px","--ft-ui-panel-radius":s.radiusPanel+"px"};
 }
 
  // Availability and completion colours carry meaning and are not identity hues.
@@ -71,4 +71,19 @@ export function calendarIdentityStyle(p,event,original){
  if(!p?.presentation||!event||event.activityKind||event.schoolDay||event.private||!hex(original))return {};
  const paint=identityPaint(p,original);
  return {background:paint.background,color:paint.text,borderLeft:"3px solid "+paint.color,"--event-color":paint.color,"--event-text":paint.text};
+}
+
+ // Device-local display settings: deliberately outside shared palette records.
+export const DISPLAY_KEY="ft_display_appearance_v1";
+export const DISPLAY_DEFAULTS=Object.freeze({density:"balanced",text:100,rounding:10});
+export function normalizeDisplay(raw){
+ const bounded=(v,lo,hi,fallback)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):fallback;
+ return {density:["compact","balanced","spacious"].includes(raw?.density)?raw.density:"balanced",text:bounded(raw?.text,90,125,100),rounding:bounded(raw?.rounding,0,20,10)};
+}
+export function readDisplay(storage){
+ try{return normalizeDisplay(JSON.parse(storage.getItem(DISPLAY_KEY)))}catch{return normalizeDisplay(null)}
+}
+export function resolveDisplayScale(raw){
+ const d=normalizeDisplay(raw),factor={compact:.8,balanced:1,spacious:1.25}[d.density],font=d.text/100,r=d.rounding;
+ return {...DESIGN_SCALE,spaceSmall:Math.round(4*factor),space:Math.round(8*factor),spaceLarge:Math.round(16*factor),radiusSmall:Math.round(r*.6),radiusButton:r,radiusCard:Math.round(r*1.4),radiusPanel:Math.round(r*2),body:Math.round(14*font),caption:Math.round(12*font),heading:Math.round(18*font),touch:Math.max(44,Math.round(44*factor)),floating:Math.max(52,Math.round(52*factor)),fontFactor:font,densityFactor:factor};
 }
