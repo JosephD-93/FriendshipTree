@@ -1,3 +1,4 @@
+import {OperationProgressFrame,OperationStageRow} from "./OperationProgress.jsx";
 import React,{useState,useId,useEffect} from "react";
 const format=value=>value&&Number.isFinite(Date.parse(value))?new Date(value).toLocaleString("en-GB"):"Not yet completed";
 export function DataCentreSection({title,summary,help,defaultOpen=false,children}){
@@ -59,21 +60,12 @@ export function DeviceBackupProgress({progress}){
   const currentRemaining=eta??(known&&done===total?0:historicalCurrent);
   const overall=active&&index>=0&&currentRemaining!==null&&later.every(v=>Number.isFinite(v)&&v>=0)?currentRemaining+later.reduce((sum,v)=>sum+v,0):null;
   const spent=(active?Math.max(0,now-startedAt):Math.max(0,(progress.finishedAt||now)-startedAt));
-  return <div role="status" aria-live="polite" style={{margin:"8px 0",padding:10,border:"1px solid #64748b",borderRadius:10,fontSize:12,lineHeight:1.45}}>
-    <style>{`@keyframes ft-backup-spin{to{transform:rotate(360deg)}}.ft-backup-spinner{width:14px;height:14px;box-sizing:border-box;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ft-backup-spin .85s linear infinite;display:inline-block;flex-shrink:0}@media(prefers-reduced-motion:reduce){.ft-backup-spinner{animation:none}}`}</style>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,marginBottom:6}}>
-      <strong>{active?"Device backup":status==="failed"?"Backup interrupted":unchanged?"Backup up to date":"Device backup complete"}</strong>
-      <span>{elapsedText(spent)}</span>
-    </div>
+  return <OperationProgressFrame title={active?"Device backup":status==="failed"?"Backup interrupted":unchanged?"Backup up to date":"Device backup complete"} elapsed={spent}>
     {backupStages.map(([key,label],i)=>{
       const complete=Object.hasOwn(durations,key);
       const current=active&&i===index;
       const skipped=status==="complete"&&!complete;
-      return <div key={key} style={{display:"flex",alignItems:"center",gap:8,margin:"5px 0",opacity:current||complete?1:.65}}>
-        {current?<span className="ft-backup-spinner" aria-hidden="true"/>:<span aria-hidden="true" style={{width:14,flexShrink:0,textAlign:"center",color:complete?"#22c55e":"inherit"}}>{complete?"✓":skipped?"–":"○"}</span>}
-        <span style={{flex:1,fontWeight:current?700:400}}>{label}{skipped?" · skipped":""}</span>
-        {complete&&<small>{elapsedText(durations[key])}</small>}
-      </div>;
+      return <OperationStageRow key={key} label={label} status={current?"running":complete?"complete":skipped?"skipped":"pending"} duration={complete?durations[key]:undefined}/>;
     })}
     {active&&<div style={{marginTop:8}}>
       {known?<progress value={done} max={total} aria-label={stage} style={{width:"100%",accentColor:"#6095ec"}}/>:<progress aria-label={stage} style={{width:"100%",accentColor:"#6095ec"}}/>}
@@ -85,7 +77,7 @@ export function DeviceBackupProgress({progress}){
     </div>}
     {status==="complete"&&<div>{saved} photos saved · {reused} reused{Number.isFinite(sectionsSaved)&&<div>{sectionsSaved} data sections saved · {sectionsReused} reused</div>}</div>}
     {status==="failed"&&<div>{error}</div>}
-  </div>;
+  </OperationProgressFrame>;
 }
 
 export function BackupNow({connected,onDevice,onDrive,onSelected,blocked=false,progress=null}){
