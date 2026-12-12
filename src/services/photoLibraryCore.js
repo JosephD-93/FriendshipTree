@@ -42,12 +42,12 @@ function indexRefStillApplies(store,key,ref,ids){
 function sameIndexedRecord(a,b){
   return !!a&&!!b&&a.dataUrl===b.dataUrl&&a.nodeId===b.nodeId&&a.key===b.key&&a.syncOriginalKey===b.syncOriginalKey&&JSON.stringify(meta(a))===JSON.stringify(meta(b));
 }
-async function cacheRef(db,store,key,record,ref){
-  if(!hasPhotoIndex(db)||!ref)return;
+async function cacheRef(db,store,key,record,ref,issue=null){
+  if(!hasPhotoIndex(db)||!ref&&!issue)return;
   await new Promise((resolve,reject)=>{
     const tx=db.transaction([store,"syncPhotoIndex"],"readwrite");
     const get=tx.objectStore(store).get(key);
-    get.onsuccess=()=>{if(sameIndexedRecord(get.result,record))tx.objectStore("syncPhotoIndex").put({store,key,ref});};
+    get.onsuccess=()=>{if(sameIndexedRecord(get.result,record))tx.objectStore("syncPhotoIndex").put({store,key,ref,...(issue?{issue}:{})});};
     tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error);
   });
 }
@@ -60,25 +60,27 @@ export async function scanLocal(db,ids,stores,progress=()=>{},{full=false}={}){
     const requests=stores.map(store=>req(tx.objectStore(store).getAllKeys()).then(list=>keyLists.set(store,list)));
     const rows=req(tx.objectStore("syncPhotoIndex").getAll());
     await Promise.all(requests);
-    if(!full)cached=new Map((await rows).map(row=>[JSON.stringify([row.store,row.key]),row.ref]));
+    if(!full)cached=new Map((await rows).map(row=>[JSON.stringify([row.store,row.key]),row]));
     else await rows;
   }
   for(const store of stores){
     const list=keyLists.get(store)||await req(db.transaction(store,"readonly").objectStore(store).getAllKeys());
     for(const key of list)keys[store].add(key);
     for(let i=0;i<list.length;i++){
-      const key=list[i],prior=cached.get(JSON.stringify([store,key]));
+      const key=list[i],row=cached.get(JSON.stringify([store,key])),prior=row?.ref;let record=null;
       try{
         let ref;
+        if(row?.issue?.retained){reused++;continue;}
+        if(row?.issue){issues.push({store,key,message:row.issue.message});reused++;continue;}
         if(indexRefStillApplies(store,key,prior,ids)){ref=prior;reused++;}
         else{
-          const record=await req(db.transaction(store,"readonly").objectStore(store).get(key));
+          record=await req(db.transaction(store,"readonly").objectStore(store).get(key));
           if(!record)throw Error("Photo disappeared during scan");
           ref=await makePhotoRef(store,record,ids);hashed++;
           if(ref)await cacheRef(db,store,key,record,ref).catch(()=>{});
         }
         if(ref&&!refs.has(ref.refId))refs.set(ref.refId,{ref,key});
-      }catch(e){issues.push({store,key,message:e.message});if(full&&hasPhotoIndex(db))try{await new Promise((resolve,reject)=>{const t=db.transaction("syncPhotoIndex","readwrite");t.objectStore("syncPhotoIndex").delete([store,key]);t.oncomplete=resolve;t.onerror=t.onabort=()=>reject(t.error);});}catch{}}
+      }catch(e){issues.push({store,key,message:e.message});if(record&&/Unsupported image data URL|Missing photo bytes|Empty image|Invalid character|base64/i.test(e.message))await cacheRef(db,store,key,record,null,{message:e.message,retained:false}).catch(()=>{});else if(full&&hasPhotoIndex(db))try{await new Promise((resolve,reject)=>{const t=db.transaction("syncPhotoIndex","readwrite");t.objectStore("syncPhotoIndex").delete([store,key]);t.oncomplete=resolve;t.onerror=t.onabort=()=>reject(t.error);});}catch{}}
       if(i===list.length-1||i%25===0)progress("Checking "+store+" "+(i+1)+"/"+list.length+" · "+reused+" cached, "+hashed+" checked");
     }
   }
@@ -109,3 +111,4 @@ export async function addLocalPhoto(db,store,record){
   try{putPhotoRecord(t,store,record,"add");}catch(e){t.abort();await done.catch(()=>{});throw e;}
   await done;
 }
+
