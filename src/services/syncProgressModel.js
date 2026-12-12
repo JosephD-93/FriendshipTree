@@ -7,6 +7,7 @@ export const PHASES=[["prepare","Preparing synchronisation"],["queue","Waiting f
 export function classifyStage(message,group){
  const m=String(message||"");
  if(/waiting for other device/i.test(m))return "queue";
+ if(/preparing synchronisation|sync access acquired/i.test(m))return "prepare";
  if(/review|approval|confirm transfer/i.test(m))return "review";
  if(/acknowledg/i.test(m))return "ack";
  if(/verif|waiting for drive revision/i.test(m)&&!/download/i.test(m))return "verify";
