@@ -5,8 +5,8 @@ export function calendarStayCandidates(events,stop){
  return (events||[]).filter(e=>e.id!=null&&e.date===stop.day&&!String(e.id).startsWith("task:")&&!e.schoolDay&&!e.private&&e.plannerStatus!=="scrapped"&&range(e).start!==null&&range(e).end!==null&&Math.min(range(e).end,stop.end)>Math.max(range(e).start,stop.start));
 }
 export function calendarOccurrenceMatches(local,device){
- const original=local?.calendarOccurrence;if(!original||original.nativeId==null||String(original.nativeId)!==String(device.id))return false;
- const raw=device.start?.dateTime||device.start?.date||"";return !!original.sourceStart&&original.sourceStart===raw;
+ const original=local?.calendarOccurrence;if(local?.plannerStatus==="scrapped"||!original||original.nativeId==null||String(original.nativeId)!==String(device.id))return false;
+ const raw=device.start?.dateTime||device.start?.date||"";return !!original.sourceStart&&!!raw&&(original.sourceStart===raw||(Number.isFinite(Date.parse(original.sourceStart))&&Date.parse(original.sourceStart)===Date.parse(raw)));
 }
 export function reconcileCalendarStay(events,planned,stop){
  if(!calendarStayCandidates([planned],stop).length)throw Error("Choose a finished, overlapping activity.");

@@ -224,3 +224,8 @@ test("school templates produce independent unconfirmed nested work days and prev
  const first=result.events[0],draft={...a,slots:a.slots.map((s,i)=>i===1?{...s,subjectId:"maths",className:"8A"}:s)};
  const edited=updateSchoolDay(first,draft);assert.equal(edited.schoolDay.slots[1].subjectId,"maths");assert.equal(result.events[1].schoolDay.slots[1].subjectId,"");assert.equal(edited.plannerStatus,"planned");
 });
+
+test("mood is a daily toolbar panel with timeline visibility inside, and sleep arrow is left",()=>{
+ const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8"),mood=readFileSync(new URL("./StateOfMind.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");
+ assert.match(tools,/\["mood","Mood",Smile\]/);assert.match(source,/mood:React.createElement\(MoodLogPanel/);assert.match(mood,/Show mood on timeline/);assert.match(dailyGridSource,/const moodLane=useMoodLane\(\)/);assert.doesNotMatch(dailyGridSource,/ft-mood-daily-tools/);assert.match(css,/\.ft-daily-early-chevron\{left:1px;right:auto\}/);
+});

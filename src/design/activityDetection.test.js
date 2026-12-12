@@ -84,3 +84,9 @@ test("location-task deletion scopes keep other tasks and visits intact and suppr
  assert.equal(liveLocationSuggestions({...input,tasks:removed}).length,0);
  assert.equal(visits.length,3);assert.ok(tasks.every(t=>!t.scrapped));
 });
+
+test("explicit manual location edit updates a previously staged event but automatic replay does not",()=>{
+ const c={id:"gym-visit",template:{id:"gym",kind:"event",title:"Gym",color:"#123456"},source:"visit",sourceId:"gym",day:"2026-12-11",start:1020,end:1080,label:"Gym",evidence:[{id:"gym-visit",source:"visit",sourceId:"gym",day:"2026-12-11",start:1020,end:1080}]};
+ const events=stageDetectedEvent([],c),next={...c,end:1140,evidence:[{...c.evidence[0],end:1140}]};
+ assert.equal(stageDetectedEvent(events,next),events);const edited=stageDetectedEvent(events,{...next,manualAdjustment:true});assert.equal(edited.length,1);assert.equal(edited[0].endTime,"19:00");assert.equal(edited[0].activityEvidence[0].end,1140);
+});
