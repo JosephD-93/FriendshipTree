@@ -13,8 +13,11 @@ export default function StackCategoryLabel({label,color,landscape=false}){
   const update=()=>{
    const b=band.getBoundingClientRect(),v=scroll.getBoundingClientRect();
    const extent=el.offsetWidth+12;
-   const start=landscape?v.left-b.left:v.top-b.top;
-   const end=landscape?v.right-b.left:v.bottom-b.top;
+   // The rotated phone layout scrolls along screen X, while the rail's
+   // local length remains its height. Clip to the real visible rail.
+   const start=Math.max(0,landscape?v.left-b.left:v.top-b.top);
+   const end=Math.min(band.clientHeight,landscape?v.right-b.left:v.bottom-b.top);
+   el.style.visibility=end-start>=extent?"visible":"hidden";
    el.style.top=categoryLabelCenter(band.clientHeight,extent,start,end)+"px";
   };
   const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(update)};
@@ -24,5 +27,5 @@ export default function StackCategoryLabel({label,color,landscape=false}){
   update();
   return()=>{cancelAnimationFrame(frame);resize?.disconnect();scroll.removeEventListener("scroll",schedule);window.removeEventListener("resize",schedule)};
  },[label,landscape]);
- return <span ref={ref} style={{position:"absolute",top:"50%",left:"50%",transform:"translate(-50%, -50%) rotate("+(landscape?90:-90)+"deg)",whiteSpace:"nowrap",fontSize:"var(--ft-ui-body,14px)",fontWeight:800,letterSpacing:".3px",color,pointerEvents:"none"}}>{label}</span>;
+ return <span ref={ref} style={{position:"absolute",visibility:"hidden",top:"50%",left:"50%",lineHeight:1.15,transform:"translate(-50%, -50%) rotate("+(landscape?90:-90)+"deg)",whiteSpace:"nowrap",fontSize:"var(--ft-ui-body,14px)",fontWeight:800,letterSpacing:".3px",color,pointerEvents:"none"}}>{label}</span>;
 }
