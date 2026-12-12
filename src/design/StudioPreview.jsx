@@ -44,7 +44,6 @@ function HealthSample({p}){
 export default function StudioPreview({palette:p}){
  const [view,setView]=useState("calendar"),[perfect,setPerfect]=useState(false);
  const S=p.scale||DESIGN_SCALE;
- const activeTab=view==="tasks"?"calendar":view;
  const colors=Object.fromEntries(DIMENSIONS.map(([id,label,c])=>[id,identityColour(p,c)]));
  return <section className="ft-studio-device-preview" style={{color:p.text,fontSize:S.body}}>
   <nav className="ft-studio-preview-choices" aria-label="Demo sections">{previewViews.map(([id,name])=><DesignButton key={id} palette={p} compact selected={view===id} aria-pressed={view===id} onClick={()=>setView(id)} style={{fontSize:S.caption,padding:S.spaceSmall}}><DesignIcon name={id==="tasks"?"calendar":id} size={S.iconSmall}/>{name}</DesignButton>)}</nav>

@@ -22,10 +22,7 @@
 }
 @media (orientation:landscape) and (max-height:500px){
  .ft-studio-demos,.ft-studio-settings{padding:var(--ft-ui-space,8px)}
- .ft-studio-demos .ft-studio-preview-note{display:none}
- .ft-studio-demos .ft-studio-preview-choices{display:flex!important;flex-wrap:wrap;gap:3px!important}
- .ft-studio-demos .ft-studio-preview-choices>button{flex:1 1 auto;min-height:32px!important}
- .ft-studio-demos .ft-studio-preview-device>button{min-height:32px!important}
+ .ft-studio-demos .ft-studio-preview-choices{gap:3px}
  .ft-studio-demos .ft-studio-preview-svg{width:100%;height:auto;max-height:none}
 }
 

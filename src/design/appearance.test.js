@@ -184,7 +184,7 @@ test("studio controls and profile secondary content follow local display setting
  assert.match(settings,/borderRadius:S.radiusCard/);
  assert.match(settings,/flexWrap:"wrap"/);
  assert.match(studio,/previewViews\.map/);
- assert.match(studio,/view==="tasks"\?"calendar":view/);
+ assert.match(studio,/view==="tasks"\?<TaskSample/);
  assert.match(studio,/TASK_CATEGORIES\.find/);
  assert.match(studio,/taskCard\("Now","now"/);
  assert.match(profile,/\.ft-profile-info-row\{font-size:var\(--ft-ui-body,14px\);padding:var\(--ft-ui-space,8px\)/);
