@@ -1,5 +1,5 @@
 import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
-import React from "react";
+import React,{useLayoutEffect,useState} from "react";
 const button={margin:"5px 5px 0 0",padding:"8px 10px",border:0,borderRadius:8,background:"var(--ft-ui-accent,#2563eb)",color:"var(--ft-ui-on-accent,white)",fontSize:"var(--ft-ui-body,14px)"};
 export function ForegroundSyncSettings({sync,account}){
   return <div style={{marginTop:10,borderTop:"1px solid var(--ft-ui-grid,#64748b)",paddingTop:8,fontSize:"var(--ft-ui-caption,12px)"}}>
@@ -13,10 +13,23 @@ export function ForegroundSyncSettings({sync,account}){
     {sync.status.message&&<p role="status" aria-live="polite">{sync.status.message}</p>}
   </div>;
 }
-export function SyncIndicator({sync,account,onOpen}){
-  if(!account&&!sync.enabled)return null;
-  const kind=!account||!navigator.onLine?"offline":sync.status.kind;
-  const color=kind==="synced"?"#16a34a":kind==="paused"?"#d97706":kind==="syncing"?"#2563eb":"#64748b";
-  const label=kind==="synced"?"Last exchange complete":kind==="paused"?"Sync paused":kind==="syncing"?"Synchronising":kind==="offline"?"Offline":"Sync status";
-  return <button title={label} aria-label={label} onClick={onOpen} style={{position:"fixed",top:"calc(env(safe-area-inset-top, 0px) + 8px)",right:8,zIndex:80,border:"1px solid "+color,borderRadius:18,padding:"4px 7px",background:"rgba(15,23,42,0.88)",color:"white",fontSize:11,display:"flex",alignItems:"center",gap:4}}><span aria-hidden="true" style={{color,fontSize:12}}>●</span>{kind==="syncing"?"Syncing":kind==="paused"?"Paused":kind==="offline"?"Offline":"Sync"}</button>;
+export function SyncIndicator({sync,account,onOpen,hidden=false}){
+ const [position,setPosition]=useState(null);
+ useLayoutEffect(()=>{
+  const tab=document.querySelector('[data-ft-add-tab="true"]'),nav=document.querySelector(".ft-bottom-tabs");
+  if(!tab||!nav)return;
+  const measure=()=>{const r=tab.getBoundingClientRect(),n=nav.getBoundingClientRect(),landscape=window.matchMedia("(orientation: landscape)").matches;
+    const size=44,gap=8;
+    const x=landscape?n.right+gap:r.left+(r.width-size)/2;
+    const y=landscape?r.top+(r.height-size)/2:n.top-size-gap;
+    setPosition({left:Math.max(0,Math.min(window.innerWidth-size,x)),top:Math.max(0,y)});
+  };
+  measure();const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;observer?.observe(nav);observer?.observe(tab);window.addEventListener("resize",measure);window.visualViewport?.addEventListener("resize",measure);
+  return ()=>{observer?.disconnect();window.removeEventListener("resize",measure);window.visualViewport?.removeEventListener("resize",measure)};
+ },[hidden,!!account,!!sync.enabled]);
+ if(hidden||(!account&&!sync.enabled)||!position)return null;
+ const kind=!account||!navigator.onLine?"offline":sync.status.kind;
+ const color=kind==="synced"?"#16a34a":kind==="paused"?"#d97706":kind==="syncing"?"#2563eb":kind==="error"?"#ef4444":"#64748b";
+ const label=kind==="synced"?"Google Drive: last exchange complete":kind==="paused"?"Google Drive: sync paused":kind==="syncing"?"Google Drive: synchronising":kind==="offline"?"Google Drive: offline":kind==="error"?"Google Drive: sync error":"Google Drive: sync settings";
+ return <button type="button" className="ft-drive-sync-shortcut" data-status={kind} title={label} aria-label={label} onClick={onOpen} style={{...position,borderColor:color}}><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="#0F9D58" d="M8 2H15L5 19 1 12Z"/><path fill="#F4B400" d="M8 2H15L23 16H15Z"/><path fill="#4285F4" d="M5 15H23L19 22H1Z"/></svg><span aria-hidden="true" className="ft-drive-sync-status" style={{background:color}}/></button>;
 }

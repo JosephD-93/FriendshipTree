@@ -107,3 +107,6 @@ export function categoryFamilyColour(p,id,original){const base=categoryBaseColou
 export function categoryColour(p,id,original){return identityColour(p,categoryFamilyColour(p,id,original))}
 export function categoryPaint(p,id,original){return identityPaint(p,categoryFamilyColour(p,id,original))}
 export function categoryView(p,id,dim){return dim?{...dim,color:categoryColour(p,id,dim.color)}:dim}
+
+// Group identity uses the same family and individuality as life categories; saved hues are never rewritten.
+export function groupColour(p,original){return identityColour(p,familyColour(p?.categoryFamily,original,{preserveNeutral:true}))}
