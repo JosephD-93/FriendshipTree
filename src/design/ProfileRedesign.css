@@ -140,3 +140,15 @@
 /* Enlarge glyphs inside the existing 22px icon slots; do not enlarge the tiles. */
 .ft-profile-social-four>button>span:first-child{width:22px!important;height:22px!important;display:grid!important;place-items:center;font-size:22px!important;line-height:1}
 .ft-profile-social-four>button>span:first-child>svg,.ft-profile-phonebook-trigger>.ft-profile-keypad{width:22px;height:22px;flex-shrink:0}
+
+/* Profile controls and portals share device geometry; portrait and score artwork is untouched. */
+.ft-profile-sheet,.ft-profile-ribbon{border-radius:var(--ft-ui-panel-radius,20px);padding:var(--ft-ui-space-large,16px)}
+.ft-profile-sheet{max-height:calc(100dvh - max(env(safe-area-inset-top,0px),24px) - max(env(safe-area-inset-bottom,0px),24px) - 32px)}
+.ft-profile-sheet header{position:sticky;top:0;background:var(--pp-bg);z-index:1}
+.ft-profile-sheet header button,.ft-profile-ribbon header button{width:var(--ft-ui-touch,44px);height:var(--ft-ui-touch,44px);display:grid;place-items:center;flex-shrink:0}
+.ft-profile-sheet .ft-profile-primary,.ft-profile-ribbon .ft-profile-primary{border-radius:var(--ft-ui-radius,10px);min-height:var(--ft-ui-touch,44px)}
+.ft-profile-calendar-row,.ft-facebook-name{font-size:var(--ft-ui-body,14px)}
+.ft-profile-calendar-row span,.ft-facebook-contact-form label{font-size:var(--ft-ui-caption,12px)}
+.ft-facebook-contact-form input,.ft-facebook-contact-form button{border-radius:var(--ft-ui-radius,10px);font-size:var(--ft-ui-body,14px)}
+.ft-profile-social-four>button,.ft-profile-phonebook-trigger,.ft-profile-phonebook-pop>button{border-radius:var(--ft-ui-radius,10px)!important}
+.ft-profile-phonebook-pop{border-radius:var(--ft-ui-card-radius,14px)}
