@@ -110,3 +110,15 @@ export function categoryView(p,id,dim){return dim?{...dim,color:categoryColour(p
 
 // Group identity uses the same family and individuality as life categories; saved hues are never rewritten.
 export function groupColour(p,original){return identityColour(p,familyColour(p?.categoryFamily,original,{preserveNeutral:true}))}
+
+ // Map identity is already resolved through the category family/strength; never apply it twice.
+export function mapIdentityPaint(p,color,{category=false}={}){
+ const placement=p?.presentation?.placement||(category?"outline":"filled");
+ const base=p?.background||p?.surface||"#1E293B";
+ const background=placement==="filled"?color:placement==="tinted"?mixColour(base,color,.22):base;
+ let text=placement==="filled"?onColour(background):color;
+ const target=onColour(background);
+ for(let step=1;contrastRatio(text,background)<4.5&&step<=10;step++)text=mixColour(color,target,step/10);
+ if(contrastRatio(text,background)<4.5)text=target;
+ return {color,background,text,fill:placement==="outline"?"none":color,fillOpacity:placement==="outline"?0:placement==="tinted"?.22:1};
+}
