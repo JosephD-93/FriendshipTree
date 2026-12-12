@@ -347,3 +347,21 @@ test("overview icons share one grid and Drive shortcut anchors to Add without pe
  assert.match(app,/hubColor\[h.id\]=displayHubColour\(h.id\)/);assert.ok(app.indexOf("const designPalette=resolveDesignPalette")<app.indexOf("color:displayHubColour(child.id)"));
  assert.match(app,/background:hubColor\[h.id\]/);
 });
+
+import {mapIdentityPaint} from "./appearance.js";
+test("map identity shares the activity fill modes without losing text contrast",()=>{
+ for(const selected of Object.keys(PRESETS))for(const dark of [true,false])for(const placement of ["outline","tinted","filled"]){
+  const p=resolveDesignPalette({selected,presentation:{strength:100,placement}},dark);
+  for(const color of ["#121212","#FFFF00","#E5A2B0","#275590",p.background]){
+   const paint=mapIdentityPaint(p,color);
+   assert.equal(paint.color,color);
+   assert.equal(paint.fillOpacity,placement==="outline"?0:placement==="tinted"?.22:1);
+   assert.equal(paint.fill,placement==="outline"?"none":color);
+   assert.ok(contrastRatio(paint.text,paint.background)>=4.5,JSON.stringify({selected,dark,placement,color,paint}));
+   if(placement==="outline")assert.equal(paint.background,p.background);
+   if(placement==="filled")assert.equal(paint.background,color);
+  }
+ }
+ const p=resolveDesignPalette(undefined,true);
+ assert.equal(mapIdentityPaint(p,"#FF0000",{category:true}).fillOpacity,0);
+});
