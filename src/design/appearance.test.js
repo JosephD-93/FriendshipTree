@@ -344,6 +344,6 @@ test("overview icons share one grid and Drive shortcut anchors to Add without pe
  assert.match(app,/saveStatus==="error"&&React.createElement\("div",\{className:"ft-local-save-warning"/);
  assert.doesNotMatch(app,/title:saveStatus==="saved"\?"Saved"/);
  assert.match(sync,/data-ft-add-tab/);assert.match(sync,/n.top-size-gap/);
- assert.match(app,/hubColor\[h.id\]=displayHubColour\(h.id\)/);
+ assert.match(app,/hubColor\[h.id\]=displayHubColour\(h.id\)/);assert.ok(app.indexOf("const designPalette=resolveDesignPalette")<app.indexOf("color:displayHubColour(child.id)"));
  assert.match(app,/background:hubColor\[h.id\]/);
 });
