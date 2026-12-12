@@ -1,7 +1,7 @@
 import {inspectDeviceAcknowledgements} from "../services/recordDeviceAcknowledgement.js";
 import {OperationProgressFrame,OperationStageRow} from "./OperationProgress.jsx";
 import {PHASES,formatElapsed,retryGroups} from "../services/syncProgressModel.js";
-import {healthConflictLabel} from "../services/nativeSummaryMerge.js";
+import {healthConflictLabel,healthConflictSummary} from "../services/nativeSummaryMerge.js";
 import {habitConflictLabel} from "../services/habitConflictMerge.js";
 import {SYNC_GROUPS,useSyncActivity,startSyncActivity,updateSyncActivity,reportSyncStage,finishSyncActivity} from "./SyncActivity.jsx";
 import {exchangeLocations} from "../services/locationDriveSync.js";
@@ -38,7 +38,10 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     habitReviewResolve.current=resolve;setHabitChoices({});setHabitReview({kind:"habits",conflicts,lists:[...(local[0]?.lists||[]),...(remote[0]?.lists||[])]});
     reportSyncStage("Review habit differences","habits");
   });
-  const resolveHealth=conflicts=>new Promise(resolve=>{if(habitReviewResolve.current){resolve(null);return;}habitReviewResolve.current=resolve;setHabitChoices({});setHabitReview({kind:"health",conflicts});reportSyncStage("Review Health Connect differences","health");});
+  const healthPreferenceKey="friendshiptree_health_prefer_local_v1:"+account?.permissionId;
+  const [preferLocalHealth,setPreferLocalHealth]=useState(()=>localStorage.getItem(healthPreferenceKey)==="1");
+  const changeHealthPreference=checked=>{if(checked&&!window.confirm("Prefer this device only for unresolved Health Connect differences? Enable this on your primary health-recording device only. Shared Drive readings may come from another source. Missing local measurements will still be filled from Drive."))return;localStorage.setItem(healthPreferenceKey,checked?"1":"0");setPreferLocalHealth(checked);};
+  const resolveHealth=conflicts=>new Promise(resolve=>{if(localStorage.getItem(healthPreferenceKey)==="1"){resolve(Object.fromEntries(conflicts.map(c=>[c.id,"local"])));return;}if(habitReviewResolve.current){resolve(null);return;}habitReviewResolve.current=resolve;setHabitChoices({});setHabitReview({kind:"health",conflicts});reportSyncStage("Review Health Connect differences","health");});
   const habitValue=value=>value===undefined?"Not present":typeof value==="object"?JSON.stringify(value,null,2):String(value);
   const activity=useSyncActivity();
   const sharedBusy=!!activity?.running;
@@ -151,11 +154,12 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     {habitReview?<div ref={habitReviewPanel} role="region" aria-label={habitReview.kind==="health"?"Review health differences":"Review habit differences"} style={{margin:"8px 0",padding:10,border:"1px solid #d97706",borderRadius:10}}>
       <strong>Review {habitReview.kind==="health"?"Health Connect":"habit"} differences ({habitReview.conflicts.length})</strong>
       <p>Independent changes are combined. Choose the correct value for each overlapping difference. {habitReview.kind==="health"?"Measurements are not added together; related readings stay together.":"Counts are not added together and accumulated scores are not recalculated."} Both pre-review versions are retained before applying.</p>
+      {habitReview.kind==="health"&&<><p>Only differences that cannot be safely combined are shown. Fetch times are not measurement times; the original sensor source is unavailable.</p><div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button style={button} onClick={()=>setHabitChoices(Object.fromEntries(habitReview.conflicts.map(c=>[c.id,"local"])))}>Prefer this device for all shown</button><button style={button} onClick={()=>setHabitChoices(Object.fromEntries(habitReview.conflicts.map(c=>[c.id,"remote"])))}>Prefer Drive for all shown</button></div></>}
       {habitReview.conflicts.map(c=><div key={c.id} style={{borderTop:"1px solid #64748b",padding:"8px 0"}}>
         <strong>{habitReview.kind==="health"?healthConflictLabel(c.path):habitConflictLabel(c.path,habitReview.lists)}</strong>
         <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6}}>
           {["local","remote"].map(side=><button type="button" key={side} aria-pressed={habitChoices[c.id]===side} onClick={()=>setHabitChoices(prev=>({...prev,[c.id]:side}))} style={{textAlign:"left",border:"1px solid "+(habitChoices[c.id]===side?"#22c55e":"#64748b"),borderRadius:8,padding:6,color:"inherit",background:"transparent",minWidth:0}}>
-            <strong>{side==="local"?"This device":"Shared Drive"} {habitChoices[c.id]===side?"✓":""}</strong><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontFamily:"inherit",fontSize:11,maxHeight:160,overflowY:"auto"}}>{habitValue(c[side])}</pre>
+            <strong>{side==="local"?"This device":"Shared Drive"} {habitChoices[c.id]===side?"✓":""}</strong>{habitReview.kind==="health"?<div style={{paddingTop:6,overflowWrap:"anywhere"}}>{healthConflictSummary(c.path,c[side]).map((line,i)=><div key={i} style={{fontSize:i===0?16:11,fontWeight:i===0?650:400,marginBottom:4}}>{line}</div>)}{c[side+"Fetched"]&&<small style={{opacity:.75}}>Fetched: {new Date(c[side+"Fetched"]).toLocaleString("en-GB")}</small>}</div>:<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontFamily:"inherit",fontSize:11,maxHeight:160,overflowY:"auto"}}>{habitValue(c[side])}</pre>}
           </button>)}
         </div>
       </div>)}
@@ -165,6 +169,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     {!sync?.ready&&<p>Complete device linking below first.</p>}
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={!!sync?.enabled} disabled={!sync?.ready||sharedBusy||combinedBusy||busy||sync?.busy} onChange={sync?.toggle}/> Automatic data sync while using the app</label>
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={wifi} disabled={sharedBusy||combinedBusy||busy||queued||staging} onChange={e=>changeWifi(e.target.checked)}/> Photos on Wi-Fi only</label>
+    <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={preferLocalHealth} disabled={sharedBusy||busy||!account} onChange={e=>changeHealthPreference(e.target.checked)}/> Prefer this device for unresolved Health Connect differences</label>
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={routinePhotos} disabled={sharedBusy||busy||!account} onChange={e=>changeRoutinePhotos(e.target.checked)}/> Remember approval for routine photo exchange</label>
     {(combinedBusy||completion)&&(()=>{const active=combinedBusy&&activity?.running,details=active?activity:completion?.timing,selected=active?activity.selected:completion?.selected||[],done=active?activity.done:completion?.done||[],transferNow=active?activity.transfer:null,warning=!active&&!!(completion?.issues||completion?.missingOwners||completion?.photosDeferred||completion?.locationDeferred||completion?.locationDisabled);
       if(!active&&!completion)return null;
