@@ -6,6 +6,7 @@ import PrivateActivities from "./PrivateActivities.jsx";
 import HealthDashboard,{HealthDisplaySettings} from "./HealthDashboard.jsx";
 import {readGoogleHistory,HEALTH_EVENT} from "./googleHealthSync.js";
 import {Moon} from "lucide-react";
+import {mixColour,onColour,contrastRatio} from "./appearance.js";
 import {sleepPaint,readinessPaint,stageSummary,sleepHistory,mean,median,VITALS,sleepPrefs} from "./sleepInsights.js";
 import {roundedSleepDuration,roundedSleepTime} from "./calendarWeek.js";
 const fmt=n=>Number.isFinite(n)?roundedSleepDuration(n):"—";
@@ -23,9 +24,10 @@ function ReadinessBolt({paint}){
  },[mode]);
  return <svg className={"ft-readiness-bolt "+mode+(pulse?" pulse":"")} viewBox="0 0 24 24" width="15" height="15" fill="none" style={{color:paint.color}} aria-hidden="true"><circle cx="12" cy="12" r="10.4" stroke="currentColor" strokeWidth="1.7"/><path d="M13 4.8 7.3 12.5h4.3l-.7 6.7 5.8-8.5h-4.2z" fill="currentColor" stroke="currentColor" strokeLinejoin="round" strokeWidth=".6"/></svg>;
 }
-export function SleepBars({main,readiness}){
+export function SleepBars({main,readiness,palette:p,cardColour}){
  const sleep=sleepPaint(main?.mins),score=readiness?.score,paint=readinessPaint(score),label="FriendshipTree readiness estimate"+(readiness?.source?" · "+readiness.source:"");
- return <span className="ft-sleep-bars"><span className="ft-sleep-meter" aria-label={"Sleep duration: "+fmt(main?.mins)} title={"Sleep duration: "+fmt(main?.mins)} style={{boxShadow:sleep.glow?"0 0 "+(sleep.glow*8)+"px "+sleep.color:"none"}}><span className="ft-sleep-meter-fill" style={{width:sleep.fill*100+"%",background:sleep.color}}/><Moon size={15} aria-hidden="true"/><b>{fmt(main?.mins)}</b></span><span className="ft-sleep-meter ft-readiness-meter" aria-label={label+": "+(score??"—")} title={label+": "+(score??"—")}><ReadinessBolt paint={paint}/><b style={{color:paint.color}}>{score??"—"}</b></span></span>;
+ const track=p?mixColour(p.surface,cardColour||p.health,.18):"#222b36",fill=p?mixColour(track,cardColour||p.health,.55):sleep.color,text=onColour(track),fillText=onColour(fill);const durationText=contrastRatio(text,fill)>=4.5?text:fillText;const readyText=contrastRatio(paint.color,track)>=4.5?paint.color:text;
+ return <span className="ft-sleep-bars" style={{"--sleep-meter-track":track,"--sleep-meter-text":text,"--sleep-meter-border":p?.grid||"#536074"}}><span className="ft-sleep-meter" aria-label={"Sleep duration: "+fmt(main?.mins)} title={"Sleep duration: "+fmt(main?.mins)} style={{color:durationText,boxShadow:sleep.glow?"0 0 "+(sleep.glow*5)+"px "+fill:"none"}}><span className="ft-sleep-meter-fill" style={{width:sleep.fill*100+"%",background:fill}}/><Moon size={15} aria-hidden="true"/><b>{fmt(main?.mins)}</b></span><span className="ft-sleep-meter ft-readiness-meter" aria-label={label+": "+(score??"—")} title={label+": "+(score??"—")}><ReadinessBolt paint={paint}/><b style={{color:readyText}}>{score??"—"}</b></span></span>;
 }
 export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness,busy,status,onRefresh,onHistory,palette:p,tasks=[],events=[]}){
  const [prefs,setPrefs]=useState(()=>sleepPrefs(localStorage)),[period,setPeriod]=useState(30);

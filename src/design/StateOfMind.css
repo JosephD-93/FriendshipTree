@@ -13,3 +13,5 @@
 .ft-mood-dialog header>button{min-height:var(--ft-ui-touch,44px);min-width:var(--ft-ui-touch,44px);display:grid;place-items:center}
 .ft-mood-dialog button,.ft-mood-card button{border-radius:var(--ft-ui-radius,10px)}
 .ft-mood-dialog button:focus-visible,.ft-mood-card button:focus-visible{outline:2px solid var(--ft-ui-accent,currentColor);outline-offset:2px}
+
+.ft-mood-presets{flex-wrap:wrap}.ft-mood-log-panel{display:grid;gap:var(--ft-ui-space,8px);padding:var(--ft-ui-space,8px)}.ft-mood-log-panel .ft-mood-shortcut{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;color:var(--ft-ui-text);background:var(--ft-ui-surface);border:1px solid var(--ft-ui-grid);border-radius:var(--ft-ui-radius)}.ft-mood-log-panel input.ft-settings-switch{accent-color:var(--ft-ui-accent);width:42px;height:24px}.ft-mood-log-panel .ft-settings-row{display:flex;align-items:center;justify-content:space-between}.ft-mood-save{background:var(--ft-ui-accent)!important;color:var(--ft-ui-on-accent)!important}

@@ -64,3 +64,5 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .ft-drive-sync-shortcut:focus-visible{outline:2px solid var(--ft-ui-accent);outline-offset:2px}
 .ft-local-save-warning{position:fixed;top:calc(env(safe-area-inset-top,0px) + 4px);left:8px;right:8px;z-index:9999;border:1px solid #ef4444;border-radius:var(--ft-ui-radius,10px);background:var(--ft-ui-surface);color:var(--ft-ui-text);padding:8px;font-size:var(--ft-ui-caption,12px);pointer-events:none}
 @media(prefers-reduced-motion:reduce){.ft-drive-sync-shortcut[data-status=syncing] .ft-drive-sync-status{animation:none}}
+
+.ft-drive-sync-shortcut{color:var(--ft-ui-accent);border-color:var(--ft-ui-grid)!important}.ft-drive-sync-shortcut[data-status=syncing] .ft-drive-sync-status{background:var(--ft-ui-accent)!important}.ft-drive-sync-shortcut[data-status=syncing]>svg{animation:pulse 1.8s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.ft-drive-sync-shortcut[data-status=syncing]>svg{animation:none}}

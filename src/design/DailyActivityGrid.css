@@ -228,3 +228,8 @@
 .ft-daily-attendee{display:grid;place-items:center;width:var(--ft-face-size);height:var(--ft-face-size);flex:0 0 var(--ft-face-size);border:1px solid currentColor;border-radius:50%;overflow:hidden;background:#334155;color:white;font-size:9px;box-sizing:border-box}
 .ft-daily-attendee+.ft-daily-attendee{margin-top:-6px}
 .ft-daily-attendee img{width:100%;height:100%;object-fit:cover}
+
+/* Keep the earlier-hours arrow left of the number and use the active theme. */
+.ft-daily-early-chevron{left:1px;right:auto}.ft-daily-inline-date>button{color:var(--ft-ui-accent);border-color:var(--ft-ui-grid);background:var(--ft-ui-surface)}
+.ft-daily-timed-sleep .ft-daily-sleep-content{display:grid;grid-template-columns:minmax(42px,.65fr) minmax(0,2fr);align-items:center;gap:5px;width:100%}.ft-daily-timed-sleep .ft-daily-sleep-title{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:0}.ft-daily-timed-sleep .ft-sleep-wake{font-size:10px;line-height:1.1}.ft-daily-timed-sleep .ft-sleep-bars{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;align-items:center}.ft-daily-timed-sleep .ft-sleep-meter{height:34px;padding:0 5px;font-size:11px}.ft-sleep-bars>.ft-sleep-meter{background:var(--sleep-meter-track,var(--ft-ui-surface));color:var(--sleep-meter-text,var(--ft-ui-text));border:1px solid var(--sleep-meter-border,var(--ft-ui-grid))}.ft-sleep-meter b{text-shadow:none}.ft-sleep-meter svg{filter:none}.ft-daily-timed-sleep .ft-daily-sleep-detail{grid-column:1/-1}
+@media(max-width:350px){.ft-daily-timed-sleep .ft-sleep-bars{gap:2px}.ft-daily-timed-sleep .ft-sleep-meter{padding-inline:3px;font-size:10px}}
