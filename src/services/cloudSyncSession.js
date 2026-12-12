@@ -1,7 +1,7 @@
 // Cooperative Drive queue for current clients. Drive listings are not an
 // atomic lock: immutable revision verification remains mandatory.
 import {listDriveFiles} from "./driveDownload.js";
-import {getLinkedStackJournal} from "./stackDriveSync.js";
+import {getLinkedSyncScope} from "./stackDriveSync.js";
 import {verifyDriveAccount} from "./migrationPreview.js";
 const API="https://www.googleapis.com/drive/v3/files",PREFIX="ft-sync-session-v1-";
 const TTL=180000,HEARTBEAT=25000,GUARD=10000;
@@ -38,7 +38,7 @@ export async function acquireSyncTicket({request,folder,seed,automatic=false,pro
   if(!force&&owned&&now()-lastCheck<guardInterval)return;
   const own=await get();
   if(!valid(own)||!Number.isFinite(stamp(own))||now()-stamp(own)>=ttl)throw Error("Shared sync ticket expired; retry safely");
-  if(now()-lastBeat>=heartbeat){const renewed=await patch({appProperties:{...props,heartbeat:uuid()}});if(!valid(renewed)||!Number.isFinite(stamp(renewed)))throw Error("Could not renew shared sync ticket");lastBeat=now();}
+  if(now()-lastBeat>=heartbeat){const renewed=await patch({appProperties:{...props,heartbeat:uuid()},modifiedTime:new Date(now()).toISOString()});if(!valid(renewed)||!Number.isFinite(stamp(renewed)))throw Error("Could not renew shared sync ticket");lastBeat=now();}
   const live=liveSyncTickets(await list(),{folder,seed,now:now(),ttl});
   if(!live.some(f=>f.id===id))throw Error("Shared sync ticket is not yet visible; retry safely");
   const first=live[0]?.id===id;
@@ -71,8 +71,8 @@ export async function beginCoordinatedSync({request,storage,account,automatic=fa
  try{
   const verify=async()=>{if((await verifyDriveAccount(request)).permissionId!==account)throw Error("Google account changed");};
   await verify();
-  const {folderId,journal}=await getLinkedStackJournal(request,storage,account);
-  const session=await acquireSyncTicket({request,folder:folderId,seed:journal.seedId,automatic,progress});
+  const {folderId,seedId}=await getLinkedSyncScope(request,storage,account);
+  const session=await acquireSyncTicket({request,folder:folderId,seed:seedId,automatic,progress});
   marker.session=session;
   let failed=null;
   const timer=setInterval(()=>{session.guard({force:true}).catch(e=>{failed=e;});},HEARTBEAT);
@@ -85,7 +85,7 @@ export function coordinatedRequest(request,session){
   const mutation=!!options.method&&!["GET","HEAD"].includes(String(options.method).toUpperCase());
   await session.guard(mutation);
   const result=await request(url,options);
-  await session.guard(mutation);
+  await session.guard();
   return result;
  };
 }
