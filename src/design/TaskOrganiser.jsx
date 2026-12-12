@@ -1,3 +1,5 @@
+import {designVariables} from "./appearance.js";
+import {DesignDialogHeader} from "./DesignControls.jsx";
 import React,{useState,useRef,useEffect} from "react";
 import {createPortal} from "react-dom";
 import {Plus,ChevronLeft,ChevronRight,Settings,X,Check,ShoppingCart,Inbox,Pencil} from "lucide-react";
@@ -52,7 +54,7 @@ export function TaskDetails({task,onCancel,onSave,palette,embedded=false,onSaveN
  {timeInvalid&&<small role="alert">Choose a scheduled date and valid duration ending before midnight.</small>}
  <div className="ft-task-editor-actions">{embedded&&<button type="button" onClick={onCancel}>Back</button>}{onSaveNext&&<button type="button" className="ft-task-primary" disabled={!form.text.trim()||invalid||timeInvalid} aria-label="Save and add another task" onClick={()=>onSave(form,true)}>More <span aria-hidden="true">↓</span></button>}<button type="button" className="ft-task-primary" disabled={!form.text.trim()||invalid||timeInvalid} onClick={()=>onSave(form)}>{embedded?"Save task":"Save details"}</button></div></div>;
  if(embedded)return fields;
- return createPortal(<div className="ft-task-overlay" onClick={e=>e.stopPropagation()} style={{"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}><section className="ft-task-dialog" role="dialog" aria-label="Task details"><header><strong>Task details</strong><button type="button" onClick={onCancel} aria-label="Cancel"><X size={20}/></button></header>{fields}</section></div>,document.body);
+ return createPortal(<div className="ft-task-overlay" onClick={e=>e.stopPropagation()} style={{...designVariables(palette),"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}><section className="ft-task-dialog ft-design-dialog" role="dialog" aria-label="Task details"><DesignDialogHeader palette={palette} title="Task details" onClose={onCancel}/>{fields}</section></div>,document.body);
 }
 function TaskRow({task,today,method,completedMode="hide",onAssign,onComplete,onEdit}){
  const [preview,setPreview]=useState(null),[shift,setShift]=useState([0,0]);const timer=useRef(null),gesture=useRef(null),current=useRef(null);
@@ -79,7 +81,7 @@ export default function TaskOrganiser({tasks,setTasks,method,palette,day,compact
  const assign=(task,category)=>{const next=assignTask(task,category,today,category==="plan"&&task.category==="plan"?[task.preferred,task.deadline].filter(Boolean):[]);setTasks(p=>p.map(t=>t.id===task.id?next:t));if(["now","sort","plan"].includes(category))setEditing(next)};
  const complete=task=>setTasks(p=>p.map(t=>t.id===task.id?completeTask(t,today):t));
  const visible=taskQueueItems(compact?tasksForDay(tasks,day,today):tasks),sections=[{id:"inbox",label:"Tasks",color:"#94a3b8"},...TASK_CATEGORIES.filter(c=>c.id!=="shopping"&&(!compact||["now","plan","sort"].includes(c.id))).map(c=>({...c,label:({plan:"Later",sort:"Today",whenever:"Someday"})[c.id]||c.label})),...(!compact?[TASK_CATEGORIES.find(c=>c.id==="shopping")]:[])];
- return <section className={"ft-task-organiser"+(dailyPanel?" ft-daily-task-panel":"")} style={{"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}>
+ return <section className={"ft-task-organiser"+(dailyPanel?" ft-daily-task-panel":"")} style={{...designVariables(palette),"--task-bg":palette.frame,"--task-text":palette.text,"--task-grid":palette.grid,"--task-surface":palette.surface,"--task-muted":palette.muted}}>
 
  <div className={"ft-task-sections"+(!compact?" ft-task-layout-"+layout:"")}>{sections.map(c=>{const items=visible.filter(t=>(completedMode!=="hide"||!t.done)&&effectiveCategory(t,today)===c.id).sort((a,b)=>c.id==="inbox"||c.id==="shopping"?b.createdAt.localeCompare(a.createdAt):severity(b,today)-severity(a,today)||a.createdAt.localeCompare(b.createdAt));return <section key={c.id} className={"ft-task-section ft-task-section-"+c.id} style={{"--category-color":c.color}}><header><div className="ft-task-category-tab"><TaskIcon category={c.id} size={26}/><strong>{c.label}</strong></div><button className="ft-task-category-add" aria-label={"Add to "+c.label} onClick={()=>{const task=newTask("",c.id,compact?day:today);setEditing({...task,isNew:true})}}><Plus size={16}/></button></header>{(items.length?items.map(t=><TaskRow key={t.id} task={t} today={today} method={method} completedMode={completedMode} onAssign={category=>assign(t,category)} onComplete={()=>complete(t)} onEdit={()=>setEditing(t)}/>):null)}</section>})}</div>
  {!compact&&!dailyPanel&&<RoutinesPanel tasks={tasks} setTasks={setTasks} day={day||today} Icon={RoutineIcon}/>}
