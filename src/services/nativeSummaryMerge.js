@@ -35,7 +35,10 @@ export function reconcileNativeSummary(conflict,{equal,choices={}}){
   // Fill complementary fields in a related group when no measured field
   // disagrees; do not combine inconsistent sleep sessions.
   const compatible=group.every(k=>!present(x[k])||!present(y[k])||equal(x[k],y[k]));
-  const value=compatible?{...old,...x,...y}:choose([id,group[0]],x,y,old);
+  const combined={...x,...y};
+  // Never fill a changed sleep session with stages or times from the old one.
+  const oldCompatible=group.every(k=>!present(old[k])||!present(combined[k])||equal(old[k],combined[k]));
+  const value=compatible?(oldCompatible?{...old,...combined}:combined):choose([id,group[0]],x,y,old);
   if(value)Object.assign(merged,value);
  }
  for(const key of keys.filter(k=>historyKeys.has(k))){
