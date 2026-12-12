@@ -21,7 +21,8 @@ function cleanTokens(input,base){return Object.fromEntries(keys.map(k=>[k,hex(in
 export function normalizeAppearance(raw){
   const custom=Array.isArray(raw?.custom)?raw.custom.filter(x=>x&&typeof x.id==="string"&&x.id.startsWith("custom-")&&typeof x.name==="string").slice(0,30).map(x=>({id:x.id,name:x.name.trim().slice(0,48)||"Custom palette",dark:cleanTokens(x.dark,PRESETS.botanical.dark),light:cleanTokens(x.light,PRESETS.botanical.light)})):[];
   const selected=typeof raw?.selected==="string"&&(Object.hasOwn(PRESETS,raw.selected)||custom.some(x=>x.id===raw.selected))?raw.selected:"legacy";
-  return {selected,custom};
+  const presentation=normalizePresentation(raw?.presentation);
+  return {selected,custom,...(presentation?{presentation}:{})};
 }
 export function resolvePalette(raw,darkMode){
   const a=normalizeAppearance(raw);
@@ -32,4 +33,35 @@ export function contrastRatio(a,b){
   function luminance(c){if(!hex(c))return 0;const [r,g,b]=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b;}
   const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);
 }
-export const onColour=c=>contrastRatio(c,"#101820")>=contrastRatio(c,"#FFFFFF")?"#101820":"#FFFFFF";
+export const onColour=c=>contrastRatio(c,"#101820")>=4.5&&contrastRatio(c,"#101820")>=contrastRatio(c,"#FFFFFF")?"#101820":contrastRatio(c,"#FFFFFF")>=4.5?"#FFFFFF":"#000000";
+
+ // Optional presentation preferences keep old palette records byte-compatible
+ // until a user explicitly enables the new visual controls.
+export function normalizePresentation(raw){
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
+ return {strength:Number.isFinite(raw.strength)?Math.max(0,Math.min(100,Math.round(raw.strength))):100,placement:["outline","tinted","filled"].includes(raw.placement)?raw.placement:"filled"};
+}
+export const DESIGN_SCALE=Object.freeze({spaceSmall:4,space:8,spaceLarge:16,radiusSmall:6,radiusButton:10,radiusCard:14,radiusPanel:20,iconSmall:16,icon:20,iconLarge:24,touch:44,floating:52,body:14,caption:12,heading:18});
+export function mixColour(a,b,t){
+ if(!hex(a)||!hex(b))return hex(a)?a:"#64748B";
+ const amount=Math.max(0,Math.min(1,Number.isFinite(t)?t:0));
+ return "#"+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-amount)+parseInt(b.slice(i,i+2),16)*amount).toString(16).padStart(2,"0")).join("");
+}
+export function resolveDesignPalette(raw,darkMode){
+ const a=normalizeAppearance(raw),p=resolvePalette(a,darkMode);
+ return {...p,presentation:a.presentation||null,scale:DESIGN_SCALE};
+}
+export function identityColour(p,original){
+ if(!p?.presentation||!hex(original))return original||p?.accent||"#64748B";
+ return mixColour(p.accent,original,p.presentation.strength/100);
+}
+export function identityPaint(p,original){
+ const color=identityColour(p,original),placement=p?.presentation?.placement||"filled",base=p?.surface||"#1E293B";
+ const background=placement==="filled"?color:placement==="tinted"?mixColour(base,color,.22):base;
+ const text=placement==="filled"?onColour(background):p?.text||onColour(background);
+ return {color,background,text:contrastRatio(text,background)>=4.5?text:onColour(background)};
+}
+export function designVariables(p){
+ const s=p.scale||DESIGN_SCALE;
+ return {"--ft-ui-bg":p.background,"--ft-ui-frame":p.frame,"--ft-ui-surface":p.surface,"--ft-ui-grid":p.grid,"--ft-ui-text":p.text,"--ft-ui-muted":p.muted,"--ft-ui-accent":p.accent,"--ft-ui-on-accent":onColour(p.accent),"--ft-ui-space":s.space+"px","--ft-ui-radius":s.radiusButton+"px","--ft-ui-card-radius":s.radiusCard+"px","--ft-ui-icon":s.icon+"px","--ft-ui-touch":s.touch+"px"};
+}
