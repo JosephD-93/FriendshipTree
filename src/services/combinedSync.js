@@ -12,7 +12,7 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
   if(!data?.ok)return {ok:false,message:data?.message||"Data sync could not start."};
   if(chosen.has("people"))onDone("people");
   let recordSent=0,recordReceived=0,recordGroups=0;const recordErrors=[];
-  for(const group of ["planner","wellbeing","health","nutrition","habits","adventure","journals","preferences","privateCalendar"]){if(!chosen.has(group))continue;onStage(group);if(!syncRecords)return {ok:false,message:"Selected record exchange is unavailable"};let r;try{r=await syncRecords(group)}catch(e){r={ok:false,message:e?.message||String(e)}}recordSent+=r?.sent||0;recordReceived+=r?.received||0;if(r?.acknowledgement?.error)recordErrors.push(group+": Device acknowledgement not saved; retry sync ("+r.acknowledgement.error+")");if(!r?.ok){recordErrors.push(group+": "+(r?.message||"Selected collection exchange incomplete."));continue;}recordGroups++;onDone(group);}
+  for(const group of ["planner","wellbeing","health","nutrition","habits","adventure","journals","preferences","privateCalendar"]){if(!chosen.has(group))continue;onStage(group);if(!syncRecords)return {ok:false,message:"Selected record exchange is unavailable"};let r;try{r=await syncRecords(group)}catch(e){r={ok:false,message:e?.message||String(e)}}recordSent+=r?.sent||0;recordReceived+=r?.received||0;if(r?.acknowledgement?.error)recordErrors.push(group+": Device acknowledgement not saved; retry sync ("+r.acknowledgement.error+")");if(!r?.ok){recordErrors.push(group+": "+(r?.message||"Selected collection exchange incomplete."));continue;}recordGroups++;if(!r.acknowledgement?.error)onDone(group);}
   let location=null;
   if(chosen.has("maps")&&syncLocations){
     onStage("maps");
@@ -34,13 +34,13 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
   onDone("photos");
   const issues=photos.issues||0,missingOwners=photos.missingOwners||0,uploaded=photos.uploaded||0,downloaded=photos.downloaded||0;
   return {...base,ok:!recordErrors.length,photosSynced:true,issues,missingOwners,uploaded,downloaded,newImages:photos.blobsUploaded||0,
-    localReused:photos.localReused||0,localChecked:photos.localChecked||0,cloudReused:photos.cloudReused||0,cloudFetched:photos.cloudFetched||0,
+    localReused:photos.localReused||0,localChecked:photos.localChecked||0,cloudReused:photos.cloudReused||0,cloudFetched:photos.cloudFetched||0,issueDetails:photos.issueDetails||[],
     message:(issues||missingOwners?"Data and photo exchange finished; some photo records need attention. See Advanced photo tools.":dataSent+dataReceived+uploaded+downloaded===0?"Up to date — no changes to transfer.":"Selected synchronisation complete.")+note+errorNote};
 }
 export function completionLabel(result){
   if(!result?.ok)return "Sync incomplete";
   if(result.photosDeferred||result.locationDeferred)return "Waiting · "+(result.photosDeferred&&result.locationDeferred?"maps and photos waiting":result.locationDeferred?"maps waiting":"photos waiting");
-  if(result.issues||result.missingOwners)return "Sync finished · attention needed";
+  if(result.issues||result.missingOwners)return "Sync complete · attention needed";
   if(result.locationDisabled)return "Location sharing not enabled";
-  return result.dataSent+result.dataReceived+result.uploaded+result.downloaded===0?"Up to date":"Sync complete";
+  return (result.dataSent||0)+(result.dataReceived||0)+(result.uploaded||0)+(result.downloaded||0)===0?"Up to date":"Sync complete";
 }
