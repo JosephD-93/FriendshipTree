@@ -116,7 +116,7 @@ function eventMatchesVisit(event,c){return event.id==="detected-event:"+c.id||ev
 export function stageDetectedEvent(events,c,confirmed=false){
  if(c.template.kind!=="event")return events;
  const existing=events.find(e=>eventMatchesVisit(e,c));
- if(existing){if(confirmed&&existing.plannerStatus!=="completed"&&existing.plannerStatus!=="scrapped")return events.map(e=>e===existing?changeEvent(e,"confirm"):e);return events}
+ if(existing){if(c.manualAdjustment&&existing.plannerStatus!=="scrapped"){const next=changeEvent(existing,"move",{date:c.day,startTime:weekTime(c.start),endTime:weekTime(c.end),title:c.editedTitle||existing.title});return events.map(e=>e===existing?{...next,plannerStatus:existing.plannerStatus,activityEvidence:c.evidence}:e)}if(confirmed&&existing.plannerStatus!=="completed"&&existing.plannerStatus!=="scrapped")return events.map(e=>e===existing?changeEvent(e,"confirm"):e);return events}
  const planned=events.filter(e=>e.plannerStatus!=="scrapped"&&!e.activityEvidence?.length&&e.date===c.day&&(e.templateId===c.template.id||norm(e.title)===norm(c.template.title))&&weekMinutes(e.startTime)!==null&&weekMinutes(e.endTime)!==null&&overlap(c,{start:weekMinutes(e.startTime),end:weekMinutes(e.endTime)}));
  const old=planned.length===1?planned[0]:null;
  const next={...old,id:old?.id||"detected-event:"+c.id,templateId:c.template.id,title:c.editedTitle||old?.title||c.template.title,date:c.day,startTime:weekTime(c.start),endTime:weekTime(c.end),location:c.label,notes:old?.notes||c.template.notes||"",dimensionId:c.template.dimensionId,color:c.template.color,peopleIds:old?.peopleIds||[],locationDetected:true,activityEvidence:c.evidence,plannerStatus:confirmed||old?.plannerStatus==="completed"?"completed":"planned"};

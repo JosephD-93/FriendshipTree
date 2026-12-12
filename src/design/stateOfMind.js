@@ -32,3 +32,8 @@ export function morningComparison(rows,day,readinessForDay){
  const result={n:pairs.length,rested:null,energy:null,clarity:null,mood:null};
  for(const k of ["rested","energy","clarity","mood"]){const a=pairs.filter(p=>rating(p.e[k]));if(a.length<14)continue;const low=a.filter(p=>p.score<65),high=a.filter(p=>p.score>=65);if(low.length>=7&&high.length>=7)result[k]={low:median(low.map(x=>x.e[k])),high:median(high.map(x=>x.e[k])),lowN:low.length,highN:high.length};}return result;
 }
+
+// Keep the existing moment/day/morning schema and sync compatibility. A stable
+// moment ID distinguishes the two optional daily check-ins without new kinds.
+export const MOOD_PRESETS=[{id:"moment",kind:"moment",label:"Right now"},{id:"morning",kind:"morning",label:"Morning",time:"08:00"},{id:"after-work",kind:"moment",label:"After work",time:"17:00"},{id:"before-bed",kind:"moment",label:"Before bed",time:"22:00"},{id:"day",kind:"day",label:"Overall day"}];
+export function moodPreset(entry){if(entry?.kind!=="moment")return entry?.kind||"moment";return MOOD_PRESETS.find(p=>p.kind==="moment"&&p.id!=="moment"&&entry.id===entry.day+":"+p.id)?.id||"moment"}

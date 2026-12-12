@@ -181,3 +181,5 @@
 .ft-cal-arrow>svg,.ft-cal-month-photo-switch>svg,.ft-daily-tool-row>button>svg{width:var(--ft-ui-icon,20px);height:var(--ft-ui-icon,20px)}
 .ft-daily-tool-row>button,.ft-adventure-split{border-radius:var(--ft-ui-radius,10px)}
 .ft-calendar-page button:focus-visible{outline:2px solid var(--ft-ui-accent,currentColor);outline-offset:-2px}
+
+.ft-cal-arrow{color:var(--ft-ui-accent,var(--cal-accent));background:var(--ft-ui-surface,var(--cal-surface));border-color:var(--ft-ui-grid,var(--cal-grid));border-radius:var(--ft-ui-radius,10px)}

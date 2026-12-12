@@ -5,7 +5,7 @@ export const labels={confirm:"Confirm",postpone:"Postpone",move:"Move",scrap:"Sc
 export const gestureMap=v=>Object.fromEntries(Object.entries(defaults).map(([k,a])=>[k,Object.hasOwn(labels,v?.[k])?v[k]:a]));
 export function direction(dx,dy){if(Math.max(Math.abs(dx),Math.abs(dy))<45)return null;if(Math.abs(dx)>1.3*Math.abs(dy))return dx>0?"right":"left";if(Math.abs(dy)>1.3*Math.abs(dx))return dy>0?"down":"up";return null;}
 export function shiftDay(day,n){const d=new Date(day+"T12:00:00");d.setDate(d.getDate()+n);return calendarDateKey(d);}
-export function editable(e){return !e.device&&e.nativeCalendarEventId==null&&e.id!=null;}
+export function editable(e){return !e.device&&(e.nativeCalendarEventId==null||!!e.calendarOccurrence)&&e.id!=null;}
 export function changeEvent(e,action,values={},stamp=new Date().toISOString()){
  if(!editable(e))return e;
  const snapshot=x=>({date:x.date,startTime:x.startTime,endTime:x.endTime,plannerStatus:x.plannerStatus||"planned",...(x.title!==undefined?{title:x.title}:{})});

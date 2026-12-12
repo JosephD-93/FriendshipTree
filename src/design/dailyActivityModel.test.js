@@ -93,3 +93,22 @@ test("work timetable retains period, class, subject, topic and room independentl
  assert.deepEqual(schoolPeriodFields(event,{start:"09:05",label:"Period 1",subjectId:"science",className:"10S1",topic:"Energy",room:"S2"}),{time:"09:05",type:"1",className:"10S1",subject:"Science",topic:"Energy",room:"S2"});
  assert.deepEqual(schoolPeriodFields(event,{start:"08:45",label:"Registration",subjectId:"registration"}),{time:"08:45",type:"Reg",className:"",subject:"",topic:"",room:""});
 });
+
+import {calendarStayCandidates,reconcileCalendarStay,calendarOccurrenceMatches} from "./calendarStayReconciliation.js";
+import {moodPreset,MOOD_PRESETS,saveMood,readMood} from "./stateOfMind.js";
+test("explicit recorded calendar times retain original occurrence and update one local activity",()=>{
+ const source={id:"gym-9",title:"Gym",date:"2026-12-11",device:true,startTime:"17:00",endTime:"18:00",start:{dateTime:"2026-12-11T17:00:00Z"},end:{dateTime:"2026-12-11T18:00:00Z"}};
+ const stop={id:"gym-visit",day:source.date,placeId:"gym",name:"Gym",start:1010,end:1140,finished:true};
+ assert.equal(calendarStayCandidates([source],stop).length,1);
+ const events=reconcileCalendarStay([],source,stop);assert.equal(events.length,1);const e=events[0];
+ assert.equal(e.startTime,"16:50");assert.equal(e.endTime,"19:00");assert.equal(e.calendarOccurrence.endTime,"18:00");assert.equal(source.endTime,"18:00");assert.ok(calendarOccurrenceMatches(e,source));assert.ok(!calendarOccurrenceMatches(e,{...source,start:{dateTime:"2026-12-18T17:00:00Z"}}));
+ const later=reconcileCalendarStay(events,e,{...stop,end:1170});assert.equal(later.length,1);assert.equal(later[0].endTime,"19:30");assert.equal(later[0].calendarOccurrence.endTime,"18:00");
+ assert.equal(calendarStayCandidates([source],{...stop,ambiguous:true}).length,0);
+});
+test("optional daily mood presets keep existing moment records and distinct stable check-ins",()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)},day="2026-12-10";
+ assert.equal(MOOD_PRESETS.length,5);
+ const item={day,time:"17:00",kind:"moment",mood:4};
+ saveMood(storage,{...item,id:day+":after-work"});saveMood(storage,{...item,id:day+":before-bed",time:"22:00"});saveMood(storage,{...item,id:"one"});saveMood(storage,{...item,id:"two"});saveMood(storage,{...item,id:day+":after-work",mood:5});
+ const rows=readMood(storage);assert.equal(rows.length,4);assert.equal(rows.find(e=>moodPreset(e)==="after-work").mood,5);assert.equal(rows.filter(e=>moodPreset(e)==="moment").length,2);
+});
