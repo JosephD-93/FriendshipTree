@@ -81,3 +81,16 @@ test("full record exchange combines two independent event logs",()=>{
  const p=planCollection({local:[l],journal,baseHead:"base",collection:"habitState"});
  assert.equal(p.ok,true);assert.equal(p.records[0].today.l.water,4);
 });
+
+test("legacy baseline or missing evidence never proves additive events",()=>{
+ const l=counted(3,[event(1)]),r=counted(3,[event(2)]),b=counted(2);
+ delete b.eventLedger;
+ assert.equal(reconcile(b,l,r).records[0].today.l.water,3);
+ assert.equal(reconcile(null,l,r).records[0].today.l.water,3);
+});
+test("overflow marks the day blocked instead of inventing a complete event history",()=>{
+ const m=new Map(),s={getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)},day="2026-12-11";
+ for(let i=0;i<256;i++)assert.equal(recordHabitCompletion(s,day,"l","water",()=>event(i).id),true);
+ assert.equal(recordHabitCompletion(s,day,"l","water",()=>event(257).id),false);
+ assert.equal(readHabitLedger(s,day).blocked,true);
+});
