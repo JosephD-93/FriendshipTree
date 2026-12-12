@@ -47,7 +47,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
           const result=await exchangeRecordGroup({...base,group,bridge,confirmFirst:()=>false});
           recordResults.push(result);
           if(!result.ok||result.acknowledgement?.error){
-            const msg=result.message||result.acknowledgement?.error||"Review required";
+            const msg=result.acknowledgement?.error||result.message||"Review required";
             recordErrors.push(group+": "+msg);
             if(!/retry|network|offline|failed to fetch|pending|waiting/i.test(msg))blockedGroups.current.add(group);
           }
@@ -55,7 +55,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
       }
       if(latest.current.id!==accountId)return {ok:false,message:"Google account changed."};
       if(detailResult?.cancelled)setStatus({kind:"idle",message:"Initial review cancelled; no details changed."});
-      else setStatus({kind:"synced",message:"Stack "+(stackResult?stackResult.sent+" sent, "+stackResult.received+" received":"unchanged")+"; details "+(detailResult?detailResult.sent+" sent, "+detailResult.received+" received":"not linked")+(recordErrors.length?" · "+recordErrors.join("; "):recordResults.length?" · Linked records checked.":"")+(blockedGroups.current.size?" · Some categories paused; use Sync Now to review.":""),at:new Date().toISOString()});
+      else setStatus({kind:blockedGroups.current.size?"paused":recordErrors.length?"idle":"synced",message:"Stack "+(stackResult?stackResult.sent+" sent, "+stackResult.received+" received":"unchanged")+"; details "+(detailResult?detailResult.sent+" sent, "+detailResult.received+" received":"not linked")+(recordErrors.length?" · "+recordErrors.join("; "):recordResults.length?" · Linked records checked.":"")+(blockedGroups.current.size?" · Some categories paused; use Sync Now to review.":""),at:new Date().toISOString()});
       return {ok:!detailResult?.cancelled&&!recordErrors.length,stackResult,detailResult,locationResult,recordResults,message:detailResult?.cancelled?"Initial review cancelled.":"Data exchange complete."};
     }catch(e){
       if(latest.current.id===accountId){
@@ -66,7 +66,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
         setStatus({kind:retry?"idle":"paused",message});
       }
       return {ok:false,message:e?.message||String(e)};
-    }finally{try{await ownSession?.release();}finally{running.current=false;setBusy(false);setRevision(v=>v+1);}}
+    }finally{try{await ownSession?.release();}finally{running.current=false;setBusy(false);setRevision(v=>v+1);if(!automatic)wake.current?.();}}
   };
   const runRef=useRef(run);runRef.current=run;
   useEffect(()=>{paused.current=null;blockedGroups.current.clear();setStatus({kind:"idle",message:""});},[id]);
@@ -89,7 +89,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
         failures=result?.ok?0:failures+1;
         delay=nextSyncDelay({previous:delay,result,failures:Math.max(0,failures-1),dirty});
         notBefore=result?.ok?0:Date.now()+delay;
-      }finally{inFlight=false;schedule(delay);}
+      }catch{failures++;delay=nextSyncDelay({previous:delay,failures:failures-1});notBefore=Date.now()+delay;}finally{inFlight=false;schedule(delay);}
     };
     wake.current=()=>{dirty=true;if(!inFlight)schedule(SYNC_DELAY.edit);};
     const resume=()=>{if(document.hidden||navigator.onLine===false)clear();else if(!inFlight)schedule(SYNC_DELAY.resume);};
