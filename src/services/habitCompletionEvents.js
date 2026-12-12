@@ -47,7 +47,7 @@ export function reconcileCompletionEvidence(base,local,remote,equal){
  // Never discard evidence to claim that a partially tracked day is complete.
  const ledger={day,blocked,events:all.size>LIMIT?[]:[...all.values()].sort((a,b)=>a.id.localeCompare(b.id))};
  const todayLocal=structuredClone(local.today),todayRemote=structuredClone(remote.today);
- if(!blocked&&base?.resetDay===day){
+ if(!blocked&&b&&!b.blocked&&base?.resetDay===day){
   const lc=counts(li,bi),rc=counts(ri,bi),uc=counts(all,bi);
   for(const [k,n] of uc){
    const [list,cat]=JSON.parse(k),old=at(base,list,cat),x=at(local,list,cat),y=at(remote,list,cat);
