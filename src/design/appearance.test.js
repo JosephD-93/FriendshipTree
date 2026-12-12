@@ -119,3 +119,16 @@ test("primary controls use the shared icon vocabulary and accessible labels",asy
  assert.match(app,/DesignIcon,\{name:opt.kind/);assert.match(app,/aria-label":fabOpen\?"Close map tools"/);
  assert.match(app,/photoBorderMode==="group"\?identityColour\(designPalette,getPhotoBorderColor\(node\)\):getPhotoBorderColor\(node\)/);
 });
+
+test("studio uses live palette and isolated example data with shared control geometry",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ const studio=read("./StudioPreview.jsx"),settings=read("./AppearanceSettings.jsx"),controls=read("./DesignControls.jsx");
+ assert.match(studio,/width:411,height:923/);
+ assert.match(studio,/identityPaint\(p,c\)/);
+ assert.match(studio,/setView\(id\)/);
+ assert.match(settings,/<StudioPreview palette=\{p\}/);
+ assert.doesNotMatch(studio,/localStorage|indexedDB|fetch\(/);
+ assert.match(controls,/DESIGN_SCALE\.touch/);
+ assert.match(read("./CalendarAddMenu.jsx"),/<DesignDialogHeader/);
+ assert.match(read("./SectionActivities.jsx"),/<DesignCard/);
+});

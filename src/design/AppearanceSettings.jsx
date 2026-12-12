@@ -1,3 +1,5 @@
+import {DesignCard,controlStyle} from "./DesignControls.jsx";
+import StudioPreview from "./StudioPreview.jsx";
 import React,{useState} from "react";
 import BalanceWheel from "./BalanceWheel.jsx";
 import {EXAMPLE_POSITIONS,DIMENSIONS} from "./balanceGeometry.js";
@@ -32,10 +34,10 @@ export default function AppearanceSettings({value,onChange,darkMode}){
   function create(){if(a.custom.length>=30)return;const id="custom-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);const item={id,name:name.trim()||"My palette",dark:resolvePalette(a,true),light:resolvePalette(a,false)};onChange({...a,selected:id,custom:[...a.custom,item]});setEditing(id);setName("");}
   const current=a.custom.find(x=>x.id===a.selected);
   const changeColour=(key,colour)=>onChange({...a,custom:a.custom.map(x=>x.id===current.id?{...x,[mode]:{...x[mode],[key]:colour}}:x)});
-  const button={minHeight:DESIGN_SCALE.touch,border:"1px solid "+p.grid,borderRadius:DESIGN_SCALE.radiusButton,background:p.surface,color:p.text,padding:"6px 8px",cursor:"pointer",fontSize:12};
+  const button={...controlStyle(p),cursor:"pointer",fontSize:12};
   const warning=[[p.text,p.background],[p.text,p.surface],[p.text,p.frame],[p.muted,p.background],[p.muted,p.surface],[p.muted,p.frame]].some(([fg,bg])=>contrastRatio(fg,bg)<4.5);
   return <section style={{background:p.background,color:p.text,padding:10,borderRadius:12,margin:"12px 0",border:"1px solid "+p.grid}}>
-    <h3 style={{fontSize:15,margin:"0 0 4px"}}>App colour palettes</h3>
+    <h3 style={{fontSize:18,margin:"0 0 4px"}}>Appearance Studio</h3>
     <p style={{fontSize:12,color:p.muted,margin:"0 0 10px"}}>Choose a shared palette. Adjust how distinct category colours look without changing their saved colours. Visual coverage is being extended across the app.</p>
     <div style={{display:"flex",gap:6,marginBottom:8}}>
       {[true,false].map(d=><button key={String(d)} type="button" aria-pressed={previewDark===d} onClick={()=>setPreviewDark(d)} style={{...button,flex:1,borderColor:previewDark===d?p.accent:p.grid}}>{d?"Dark preview":"Light preview"}</button>)}
@@ -52,6 +54,7 @@ export default function AppearanceSettings({value,onChange,darkMode}){
       {a.presentation&&<button type="button" style={{...button,marginTop:8}} onClick={()=>{const {presentation:removed,...rest}=a;onChange(rest)}}>Restore original category styling</button>}
       <small style={{display:"block",color:p.muted,marginTop:8}}>Status colours and stored relationship colours are not changed.</small>
     </div>
+    <StudioPreview palette={p}/>
     <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1.2fr)",gap:8,marginTop:12,alignItems:"start"}}>
       <div>{ROLES.map(([key,label])=><div key={key} style={{display:"flex",alignItems:"center",gap:4,minHeight:21,fontSize:10}}><span style={{width:12,height:12,borderRadius:2,background:p[key],border:"1px solid "+p.grid,flexShrink:0}}/>{label}</div>)}</div>
       <PlannerPreview p={p}/>
