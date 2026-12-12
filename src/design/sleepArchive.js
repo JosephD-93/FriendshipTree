@@ -5,7 +5,7 @@ export const SLEEP_ARCHIVE_KEY="ft_calendar_measured_sleep_v1";
 const valid=s=>Number.isFinite(Date.parse(s?.start))&&Date.parse(s.end)>Date.parse(s.start);
 const key=s=>[Date.parse(s.start),Date.parse(s.end),String(s.state||"asleep").toLowerCase()].join(":");
 export function normalizeSleepSamples(samples=[]){return samples.map(s=>{
- const source=s.sourceId||s.sourceName||(typeof s.source==="string"?s.source:null);
+ const source=s.sourceId;
  const origins=sleepOrigins({origins:s.origins,origin:typeof source==="string"?"health-connect:"+source:s.origin});
  return {start:s.startDate||s.start,end:s.endDate||s.end,state:String(s.sleepState||s.state||"asleep").toLowerCase().replace(/^core$/,"light"),...(origins.length?{origins}:{})};
  }).filter(valid);}
@@ -31,7 +31,8 @@ export function archiveSleepSegments(archive={},segments=[]){
   const newMain=sleepBlocks({sleepSegments:incoming},day).find(b=>b.kind==="sleep");
   if(newMain&&(!previousMain||Date.parse(newMain.bedtime)<=Date.parse(previousMain.bedtime)&&Date.parse(newMain.waketime)>=Date.parse(previousMain.waketime))){
    const start=Date.parse(newMain.bedtime),end=Date.parse(newMain.waketime);
-   next[day]=mergeSleepSegments(old.filter(s=>Date.parse(s.end)<=start||Date.parse(s.start)>=end),incoming);
+   const incomingKeys=new Set(incoming.map(key));
+   next[day]=mergeSleepSegments(old.filter(s=>Date.parse(s.end)<=start||Date.parse(s.start)>=end||incomingKeys.has(key(s))),incoming);
   }else next[day]=combined;
  }
  return next;
