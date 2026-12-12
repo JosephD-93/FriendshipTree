@@ -115,10 +115,13 @@ export function groupColour(p,original){return identityColour(p,familyColour(p?.
 export function mapIdentityPaint(p,color,{category=false}={}){
  const placement=p?.presentation?.placement||(category?"outline":"filled");
  const base=p?.background||p?.surface||"#1E293B";
- const background=placement==="filled"?color:placement==="tinted"?mixColour(base,color,.22):base;
- let text=placement==="filled"?onColour(background):color;
+ // Narrow category rails always keep coloured lettering and a quiet background.
+ // The same placement setting controls tint strength, without a solid colour wall.
+ const opacity=category?(placement==="filled"?.22:placement==="tinted"?.10:0):(placement==="outline"?0:placement==="tinted"?.22:1);
+ const background=opacity===1?color:opacity===0?base:mixColour(base,color,opacity);
+ let text=!category&&placement==="filled"?onColour(background):color;
  const target=onColour(background);
  for(let step=1;contrastRatio(text,background)<4.5&&step<=10;step++)text=mixColour(color,target,step/10);
  if(contrastRatio(text,background)<4.5)text=target;
- return {color,background,text,fill:placement==="outline"?"none":color,fillOpacity:placement==="outline"?0:placement==="tinted"?.22:1};
+ return {color,background,text,fill:opacity===0?"none":color,fillOpacity:opacity};
 }
