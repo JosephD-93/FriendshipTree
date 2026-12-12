@@ -297,7 +297,7 @@ test("all nine families recolour both swatch layouts without modifying honeycomb
 });
 test("category family is reversible and synced, picker choices stay device-local",()=>{
  const raw=normalizeAppearance({categoryColours:{health:"#FF0000"},savedColours:["#123456"],categoryFamily:"pastel"}),p=resolveDesignPalette(raw,true);
- assert.equal(categoryBaseColour(p,"health"),"#FF0000");
+ assert.equal(categoryBaseColour(p,"health"),"#FF0000");assert.equal(categoryColour(p,"overall","#d4a017"),"#d4a017");
  assert.notEqual(categoryColour(p,"health"),"#FF0000");
  assert.equal(categoryColour(resolveDesignPalette({...raw,categoryFamily:"full"},true),"health"),"#FF0000");
  const storage=preferenceStorage();writePickerPreferences(storage,{mode:"gradient",family:"neon"});

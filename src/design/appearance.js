@@ -103,7 +103,7 @@ export function applyDesignVariables(style,palette){
 
 // Life category IDs are independent of task urgency, calendar activity types and stored relationships.
 export function categoryBaseColour(p,id,original){return p?.categoryColours?.[id]||original||DIMENSIONS.find(d=>d[0]===id)?.[2]||p?.accent||"#64748B"}
-export function categoryFamilyColour(p,id,original){return familyColour(p?.categoryFamily,categoryBaseColour(p,id,original),{preserveNeutral:true})}
+export function categoryFamilyColour(p,id,original){const base=categoryBaseColour(p,id,original);return DIMENSIONS.some(d=>d[0]===id)?familyColour(p?.categoryFamily,base,{preserveNeutral:true}):base}
 export function categoryColour(p,id,original){return identityColour(p,categoryFamilyColour(p,id,original))}
 export function categoryPaint(p,id,original){return identityPaint(p,categoryFamilyColour(p,id,original))}
 export function categoryView(p,id,dim){return dim?{...dim,color:categoryColour(p,id,dim.color)}:dim}

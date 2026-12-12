@@ -73,7 +73,7 @@ export function familyHsv(family,h,s,v){const r=familyRange(family);return {h,s:
 export function familyCoordinates(family,{s,v}){const r=familyRange(family);return {s:clamp((s-r.s[0])/(r.s[1]-r.s[0])),v:clamp((v-r.v[0])/(r.v[1]-r.v[0]))}}
 export function inFamily(family,{s,v}){const r=familyRange(family),e=.006;return s>=r.s[0]-e&&s<=r.s[1]+e&&v>=r.v[0]-e&&v<=r.v[1]+e}
 export function familyColour(family,hex,{preserveNeutral=false}={}){
- const valid=normalizeHex(hex);if(!valid||normalizeFamily(family)==="full")return valid||hex;
+ const valid=normalizeHex(hex);if(!valid)return hex;if(normalizeFamily(family)==="full")return /^#[0-9a-f]{6}$/i.test(hex)?hex:valid;
  const {h,s,v}=hexToHsv(valid),next=familyHsv(family,h,s,v);
  return hsvToHex(h,preserveNeutral&&s<.08?s:next.s,next.v);
 }
