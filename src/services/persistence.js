@@ -1,3 +1,4 @@
+import {markSyncHint} from "./syncMutationJournal.js";
 import {markBackupMutation} from "./backupMutationJournal.js";
 const FT_SAVE_SIZE_WARNING = 2_000_000;
 let ftDiagBuffer = null;
@@ -44,6 +45,7 @@ export function saveData(key, value) {
     const before=localStorage.getItem(key);
     localStorage.setItem(key, json);
     markBackupMutation(key,before,json);
+    markSyncHint(key,before,json);
     return true;
   } catch (error) {
     log(`❌ [Persistence] SAVE FAILED key="${key}": ${error.message}`);
@@ -67,6 +69,7 @@ export function saveRaw(key, value) {
     const before=localStorage.getItem(key);
     localStorage.setItem(key, value);
     markBackupMutation(key,before,String(value));
+    markSyncHint(key,before,String(value));
     return true;
   } catch (error) {
     log(`❌ [Persistence] SAVE FAILED (raw) key="${key}": ${error.message}`);
