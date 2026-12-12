@@ -231,3 +231,30 @@ test("studio uses section samples with no device selector or Add demo and the ac
  const a=app.indexOf('activeTab==="health"&&(()=>{const success='),b=app.indexOf('["creativity","knowledge","health","growth"].includes(activeTab)',a);
  assert.ok(a>=0&&b>a);const health=app.slice(a,b);assert.match(health,/background:palette.surface/);assert.match(health,/color:palette.muted/);assert.doesNotMatch(health,/#1e293b|#f8fafc/);
 });
+
+import {normalizeHex,hexToHsv,hsvToHex,gridColours,hexagonColours,cyclePicker,normalizeSavedColours,MAX_SAVED_COLOURS,MAX_CUSTOM_PALETTES} from "./colourPickerModel.js";
+import {categoryBaseColour,categoryColour,categoryView} from "./appearance.js";
+test("colour picker accepts HEX and keeps the three representations consistent",()=>{
+ assert.equal(normalizeHex("a3f"),"#AA33FF");assert.equal(normalizeHex("#abcDEF"),"#ABCDEF");assert.equal(normalizeHex("bad!"),null);
+ for(const c of ["#000000","#FFFFFF","#FF0000","#123456","#ABCDEF","#82AC67"]){const {h,s,v}=hexToHsv(c);assert.equal(hsvToHex(h,s,v),c)}
+ assert.equal(gridColours().flat().length,70);assert.deepEqual(hexagonColours().map(r=>r.length),[5,6,7,8,9,8,7,6,5]);
+ assert.equal(cyclePicker("grid",-1),"gradient");assert.equal(cyclePicker("gradient",1),"grid");
+});
+test("saved colour collections and category overrides round trip without changing stored life scores",()=>{
+ const saved=Array.from({length:MAX_SAVED_COLOURS+10},(_,i)=>"#"+i.toString(16).padStart(6,"0"));
+ assert.equal(normalizeSavedColours([...saved,"#xyz"]).length,MAX_SAVED_COLOURS);
+ const appearance=normalizeAppearance({selected:"earth",categoryColours:{health:"#abc",social:"#121212",unknown:"#fff"},savedColours:["#ABC","#aabbcc","#FF0000"]});
+ assert.deepEqual(appearance.categoryColours,{health:"#AABBCC",social:"#121212"});assert.deepEqual(appearance.savedColours,["#AABBCC","#FF0000"]);
+ const p=resolveDesignPalette(appearance,true),dim={health:.7,color:"#EF4444",weeklyScore:12};
+ assert.equal(categoryBaseColour(p,"health",dim.color),"#AABBCC");assert.equal(categoryView(p,"health",dim).color,"#AABBCC");assert.equal(dim.color,"#EF4444");assert.equal(dim.health,.7);
+ assert.equal(categoryColour(resolveDesignPalette({...appearance,presentation:{strength:0,placement:"outline"}},true),"health").toLowerCase(),p.accent.toLowerCase());
+ const rows=preferenceRows(preferenceStorage(),{appearance});assert.deepEqual(validatePreferenceRows(rows).palette,appearance);
+ const many=Array.from({length:MAX_CUSTOM_PALETTES},(_,i)=>({id:"custom-"+i,name:"Palette "+i}));assert.equal(normalizeAppearance({custom:many}).custom.length,MAX_CUSTOM_PALETTES);
+});
+test("shared picker is mounted for category and palette editing with arrows, swipe and gradient controls",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ const ui=read("./AppearanceSettings.jsx"),picker=read("./ColourPicker.jsx"),app=read("../App.jsx");
+ assert.match(ui,/pickerUI\("category"\)/);assert.match(ui,/pickerUI\("role"\)/);assert.doesNotMatch(ui,/type="color"/);
+ assert.match(picker,/onTouchEnd:touchEnd/);assert.match(picker,/Previous colour picker/);assert.match(picker,/aria-label="HEX colour"/);assert.match(picker,/aria-label="Hue"/);
+ assert.match(app,/categoryColour\(palette,t.id/);assert.match(read("./LiveBalanceWheel.jsx"),/categoryColour\(palette,key/);
+});

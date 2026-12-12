@@ -1,3 +1,5 @@
+import ColourPicker from "./ColourPicker.jsx";
+import {MAX_CUSTOM_PALETTES,MAX_SAVED_COLOURS,normalizeSavedColours} from "./colourPickerModel.js";
 import {DesignCard,DesignButton,controlStyle} from "./DesignControls.jsx";
 import {createPortal} from "react-dom";
 import DesignIcon from "./DesignIcon.jsx";
@@ -5,9 +7,9 @@ import "./AppearanceStudio.css";
 import StudioPreview from "./StudioPreview.jsx";
 import React,{useState,useEffect,useRef} from "react";
 import {DIMENSIONS} from "./balanceGeometry.js";
-import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables} from "./appearance.js";
+import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables,categoryBaseColour,categoryPaint} from "./appearance.js";
 
-export default function AppearanceSettings({value,onChange,darkMode,display,onDisplayChange}){
+export default function AppearanceSettings({value,onChange,darkMode,display,onDisplayChange,dimensions}){
   const a=normalizeAppearance(value);
   const [previewDark,setPreviewDark]=useState(darkMode);
   const [studioOpen,setStudioOpen]=useState(false);
@@ -22,6 +24,7 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   },[studioOpen]);
   const [name,setName]=useState("");
   const [editing,setEditing]=useState(null);
+  const [picker,setPicker]=useState(null);
   const mode=previewDark?"dark":"light";
   const d=normalizeDisplay(display);
   const p=resolveDesignPalette(a,previewDark,d);
@@ -29,11 +32,15 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   const presentation=a.presentation||{strength:100,placement:"filled"};
   const updatePresentation=patch=>onChange({...a,presentation:{...presentation,...patch}});
   const choices=[["legacy","Current appearance"],...Object.entries(PRESETS).map(([k,v])=>[k,v.name]),...a.custom.map(v=>[v.id,v.name])];
-  function select(id){onChange({...a,selected:id});setEditing(null);}
-  function create(){if(a.custom.length>=30)return;const id="custom-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);const item={id,name:name.trim()||"My palette",dark:resolvePalette(a,true),light:resolvePalette(a,false)};onChange({...a,selected:id,custom:[...a.custom,item]});setEditing(id);setName("");}
+  function select(id){onChange({...a,selected:id});setEditing(null);setPicker(null);}
+  function create(){if(a.custom.length>=MAX_CUSTOM_PALETTES)return;const id="custom-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);const item={id,name:name.trim()||"My palette",dark:resolvePalette(a,true),light:resolvePalette(a,false)};onChange({...a,selected:id,custom:[...a.custom,item]});setEditing(id);setName("");}
   const current=a.custom.find(x=>x.id===a.selected);
   const changeColour=(key,colour)=>onChange({...a,custom:a.custom.map(x=>x.id===current.id?{...x,[mode]:{...x[mode],[key]:colour}}:x)});
   const S=p.scale;
+  const pickValue=picker?.kind==="category"?categoryBaseColour(p,picker.id,dimensions?.[picker.id]?.color):p[picker?.id];
+  const setPicked=colour=>{if(picker?.kind==="category")onChange({...a,categoryColours:{...a.categoryColours,[picker.id]:colour}});else if(picker&&current)changeColour(picker.id,colour)};
+  const resetCategory=id=>{const next={...a.categoryColours};delete next[id];onChange({...a,categoryColours:next})};
+  const pickerUI=kind=>picker?.kind===kind&&<ColourPicker key={picker.kind+picker.id} palette={p} value={pickValue} label={picker.label} onChange={setPicked} saved={a.savedColours||[]} onSave={colour=>onChange({...a,savedColours:normalizeSavedColours([...(a.savedColours||[]),colour])})} onRemove={colour=>onChange({...a,savedColours:(a.savedColours||[]).filter(c=>c!==colour)})} onClose={()=>setPicker(null)}/>;
   useEffect(()=>{
     if(!studioOpen)return;
     const root=document.documentElement,meta=document.querySelector('meta[name="theme-color"]'),previous=root.style.backgroundColor,previousMeta=meta?.getAttribute("content");
@@ -64,10 +71,16 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
       <div style={{display:"flex",justifyContent:"space-between",color:p.muted,fontSize:S.caption}}><span>Uniform</span><span>Individual / vibrant</span></div>
       <p style={{fontSize:S.caption,margin:"12px 0 6px"}}>Colour placement</p>
       <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall}}>{[["outline","Outline"],["tinted","Tinted"],["filled","Filled"]].map(([key,label])=><button key={key} type="button" aria-pressed={presentation.placement===key} onClick={()=>updatePresentation({placement:key})} style={{...button,flex:1,borderColor:presentation.placement===key?p.accent:p.grid}}>{label}</button>)}</div>
-      <div style={{display:"flex",gap:5,marginTop:12}}>{DIMENSIONS.slice(0,6).map(([id,label,color])=>{const paint=identityPaint(p,color);return <span key={id} title={label} aria-label={label} style={{flex:1,height:22,borderRadius:6,background:paint.background,border:"2px solid "+paint.color}}/>})}</div>
+      <div style={{display:"flex",gap:5,marginTop:12}}>{DIMENSIONS.slice(0,6).map(([id,label,color])=>{const paint=categoryPaint(p,id,dimensions?.[id]?.color||color);return <span key={id} title={label} aria-label={label} style={{flex:1,height:22,borderRadius:6,background:paint.background,border:"2px solid "+paint.color}}/>})}</div>
       {a.presentation&&<button type="button" style={{...button,marginTop:8}} onClick={()=>{const {presentation:removed,...rest}=a;onChange(rest)}}>Restore original category styling</button>}
       <small style={{display:"block",color:p.muted,marginTop:8}}>Status colours and stored relationship colours are not changed.</small>
     </div>
+    <DesignCard palette={p} style={{marginTop:12}}>
+      <strong>Life category colours</strong>
+      <p style={{fontSize:S.caption,color:p.muted,margin:"6px 0"}}>Choose a colour for each category. Individuality still controls how strongly it appears. These choices apply across palettes and light/dark modes.</p>
+      <div className="ft-colour-category-grid">{DIMENSIONS.map(([id,label,c])=>{const base=categoryBaseColour(p,id,dimensions?.[id]?.color||c);return <div key={id} className="ft-colour-category"><button type="button" aria-label={"Choose "+label+" colour"} aria-expanded={picker?.kind==="category"&&picker.id===id} onClick={()=>setPicker({kind:"category",id,label})} style={{...button,display:"flex",alignItems:"center",gap:S.space}}><span className="ft-colour-swatch" style={{background:base}}/><span>{label}</span></button>{a.categoryColours?.[id]&&<button type="button" className="ft-colour-reset" aria-label={"Reset "+label+" colour"} title="Reset colour" onClick={()=>resetCategory(id)}>↺</button>}</div>})}</div>
+      {pickerUI("category")}
+    </DesignCard>
     <DesignCard palette={p} style={{marginTop:12}}>
       <strong>Display on this device</strong>
       <p style={{fontSize:p.scale.caption,color:p.muted,margin:"6px 0"}}>Independent of your other devices. Applies to supported controls and cards; calendar time scale and map zoom stay separate.</p>
@@ -76,9 +89,9 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
       <label style={{display:"block",marginTop:12}}>Corner rounding <span style={{float:"right"}}>{d.rounding}px</span><input type="range" min={0} max={20} step={2} value={d.rounding} onChange={e=>setDisplay({rounding:Number(e.target.value)})} style={{display:"block",width:"100%",accentColor:p.accent}}/></label>
       <button type="button" style={{...button,marginTop:8}} onClick={()=>onDisplayChange?.({...DISPLAY_DEFAULTS})}>Reset display settings</button>
     </DesignCard>
-    <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,marginTop:S.space}}><input aria-label="New palette name" value={name} onChange={e=>setName(e.target.value)} maxLength={48} placeholder="Palette name" style={{...button,flex:"1 1 120px",minWidth:0}}/><button type="button" disabled={a.custom.length>=30} onClick={create} style={button}>Create</button></div>
+    <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,marginTop:S.space}}><input aria-label="New palette name" value={name} onChange={e=>setName(e.target.value)} maxLength={48} placeholder="Palette name" style={{...button,flex:"1 1 120px",minWidth:0}}/><button type="button" disabled={a.custom.length>=MAX_CUSTOM_PALETTES} onClick={create} style={button}>Create</button></div>
     {current&&<><button type="button" onClick={()=>setEditing(editing===current.id?null:current.id)} style={{...button,width:"100%",marginTop:6}}>{editing===current.id?"Done editing":"Edit selected palette"}</button>
-      {editing===current.id&&<div style={{marginTop:8}}>{ROLES.map(([key,label])=><label key={key} style={{display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:S.body,minHeight:S.touch}}>{label}<input type="color" aria-label={label} value={p[key]} onChange={e=>changeColour(key,e.target.value)} style={{width:44,height:44,padding:3,border:0,background:"transparent"}}/></label>)}</div>}</>}
+      {editing===current.id&&<div style={{marginTop:8}}>{ROLES.map(([key,label])=><label key={key} style={{display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:S.body,minHeight:S.touch}}>{label}<button type="button" aria-label={"Choose "+label+" colour"} style={{...button,display:"flex",alignItems:"center",gap:S.space}} onClick={()=>setPicker({kind:"role",id:key,label})}><span className="ft-colour-swatch" style={{background:p[key]}}/>{p[key].toUpperCase()}</button></label>)}{pickerUI("role")}</div>}</>}
     {warning&&<p role="status" style={{fontSize:S.caption,color:p.text}}>Some text colours may be difficult to read. Try increasing contrast.</p>}
   </section>
     </div>
