@@ -1,3 +1,4 @@
+import {beginCoordinatedSync,coordinatedRequest} from "../services/cloudSyncSession.js";
 import {useEffect,useRef,useState} from "react";
 import {exchangeLocations,locationSyncEnabled} from "../services/locationDriveSync.js";
 import {exchangeStack,getStackSyncStatus} from "../services/stackDriveSync.js";
@@ -11,7 +12,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
   try{if(id){stack=getStackSyncStatus(localStorage,id);details=getDetailSyncStatus(localStorage,id);enabled=localStorage.getItem(flag(id))==="1";}}catch{}
   const ready=!!stack?.joined&&!!details?.joined;
   latest.current={id,enabled,ready,settingsOpen,makeArgs,canRun};
-  const run=async(mode="all",automatic=false)=>{
+  const run=async(mode="all",automatic=false,existingSession=null)=>{
     const l=latest.current;
     if(!l?.id||running.current||!l.canRun(automatic))return {ok:false,message:"Data sync is unavailable or already running."};
     if(automatic&&(!l.enabled||!l.ready||l.settingsOpen||document.hidden||navigator.onLine===false||paused.current===l.id))return;
@@ -19,8 +20,11 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
     if(!automatic)paused.current=null;
     running.current=true;setBusy(true);setStatus({kind:"syncing",message:"Synchronising…"});
     const update=message=>{if(latest.current.id===accountId)setStatus({kind:"syncing",message});};
+    let ownSession=null;
     try{
-      const args=l.makeArgs(automatic),base={request:args.request,account:accountId,storage:localStorage,progress:update};
+      const args=l.makeArgs(automatic);
+      if(!existingSession&&l.ready&&mode==="all")ownSession=await beginCoordinatedSync({request:args.request,storage:localStorage,account:accountId,automatic,progress:update});
+      const session=existingSession||ownSession,base={request:session?coordinatedRequest(args.request,session):args.request,account:accountId,storage:localStorage,progress:update};
       let stackResult=null,detailResult=null,locationResult=null;
       if(mode==="all")stackResult=await exchangeStack({...base,mode:"sync",getCurrent:args.getCurrent,getNodes:args.getNodes,apply:args.applyStack});
       if(mode==="initial"||latest.current.ready)detailResult=await exchangeDetails({...base,getNodes:args.getNodes,apply:args.applyDetails,automatic,
@@ -39,12 +43,12 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
       if(latest.current.id===accountId){
         const message=e?.message||String(e);
         // Local activity may interrupt the exchange; leave it retryable.
-        const retry=/local .*changed|another sync is running|retry when finished|offline|failed to fetch|network/i.test(message);
+        const retry=/local .*changed|another sync is running|another device is synchronising|shared sync ticket|retry when finished|offline|failed to fetch|network/i.test(message);
         if(!retry)paused.current=accountId;
         setStatus({kind:retry?"idle":"paused",message});
       }
       return {ok:false,message:e?.message||String(e)};
-    }finally{running.current=false;setBusy(false);setRevision(v=>v+1);}
+    }finally{try{await ownSession?.release();}finally{running.current=false;setBusy(false);setRevision(v=>v+1);}}
   };
   const runRef=useRef(run);runRef.current=run;
   useEffect(()=>{paused.current=null;setStatus({kind:"idle",message:""});},[id]);

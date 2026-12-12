@@ -73,6 +73,20 @@ export function getStackSyncStatus(storage,account){
   const s=readState(storage,account);
   return s?{joined:!!s.seedId,pending:!!s.pending,lastSync:s.lastSync||null}:null;
 }
+// Read only the linked scope and seed, without replaying the entire journal.
+ // A pending Stack write must still be allowed to resume under coordination.
+export async function getLinkedSyncScope(request,storage,account){
+ const state=readState(storage,account);
+ if(!state?.seedId||!state.folderId)throw Error("Link this device first");
+ const folderId=await folder(request);
+ if(folderId!==state.folderId)throw Error("Stack sync folder changed");
+ const id=encodeURIComponent(state.seedId);
+ const meta=await request(API+"/"+id+"?fields=id,name,parents,trashed");
+ if(meta?.id!==state.seedId||meta.name!=="stack-change-"+state.seedId+".json"||!meta.parents?.includes(folderId)||meta.trashed)throw Error("Shared Stack seed unavailable");
+ const value=await request(API+"/"+id+"?alt=media");
+ readStackJournal([{id:state.seedId,value}]);
+ return {folderId,seedId:state.seedId};
+}
 export async function getLinkedStackJournal(request,storage,account){
   const state=readState(storage,account);
   if(!state?.seedId||state.pending)throw Error("Complete Stack linking or pending sync first");
