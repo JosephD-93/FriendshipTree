@@ -123,7 +123,7 @@ test("primary controls use the shared icon vocabulary and accessible labels",asy
 test("studio uses live palette and isolated example data with shared control geometry",async()=>{
  const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
  const studio=read("./StudioPreview.jsx"),settings=read("./AppearanceSettings.jsx"),controls=read("./DesignControls.jsx");
- assert.match(studio,/width:411,height:923/);
+ assert.match(studio,/function MapSample/);assert.doesNotMatch(studio,/STUDIO_PHONE|STUDIO_TABLET|setDevice\(/);
  assert.match(studio,/identityPaint\(p,c\)/);
  assert.match(studio,/setView\(id\)/);
  assert.match(settings,/<StudioPreview palette=\{p\}/);
@@ -186,7 +186,7 @@ test("studio controls and profile secondary content follow local display setting
  assert.match(studio,/previewViews\.map/);
  assert.match(studio,/view==="tasks"\?"calendar":view/);
  assert.match(studio,/TASK_CATEGORIES\.find/);
- assert.match(studio,/taskCard\([^\n]+"Now","now"/);
+ assert.match(studio,/taskCard\("Now","now"/);
  assert.match(profile,/\.ft-profile-info-row\{font-size:var\(--ft-ui-body,14px\);padding:var\(--ft-ui-space,8px\)/);
  assert.match(profile,/\.ft-profile-thumb\{border-radius:var\(--ft-ui-radius,10px\)/);
  assert.match(profile,/\.ft-profile-section-heading\{font-size:var\(--ft-ui-body,14px\);min-height:var\(--ft-ui-touch,44px\)/);
@@ -203,7 +203,7 @@ test("document appearance bridge applies and restores root variables for portals
 test("tablet preview and portal surfaces share appearance without touching private records",async()=>{
  const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
  assert.match(read("../App.jsx"),/applyDesignVariables\(document.documentElement.style,resolveDesignPalette\(/);
- assert.match(read("./StudioPreview.jsx"),/STUDIO_TABLET=\{width:960,height:600\}/);assert.match(read("./StudioPreview.jsx"),/device==="tablet"/);
+ assert.match(read("./StudioPreview.jsx"),/className="ft-studio-example-content"/);
  for(const path of ["./LocationManager.css","./StateOfMind.css","./PrivateActivities.css","./PrivateGallery.css"])assert.match(read(path),/var\(--ft-ui-panel-radius,20px\)/);
  assert.match(read("./CalendarNavigation.css"),/\.ft-cal-notebook \.ft-cal-tabs button\{font-size:var\(--ft-ui-caption,12px\)/);
 });
@@ -220,4 +220,14 @@ test("appearance studio is a full-screen responsive workspace with independent d
  assert.match(css,/\.ft-studio-workspace\[data-phone-pane\]>.ft-studio-demos,\.ft-studio-workspace\[data-phone-pane\]>.ft-studio-settings\{display:block\}/);
  assert.match(preview,/className="ft-studio-preview-svg"/);
  assert.equal((ui.match(/<StudioPreview palette=\{p\}/g)||[]).length,1);
+});
+
+test("studio uses section samples with no device selector or Add demo and the actual balance wheel",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ const studio=read("./StudioPreview.jsx"),settings=read("./AppearanceSettings.jsx"),css=read("./AppearanceStudio.css"),app=read("../App.jsx");
+ assert.doesNotMatch(studio,/Preview device|\["add","Add"\]|STUDIO_PHONE|STUDIO_TABLET/);
+ assert.match(studio,/<BalanceWheel positions=/);assert.match(studio,/function HealthSample/);
+ assert.match(settings,/root.style.backgroundColor=p.frame/);assert.match(css,/\.ft-studio-close\{/);
+ const a=app.indexOf('activeTab==="health"&&(()=>{const success='),b=app.indexOf('["creativity","knowledge","health","growth"].includes(activeTab)',a);
+ assert.ok(a>=0&&b>a);const health=app.slice(a,b);assert.match(health,/background:palette.surface/);assert.match(health,/color:palette.muted/);assert.doesNotMatch(health,/#1e293b|#f8fafc/);
 });
