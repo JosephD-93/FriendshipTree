@@ -1,3 +1,4 @@
+import {mergeIndependentFields} from "./recordFieldMerge.js";
 import {reconcileNativeSummary} from "./nativeSummaryMerge.js";
 // Complete snapshots of one allowlisted collection, merged by record ID.
 import {mergeRecords} from "./syncMerge.js";
@@ -58,7 +59,13 @@ export function decodeCollection(entries,seed,collection){
  return {head,map,records:recordsAt(head),recordsAt};
 }
 export function planCollection({local,journal,baseHead=null,collection,choices=null}){normalizeRecords(local);if(baseHead!==null&&!journal.map.has(baseHead))throw Error("Previously synced revision is missing; nothing overwritten");if(baseHead===journal.head&&equal(local,journal.records))return {ok:true,records:local,upload:false,apply:false,sent:0,received:0};const base=baseHead===null?null:journal.recordsAt(baseHead);// Provider history is not a user deletion log: a missing cached day must not erase a known day.
- const preserve=["sleepArchive","sleepVitals","googleHistory","heartCharts","nativeHealth"].includes(collection);const restoreMissing=rows=>{const ids=new Set(rows.map(r=>String(r.id)));return preserve?[...rows,...(base||[]).filter(r=>!ids.has(String(r.id)))]:rows;};const left=restoreMissing(local),right=restoreMissing(journal.records);let result=mergeRecords({base,local:left,remote:right});if(!result.ok&&collection==="habitState"&&left.length===1&&right.length===1){result=reconcileHabitState({base,local:left,remote:right,choices:choices||{},equal});}if(collection==="nativeHealth"){
+ const preserve=["sleepArchive","sleepVitals","googleHistory","heartCharts","nativeHealth"].includes(collection);const restoreMissing=rows=>{const ids=new Set(rows.map(r=>String(r.id)));return preserve?[...rows,...(base||[]).filter(r=>!ids.has(String(r.id)))]:rows;};const left=restoreMissing(local),right=restoreMissing(journal.records);let result=mergeRecords({base,local:left,remote:right});if(!result.ok&&["tasks","events"].includes(collection)){
+ const resolved=new Map(),conflicts=[];
+ for(const c of result.conflicts){const record=mergeIndependentFields(collection,c,equal);if(record)resolved.set(c.id,record);else conflicts.push(c);}
+ if(conflicts.length)return {ok:false,conflicts};
+ const substitute=rows=>rows.filter(r=>!resolved.has(String(r.id))).concat([...resolved.values()]);
+ result=mergeRecords({base,local:substitute(left),remote:substitute(right)});
+}if(!result.ok&&collection==="habitState"&&left.length===1&&right.length===1){result=reconcileHabitState({base,local:left,remote:right,choices:choices||{},equal});}if(collection==="nativeHealth"){
  const resolved=new Map(),conflicts=[],li=new Map(left.map(r=>[String(r.id),r])),ri=new Map(right.map(r=>[String(r.id),r])),bi=new Map((base||[]).map(r=>[String(r.id),r]));
  // Also reconcile one-sided updates: a newer cache can contain missing fields.
  const overlaps=[...li.keys()].filter(id=>ri.has(id)&&!equal(li.get(id),ri.get(id))).map(id=>({id,base:bi.get(id),local:li.get(id),remote:ri.get(id)}));
