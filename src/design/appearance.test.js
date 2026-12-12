@@ -128,7 +128,30 @@ test("studio uses live palette and isolated example data with shared control geo
  assert.match(studio,/setView\(id\)/);
  assert.match(settings,/<StudioPreview palette=\{p\}/);
  assert.doesNotMatch(studio,/localStorage|indexedDB|fetch\(/);
- assert.match(controls,/DESIGN_SCALE\.touch/);
+ assert.match(controls,/minHeight:compact\?32:s\.touch/);
  assert.match(read("./CalendarAddMenu.jsx"),/<DesignDialogHeader/);
  assert.match(read("./SectionActivities.jsx"),/<DesignCard/);
+});
+
+import {DISPLAY_KEY,DISPLAY_DEFAULTS,normalizeDisplay,readDisplay,resolveDisplayScale} from "./appearance.js";
+test("device display settings are bounded and retain minimum touch targets",()=>{
+ assert.deepEqual(normalizeDisplay(null),DISPLAY_DEFAULTS);
+ assert.deepEqual(normalizeDisplay({density:"invalid",text:999,rounding:-9}),{density:"balanced",text:125,rounding:0});
+ const compact=resolveDisplayScale({density:"compact",text:125,rounding:0});
+ const spacious=resolveDisplayScale({density:"spacious",text:90,rounding:20});
+ assert.ok(compact.space<spacious.space);
+ assert.ok(compact.body>spacious.body);
+ assert.ok(compact.touch>=44&&spacious.touch>=44);
+ assert.equal(compact.radiusCard,0);assert.equal(spacious.radiusCard,28);
+ assert.equal(designVariables(resolveDesignPalette(undefined,true,{density:"spacious",text:125,rounding:8}))["--ft-ui-radius"],"8px");
+});
+test("display preferences stay device-local during shared palette sync",()=>{
+ const s=preferenceStorage({[DISPLAY_KEY]:JSON.stringify({density:"compact",text:110,rounding:8})});
+ const target=preferenceStorage({[DISPLAY_KEY]:JSON.stringify({density:"spacious",text:100,rounding:14})});
+ const prior=readDisplay(target),rows=preferenceRows(s);
+ assert.equal(JSON.stringify(rows).includes("density"),false);
+ writePreferenceRows(target,rows);
+ assert.deepEqual(readDisplay(target),prior);
+ assert.equal(readDisplay(s).density,"compact");
+ assert.deepEqual(readDisplay(preferenceStorage({[DISPLAY_KEY]:"bad"})),DISPLAY_DEFAULTS);
 });
