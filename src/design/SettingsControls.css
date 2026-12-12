@@ -1,0 +1,37 @@
+/* Shared settings presentation only; no persistence or action changes. */
+.ft-settings-drawer{box-sizing:border-box;font-size:var(--ft-ui-body,14px);color:var(--ft-ui-text);color-scheme:light dark}
+.ft-settings-header{padding-top:calc(env(safe-area-inset-top,0px) + var(--ft-ui-space-small,4px))!important;background:var(--ft-ui-frame);min-height:var(--ft-ui-touch,44px)}
+.ft-settings-scroll{overscroll-behavior:contain}
+.ft-settings-section-header{font:inherit;display:flex;width:100%;align-items:center;text-align:left;gap:var(--ft-ui-space,8px);min-height:calc(var(--ft-ui-touch,44px) + 10px);border:1px solid var(--ft-ui-grid);border-radius:var(--ft-ui-card-radius,14px);padding:var(--ft-ui-space,8px);margin-top:var(--ft-ui-space,8px);background:var(--ft-ui-frame);color:var(--ft-ui-text);cursor:pointer}
+.ft-settings-section-header>span{flex:1;min-width:0;display:grid;gap:2px}
+.ft-settings-section-header>svg{flex:none;color:var(--ft-ui-muted)}
+.ft-settings-section-header strong{font-size:var(--ft-ui-body,14px);font-weight:700;line-height:1.3}
+.ft-settings-section-header small,.ft-settings-row small,.ft-settings-range small{font-size:var(--ft-ui-caption,12px);line-height:1.35;color:var(--ft-ui-muted);display:block}
+.ft-settings-section-header[aria-expanded=true]{border-color:var(--ft-ui-accent);border-end-start-radius:0;border-end-end-radius:0}
+.ft-settings-section-header[aria-expanded=true]>.ft-settings-chevron{transform:rotate(180deg)}
+.ft-settings-section-header[data-danger=true]>svg:first-child{color:#ef4444}
+.ft-settings-section-body{box-sizing:border-box;min-width:0;padding:var(--ft-ui-space,8px);background:var(--ft-ui-bg);border:1px solid var(--ft-ui-grid);border-top:0;border-radius:0 0 var(--ft-ui-card-radius,14px) var(--ft-ui-card-radius,14px);line-height:1.45;overflow-wrap:anywhere}
+.ft-settings-section-body>div:first-child{margin-top:0}
+.ft-settings-row{display:flex;align-items:center;justify-content:space-between;gap:var(--ft-ui-space,8px);min-height:var(--ft-ui-touch,44px);padding-block:var(--ft-ui-space-small,4px);border-bottom:1px solid var(--ft-ui-grid);font-size:var(--ft-ui-body,14px);cursor:pointer}
+.ft-settings-row>span{flex:1;min-width:0}
+.ft-settings-drawer input.ft-settings-switch{appearance:none!important;display:inline-block;position:relative;flex:none;width:42px!important;height:24px!important;border:1px solid var(--ft-ui-grid);border-radius:999px;background:var(--ft-ui-surface);margin:0;cursor:pointer;box-sizing:border-box}
+.ft-settings-drawer input.ft-settings-switch:before{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--ft-ui-muted);transition:transform .15s}
+.ft-settings-drawer input.ft-settings-switch:checked{background:var(--ft-ui-accent);border-color:var(--ft-ui-accent)}
+.ft-settings-drawer input.ft-settings-switch:checked:before{transform:translateX(18px);background:var(--ft-ui-on-accent)}
+.ft-settings-range{display:grid;gap:var(--ft-ui-space-small,4px);padding-block:var(--ft-ui-space,8px)}
+.ft-settings-range>span{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ft-settings-range output{font-size:var(--ft-ui-caption,12px);color:var(--ft-ui-accent);font-weight:600}
+.ft-settings-section-body input[type=range]{width:100%;min-height:30px;accent-color:var(--ft-ui-accent)}
+.ft-settings-section-body :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file])){box-sizing:border-box;max-width:100%}
+.ft-settings-section-body button:not([aria-label="Close"]){min-height:var(--ft-ui-touch,44px)}
+.ft-settings-section-body :is(button,input,select):focus-visible,.ft-settings-section-header:focus-visible{outline:2px solid var(--ft-ui-accent);outline-offset:2px}
+.ft-settings-section-body :is(button,input):disabled{opacity:.5;cursor:not-allowed}
+.ft-settings-section-body .ft-task-settings{padding:0;gap:var(--ft-ui-space,8px);color:var(--ft-ui-text)}
+.ft-settings-section-body .ft-task-settings>strong{font-size:var(--ft-ui-body,14px)}
+.ft-settings-section-body .ft-task-settings [role=group]{display:flex;flex-wrap:wrap;gap:var(--ft-ui-space-small,4px)}
+.ft-settings-section-body .ft-task-settings button{flex:1;background:var(--ft-ui-surface);border:1px solid var(--ft-ui-grid);color:var(--ft-ui-text);border-radius:var(--ft-ui-radius);font-size:var(--ft-ui-body)}
+.ft-settings-section-body .ft-task-settings button[aria-pressed=true]{border-color:var(--ft-ui-accent);background:var(--ft-ui-accent);color:var(--ft-ui-on-accent)}
+.ft-settings-section-body .ft-task-settings label{display:flex;align-items:center;min-height:var(--ft-ui-touch);gap:4px;font-size:var(--ft-ui-caption)}
+.ft-settings-section-body input[type=radio],.ft-settings-section-body input[type=checkbox]{accent-color:var(--ft-ui-accent)}
+.ft-settings-section-body .ft-data-centre-section,.ft-settings-section-body .ft-sync-settings-group{margin-top:var(--ft-ui-space,8px)}
+@media(prefers-reduced-motion:reduce){.ft-settings-switch:before{transition:none}}

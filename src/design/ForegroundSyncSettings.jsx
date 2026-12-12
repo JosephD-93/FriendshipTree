@@ -1,8 +1,8 @@
 import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
 import React from "react";
-const button={margin:"5px 5px 0 0",padding:"8px 10px",border:0,borderRadius:8,background:"#2563eb",color:"white",fontSize:11};
+const button={margin:"5px 5px 0 0",padding:"8px 10px",border:0,borderRadius:8,background:"var(--ft-ui-accent,#2563eb)",color:"var(--ft-ui-on-accent,white)",fontSize:"var(--ft-ui-body,14px)"};
 export function ForegroundSyncSettings({sync,account}){
-  return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
+  return <div style={{marginTop:10,borderTop:"1px solid var(--ft-ui-grid,#64748b)",paddingTop:8,fontSize:"var(--ft-ui-caption,12px)"}}>
     <SyncSectionTitle title="Personal details linking"><p>Review initial details on your phone first, then your tablet. Only names, notes, birthdays, contact details, addresses and personal colour are synchronised here. Photos, deletions and other data are unchanged.</p><p>Automatic sync checks after a short pause in edits and when returning online, with at least 30 seconds between starts and up to 15 minutes between unchanged checks. Temporary failures back off. Automatic sync pauses while Settings is open. Connect Drive again after a restart or expired permission.</p></SyncSectionTitle>
     <p>{account?.email||"Connect Google Drive first"}</p>
     

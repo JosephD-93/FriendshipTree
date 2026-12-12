@@ -314,3 +314,16 @@ test("picker family controls are separate from selection and saved HEX values",a
  assert.match(ui,/aria-label="Category colour family"/);
  assert.match(picker,/onClick=\{\(\)=>onSave\(current\)\}/);
 });
+
+test("settings groups separate presentation, map, planner, permissions, data and destructive actions",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8"),app=read("../App.jsx"),controls=read("./SettingsControls.jsx"),css=read("./SettingsControls.css");
+ const start=app.indexOf('settingsOpen&&React.createElement("div",{className:"ft-settings-overlay"'),end=app.indexOf("showAddMenu&&!isFriendProfile",start),settings=app.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ for(const section of ["appearance","map","profiles","toolbar","filters","tasks","notifications","data","assistant","reset"])assert.ok(settings.includes('React.createElement(SH,{k:"'+section+'"})'));
+ assert.ok(settings.indexOf('settingsSections.tasks&&')<settings.indexOf('React.createElement(TaskSettings,'));
+ assert.ok(settings.indexOf('settingsSections.reset&&')<settings.indexOf('title:"Danger zone"'));
+ assert.match(settings,/React.createElement\(SettingsRange,\{label:"Additional text scale"/);
+ assert.match(controls,/role="switch"/);assert.match(css,/var\(--ft-ui-accent\)/);
+ assert.match(read("./DataCentre.jsx"),/var\(--ft-ui-card-radius,14px\)/);
+ assert.match(read("./SyncSettingsLayout.jsx"),/var\(--ft-ui-grid,#64748b\)/);
+});
