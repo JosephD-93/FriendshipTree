@@ -24,3 +24,31 @@ export function gradientOpacity(radius){
   return .5-.5*Math.cos(Math.PI*(radius-start)/(peak-start));
 }
 export const EXAMPLE_POSITIONS={social:3.25,health:4.5,mind:2.5,knowledge:3.4,creativity:5.6,growth:2.8,purpose:3.6,rest:.7,security:1.7};
+
+// The existing health value is bounded 0..1. Keep the original Overview
+// score and over-focus threshold, without rewriting any recorded activity.
+// Position 3 is ideal; over-focus moves continuously towards the outer edge.
+// The outer edge at 3x target is a display calibration, not a clinical threshold.
+export const OVER_FOCUS_THRESHOLD=1.75;
+export const OUTER_LOAD=3;
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+export function liveBalance(dimensions){
+ const positions={},details={};let total=0,count=0;
+ for(const [key] of DIMENSIONS){
+  const d=dimensions?.[key];
+  if(!d||!Number.isFinite(d.health))continue;
+  const health=clamp(d.health,0,1);
+  const target=Number(d.weeklyTarget),effort=Number(d.weeklyScore);
+  const load=Number.isFinite(target)&&target>0&&Number.isFinite(effort)&&effort>=0?effort/target:null;
+  const excess=load===null?0:Math.max(0,load-OVER_FOCUS_THRESHOLD);
+  const weight=clamp(excess/(OUTER_LOAD-OVER_FOCUS_THRESHOLD),0,1);
+  const baseline=3*health;
+  positions[key]=baseline+(6-baseline)*weight;
+  // Match the previous Overview scoring: health less the over-focus penalty.
+  const healthScore=Math.round(health*100);
+  const score=Math.max(0,healthScore-excess*14);
+  details[key]={healthScore,load,over:excess>0};
+  total+=score;count++;
+ }
+ return {positions,details,score:count===DIMENSIONS.length?Math.round(total/count):null};
+}
