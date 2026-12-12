@@ -58,7 +58,7 @@ export async function acquireSyncTicket({request,cleanupRequest=request,folder,s
    let first=false;
    try{first=await serialized({force:true,waiting:true});}catch(e){if(!/not yet visible/.test(e.message)||now()-start>Math.min(maxWait,10000))throw e;}
    consecutive=first?consecutive+1:0;
-   if(consecutive>=2){owned=true;break;}
+   if(consecutive>=2){owned=true;progress("Sync access acquired; preparing synchronisation…");break;}
    if(!first){progress("Waiting for other device to finish synchronising…");if(automatic||now()-start>=maxWait)throw Error("Another device is synchronising; retry when finished");}
    await sleep(first?settle:Math.min(3000,Math.max(100,maxWait-(now()-start))));
   }
