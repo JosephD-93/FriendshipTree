@@ -1,0 +1,9 @@
+.ft-design-button{display:inline-flex;align-items:center;justify-content:center;gap:var(--ft-ui-space,8px);font-family:inherit;cursor:pointer;box-sizing:border-box}
+.ft-design-button:disabled{opacity:.45;cursor:default}
+.ft-design-button:focus-visible{outline:2px solid var(--ft-ui-accent,currentColor);outline-offset:2px}
+.ft-design-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ft-design-dialog-header strong{font-size:18px;min-width:0;overflow-wrap:anywhere}
+.ft-task-dialog.ft-design-dialog{max-height:calc(100dvh - max(env(safe-area-inset-top,0px),24px) - max(env(safe-area-inset-bottom,0px),24px) - 24px);border:1px solid var(--ft-ui-grid);border-radius:var(--ft-ui-card-radius,14px);padding:16px;gap:8px}
+.ft-task-overlay:has(.ft-design-dialog){padding-top:calc(max(env(safe-area-inset-top,0px),24px) + 12px);padding-bottom:calc(max(env(safe-area-inset-bottom,0px),24px) + 12px)}
+.ft-design-dialog .ft-design-dialog-header{position:sticky;top:0;z-index:2;background:var(--task-bg)}
+.ft-design-dialog .ft-task-primary{background:var(--ft-ui-accent);color:var(--ft-ui-on-accent);min-height:var(--ft-ui-touch,44px);border-radius:var(--ft-ui-radius,10px)}
