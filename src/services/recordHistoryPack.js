@@ -5,6 +5,7 @@ import {decodeCollection} from "./recordExchangeCore.js";
 const MIN=64,MAX_BYTES=6*1024*1024,MAX_ROWS=500;
 const API="https://www.googleapis.com/drive/v3/files/";
 const quote=s=>"'"+String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'";
+const versionOK=v=>typeof v==="string"&&/^\d+$/.test(v);
 const hashOK=s=>typeof s==="string"&&/^[a-f0-9]{64}$/i.test(s);
 export async function packetHash(value){
  const bytes=new TextEncoder().encode(JSON.stringify(value));
@@ -16,19 +17,19 @@ export async function verifiedPackEntries(pack,{seed,collection,files,hash=packe
  const live=new Map(files.map(f=>[f.id,f])),seen=new Set(),entries=[];
  for(const row of pack.entries){
   const f=live.get(row?.id);
-  if(!f||seen.has(row.id)||row.name!==f.name||row.version!==f.version||!hashOK(f.sha256Checksum)||row.sha256!==f.sha256Checksum||await hash(row.value)!==f.sha256Checksum.toLowerCase())throw Error("History pack does not match original revision");
+  if(!f||seen.has(row.id)||row.name!==f.name||row.version!==f.version||!versionOK(f.version)||!hashOK(f.sha256Checksum)||row.sha256!==f.sha256Checksum||await hash(row.value)!==f.sha256Checksum.toLowerCase())throw Error("History pack does not match original revision");
   seen.add(row.id);entries.push({id:row.id,value:row.value});
  }
  return entries;
 }
 export async function readPackedHistory({request,folder,seed,collection,files,readOriginal,verify=async()=>{},progress=()=>{}}){
- if(files.length<MIN)return readOriginal(files);
+ if(files.length<MIN||!globalThis.crypto?.subtle)return readOriginal(files);
  const prefix="record-history-pack-v1-"+collection+"-",recordPrefix="records-v1-"+collection+"-";
  let live,packFiles;
  try{
   live=(await listDriveFiles(request,quote(folder)+" in parents and trashed=false and name contains "+quote(recordPrefix))).filter(f=>f.name?.startsWith(recordPrefix));
   const byId=new Map(live.map(f=>[f.id,f]));
-  if(files.some(f=>{const a=byId.get(f.id);return !a||a.name!==f.name||a.version!==f.version||!hashOK(a.sha256Checksum);}))return readOriginal(files);
+  if(files.some(f=>{const a=byId.get(f.id);return !a||a.name!==f.name||a.version!==f.version||!versionOK(a.version)||!hashOK(a.sha256Checksum);}))return readOriginal(files);
   packFiles=(await listDriveFiles(request,quote(folder)+" in parents and trashed=false and name contains "+quote(prefix))).filter(f=>f.name===prefix+f.id+".json").sort((a,b)=>String(b.createdTime).localeCompare(String(a.createdTime)));
  }catch{return readOriginal(files);}
  let packed=[];
