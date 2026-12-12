@@ -153,3 +153,46 @@ test("acknowledgement errors keep their category eligible for retry and photo di
  assert.equal(result.ok,false);assert.deepEqual(done,["photos"]);assert.equal(result.issueDetails[0].key,"p");
  assert.deepEqual(retryGroups(["health","photos"],done,result),["health","photos"]);
 });
+
+import {acquireSyncTicket,liveSyncTickets,coordinatedRequest} from "./cloudSyncSession.js";
+function ticketHarness(){
+ let clock=Date.parse("2026-12-12T08:00:00Z"),seq=0,uuids=0;
+ const files=new Map(),calls=[];
+ const now=()=>clock,uuid=()=>"ticket-"+(++uuids);
+ const request=async(url,opt={})=>{
+  const u=new URL(url),method=opt.method||"GET",id=u.pathname.split("/").at(-1);calls.push({method,id});
+  if(id==="generateIds")return {ids:["id-"+(++seq)]};
+  if(id==="files"&&method==="POST"){const value=JSON.parse(opt.body);if(files.has(value.id))throw Error("Duplicate ID");const createdTime=new Date(clock).toISOString();const f={...value,createdTime,modifiedTime:createdTime,trashed:false};files.set(f.id,f);return structuredClone(f);}
+  if(id==="files"){return {files:[...files.values()].filter(f=>!f.trashed).map(f=>structuredClone(f))};}
+  const f=files.get(id);if(!f)throw Error("Not found");
+  if(method==="PATCH"){Object.assign(f,JSON.parse(opt.body));return structuredClone(f);}
+  return structuredClone(f);
+ };
+ const opts={request,folder:"folder",seed:"seed",now,uuid,sleep:async ms=>{clock+=ms;},settle:10,maxWait:100,ttl:10000,heartbeat:1000,guardInterval:0};
+ return {files,calls,opts,advance:ms=>{clock+=ms;}};
+}
+test("simultaneous sync queues a second installation and only trashes its own ticket",async()=>{
+ const h=ticketHarness(),a=await acquireSyncTicket(h.opts);
+ await assert.rejects(acquireSyncTicket({...h.opts,automatic:true}),/Another device is synchronising/);
+ assert.equal(h.files.get(a.id).trashed,false);
+ let waited=0;
+ const second=await acquireSyncTicket({...h.opts,maxWait:10000,progress:()=>waited++,sleep:async ms=>{await a.release();h.advance(ms);}});
+ assert.ok(waited>0);assert.notEqual(second.id,a.id);assert.equal(h.files.get(a.id).trashed,true);
+ await second.guard({force:true});await second.release();
+ assert.equal(h.files.get(second.id).trashed,true);
+});
+test("expired ownership stops writes and a new installation can continue without deleting an abandoned ticket",async()=>{
+ const h=ticketHarness(),a=await acquireSyncTicket(h.opts);
+ h.advance(11000);
+ const second=await acquireSyncTicket(h.opts);
+ assert.equal(h.files.get(a.id).trashed,false);
+ await assert.rejects(a.guard({force:true}),/expired/);
+ let wrote=false;const req=coordinatedRequest(async()=>{wrote=true;},{guard:force=>a.guard({force})});
+ await assert.rejects(req("url",{method:"POST"}),/expired/);assert.equal(wrote,false);
+ await second.release();await a.release();
+});
+test("live ticket ordering is deterministic and scoped to the linked seed",()=>{
+ const f=(id,createdTime,modifiedTime,seed="s")=>({id,name:"ft-sync-session-v1-"+id,parents:["f"],appProperties:{kind:"sync-session-v1",seed,ticket:id},createdTime,modifiedTime});
+ const at="2026-12-12T08:00:00Z",old="2026-12-12T07:00:00Z";
+ assert.deepEqual(liveSyncTickets([f("b",at,at),f("a",at,at),f("expired",old,old),f("other",at,at,"other")],{folder:"f",seed:"s",now:Date.parse(at)+1000}).map(x=>x.id),["a","b"]);
+});
