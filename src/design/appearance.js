@@ -1,5 +1,5 @@
 import {DIMENSIONS} from "./balanceGeometry.js";
-import {normalizeHex,normalizeSavedColours,MAX_CUSTOM_PALETTES} from "./colourPickerModel.js";
+import {normalizeHex,normalizeSavedColours,MAX_CUSTOM_PALETTES,normalizeFamily,familyColour} from "./colourPickerModel.js";
 // Shared semantic appearance tokens. Existing relationship and dimension colours are not changed.
 export const ROLES = [
   ["background","Background"],["frame","Frame"],["surface","Surface"],["grid","Grid lines / borders"],
@@ -26,7 +26,8 @@ export function normalizeAppearance(raw){
   const presentation=normalizePresentation(raw?.presentation);
   const categoryColours=Object.fromEntries(DIMENSIONS.flatMap(([id])=>{const color=normalizeHex(raw?.categoryColours?.[id]);return color?[[id,color]]:[]}));
   const savedColours=normalizeSavedColours(raw?.savedColours);
-  return {selected,custom,...(presentation?{presentation}:{}),...(Object.keys(categoryColours).length?{categoryColours}:{}),...(savedColours.length?{savedColours}:{})};
+  const categoryFamily=normalizeFamily(raw?.categoryFamily);
+  return {selected,custom,...(presentation?{presentation}:{}),...(Object.keys(categoryColours).length?{categoryColours}:{}),...(savedColours.length?{savedColours}:{}),...(categoryFamily!=="full"?{categoryFamily}:{})};
 }
 export function resolvePalette(raw,darkMode){
   const a=normalizeAppearance(raw);
@@ -53,7 +54,7 @@ export function mixColour(a,b,t){
 }
 export function resolveDesignPalette(raw,darkMode,display){
  const a=normalizeAppearance(raw),p=resolvePalette(a,darkMode);
- return {...p,presentation:a.presentation||null,categoryColours:a.categoryColours||{},scale:resolveDisplayScale(display)};
+ return {...p,presentation:a.presentation||null,categoryColours:a.categoryColours||{},categoryFamily:a.categoryFamily||"full",scale:resolveDisplayScale(display)};
 }
 export function identityColour(p,original){
  if(!p?.presentation||!hex(original))return original||p?.accent||"#64748B";
@@ -102,6 +103,7 @@ export function applyDesignVariables(style,palette){
 
 // Life category IDs are independent of task urgency, calendar activity types and stored relationships.
 export function categoryBaseColour(p,id,original){return p?.categoryColours?.[id]||original||DIMENSIONS.find(d=>d[0]===id)?.[2]||p?.accent||"#64748B"}
-export function categoryColour(p,id,original){return identityColour(p,categoryBaseColour(p,id,original))}
-export function categoryPaint(p,id,original){return identityPaint(p,categoryBaseColour(p,id,original))}
+export function categoryFamilyColour(p,id,original){return familyColour(p?.categoryFamily,categoryBaseColour(p,id,original),{preserveNeutral:true})}
+export function categoryColour(p,id,original){return identityColour(p,categoryFamilyColour(p,id,original))}
+export function categoryPaint(p,id,original){return identityPaint(p,categoryFamilyColour(p,id,original))}
 export function categoryView(p,id,dim){return dim?{...dim,color:categoryColour(p,id,dim.color)}:dim}

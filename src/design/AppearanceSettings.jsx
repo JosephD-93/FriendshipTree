@@ -1,5 +1,5 @@
 import ColourPicker from "./ColourPicker.jsx";
-import {MAX_CUSTOM_PALETTES,MAX_SAVED_COLOURS,normalizeSavedColours} from "./colourPickerModel.js";
+import {MAX_CUSTOM_PALETTES,MAX_SAVED_COLOURS,normalizeSavedColours,COLOUR_FAMILIES} from "./colourPickerModel.js";
 import {DesignCard,DesignButton,controlStyle} from "./DesignControls.jsx";
 import {createPortal} from "react-dom";
 import DesignIcon from "./DesignIcon.jsx";
@@ -7,7 +7,7 @@ import "./AppearanceStudio.css";
 import StudioPreview from "./StudioPreview.jsx";
 import React,{useState,useEffect,useRef} from "react";
 import {DIMENSIONS} from "./balanceGeometry.js";
-import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables,categoryBaseColour,categoryPaint} from "./appearance.js";
+import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables,categoryBaseColour,categoryPaint,categoryColour} from "./appearance.js";
 
 export default function AppearanceSettings({value,onChange,darkMode,display,onDisplayChange,dimensions}){
   const a=normalizeAppearance(value);
@@ -78,6 +78,9 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
     <DesignCard palette={p} style={{marginTop:12}}>
       <strong>Life category colours</strong>
       <p style={{fontSize:S.caption,color:p.muted,margin:"6px 0"}}>Choose a colour for each category. Individuality still controls how strongly it appears. These choices apply across palettes and light/dark modes.</p>
+      <label className="ft-colour-family-control">Category colour family<select aria-label="Category colour family" value={a.categoryFamily||"full"} onChange={e=>onChange({...a,categoryFamily:e.target.value})} style={button}>{Object.entries(COLOUR_FAMILIES).map(([id,f])=><option key={id} value={id}>{id==="full"?"Original colours":f.label}</option>)}</select></label>
+      <div className="ft-family-category-preview" aria-label="Live category colours">{DIMENSIONS.map(([id,label,c])=><span key={id} title={label} aria-label={label} style={{background:categoryColour(p,id,dimensions?.[id]?.color||c)}}/>)}</div>
+      <p style={{fontSize:S.caption,color:p.muted,margin:"6px 0"}}>Family changes the displayed colours, not your saved HEX values. Select Original colours to remove the effect. The picker edits the original colour.</p>
       <div className="ft-colour-category-grid">{DIMENSIONS.map(([id,label,c])=>{const base=categoryBaseColour(p,id,dimensions?.[id]?.color||c);return <div key={id} className="ft-colour-category"><button type="button" aria-label={"Choose "+label+" colour"} aria-expanded={picker?.kind==="category"&&picker.id===id} onClick={()=>setPicker({kind:"category",id,label})} style={{...button,display:"flex",alignItems:"center",gap:S.space}}><span className="ft-colour-swatch" style={{background:base}}/><span>{label}</span></button>{a.categoryColours?.[id]&&<button type="button" className="ft-colour-reset" aria-label={"Reset "+label+" colour"} title="Reset colour" onClick={()=>resetCategory(id)}>↺</button>}</div>})}</div>
       {pickerUI("category")}
     </DesignCard>
