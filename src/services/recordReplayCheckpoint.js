@@ -22,14 +22,20 @@ export function checkpointTail(checkpoint,{seed,collection,baseHead,pending,file
   return {records,files:files.filter(f=>!ids.has(f.id))};
  }catch{return null;}
 }
-export async function readCheckpointedJournal({checkpoint,seed,collection,baseHead,pending,files,fetchEntries}){
+export async function readCheckpointedJournal({checkpoint,seed,collection,baseHead,pending,files,fetchEntries,allowConcurrent=false}){
  const tail=checkpointTail(checkpoint,{seed,collection,baseHead,pending,files});
- if(!tail)return {journal:decodeCollection(await fetchEntries(files),seed,collection),covered:0};
+ if(!tail)return {journal:decodeCollection(await fetchEntries(files),seed,collection,{allowConcurrent}),covered:0};
  // A synthetic root represents ONLY the locally verified previous head. Any
  // new branch from an older ancestor or a disconnected root fails validation.
  const entries=tail.files.length?await fetchEntries(tail.files):[];
  const root={id:baseHead,value:{version:1,kind:"record-collection",seedId:seed,collection,parent:null,records:tail.records}};
- return {journal:decodeCollection([root,...entries],seed,collection),covered:files.length-tail.files.length};
+ try{return {journal:decodeCollection([root,...entries],seed,collection,{allowConcurrent}),covered:files.length-tail.files.length};}
+ catch(error){
+  // A branch or merge can refer to an ancestor hidden by the synthetic root.
+  // When enabled, re-read verified immutable history rather than guessing.
+  if(!allowConcurrent)throw error;
+  return {journal:decodeCollection(await fetchEntries(files),seed,collection,{allowConcurrent}),covered:0};
+ }
 }
 export async function loadReplayCheckpoint(storage,account,folder,collection){try{const value=await cacheAccess(storage,key(account,folder,collection),false);return value?.version===1?value:null}catch{return null}}
 export async function saveReplayCheckpoint(storage,account,folder,collection,value){try{await cacheAccess(storage,key(account,folder,collection),true,value)}catch{}}
