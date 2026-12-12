@@ -31,8 +31,8 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
   report("Synchronising photos…");
   const photos=await syncPhotos();
   if(!photos?.ok)return {...base,ok:false,message:(chosen.has("people")||location?"Selected data checked. ":"")+note+" "+(photos?.message||"Photo sync incomplete; retry.")+errorNote};
-  onDone("photos");
   const issues=photos.issues||0,missingOwners=photos.missingOwners||0,uploaded=photos.uploaded||0,downloaded=photos.downloaded||0;
+  if(!issues&&!missingOwners)onDone("photos");
   return {...base,ok:!recordErrors.length,photosSynced:true,issues,missingOwners,uploaded,downloaded,newImages:photos.blobsUploaded||0,
     localReused:photos.localReused||0,localChecked:photos.localChecked||0,cloudReused:photos.cloudReused||0,cloudFetched:photos.cloudFetched||0,issueDetails:photos.issueDetails||[],retainedDetails:photos.retainedDetails||[],
     message:(issues||missingOwners?"Data and photo exchange finished; some photo records need attention. See Advanced photo tools.":dataSent+dataReceived+uploaded+downloaded===0?"Up to date — no changes to transfer.":"Selected synchronisation complete.")+note+errorNote};
