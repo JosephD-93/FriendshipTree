@@ -71,3 +71,35 @@ test("opposing reorders of the same records are not silently reconciled",()=>{
  const base=[task("a","A"),task("b","B"),task("c","C")];
  assert.throws(()=>allowFork(fork(base,[base[1],base[0],base[2]],[base[0],base[2],base[1]])),/require review/);
 });
+
+const healthPlan=(collection,local,remote,base=null)=>{
+ const wrapHealth=(records,parent=null)=>({version:1,kind:"record-collection",seedId:"seed",collection,parent,records});
+ const entries=[...(base?[{id:"base",value:wrapHealth(base)}]:[]),{id:"remote",value:wrapHealth(remote,base?"base":null)}];
+ return planCollection({collection,local,journal:decodeCollection(entries,"seed",collection),baseHead:base?"base":null});
+};
+test("same Google Health account keeps observed values over missing reads, including zero",()=>{
+ const row=(value,owner="account")=>({id:'["2026-12-11","daily-resting-heart-rate"]',day:"2026-12-11",field:"daily-resting-heart-rate",value,owner});
+ assert.deepEqual(healthPlan("googleHistory",[row(null)],[row(62)]).records,[row(62)]);
+ assert.deepEqual(healthPlan("googleHistory",[row(0)],[row(null)]).records,[row(0)]);
+ assert.deepEqual(healthPlan("googleHistory",[row(null)],[row(null)],[row(62)]).records,[row(62)]);
+ assert.equal(healthPlan("googleHistory",[row(60)],[row(62)]).ok,false);
+ assert.throws(()=>healthPlan("googleHistory",[row(60,"a")],[row(60,"b")]),/Different Google Health accounts/);
+ assert.throws(()=>healthPlan("googleHistory",[row(60,"")],[row(60,"")]),/source identity/);
+});
+test("sleep observation merge deduplicates identical stages, retains sources and joins disjoint naps",()=>{
+ const stage={start:"2026-12-11T01:00:00Z",end:"2026-12-11T02:00:00Z",state:"deep"},nap={start:"2026-12-11T14:00:00Z",end:"2026-12-11T14:30:00Z",state:"asleep"};
+ const row=value=>({id:"2026-12-11",value}),a=row([{...stage,origins:["health-connect:a"]}]),b=row([{...stage,origins:["health-connect:b"]},nap]);
+ const result=healthPlan("sleepArchive",[a],[b]);assert.equal(result.ok,true);
+ assert.deepEqual(result.records,[row([{...stage,origins:["health-connect:a","health-connect:b"]},nap])]);
+ assert.deepEqual(healthPlan("sleepArchive",[b],[a]).records,result.records);
+ assert.deepEqual(healthPlan("sleepArchive",[row([])],[a]).records,[a]);
+ const different=row([{...stage,state:"light",origins:["health-connect:b"]}]);
+ assert.equal(healthPlan("sleepArchive",[a],[different],[a]).ok,false);
+ const corrected=row([{...stage,state:"light",origins:["health-connect:a"]}]);
+ assert.deepEqual(healthPlan("sleepArchive",[a],[corrected],[a]).records,[corrected]);
+});
+test("missing nighttime vital does not erase an existing zero or measured value",()=>{
+ const row=value=>({id:'["2026-12-11","heartRateVariability"]',day:"2026-12-11",field:"heartRateVariability",value});
+ assert.deepEqual(healthPlan("sleepVitals",[row(null)],[row(42)]).records,[row(42)]);
+ assert.equal(healthPlan("sleepVitals",[row(41)],[row(42)]).ok,false);
+});
