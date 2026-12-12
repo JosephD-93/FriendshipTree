@@ -327,3 +327,23 @@ test("settings groups separate presentation, map, planner, permissions, data and
  assert.match(read("./DataCentre.jsx"),/var\(--ft-ui-card-radius,14px\)/);
  assert.match(read("./SyncSettingsLayout.jsx"),/var\(--ft-ui-grid,#64748b\)/);
 });
+
+import {groupColour} from "./appearance.js";
+test("group colours follow family and individuality without changing saved identities",()=>{
+ const raw="#EF4444",base=resolveDesignPalette({categoryFamily:"full"},true),pastel=resolveDesignPalette({categoryFamily:"pastel"},true);
+ assert.equal(groupColour(base,raw),raw);
+ assert.notEqual(groupColour(pastel,raw),raw);
+ assert.equal(groupColour(resolveDesignPalette({categoryFamily:"pastel",presentation:{strength:0,placement:"outline"}},true),raw).toLowerCase(),pastel.accent.toLowerCase());
+ assert.equal(raw,"#EF4444");
+});
+test("overview icons share one grid and Drive shortcut anchors to Add without permanent save dot",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8"),app=read("../App.jsx"),css=read("../index.css"),sync=read("./ForegroundSyncSettings.jsx");
+ assert.match(app,/className:"ft-overview-category-grid"/);
+ assert.match(css,/grid-template-columns:repeat\(10,minmax\(0,1fr\)\)/);
+ assert.match(app,/TABS.find\(t=>t.id===activeTab\)\?\.label/);
+ assert.match(app,/saveStatus==="error"&&React.createElement\("div",\{className:"ft-local-save-warning"/);
+ assert.doesNotMatch(app,/title:saveStatus==="saved"\?"Saved"/);
+ assert.match(sync,/data-ft-add-tab/);assert.match(sync,/n.top-size-gap/);
+ assert.match(app,/hubColor\[h.id\]=displayHubColour\(h.id\)/);assert.ok(app.indexOf("const designPalette=resolveDesignPalette")<app.indexOf("color:displayHubColour(child.id)"));
+ assert.match(app,/background:hubColor\[h.id\]/);
+});

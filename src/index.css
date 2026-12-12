@@ -50,3 +50,17 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .ft-settings-overlay button:focus-visible,.ft-settings-overlay input:focus-visible,.ft-settings-overlay select:focus-visible{outline:2px solid var(--ft-ui-accent);outline-offset:2px}
 .ft-settings-overlay input[type=checkbox],.ft-settings-overlay input[type=range]{accent-color:var(--ft-ui-accent)}
 .ft-photo-mosaic{border-radius:var(--ft-ui-card-radius,14px)}
+
+/* Compact Overview category navigation. All ten categories remain visible at phone width. */
+.ft-overview-category-header{flex:none;padding:calc(env(safe-area-inset-top,0px) + 4px) 6px 4px}
+.ft-overview-category-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));column-gap:2px;row-gap:4px;align-items:center}
+.ft-overview-category-grid .ft-overview-section-tab{display:grid;place-items:center;min-width:0;min-height:var(--ft-ui-touch,44px);padding:2px;border-radius:var(--ft-ui-radius,10px);cursor:pointer}
+.ft-overview-category-grid .ft-overview-section-tab svg{max-width:100%}
+.ft-overview-category-grid .ft-overview-tab-label{grid-row:2;text-align:center;font-size:var(--ft-ui-caption,12px);font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+@media(min-width:700px){.ft-overview-category-grid{max-width:680px;margin-inline:auto;column-gap:var(--ft-ui-space-small,4px)}}
+.ft-drive-sync-shortcut{position:fixed;z-index:80;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid var(--ft-ui-grid);border-radius:var(--ft-ui-radius,10px);background:var(--ft-ui-surface);color:var(--ft-ui-text);box-shadow:0 2px 8px #0003;cursor:pointer}
+.ft-drive-sync-status{position:absolute;right:3px;bottom:3px;width:8px;height:8px;border:1px solid var(--ft-ui-surface);border-radius:50%}
+.ft-drive-sync-shortcut[data-status=syncing] .ft-drive-sync-status{animation:pulse 1s ease-in-out infinite}
+.ft-drive-sync-shortcut:focus-visible{outline:2px solid var(--ft-ui-accent);outline-offset:2px}
+.ft-local-save-warning{position:fixed;top:calc(env(safe-area-inset-top,0px) + 4px);left:8px;right:8px;z-index:9999;border:1px solid #ef4444;border-radius:var(--ft-ui-radius,10px);background:var(--ft-ui-surface);color:var(--ft-ui-text);padding:8px;font-size:var(--ft-ui-caption,12px);pointer-events:none}
+@media(prefers-reduced-motion:reduce){.ft-drive-sync-shortcut[data-status=syncing] .ft-drive-sync-status{animation:none}}
