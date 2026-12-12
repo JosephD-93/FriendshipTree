@@ -1,3 +1,4 @@
+import {reconcileHealthObservations,verifyGoogleOwners} from "./healthObservationMerge.js";
 import {mergeIndependentFields} from "./recordFieldMerge.js";
 import {reconcileNativeSummary} from "./nativeSummaryMerge.js";
 // Complete snapshots of one allowlisted collection, merged by record ID.
@@ -115,8 +116,8 @@ function decodeMergeGraph(map,heads,seed,collection,allowConcurrent){
  const records=mergeHeads(heads);
  return {head:null,map,records,recordsAt,merge:{version:3,kind:"record-merge",seedId:seed,collection,parents:heads,records}};
 }
-export function planCollection({local,journal,baseHead=null,collection,choices=null}){normalizeRecords(local);if(baseHead!==null&&!journal.map.has(baseHead))throw Error("Previously synced revision is missing; nothing overwritten");if(baseHead===journal.head&&equal(local,journal.records))return {ok:true,records:local,upload:false,apply:false,sent:0,received:0};const base=baseHead===null?null:journal.recordsAt(baseHead);// Provider history is not a user deletion log: a missing cached day must not erase a known day.
- const preserve=["sleepArchive","sleepVitals","googleHistory","heartCharts","nativeHealth"].includes(collection);const restoreMissing=rows=>{const ids=new Set(rows.map(r=>String(r.id)));return preserve?[...rows,...(base||[]).filter(r=>!ids.has(String(r.id)))]:rows;};const left=restoreMissing(local),right=restoreMissing(journal.records);let result=mergeRecords({base,local:left,remote:right});if(!result.ok&&["tasks","events"].includes(collection)){
+export function planCollection({local,journal,baseHead=null,collection,choices=null}){normalizeRecords(local);if(baseHead!==null&&!journal.map.has(baseHead))throw Error("Previously synced revision is missing; nothing overwritten");if(collection==="googleHistory")verifyGoogleOwners(local,journal.records);if(baseHead===journal.head&&equal(local,journal.records))return {ok:true,records:local,upload:false,apply:false,sent:0,received:0};const base=baseHead===null?null:journal.recordsAt(baseHead);// Provider history is not a user deletion log: a missing cached day must not erase a known day.
+ const preserve=["sleepArchive","sleepVitals","googleHistory","heartCharts","nativeHealth"].includes(collection);const restoreMissing=rows=>{const ids=new Set(rows.map(r=>String(r.id)));return preserve?[...rows,...(base||[]).filter(r=>!ids.has(String(r.id)))]:rows;};let left=restoreMissing(local),right=restoreMissing(journal.records);if(["googleHistory","sleepVitals","sleepArchive"].includes(collection)){const health=reconcileHealthObservations({collection,base,local:left,remote:right,equal});if(!health.ok)return health;left=health.local;right=health.remote;}let result=mergeRecords({base,local:left,remote:right});if(!result.ok&&["tasks","events"].includes(collection)){
  const resolved=new Map(),conflicts=[];
  for(const c of result.conflicts){const record=mergeIndependentFields(collection,c,equal);if(record)resolved.set(c.id,record);else conflicts.push(c);}
  if(conflicts.length)return {ok:false,conflicts};

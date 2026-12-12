@@ -100,7 +100,15 @@ export async function readGoogleHealthRange(http,token,from,to){
 }
 export function mergeGoogleHistory(old={},incoming={}){
  const next={...old};
- for(const [day,row] of Object.entries(incoming))next[day]={...old[day],...row};
+ for(const [day,row] of Object.entries(incoming)){
+  const merged={...old[day]};
+  for(const [field,value] of Object.entries(row)){
+   // An empty provider response is not evidence of deletion. Keep a known
+   // observation, including a legitimate numerical zero.
+   if(value!==null&&value!==undefined||merged[field]==null)merged[field]=value;
+  }
+  next[day]=merged;
+ }
  return next;
 }
 export function googleBaseline(days,day,key,period=30){
