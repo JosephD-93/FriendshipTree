@@ -80,11 +80,12 @@ function decodeMergeGraph(map,heads,seed,collection,allowConcurrent){
  }
  for(const id of map.keys())ancestry(id);
  if(roots.size!==1||!heads.length)throw Error("Concurrent cloud revisions have no unique shared root; copies retained");
- const snapshots=new Map();
+ const snapshots=new Map();let replayWork=0;
  function recordsAt(id){
   if(id===null)return [];
   if(!map.has(id))throw Error("Previously synced revision is missing; nothing overwritten");
   if(snapshots.has(id))return snapshots.get(id);
+  if(++replayWork>2500)throw Error("Concurrent history replay limit reached; all revisions retained");
   const v=map.get(id);let records;
   if(v.version===3){
    const verified=mergeHeads(v.parents);
