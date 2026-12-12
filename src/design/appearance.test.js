@@ -155,3 +155,14 @@ test("display preferences stay device-local during shared palette sync",()=>{
  assert.equal(readDisplay(s).density,"compact");
  assert.deepEqual(readDisplay(preferenceStorage({[DISPLAY_KEY]:"bad"})),DISPLAY_DEFAULTS);
 });
+
+test("migrated panels share neutral surface tokens while keeping priority and health semantics",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ assert.match(read("./TaskOrganiser.jsx"),/<DesignDialogHeader palette=\{palette\}/);
+ assert.match(read("./TaskOrganiser.jsx"),/designVariables\(palette\)/);
+ assert.match(read("./TaskOrganiser.css"),/\.ft-daily-task-panel \.ft-task-row\{background:var\(--task-surface\)\}/);
+ assert.match(read("./ProfileRedesign.jsx"),/\.\.\.p.designTokens/);
+ assert.match(read("./HealthDashboard.jsx"),/getPropertyValue\("--ft-ui-surface"\)/);
+ assert.match(read("./HealthDashboard.css"),/--ft-ui-card-radius/);
+ assert.match(read("./BodyComposition.css"),/--ft-ui-surface/);
+});
