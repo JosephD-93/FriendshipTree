@@ -60,3 +60,14 @@ test("unsupported collections retain the original fail-closed concurrent policy"
  const entries=fork([], [task("a","A")],[task("b","B")]).map(e=>({...e,value:{...e.value,collection:"mood"}}));
  assert.throws(()=>decodeCollection(entries,"seed","mood",{allowConcurrent:true}),/Concurrent/);
 });
+
+test("calendar revisions combine independent activities but preserve conflicting edits for review",()=>{
+ const base=[{id:"a",title:"Work"},{id:"b",title:"Gym"}],left=[{...base[0],title:"School"},base[1]],right=[base[0],{...base[1],title:"Swim"}];
+ const entries=fork(base,left,right).map(e=>({...e,value:{...e.value,collection:"events"}})),j=decodeCollection(entries,"seed","events",{allowConcurrent:true});
+ assert.deepEqual(j.records,[left[0],right[1]]);
+ assert.deepEqual(decodeCollection([...entries,{id:"merged",value:j.merge}],"seed","events").records,j.records);
+});
+test("opposing reorders of the same records are not silently reconciled",()=>{
+ const base=[task("a","A"),task("b","B"),task("c","C")];
+ assert.throws(()=>allowFork(fork(base,[base[1],base[0],base[2]],[base[0],base[2],base[1]])),/require review/);
+});
