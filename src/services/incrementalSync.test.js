@@ -196,3 +196,46 @@ test("live ticket ordering is deterministic and scoped to the linked seed",()=>{
  const at="2026-12-12T08:00:00Z",old="2026-12-12T07:00:00Z";
  assert.deepEqual(liveSyncTickets([f("b",at,at),f("a",at,at),f("expired",old,old),f("other",at,at,"other")],{folder:"f",seed:"s",now:Date.parse(at)+1000}).map(x=>x.id),["a","b"]);
 });
+
+import {normalizeRepairData,verifiedRepairCandidate,retainUnreadablePhoto} from "./photoRecovery.js";
+import {markSyncHint,readSyncHints,acknowledgeSyncHints} from "./syncMutationJournal.js";
+test("repair accepts a recognisable signature with whitespace or missing base64 padding, not arbitrary bytes",async()=>{
+ const jpeg=btoa(String.fromCharCode(255,216,255,224,1,2,3));
+ const broken="data:image/png;base64, "+jpeg.replace(/=+$/,"")+"\n";
+ assert.equal(normalizeRepairData(broken),"data:image/jpeg;base64,"+jpeg);
+ const candidate=await verifiedRepairCandidate({nodeId:"a",dataUrl:broken},{decode:async()=>true});
+ assert.equal(candidate.fp.mime,"image/jpeg");
+ await assert.rejects(verifiedRepairCandidate({dataUrl:broken},{decode:async()=>{throw Error("decode failed")}}),/decode failed/);
+ assert.throws(()=>normalizeRepairData("data:image/jpeg;base64,invalid!!!!"));
+});
+test("unreadable records are cached; explicit retention is visible and mutation invalidates it",async()=>{
+ const db=indexedDBMock(),owners=new Set(["a","b"]),original={nodeId:"a",dataUrl:"data:image/jpeg;base64,invalid!"};
+ let tx=photoWriteTransaction(db,"photos");putPhotoRecord(tx,"photos",original);await done(tx);
+ const scan=options=>scanLocal(db,owners,["photos"],()=>{},options);
+ let result=await scan();assert.equal(result.issues.length,1);
+ const reads=db.reads;result=await scan();assert.equal(result.issues.length,1);assert.equal(db.reads,reads);
+ await retainUnreadablePhoto(db,"photos","a",original);
+ result=await scan();assert.equal(result.issues.length,0);assert.equal(result.retained.length,1);
+ tx=photoWriteTransaction(db,"photos");putPhotoRecord(tx,"photos",{nodeId:"a",dataUrl:"data:image/png;base64,AAE="});await done(tx);
+ result=await scan();assert.equal(result.retained.length,0);assert.equal(result.issues.length,0);
+});
+test("two devices independently edit task description and completion; either exchange order converges",()=>{
+ const base=[{id:"t",text:"Old",notes:"",done:false,awards:{}}],left=[{...base[0],text:"New"}],right=[{...base[0],done:true,completedDay:"2026-12-12",awards:{completion:20}}];
+ const expected=[{...right[0],text:"New"}];
+ for(const [local,remote] of [[left,right],[right,left]]){
+  const journal=decodeCollection([{id:"base",value:snapshot(base)},{id:"next",value:packet("base",base,remote)}],"seed","tasks");
+  const result=planCollection({local,journal,baseHead:"base",collection:"tasks"});
+  assert.equal(result.ok,true);assert.deepEqual(result.records,expected);
+ }
+ const journal=decodeCollection([{id:"base",value:snapshot(base)},{id:"next",value:packet("base",base,[{...base[0],text:"Other"}])}],"seed","tasks");
+ assert.equal(planCollection({local:left,journal,baseHead:"base",collection:"tasks"}).ok,false);
+ assert.equal(planCollection({local:[],journal,baseHead:"base",collection:"tasks"}).ok,false);
+});
+test("persistent sync hints survive backup acknowledgements and preserve changes made during exchange",()=>{
+ const storage=memoryStorage();
+ markSyncHint("ft_cal_events","[]","[1]",storage);
+ const before=readSyncHints(storage);assert.ok(before.ft_cal_events);
+ markSyncHint("ft_cal_events","[1]","[2]",storage);
+ acknowledgeSyncHints(before,["ft_cal_events"],storage);assert.notEqual(readSyncHints(storage).ft_cal_events,before.ft_cal_events);
+ acknowledgeSyncHints(readSyncHints(storage),["ft_cal_events"],storage);assert.deepEqual(readSyncHints(storage),{});
+});
