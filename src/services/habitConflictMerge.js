@@ -1,5 +1,6 @@
 // Keep the existing singleton wire format. Reconcile its constituent records
 // without summing cumulative counts or recalculating historical scores.
+import {reconcileCompletionEvidence} from "./habitCompletionEvents.js";
 import {validateHabitRecords} from "../design/healthRecordSyncModel.js";
 const object=v=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const own=(v,k)=>v!=null&&Object.hasOwn(v,k);
@@ -57,7 +58,8 @@ export function reconcileHabitState({base,local,remote,choices={},equal}){
  const lists=[...new Set([...(preferred||[]),...li.keys(),...ri.keys(),...merged.keys()])].filter(id=>merged.has(id)).map(id=>merged.get(id));
  // A baseline from yesterday cannot establish the meaning of today's counts.
  // Historic days still have their normal common baseline.
- const today=merge(["today"],b?.resetDay===l.resetDay?b.today:undefined,l.today,r.today);
+ const evidence=reconcileCompletionEvidence(b,l,r,equal);
+ const today=merge(["today"],b?.resetDay===l.resetDay?b.today:undefined,evidence.todayLocal,evidence.todayRemote);
  const history=merge(["history"],b?.history,l.history,r.history);
  const scores={};
  for(const key of new Set([...Object.keys(b?.scores||{}),...Object.keys(l.scores),...Object.keys(r.scores)])){
@@ -69,7 +71,7 @@ export function reconcileHabitState({base,local,remote,choices={},equal}){
   if(value!==undefined)scores[key]=value;
  }
  if(conflicts.length)return {ok:false,conflicts};
- const records=[{id:"habits",lists,today,history,scores,resetDay:l.resetDay}];
+ const records=[{id:"habits",lists,today,history,scores,resetDay:l.resetDay,...(evidence.eventLedger?{eventLedger:evidence.eventLedger}:{})}];
  validateHabitRecords(records);
  return {ok:true,records};
 }
