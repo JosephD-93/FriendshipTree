@@ -19,3 +19,20 @@ export const metadataStamp=files=>files.every(f=>typeof f.version==="string"&&/^
 export function receiptMatches(receipt,{head,stamp,metadata,seed}){return !!receipt&&receipt.seed===seed&&receipt.head===head&&typeof stamp==="string"&&stamp===receipt.stamp&&typeof metadata==="string"&&metadata===receipt.metadata;}
 export async function getRecordReceipt(storage,account,folder,collection){try{return await cacheAccess(storage,"record-receipt-v1:"+JSON.stringify([account,folder,collection]),false)}catch{return null}}
 export async function saveRecordReceipt(storage,account,folder,collection,value){try{await cacheAccess(storage,"record-receipt-v1:"+JSON.stringify([account,folder,collection]),true,value)}catch{}}
+
+ // A group can provisionally reuse one inventory for its receipt checks.
+ // Confirm those skips against a second observation before acknowledging them.
+export async function confirmUnchangedReceipts({checks,files,getStamp,prepare}){
+ const verified=[],retry=[];
+ for(const check of checks){
+  try{
+   const prefix="records-v1-"+check.collection+"-",rows=files.filter(f=>f.name?.startsWith(prefix));
+   if(rows.length>500||rows.some(f=>f.name!==prefix+f.id+".json"))throw Error("Invalid collection inventory");
+   if(metadataStamp(rows)!==check.metadata)throw Error("Drive changed");
+   await prepare?.(check.collection);
+   if(getStamp(check.collection)!==check.stamp)throw Error("Local records changed");
+   verified.push(check);
+  }catch{retry.push(check.collection);}
+ }
+ return {verified,retry};
+}
