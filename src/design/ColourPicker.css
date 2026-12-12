@@ -11,9 +11,9 @@
 .ft-picker-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;touch-action:pan-y}
 .ft-picker-cell{appearance:none;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--ft-ui-text) 22%,transparent);border-radius:50%;aspect-ratio:1;min-width:0;padding:0;cursor:pointer}
 .ft-picker-cell[aria-pressed=true]{outline:2px solid var(--ft-ui-text);outline-offset:1px;z-index:1}
-.ft-picker-hexagon{display:grid;gap:2px;touch-action:pan-y}
-.ft-picker-hex-row{display:flex;justify-content:center;gap:2px}
-.ft-picker-hex-row>.hex{width:calc((100% - 18px)/9);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);border-radius:0;border:0}
+.ft-picker-hexagon{display:block;width:100%;height:auto;max-width:340px;margin-inline:auto;touch-action:pan-y}
+.ft-picker-hex-cell{cursor:pointer;outline:none}
+.ft-picker-hex-cell:focus-visible>.ft-picker-hex-focus{opacity:1}
 .ft-picker-gradient{display:grid;gap:8px;min-width:0}
 .ft-picker-sv{position:relative;aspect-ratio:1.45;max-height:280px;border-radius:var(--ft-ui-radius);background-image:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent);touch-action:none;cursor:crosshair}
 .ft-picker-sv>span{position:absolute;transform:translate(-50%,-50%);width:17px;height:17px;border:2px solid white;box-shadow:0 0 0 1px black;border-radius:50%;pointer-events:none}

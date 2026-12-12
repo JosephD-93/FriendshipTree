@@ -258,3 +258,24 @@ test("shared picker is mounted for category and palette editing with arrows, swi
  assert.match(picker,/onTouchEnd:touchEnd/);assert.match(picker,/Previous colour picker/);assert.match(picker,/aria-label="HEX colour"/);assert.match(picker,/aria-label="Hue"/);
  assert.match(app,/categoryColour\(palette,t.id/);assert.match(read("./LiveBalanceWheel.jsx"),/categoryColour\(palette,key/);
 });
+
+import {hexagonLayout} from "./colourPickerModel.js";
+test("honeycomb cells have equal edges, shared vertices and fit the viewbox",()=>{
+ const size=16,{width,height,cells}=hexagonLayout(size);
+ assert.equal(cells.length,61);
+ const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const adjacent=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];
+ let shared=0;
+ for(const cell of cells){
+  for(let i=0;i<6;i++){
+   const v=cell.vertices[i];assert.ok(v[0]>=0&&v[0]<=width&&v[1]>=0&&v[1]<=height);
+   assert.ok(Math.abs(distance(v,cell.vertices[(i+1)%6])-size)<1e-9);
+  }
+  for(const [dq,dr] of adjacent){
+   const n=cells.find(c=>c.q===cell.q+dq&&c.r===cell.r+dr);if(!n)continue;
+   assert.equal(cell.vertices.filter(v=>n.vertices.some(w=>distance(v,w)<1e-9)).length,2);
+   shared++;
+  }
+ }
+ assert.equal(shared/2,156);
+});
