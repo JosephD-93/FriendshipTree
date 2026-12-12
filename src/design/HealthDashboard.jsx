@@ -21,7 +21,7 @@ function InfoTip({children,name="this section"}){
  const ref=useRef(null);
  const open=e=>{const dialog=ref.current;if(!dialog)return;const style=getComputedStyle(e.currentTarget);dialog.style.color=style.color;
   let surface=e.currentTarget,background="";while(surface){const c=getComputedStyle(surface).backgroundColor;if(c&&c!=="transparent"&&c!=="rgba(0, 0, 0, 0)"&&!/^rgba\(/.test(c)){background=c;break;}surface=surface.parentElement;}
-  dialog.style.backgroundColor=background||"#18342e";dialog.showModal();};
+  dialog.style.backgroundColor=style.getPropertyValue("--ft-ui-surface").trim()||background||"#18342e";dialog.style.color=style.getPropertyValue("--ft-ui-text").trim()||style.color;dialog.showModal();};
  return <span className="ft-hd-info"><button type="button" className="ft-hd-info-trigger" aria-label={"About "+name} onClick={open}><Info size={15}/></button><dialog ref={ref} className="ft-hd-info-dialog" aria-label={"About "+name} onClick={e=>{if(e.target===e.currentTarget)ref.current?.close();}}><div><p>{children}</p><button type="button" onClick={()=>ref.current?.close()}>Close</button></div></dialog></span>;
 }
 function Section({name,info,children}){return <section className="ft-hd-card"><header><strong>{name}</strong>{info&&<InfoTip name={name}>{info}</InfoTip>}</header>{children}</section>;}

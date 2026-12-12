@@ -128,3 +128,17 @@
 .ft-task-dialog:has(.ft-calendar-add-option){border-radius:var(--ft-ui-card-radius,14px);gap:var(--ft-ui-space,8px)}
 .ft-task-dialog .ft-calendar-add-option{min-height:var(--ft-ui-touch,44px);border-radius:var(--ft-ui-radius,10px);gap:var(--ft-ui-space,8px);color:var(--ft-ui-text,var(--task-text))}
 .ft-calendar-add-option svg{width:var(--ft-ui-icon,20px);height:var(--ft-ui-icon,20px);flex-shrink:0;color:var(--ft-ui-accent,var(--task-text))}
+
+/* Preserve priority semantics and the asymmetric category-tab corner. */
+.ft-task-organiser .ft-task-section,.ft-task-organiser .ft-routines-card{border-radius:var(--ft-ui-card-radius,14px)}
+.ft-task-category-tab,.ft-task-organiser .ft-routines-category-tab{border-radius:0 0 var(--ft-ui-radius,10px) 0}
+.ft-task-organiser .ft-task-sections,.ft-task-organiser .ft-task-section{gap:var(--ft-ui-space,8px)}
+.ft-task-organiser .ft-task-row{border-radius:var(--ft-ui-radius,10px);padding:var(--ft-ui-space,8px)}
+.ft-task-organiser .ft-task-edit-content{font-size:var(--ft-ui-body,14px)}
+.ft-task-organiser .ft-task-edit-content small{font-size:var(--ft-ui-caption,12px)}
+.ft-task-organiser .ft-task-category-tab strong{white-space:normal;overflow-wrap:anywhere}
+.ft-daily-task-panel,.ft-daily-task-panel .ft-task-sections,.ft-daily-task-panel .ft-task-category-tab{background:var(--task-bg)}
+.ft-daily-task-panel .ft-task-sections .ft-task-section,.ft-daily-task-panel .ft-task-row{background:var(--task-surface)}
+.ft-design-dialog .ft-task-editor-fields input,.ft-design-dialog .ft-task-editor-fields select,.ft-design-dialog .ft-task-editor-fields textarea{border-radius:var(--ft-ui-radius,10px);font-size:var(--ft-ui-body,14px);color:var(--task-text);background:var(--task-surface)}
+.ft-design-dialog .ft-task-date-grid button[aria-pressed=true]{background:var(--ft-ui-accent);color:var(--ft-ui-on-accent)}
+.ft-design-dialog .ft-task-date-grid button[data-between=true]{background:color-mix(in srgb,var(--ft-ui-accent) 20%,var(--task-surface))}

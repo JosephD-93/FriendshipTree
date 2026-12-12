@@ -8,7 +8,7 @@ import "./ProfileRedesign.css";
 import PrivateGallery from "./PrivateGallery.jsx";
 import ProfileAvailability from "./ProfileAvailability.jsx";
 
-const tokens=p=>({"--pp-bg":p.bg,"--pp-frame":p.headerBg,"--pp-cell":p.cellBg,"--pp-border":p.border,"--pp-text":p.bodyText,"--pp-muted":p.secondText,"--pp-accent":p.accent,"--pp-on":p.accentText||p.bg});
+const tokens=p=>({...p.designTokens,"--pp-bg":p.bg,"--pp-frame":p.headerBg,"--pp-cell":p.cellBg,"--pp-border":p.border,"--pp-text":p.bodyText,"--pp-muted":p.secondText,"--pp-accent":p.accent,"--pp-on":p.accentText||p.bg});
 const Icons=[MessageCircle,Coffee,PartyPopper,Plane,HeartHandshake];
 // Only the phone-book tile owns this transient state. No profile or photo state is changed.
 export function ProfilePhoneBook({nodeId,callButton,messageButton}){
