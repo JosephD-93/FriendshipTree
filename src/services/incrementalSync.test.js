@@ -309,3 +309,22 @@ test("uncertain ticket creation is recovered and released even if work is cancel
  await assert.rejects(acquireSyncTicket({...h.opts,request:async(url,options)=>{if(cancelled)throw Error("Local activity changed");const result=await h.opts.request(url,options);if(options?.method==="POST"){cancelled=true;throw Error("Local activity changed");}return result;},cleanupRequest:h.opts.request}),/Local activity changed/);
  assert.equal([...h.files.values()].filter(f=>!f.trashed).length,0);
 });
+
+import {confirmUnchangedReceipts} from "./driveRecordIndex.js";
+test("batched receipt verification only acknowledges unchanged local stamps and Drive file versions",async()=>{
+ const f=(collection,id,version="1")=>({id,name:"records-v1-"+collection+"-"+id+".json",version});
+ const original=[f("tasks","a"),f("events","b"),f("notes","c"),f("templates","d")];
+ const checks=["tasks","events","notes","templates"].map(collection=>({collection,head:null,stamp:"old",metadata:metadataStamp(original.filter(f=>f.name.startsWith("records-v1-"+collection+"-")))}));
+ const latest=[f("tasks","a"),f("events","b","2"),f("notes","c"),f("templates","d"),f("templates","e")];
+ const prepared=[];
+ const result=await confirmUnchangedReceipts({checks,files:latest,prepare:async c=>prepared.push(c),getStamp:c=>c==="notes"?"new":"old"});
+ assert.deepEqual(result.verified.map(c=>c.collection),["tasks"]);assert.deepEqual(result.retry,["events","notes","templates"]);
+ assert.deepEqual(prepared,["tasks","notes"]);
+});
+test("queue timing stops when the device acquires sync access",()=>{
+ let p=startProgress(["planner"],1000);
+ p=advanceProgress(p,{phase:classifyStage("Waiting for other device to finish synchronising…"),now:2000});
+ p=advanceProgress(p,{phase:classifyStage("Sync access acquired; preparing synchronisation…"),now:62000});
+ p=advanceProgress(p,{phase:"local",group:"planner",now:64000});
+ p=finishProgress(p,70000);assert.equal(p.phaseTimes.queue,60000);assert.equal(p.groupTimes.planner,6000);
+});
