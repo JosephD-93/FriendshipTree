@@ -1,6 +1,6 @@
 import React,{useState,useMemo} from "react";
 import {AvailabilityControls} from "./AvailabilityOverlay.jsx";
-import {ListTodo,Flag,BookOpen,Camera,CameraOff,Images,Settings,X} from "lucide-react";
+import {ListTodo,Flag,BookOpen,Camera,Settings,X} from "lucide-react";
 import CalendarCompressionButton from "./CalendarCompressionButton.jsx";
 import "./CalendarNavigation.css";
 import {tasksForDay} from "./taskOrganiser.js";
@@ -14,7 +14,7 @@ export default function WeeklyCalendar({day,events,birthdays,people,onDay,onAdd,
   const today=now.date;
   const [ids,setIds]=useState([]),[availabilityMode,setAvailabilityMode]=useState("blocked"),[activityColours,setActivityColours]=useState(false);
   const [settingsOpen,setSettingsOpen]=useState(false);
-  const PhotoIcon=contentMode==="photos"?Camera:contentMode==="combined"?Images:CameraOff;
+  const PhotoIcon=Camera;
   const selectedPeople=useMemo(()=>people.filter(p=>ids.includes(p.id)),[people,ids]);
   const marker=active=><div className={"ft-now-compact"+(active?" ft-now-compact-active":"")}><NowDot inline color={palette.accent}/><span>{weekTime(now.minute)} · Now</span></div>;
   return <section className="ft-week" aria-label="Week overview" style={{"--wk-bg":palette.background,"--wk-card":palette.surface,"--wk-frame":palette.frame,"--wk-text":palette.text,"--wk-muted":palette.muted,"--wk-grid":palette.grid,"--wk-accent":palette.accent,"--wk-on":onColour(palette.accent),"--cal-surface":palette.surface,"--cal-frame":palette.frame,"--cal-grid":palette.grid,"--cal-text":palette.text,"--cal-accent":palette.accent}}>
