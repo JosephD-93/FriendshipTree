@@ -61,7 +61,7 @@ export async function searchPhotoRecovery({db,store,key,fs,folder,request,progre
      if(typeof relative!=="string"||!/^photos\/[A-Za-z0-9._-]+\.json$/.test(relative)||relative.includes(".."))continue;
      const path=manifest.incrementalRecovery?folder+"/incremental-assets/photos/"+relative.split("/").at(-1):folder+"/"+name+"/"+relative;
      if(visited.has(path))continue;visited.add(path);consume();
-     try{const record=await read(path);const digest=/-(\w{64})\.json$/.exec(relative)?.[1];if(manifest.incrementalRecovery&&(!digest||(await backupIdentity(record)).hash!==digest))continue;await add(record,"Device recovery · "+name);}catch{}
+     try{const record=await read(path);if(keyOf(store,record)!==key)continue;const digest=/-(\w{64})\.json$/.exec(relative)?.[1];if(manifest.incrementalRecovery&&(!digest||(await backupIdentity(record)).hash!==digest))continue;await add(record,"Device recovery · "+name);}catch{}
     }
     if(candidates.length)break;
    }
@@ -69,6 +69,7 @@ export async function searchPhotoRecovery({db,store,key,fs,folder,request,progre
  }
  if(candidates.length)return {original,candidates,notes};
  if(request){
+  checked=0;
   try{
    const snapshots=(await listDriveSnapshots(request)).filter(s=>s.appProperties?.backupKind==="full-v2").slice(0,4);
    const api="https://www.googleapis.com/drive/v3/files/",visited=new Set();
