@@ -169,3 +169,15 @@
 
 /* Two independent controls within the Adventure button: map and location rail. */
 .ft-adventure-split{display:flex;flex:0 0 auto;align-items:stretch;border:1px solid var(--cal-grid);border-radius:10px;overflow:hidden;background:var(--cal-surface);height:44px;box-sizing:border-box}.ft-daily-tool-row .ft-adventure-split>button{border:0;border-radius:0;height:42px;width:38px;flex:0 0 38px}.ft-daily-tool-row .ft-adventure-split>.ft-adventure-location-toggle{border-left:1px solid var(--cal-grid);width:28px;flex-basis:28px;color:var(--cal-muted)}.ft-daily-tool-row .ft-adventure-split>.ft-adventure-location-toggle[aria-pressed=true]{color:var(--cal-accent);background:color-mix(in srgb,var(--cal-accent) 24%,var(--cal-surface))}.ft-adventure-split>button:focus-visible{outline-offset:-2px}
+
+
+/* Display scale changes controls and surfaces, not the time axis or event geometry. */
+.ft-cal-notebook .ft-cal-tabs button{font-size:var(--ft-ui-caption,12px);min-width:0;overflow-wrap:anywhere}
+.ft-cal-date-centre-label{font-size:var(--ft-ui-body,14px)}
+.ft-cal-arrow,.ft-cal-today,.ft-cal-month-photo-switch,.ft-cal-format-options button,.ft-monthly-layout-setting button,.ft-weekly-layout-setting button{border-radius:var(--ft-ui-radius,10px)}
+.ft-cal-format,.ft-planner-card,.ft-daily-tool-panel,.ft-monthly-layout-setting,.ft-weekly-layout-setting{border-radius:var(--ft-ui-card-radius,14px)}
+.ft-cal-format h3,.ft-planner-card h3{font-size:var(--ft-ui-body,14px)}
+.ft-cal-format-options button,.ft-monthly-layout-setting button,.ft-weekly-layout-setting button{font-size:var(--ft-ui-caption,12px)}
+.ft-cal-arrow>svg,.ft-cal-month-photo-switch>svg,.ft-daily-tool-row>button>svg{width:var(--ft-ui-icon,20px);height:var(--ft-ui-icon,20px)}
+.ft-daily-tool-row>button,.ft-adventure-split{border-radius:var(--ft-ui-radius,10px)}
+.ft-calendar-page button:focus-visible{outline:2px solid var(--ft-ui-accent,currentColor);outline-offset:-2px}

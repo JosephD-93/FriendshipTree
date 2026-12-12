@@ -46,3 +46,9 @@
 .ft-cal-photo-tile,.ft-month-collage img,.ft-calendar-month-photo-cell img.ft-month-photo{border:3px solid var(--cp-grid,var(--cal-grid,#77917f));box-sizing:border-box}
 .ft-cal-photo-tile.ft-watch-poster-tile img{object-fit:contain;border-radius:5px;background:var(--cp-bg,#192e26)}
 .ft-cal-photo-tile.ft-watch-poster-tile{aspect-ratio:2/3}
+
+
+.ft-cal-photo-tile,.ft-calendar-month-photo-cell img.ft-month-photo,.ft-month-collage img{border-radius:var(--ft-ui-radius,10px)}
+.ft-photo-settings{border-radius:var(--ft-ui-card-radius,14px)}
+.ft-photo-placement button,.ft-cal-photo-toggle{border-radius:var(--ft-ui-radius,10px)}
+.ft-photo-settings label,.ft-photo-placement button{font-size:var(--ft-ui-caption,12px)}

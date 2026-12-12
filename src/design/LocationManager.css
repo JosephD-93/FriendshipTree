@@ -41,3 +41,14 @@
  .ft-location-workspace .ft-location-side-pane>*{margin-bottom:8px}
  .ft-location-workspace .ft-place-editor-heading{position:sticky;top:0;background:var(--loc-bg);z-index:1;padding:4px 0}
 }
+
+
+/* Shared root tokens also reach this portal; geographical symbols remain semantic. */
+.ft-location-dialog{border-radius:var(--ft-ui-panel-radius,20px);padding:var(--ft-ui-space-large,16px);gap:var(--ft-ui-space,8px);font-size:var(--ft-ui-body,14px)}
+.ft-location-dialog>header{gap:var(--ft-ui-space,8px)}
+.ft-location-dialog>header>strong,.ft-location-dialog>header>div>strong{font-size:var(--ft-ui-heading,18px)}
+.ft-location-dialog>header>button{min-height:var(--ft-ui-touch,44px)}
+.ft-location-dialog button,.ft-location-dialog input:not([type=checkbox]):not([type=range]),.ft-location-dialog select{border-radius:var(--ft-ui-radius,10px)}
+.ft-location-dialog small{font-size:var(--ft-ui-caption,12px)}
+.ft-location-dialog .ft-location-edit,.ft-location-dialog .ft-map-tools,.ft-location-dialog .ft-location-map:not(.ft-map-expanded){border-radius:var(--ft-ui-card-radius,14px)}
+.ft-location-dialog button:focus-visible{outline:2px solid var(--ft-ui-accent,currentColor);outline-offset:2px}

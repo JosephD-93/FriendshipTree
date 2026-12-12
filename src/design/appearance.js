@@ -63,7 +63,7 @@ export function identityPaint(p,original){
 }
 export function designVariables(p){
  const s=p.scale||DESIGN_SCALE;
- return {"--ft-ui-bg":p.background,"--ft-ui-frame":p.frame,"--ft-ui-surface":p.surface,"--ft-ui-grid":p.grid,"--ft-ui-text":p.text,"--ft-ui-muted":p.muted,"--ft-ui-accent":p.accent,"--ft-ui-on-accent":onColour(p.accent),"--ft-ui-space":s.space+"px","--ft-ui-radius":s.radiusButton+"px","--ft-ui-card-radius":s.radiusCard+"px","--ft-ui-icon":s.icon+"px","--ft-ui-touch":s.touch+"px","--ft-ui-space-large":s.spaceLarge+"px","--ft-ui-body":s.body+"px","--ft-ui-caption":s.caption+"px","--ft-ui-heading":s.heading+"px","--ft-ui-panel-radius":s.radiusPanel+"px"};
+ return {"--ft-ui-bg":p.background,"--ft-ui-frame":p.frame,"--ft-ui-surface":p.surface,"--ft-ui-grid":p.grid,"--ft-ui-text":p.text,"--ft-ui-muted":p.muted,"--ft-ui-accent":p.accent,"--ft-ui-on-accent":onColour(p.accent),"--ft-ui-space":s.space+"px","--ft-ui-radius":s.radiusButton+"px","--ft-ui-card-radius":s.radiusCard+"px","--ft-ui-icon":s.icon+"px","--ft-ui-icon-small":s.iconSmall+"px","--ft-ui-icon-large":s.iconLarge+"px","--ft-ui-radius-small":s.radiusSmall+"px","--ft-ui-space-small":s.spaceSmall+"px","--ft-ui-touch":s.touch+"px","--ft-ui-space-large":s.spaceLarge+"px","--ft-ui-body":s.body+"px","--ft-ui-caption":s.caption+"px","--ft-ui-heading":s.heading+"px","--ft-ui-panel-radius":s.radiusPanel+"px"};
 }
 
  // Availability and completion colours carry meaning and are not identity hues.
@@ -86,4 +86,12 @@ export function readDisplay(storage){
 export function resolveDisplayScale(raw){
  const d=normalizeDisplay(raw),factor={compact:.8,balanced:1,spacious:1.25}[d.density],font=d.text/100,r=d.rounding;
  return {...DESIGN_SCALE,spaceSmall:Math.round(4*factor),space:Math.round(8*factor),spaceLarge:Math.round(16*factor),radiusSmall:Math.round(r*.6),radiusButton:r,radiusCard:Math.round(r*1.4),radiusPanel:Math.round(r*2),body:Math.round(14*font),caption:Math.round(12*font),heading:Math.round(18*font),touch:Math.max(44,Math.round(44*factor)),floating:Math.max(52,Math.round(52*factor)),fontFactor:font,densityFactor:factor};
+}
+
+// Portals mounted under document.body inherit the same semantic tokens as the app shell.
+// Restore any previous inline values when the appearance owner unmounts.
+export function applyDesignVariables(style,palette){
+ const vars=designVariables(palette),previous=Object.keys(vars).map(key=>[key,style.getPropertyValue(key),style.getPropertyPriority(key)]);
+ for(const [key,value] of Object.entries(vars))style.setProperty(key,value);
+ return ()=>{for(const [key,value,priority] of previous){if(value)style.setProperty(key,value,priority);else style.removeProperty(key)}};
 }

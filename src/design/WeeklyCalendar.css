@@ -61,3 +61,9 @@
 
 /* Event identity paint has its own readable foreground; keep default time labels otherwise. */
 .ft-week-event .ft-week-time,.ft-week-timed-item span{color:var(--event-text,var(--wk-muted))}
+
+
+/* Compact timed events keep their original time positioning and font metrics. */
+.ft-week-event,.ft-week-all-item{border-radius:var(--ft-ui-radius-small,6px)}
+.ft-week-summary{border-radius:var(--ft-ui-card-radius,14px)}
+.ft-week-date strong,.ft-week-timeline-date strong{font-size:var(--ft-ui-body,14px)}

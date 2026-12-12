@@ -191,3 +191,19 @@ test("studio controls and profile secondary content follow local display setting
  assert.match(profile,/\.ft-profile-thumb\{border-radius:var\(--ft-ui-radius,10px\)/);
  assert.match(profile,/\.ft-profile-section-heading\{font-size:var\(--ft-ui-body,14px\);min-height:var\(--ft-ui-touch,44px\)/);
 });
+
+import {applyDesignVariables} from "./appearance.js";
+test("document appearance bridge applies and restores root variables for portals",()=>{
+ const values=new Map([["--ft-ui-bg",["#123456","important"]]]),style={getPropertyValue:key=>values.get(key)?.[0]||"",getPropertyPriority:key=>values.get(key)?.[1]||"",setProperty:(key,value,priority="")=>values.set(key,[value,priority]),removeProperty:key=>values.delete(key)};
+ const palette=resolveDesignPalette({selected:"pastel"},false,{density:"spacious",text:125,rounding:20});
+ const reset=applyDesignVariables(style,palette);
+ assert.equal(style.getPropertyValue("--ft-ui-bg"),palette.background);assert.equal(style.getPropertyValue("--ft-ui-panel-radius"),"40px");assert.equal(style.getPropertyValue("--ft-ui-icon-small"),"16px");
+ reset();assert.deepEqual([...values],[["--ft-ui-bg",["#123456","important"]]]);
+});
+test("tablet preview and portal surfaces share appearance without touching private records",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ assert.match(read("../App.jsx"),/applyDesignVariables\(document.documentElement.style,resolveDesignPalette\(/);
+ assert.match(read("./StudioPreview.jsx"),/STUDIO_TABLET=\{width:960,height:600\}/);assert.match(read("./StudioPreview.jsx"),/device==="tablet"/);
+ for(const path of ["./LocationManager.css","./StateOfMind.css","./PrivateActivities.css","./PrivateGallery.css"])assert.match(read(path),/var\(--ft-ui-panel-radius,20px\)/);
+ assert.match(read("./CalendarNavigation.css"),/\.ft-cal-notebook \.ft-cal-tabs button\{font-size:var\(--ft-ui-caption,12px\)/);
+});

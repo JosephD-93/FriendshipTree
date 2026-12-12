@@ -42,3 +42,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .ft-overview-section-tab{scroll-snap-align:nearest;white-space:nowrap}
 .ft-overview-tab-label{font-size:inherit;line-height:1.1}
 .ft-add-menu button{color:var(--ft-ui-text);}
+
+
+/* Shared focus geometry for primary app navigation; don't resize semantic markers. */
+.ft-bottom-tab,.ft-overview-section-tab{gap:var(--ft-ui-space-small,4px)}
+.ft-bottom-tab>svg,.ft-bottom-tab>div>svg{width:var(--ft-ui-icon,20px);height:var(--ft-ui-icon,20px);flex:none}
+.ft-settings-overlay button:focus-visible,.ft-settings-overlay input:focus-visible,.ft-settings-overlay select:focus-visible{outline:2px solid var(--ft-ui-accent);outline-offset:2px}
+.ft-settings-overlay input[type=checkbox],.ft-settings-overlay input[type=range]{accent-color:var(--ft-ui-accent)}
+.ft-photo-mosaic{border-radius:var(--ft-ui-card-radius,14px)}
