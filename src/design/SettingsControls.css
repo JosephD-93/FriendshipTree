@@ -23,7 +23,7 @@
 .ft-settings-range output{font-size:var(--ft-ui-caption,12px);color:var(--ft-ui-accent);font-weight:600}
 .ft-settings-section-body input[type=range]{width:100%;min-height:30px;accent-color:var(--ft-ui-accent)}
 .ft-settings-section-body :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file])){box-sizing:border-box;max-width:100%}
-.ft-settings-section-body button:not([aria-label="Close"]){min-height:var(--ft-ui-touch,44px)}
+.ft-settings-section-body button:not([aria-label="Close"]):not([aria-label^="Information about"]):not([aria-label^="Show information"]):not([aria-label^="Hide information"]){min-height:var(--ft-ui-touch,44px)}
 .ft-settings-section-body :is(button,input,select):focus-visible,.ft-settings-section-header:focus-visible{outline:2px solid var(--ft-ui-accent);outline-offset:2px}
 .ft-settings-section-body :is(button,input):disabled{opacity:.5;cursor:not-allowed}
 .ft-settings-section-body .ft-task-settings{padding:0;gap:var(--ft-ui-space,8px);color:var(--ft-ui-text)}
@@ -35,3 +35,9 @@
 .ft-settings-section-body input[type=radio],.ft-settings-section-body input[type=checkbox]{accent-color:var(--ft-ui-accent)}
 .ft-settings-section-body .ft-data-centre-section,.ft-settings-section-body .ft-sync-settings-group{margin-top:var(--ft-ui-space,8px)}
 @media(prefers-reduced-motion:reduce){.ft-settings-switch:before{transition:none}}
+
+.ft-settings-section-body .ft-sync-option{justify-content:flex-start}
+.ft-sync-option>input.ft-settings-switch{order:2;margin-inline-start:auto}
+.ft-settings-section-body select{min-height:var(--ft-ui-touch,44px);background:var(--ft-ui-surface);color:var(--ft-ui-text);border-color:var(--ft-ui-grid);border-radius:var(--ft-ui-radius)}
+.ft-settings-section-body input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]){min-height:var(--ft-ui-touch,44px);font-size:var(--ft-ui-body,14px)}
+.ft-settings-section-body .ft-data-centre-section button[aria-expanded],.ft-settings-section-body .ft-sync-settings-group button[aria-expanded]{color:var(--ft-ui-text)}

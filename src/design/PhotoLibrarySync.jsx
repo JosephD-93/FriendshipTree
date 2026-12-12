@@ -17,7 +17,7 @@ import React,{useState,useRef,useEffect} from "react";
 import {Capacitor,registerPlugin} from "@capacitor/core";
 import {exchangePhotos,pendingPhotoExchange,clearPendingPhotoExchange,queuePhotoUploads} from "../services/photoLibraryDrive.js";
 import {getStackSyncStatus} from "../services/stackDriveSync.js";
-const button={margin:"5px 5px 0 0",padding:"8px 10px",border:0,borderRadius:8,background:"#2563eb",color:"white",fontSize:11};
+const button={margin:"5px 5px 0 0",padding:"8px 10px",border:0,borderRadius:"var(--ft-ui-radius,8px)",background:"var(--ft-ui-accent,#2563eb)",color:"var(--ft-ui-on-accent,white)",fontSize:"var(--ft-ui-caption,12px)"};
 const mb=b=>(b/1024/1024).toFixed(1)+" MiB";
 const PhotoUpload=registerPlugin("PhotoUpload");
 const eta=s=>!Number.isFinite(s)||s<0?"Calculating…":s===0?"Complete":s<60?"< 1 minute":s<3600?"~"+Math.ceil(s/60)+" min":"~"+Math.floor(s/3600)+" h "+Math.ceil((s%3600)/60)+" min";
@@ -183,22 +183,22 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
   const repairButton=issue=><button type="button" style={button} disabled={sharedBusy||busy||repairBusy} onClick={()=>searchRepair(issue)}>Repair photo</button>;
   const choose=(store,checked)=>{setStores(prev=>checked?[...prev,store]:prev.filter(x=>x!==store));setPreview(null);};
   const last=account?localStorage.getItem("friendshiptree_photo_last_v1:"+account.permissionId):null;
-  return <div style={{marginTop:10,borderTop:"1px solid #64748b",paddingTop:8,fontSize:12}}>
+  return <div style={{marginTop:10,borderTop:"1px solid var(--ft-ui-grid,#64748b)",paddingTop:8,fontSize:"var(--ft-ui-caption,12px)"}}>
     <SyncSectionTitle title="Synchronise devices"><p>Both devices use the same linked Drive workspace, with incremental record revisions, shared photo content and a separate acknowledgement per installation. Recovery backups are independent. Revision history is retained while device reconciliation is being verified.</p><p>Sync Stack layout, linked personal details and location assignments over Wi-Fi or mobile data. Imported visit history, recorded routes and offline maps transfer on Wi-Fi, followed by photos under their own network policy. Existing map files are reused. Manual Sync Now also exchanges planner records, mood, body composition, saved sleep and recovery history, food diary, habit goals, Adventure corrections and film/series journal records (local embedded posters excluded), plus shared appearance and selected preferences. Device-specific settings are not exchanged. Habit lists, today counts, history and scores are exchanged together to prevent double-counting. Conflicting edits require review. Encrypted calendar data uses its separate protected format. New people, connections and other journals still need their existing tools or further integration. Optional automatic sync slows down when unchanged. Previously linked record categories can be enabled separately; photos and encrypted private calendar stay manual.</p></SyncSectionTitle>
     <div style={{display:"flex",gap:3,margin:"5px 0"}}>
-      <button type="button" style={{...button,flex:1,fontSize:14,padding:"12px 8px",margin:0,background:selection.length===SYNC_GROUPS.length?"#2563eb":"#0e7490"}} disabled={sharedBusy||busy||sync?.busy||!sync?.ready||!account||!selection.length} onClick={()=>syncNow()}>Sync Now</button>
+      <button type="button" style={{...button,flex:1,fontSize:"var(--ft-ui-body,14px)",padding:"12px 8px",margin:0,background:"var(--ft-ui-accent,#2563eb)"}} disabled={sharedBusy||busy||sync?.busy||!sync?.ready||!account||!selection.length} onClick={()=>syncNow()}>Sync Now</button>
       <button type="button" style={{...button,margin:0,fontSize:16}} aria-label="Choose what to synchronise" aria-expanded={selectionOpen} disabled={sharedBusy} onClick={()=>setSelectionOpen(v=>!v)}>▾</button>
     </div>
-    {selectionOpen&&<div style={{padding:8,border:"1px solid #64748b",borderRadius:8}}>{SYNC_GROUPS.map(([id,label])=><label key={id} style={{display:"block",padding:"5px 0"}}><input type="checkbox" checked={selection.includes(id)} onChange={e=>setSelection(prev=>e.target.checked?[...prev,id]:prev.filter(x=>x!==id))}/> {label}</label>)}</div>}
-    {habitReview?<div ref={habitReviewPanel} role="region" aria-label={habitReview.kind==="health"?"Review health differences":"Review habit differences"} style={{margin:"8px 0",padding:10,border:"1px solid #d97706",borderRadius:10}}>
+    {selectionOpen&&<div style={{padding:8,border:"1px solid var(--ft-ui-grid,#64748b)",borderRadius:"var(--ft-ui-radius,8px)"}}>{SYNC_GROUPS.map(([id,label])=><label key={id} style={{display:"block",padding:"5px 0"}}><input type="checkbox" checked={selection.includes(id)} onChange={e=>setSelection(prev=>e.target.checked?[...prev,id]:prev.filter(x=>x!==id))}/> {label}</label>)}</div>}
+    {habitReview?<div ref={habitReviewPanel} role="region" aria-label={habitReview.kind==="health"?"Review health differences":"Review habit differences"} style={{margin:"8px 0",padding:10,border:"1px solid #d97706",borderRadius:"var(--ft-ui-card-radius,10px)"}}>
       <strong>Review {habitReview.kind==="health"?"Health Connect":"habit"} differences ({habitReview.conflicts.length})</strong>
       <p>Independent changes are combined. Choose the correct value for each overlapping difference. {habitReview.kind==="health"?"Measurements are not added together; related readings stay together.":"Counts are not added together and accumulated scores are not recalculated."} Both pre-review versions are retained before applying.</p>
       {habitReview.kind==="health"&&<><p>Only differences that cannot be safely combined are shown. Fetch times are not measurement times; the original sensor source is unavailable.</p><div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button style={button} onClick={()=>setHabitChoices(Object.fromEntries(habitReview.conflicts.map(c=>[c.id,"local"])))}>Prefer this device for all shown</button><button style={button} onClick={()=>setHabitChoices(Object.fromEntries(habitReview.conflicts.map(c=>[c.id,"remote"])))}>Prefer Drive for all shown</button></div></>}
-      {habitReview.conflicts.map(c=><div key={c.id} style={{borderTop:"1px solid #64748b",padding:"8px 0"}}>
+      {habitReview.conflicts.map(c=><div key={c.id} style={{borderTop:"1px solid var(--ft-ui-grid,#64748b)",padding:"8px 0"}}>
         <strong>{habitReview.kind==="health"?healthConflictLabel(c.path):habitConflictLabel(c.path,habitReview.lists)}</strong>
         <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6}}>
-          {["local","remote"].map(side=><button type="button" key={side} aria-pressed={habitChoices[c.id]===side} onClick={()=>setHabitChoices(prev=>({...prev,[c.id]:side}))} style={{textAlign:"left",border:"1px solid "+(habitChoices[c.id]===side?"#22c55e":"#64748b"),borderRadius:8,padding:6,color:"inherit",background:"transparent",minWidth:0}}>
-            <strong>{side==="local"?"This device":"Shared Drive"} {habitChoices[c.id]===side?"✓":""}</strong>{habitReview.kind==="health"?<div style={{paddingTop:6,overflowWrap:"anywhere"}}>{healthConflictSummary(c.path,c[side]).map((line,i)=><div key={i} style={{fontSize:i===0?16:11,fontWeight:i===0?650:400,marginBottom:4}}>{line}</div>)}{c[side+"Fetched"]&&<small style={{opacity:.75}}>Fetched: {new Date(c[side+"Fetched"]).toLocaleString("en-GB")}</small>}</div>:<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontFamily:"inherit",fontSize:11,maxHeight:160,overflowY:"auto"}}>{habitValue(c[side])}</pre>}
+          {["local","remote"].map(side=><button type="button" key={side} aria-pressed={habitChoices[c.id]===side} onClick={()=>setHabitChoices(prev=>({...prev,[c.id]:side}))} style={{textAlign:"left",border:"1px solid "+(habitChoices[c.id]===side?"#22c55e":"#64748b"),borderRadius:"var(--ft-ui-radius,8px)",padding:6,color:"inherit",background:"transparent",minWidth:0}}>
+            <strong>{side==="local"?"This device":"Shared Drive"} {habitChoices[c.id]===side?"✓":""}</strong>{habitReview.kind==="health"?<div style={{paddingTop:6,overflowWrap:"anywhere"}}>{healthConflictSummary(c.path,c[side]).map((line,i)=><div key={i} style={{fontSize:i===0?16:11,fontWeight:i===0?650:400,marginBottom:4}}>{line}</div>)}{c[side+"Fetched"]&&<small style={{opacity:.75}}>Fetched: {new Date(c[side+"Fetched"]).toLocaleString("en-GB")}</small>}</div>:<pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontFamily:"inherit",fontSize:"var(--ft-ui-caption,12px)",maxHeight:160,overflowY:"auto"}}>{habitValue(c[side])}</pre>}
           </button>)}
         </div>
       </div>)}
@@ -206,9 +206,9 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
       <button type="button" style={{...button,background:"transparent",border:"1px solid currentColor",color:"inherit"}} onClick={()=>finishHabitReview(null)}>Not now</button>
     </div>:sharedBusy&&<p>Synchronisation is running. You can close Settings and continue using the app.</p>}
     {!sync?.ready&&<p>Complete device linking below first.</p>}
-    <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={!!sync?.enabled} disabled={!sync?.ready||sharedBusy||combinedBusy||busy||sync?.busy} onChange={sync?.toggle}/> Automatic data sync while using the app</label>
-    <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={!!sync?.recordsEnabled} disabled={!sync?.enabled||!sync?.ready||sharedBusy||combinedBusy||busy||sync?.busy} onChange={sync?.toggleRecords}/> Include previously linked record categories in automatic sync</label>
-    <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={wifi} disabled={sharedBusy||combinedBusy||busy||queued||staging} onChange={e=>changeWifi(e.target.checked)}/> Photos on Wi-Fi only</label>
+    <label className="ft-settings-row ft-sync-option"><input type="checkbox" role="switch" className="ft-settings-switch" checked={!!sync?.enabled} disabled={!sync?.ready||sharedBusy||combinedBusy||busy||sync?.busy} onChange={sync?.toggle}/> Automatic data sync while using the app</label>
+    <label className="ft-settings-row ft-sync-option"><input type="checkbox" role="switch" className="ft-settings-switch" checked={!!sync?.recordsEnabled} disabled={!sync?.enabled||!sync?.ready||sharedBusy||combinedBusy||busy||sync?.busy} onChange={sync?.toggleRecords}/> Include previously linked record categories in automatic sync</label>
+    <label className="ft-settings-row ft-sync-option"><input type="checkbox" role="switch" className="ft-settings-switch" checked={wifi} disabled={sharedBusy||combinedBusy||busy||queued||staging} onChange={e=>changeWifi(e.target.checked)}/> Photos on Wi-Fi only</label>
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={preferLocalHealth} disabled={sharedBusy||busy||!account} onChange={e=>changeHealthPreference(e.target.checked)}/> Prefer this device for unresolved Health Connect differences</label>
     <label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={routinePhotos} disabled={sharedBusy||busy||!account} onChange={e=>changeRoutinePhotos(e.target.checked)}/> Remember approval for routine photo exchange</label>
     {(combinedBusy||completion)&&(()=>{const active=combinedBusy&&activity?.running,details=active?activity:completion?.timing,selected=active?activity.selected:completion?.selected||[],done=active?activity.done:completion?.done||[],transferNow=active?activity.transfer:null,warning=!active&&!!(completion?.issues||completion?.missingOwners||completion?.photosDeferred||completion?.locationDeferred||completion?.locationDisabled);
@@ -225,10 +225,10 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
        <p style={{opacity:.8}}>Finished: {new Date(completion.at).toLocaleString("en-GB")}</p></>}
        {details&&<details><summary>Performance details</summary>{PHASES.filter(([key])=>Object.hasOwn(details.phaseTimes||{},key)||active&&activity.phase===key).map(([key,label])=><OperationStageRow key={key} label={label} status={active&&activity.phase===key?"running":"complete"} duration={(details.phaseTimes?.[key]||0)+(active&&activity.phase===key?Math.max(0,now-activity.phaseAt):0)}/>)}{!active&&completion.photosSynced&&<p>Local photo index: {completion.localReused} reused · {completion.localChecked} checked<br/>Drive photo index: {completion.cloudReused} reused · {completion.cloudFetched} fetched</p>}</details>}
       </OperationProgressFrame>;})()}
-    {(repair||repairMessage)&&<div ref={repairPanel} style={{margin:"8px 0",padding:10,border:"1px solid #64748b",borderRadius:10}} role="region" aria-label="Photo recovery">
+    {(repair||repairMessage)&&<div ref={repairPanel} style={{margin:"8px 0",padding:10,border:"1px solid var(--ft-ui-grid,#64748b)",borderRadius:"var(--ft-ui-card-radius,10px)"}} role="region" aria-label="Photo recovery">
       <strong>{repair?photoIssueLabel(repair.issue,getPeople()):"Photo recovery"}</strong>
       <p role="status">{repairMessage}</p>
-      {repair&&<>{repair.candidates.map((c,i)=><div key={i} style={{margin:"8px 0"}}><img src={c.record.dataUrl} alt="Candidate recovery image" style={{display:"block",maxWidth:"100%",maxHeight:160,objectFit:"contain",borderRadius:8}}/><small>{c.source} · {c.record.fp.bytes.toLocaleString("en-GB")} bytes</small><div><button style={button} disabled={repairBusy} onClick={()=>commitRepair(c)}>Use this verified image</button></div></div>)}
+      {repair&&<>{repair.candidates.map((c,i)=><div key={i} style={{margin:"8px 0"}}><img src={c.record.dataUrl} alt="Candidate recovery image" style={{display:"block",maxWidth:"100%",maxHeight:160,objectFit:"contain",borderRadius:"var(--ft-ui-radius,8px)"}}/><small>{c.source} · {c.record.fp.bytes.toLocaleString("en-GB")} bytes</small><div><button style={button} disabled={repairBusy} onClick={()=>commitRepair(c)}>Use this verified image</button></div></div>)}
       {!repair.candidates.length&&<><button style={button} disabled={repairBusy||!account} onClick={()=>searchRepair(repair.issue,true)}>Search Drive recovery copies</button><label style={{display:"block",marginTop:8}}>Choose a replacement image<input type="file" accept="image/*" disabled={repairBusy} onChange={e=>replacementFile(e.target.files?.[0])}/></label></>}
       <button style={button} disabled={repairBusy} onClick={()=>commitRepair(null,true)}>Retain damaged record for later</button>
       <button style={{...button,background:"transparent",border:"1px solid currentColor",color:"inherit"}} disabled={repairBusy} onClick={()=>{setRepair(null);setRepairMessage("");}}>Close</button></>}
@@ -241,7 +241,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     {deviceStatusError&&<p role="status">{deviceStatusError}</p>}
     {deviceStatus&&<><small>Last checked: {new Date(deviceStatus.checkedAt).toLocaleString("en-GB")}</small><p>Comparison with this device's last confirmed record revisions, not a complete check of photos, maps or other collections.</p>
     {deviceStatus.devices.length===0&&<p>No device acknowledgements found yet.</p>}
-    {deviceStatus.devices.map(d=><div key={d.device} style={{padding:"6px 0",borderTop:"1px solid #64748b"}}><strong>{d.isLocal?"This device":"Linked installation · "+d.device.slice(-6)}</strong><div>{d.at?"Acknowledgement updated "+new Date(d.at).toLocaleString("en-GB"):"Update time unavailable"}</div><small>{d.matching} / {d.compared} known record revisions match · {d.acknowledged} acknowledged collections</small></div>)}
+    {deviceStatus.devices.map(d=><div key={d.device} style={{padding:"6px 0",borderTop:"1px solid var(--ft-ui-grid,#64748b)"}}><strong>{d.isLocal?"This device":"Linked installation · "+d.device.slice(-6)}</strong><div>{d.at?"Acknowledgement updated "+new Date(d.at).toLocaleString("en-GB"):"Update time unavailable"}</div><small>{d.matching} / {d.compared} known record revisions match · {d.acknowledged} acknowledged collections</small></div>)}
     {deviceStatus.localPending&&<p>Local acknowledgement pending. Retry synchronisation.</p>}</>}
     </details>
     {reload&&<><p>New photos are saved. Reopen to display them.</p><button style={button} disabled={combinedBusy||busy} onClick={()=>{if(window.confirm("Reload FriendshipTree to display downloaded photos?"))window.location.reload();}}>Reload photos</button></>}
@@ -251,7 +251,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     {native&&<>
       <p>Android background upload uses the unmetered-network constraint when Wi-Fi only is enabled.</p>
       {nativeError&&<p role="alert">Photo queue status unavailable: {nativeError}</p>}
-      {nativeStatus&&["queued","staging","complete","cancelled"].includes(nativeStatus.phase)&&<div style={{padding:8,marginTop:8,border:"1px solid #64748b",borderRadius:8}}>
+      {nativeStatus&&["queued","staging","complete","cancelled"].includes(nativeStatus.phase)&&<div style={{padding:8,marginTop:8,border:"1px solid var(--ft-ui-grid,#64748b)",borderRadius:"var(--ft-ui-radius,8px)"}}>
         <strong>Background photo upload</strong>
         <p role="status">{nativeStatus.status}</p>
         {nativeStatus.total>0&&<><p>Verified queue items: {nativeStatus.done}/{nativeStatus.total} · {mb(nativeStatus.doneBytes)} / {mb(nativeStatus.totalBytes)} staged data</p><progress style={{width:"100%"}} max={nativeStatus.total} value={nativeStatus.done}/></>}
@@ -259,7 +259,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
         {(queued||staging)&&<button style={button} disabled={busy} onClick={async()=>{if(window.confirm("Cancel the queued upload? Already uploaded photos and all original local photos are retained.")){try{setNativeStatus(await PhotoUpload.cancel({}));}catch(e){setStatus(e.message||String(e));}}}}>Cancel background upload</button>}
       </div>}
     </>}
-    {pending&&!busy&&!queued&&!staging&&<div style={{padding:8,marginTop:8,border:"1px solid #64748b",borderRadius:8}}>
+    {pending&&!busy&&!queued&&!staging&&<div style={{padding:8,marginTop:8,border:"1px solid var(--ft-ui-grid,#64748b)",borderRadius:"var(--ft-ui-radius,8px)"}}>
       <strong>Unfinished photo exchange</strong>
       <p>Previous direction: {pending.mode==="both"?"Both ways":pending.mode==="upload"?"Upload":"Download"}. Previously saved photos are retained. Resume checks what is still missing before asking you to confirm.</p>
       <button style={button} disabled={!linked||busy||nativeBlocked} onClick={()=>run(pending.mode,pending.stores)}>Resume unfinished exchange</button>
@@ -272,21 +272,21 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     <button style={button} disabled={!linked||busy||nativeBlocked||!stores.length} onClick={()=>run("upload")}>Upload missing photos</button>
     <button style={button} disabled={!linked||busy||nativeBlocked||!stores.length} onClick={()=>run("download")}>Download missing photos</button>
     <button style={button} disabled={!linked||busy||nativeBlocked||!stores.length} onClick={()=>run("both")}>Sync photos both ways</button>
-    <div style={{borderTop:"1px solid #64748b",marginTop:10,paddingTop:8}}>
+    <div style={{borderTop:"1px solid var(--ft-ui-grid,#64748b)",marginTop:10,paddingTop:8}}>
       <strong>Encrypted private gallery</strong>
       <p>Separate from ordinary photos and backups. Sync here before creating a vault on another device. A PIN or passphrase is needed to view photos, not to transfer them.</p>
       <button type="button" style={button} disabled={!account||!linked||sharedBusy||busy||vaultBusy||nativeBlocked} onClick={syncVault}>{vaultBusy?"Syncing encrypted photos…":"Sync private gallery"}</button>
       {vaultStatus&&<p role="status">{vaultStatus}</p>}
       <strong>Encrypted personal calendar</strong><p>Sync before creating access on another device. If both devices edited independently, exchange stops without overwriting either copy.</p><button type="button" style={button} disabled={!account||!linked||sharedBusy||busy||vaultBusy||nativeBlocked} onClick={syncCalendarVault}>Sync encrypted calendar</button>{calendarVaultStatus&&<p role="status">{calendarVaultStatus}</p>}
     </div>
-    {preview&&<div style={{padding:8,marginTop:8,border:"1px solid #64748b",borderRadius:8}}>
+    {preview&&<div style={{padding:8,marginTop:8,border:"1px solid var(--ft-ui-grid,#64748b)",borderRadius:"var(--ft-ui-radius,8px)"}}>
       <p>Device: {preview.localUnique} unique images / {preview.localRefs} associations</p>
       <p>Drive: {preview.cloudUnique} unique images / {preview.cloudRefs} associations</p>
       <p>To upload: {preview.upload.length} associations · {mb(preview.uploadBytes)} new image bytes</p>
       <p>To download: {preview.download.length} associations · {mb(preview.downloadBytes)} unique image bytes</p>
       <p>Missing owners: {preview.missingOwners} · Unreadable local records: {preview.issues}</p>
     </div>}
-    {transfer&&<div style={{padding:8,marginTop:8,border:"1px solid #64748b",borderRadius:8}}>
+    {transfer&&<div style={{padding:8,marginTop:8,border:"1px solid var(--ft-ui-grid,#64748b)",borderRadius:"var(--ft-ui-radius,8px)"}}>
       <strong>{busy?"Verified transfer progress":"Last attempt progress"}</strong>
       {transfer.uploadTotal>0&&<><p>Upload: {transfer.uploadDone}/{transfer.uploadTotal} associations · {mb(transfer.uploadBytes)} / {mb(transfer.totalUploadBytes)} new image bytes verified</p><progress style={{width:"100%"}} max={transfer.uploadTotal} value={transfer.uploadDone}/>{busy&&<p>Estimated upload remaining: {eta(transfer.uploadEta)}</p>}</>}
       {transfer.downloadTotal>0&&<><p>Download: {transfer.downloadDone}/{transfer.downloadTotal} associations · {mb(transfer.downloadBytes)} / {mb(transfer.totalDownloadBytes)} unique image bytes saved</p><progress style={{width:"100%"}} max={transfer.downloadTotal} value={transfer.downloadDone}/>{busy&&<p>Estimated download remaining: {eta(transfer.downloadEta)}</p>}</>}
