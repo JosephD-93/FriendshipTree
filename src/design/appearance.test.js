@@ -166,3 +166,11 @@ test("migrated panels share neutral surface tokens while keeping priority and he
  assert.match(read("./HealthDashboard.css"),/--ft-ui-card-radius/);
  assert.match(read("./BodyComposition.css"),/--ft-ui-surface/);
 });
+
+test("legacy menu and event editor surfaces follow shared appearance",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");const app=read("../App.jsx");
+ for(const [start,end] of [["searchOpen&&(()=>","partnerFlowerEditor&&"],["showBirthdayPicker&&selectedNode","showHabitEditor&&"],["lassoMenuOpen&&lassoSelected.length","lassoMode&&React.createElement"],["clearLeavesConfirm&&","rakeActive&&viewMode"],["driveBackupSelector&&(()=>","bottomAddDrag&&"]]){
+ const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a);assert.match(app.slice(a,b),/designPalette\.(surface|background)/);assert.match(app.slice(a,b),/uiScale\.radiusPanel/);
+ }
+ assert.match(read("./EventEditor.jsx"),/designVariables\(p\)/);assert.match(read("./EventEditor.css"),/--ft-ui-panel-radius/);
+});
