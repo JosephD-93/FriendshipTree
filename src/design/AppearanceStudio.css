@@ -1,0 +1,30 @@
+/* A full-screen editing workspace; media queries react to rotation without remounting either pane. */
+.ft-appearance-studio{position:fixed;inset:0;box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);overflow:hidden}
+.ft-appearance-studio[open]{display:flex;flex-direction:column}
+.ft-appearance-studio::backdrop{background:var(--ft-ui-bg,#111827)}
+.ft-studio-header{display:flex;align-items:center;justify-content:space-between;gap:var(--ft-ui-space,8px);padding:var(--ft-ui-space,8px) var(--ft-ui-space-large,16px);flex:none;background:var(--ft-ui-frame);border-bottom:1px solid var(--ft-ui-grid)}
+.ft-studio-header h3{min-width:0;overflow-wrap:anywhere}
+.ft-studio-phone-tabs{display:flex;gap:var(--ft-ui-space,8px);padding:var(--ft-ui-space,8px);flex:none}
+.ft-studio-phone-tabs>button{flex:1}
+.ft-studio-workspace{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;flex:1;overflow:hidden}
+.ft-studio-demos,.ft-studio-settings{min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:var(--ft-ui-space-large,16px);box-sizing:border-box}
+.ft-studio-workspace[data-phone-pane="settings"]>.ft-studio-demos,.ft-studio-workspace[data-phone-pane="demo"]>.ft-studio-settings{display:none}
+.ft-studio-demos>.ft-studio-device-preview{margin-top:0!important}
+.ft-studio-demos .ft-studio-preview-svg{max-width:100%}
+.ft-appearance-studio :is(button,input):focus-visible{outline:2px solid var(--ft-ui-accent);outline-offset:2px}
+/* Tablet portrait/landscape, and phone landscape. Independent scroll containers keep the demo in view while editing. */
+@media (min-width:600px), (orientation:landscape) and (min-width:560px){
+ .ft-studio-phone-tabs{display:none}
+ .ft-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .ft-studio-workspace[data-phone-pane]>.ft-studio-demos,.ft-studio-workspace[data-phone-pane]>.ft-studio-settings{display:block}
+ .ft-studio-demos{border-inline-end:1px solid var(--ft-ui-grid);background:var(--ft-ui-bg)}
+ .ft-studio-settings{background:var(--ft-ui-bg)}
+}
+@media (orientation:landscape) and (max-height:500px){
+ .ft-studio-demos,.ft-studio-settings{padding:var(--ft-ui-space,8px)}
+ .ft-studio-demos .ft-studio-preview-note{display:none}
+ .ft-studio-demos .ft-studio-preview-choices{display:flex!important;flex-wrap:wrap;gap:3px!important}
+ .ft-studio-demos .ft-studio-preview-choices>button{flex:1 1 auto;min-height:32px!important}
+ .ft-studio-demos .ft-studio-preview-device>button{min-height:32px!important}
+ .ft-studio-demos .ft-studio-preview-svg{max-height:max(120px,calc(100dvh - 190px));width:100%}
+}

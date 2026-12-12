@@ -207,3 +207,17 @@ test("tablet preview and portal surfaces share appearance without touching priva
  for(const path of ["./LocationManager.css","./StateOfMind.css","./PrivateActivities.css","./PrivateGallery.css"])assert.match(read(path),/var\(--ft-ui-panel-radius,20px\)/);
  assert.match(read("./CalendarNavigation.css"),/\.ft-cal-notebook \.ft-cal-tabs button\{font-size:var\(--ft-ui-caption,12px\)/);
 });
+
+test("appearance studio is a full-screen responsive workspace with independent demo and settings panes",async()=>{
+ const {readFileSync}=await import("node:fs");const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ const ui=read("./AppearanceSettings.jsx"),css=read("./AppearanceStudio.css"),preview=read("./StudioPreview.jsx");
+ assert.match(ui,/showModal\(\)/);assert.match(ui,/createPortal\(<dialog/);
+ assert.ok(ui.indexOf('className="ft-studio-demos"')<ui.indexOf('className="ft-studio-settings"'));
+ assert.match(ui,/data-phone-pane=\{phonePane\}/);
+ assert.match(css,/@media \(min-width:600px\), \(orientation:landscape\) and \(min-width:560px\)/);
+ assert.match(css,/grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+ assert.match(css,/\.ft-studio-demos,\.ft-studio-settings\{[^}]*overflow-y:auto/);
+ assert.match(css,/\.ft-studio-workspace\[data-phone-pane\]>.ft-studio-demos,\.ft-studio-workspace\[data-phone-pane\]>.ft-studio-settings\{display:block\}/);
+ assert.match(preview,/className="ft-studio-preview-svg"/);
+ assert.equal((ui.match(/<StudioPreview palette=\{p\}/g)||[]).length,1);
+});

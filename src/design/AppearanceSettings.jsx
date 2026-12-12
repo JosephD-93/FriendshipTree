@@ -1,6 +1,9 @@
-import {DesignCard,controlStyle} from "./DesignControls.jsx";
+import {DesignCard,DesignButton,controlStyle} from "./DesignControls.jsx";
+import {createPortal} from "react-dom";
+import DesignIcon from "./DesignIcon.jsx";
+import "./AppearanceStudio.css";
 import StudioPreview from "./StudioPreview.jsx";
-import React,{useState} from "react";
+import React,{useState,useEffect,useRef} from "react";
 import BalanceWheel from "./BalanceWheel.jsx";
 import {EXAMPLE_POSITIONS,DIMENSIONS} from "./balanceGeometry.js";
 import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables} from "./appearance.js";
@@ -22,6 +25,16 @@ function PlannerPreview({p}){
 export default function AppearanceSettings({value,onChange,darkMode,display,onDisplayChange}){
   const a=normalizeAppearance(value);
   const [previewDark,setPreviewDark]=useState(darkMode);
+  const [studioOpen,setStudioOpen]=useState(false);
+  const [phonePane,setPhonePane]=useState("settings");
+  const dialogRef=useRef(null);
+  useEffect(()=>{
+    if(!studioOpen)return;
+    const dialog=dialogRef.current;dialog?.showModal();
+    const app=window.Capacitor?.Plugins?.App;let disposed=false,listener=null;
+    if(app?.addListener)Promise.resolve(app.addListener("backButton",()=>setStudioOpen(false))).then(l=>{if(disposed)l?.remove?.();else listener=l}).catch(()=>{});
+    return ()=>{disposed=true;listener?.remove?.();if(dialog?.open)dialog.close()};
+  },[studioOpen]);
   const [name,setName]=useState("");
   const [perfect,setPerfect]=useState(false);
   const [editing,setEditing]=useState(null);
@@ -39,8 +52,21 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   const S=p.scale;
   const button={...controlStyle(p),cursor:"pointer",fontSize:S.body,minWidth:0,overflowWrap:"anywhere"};
   const warning=[[p.text,p.background],[p.text,p.surface],[p.text,p.frame],[p.muted,p.background],[p.muted,p.surface],[p.muted,p.frame]].some(([fg,bg])=>contrastRatio(fg,bg)<4.5);
-  return <section style={{...designVariables(p),background:p.background,color:p.text,padding:S.space,borderRadius:S.radiusCard,margin:"12px 0",border:"1px solid "+p.grid,minWidth:0,fontSize:S.body}}>
-    <h3 style={{fontSize:S.heading,margin:"0 0 4px"}}>Appearance Studio</h3>
+  return <>
+    <DesignButton palette={p} onClick={()=>setStudioOpen(true)} style={{width:"100%"}}><DesignIcon name="cfg"/>Open Appearance Studio</DesignButton>
+    {studioOpen&&createPortal(<dialog ref={dialogRef} className="ft-appearance-studio" aria-labelledby="ft-studio-title" onCancel={e=>{e.preventDefault();setStudioOpen(false)}} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} style={{...designVariables(p),background:p.background,color:p.text,fontSize:S.body}}>
+    <header className="ft-studio-header"><h3 id="ft-studio-title" style={{fontSize:S.heading,margin:0}}>Appearance Studio</h3><DesignButton palette={p} aria-label="Close Appearance Studio" onClick={()=>setStudioOpen(false)} style={{width:S.touch,padding:0}}><DesignIcon name="close"/></DesignButton></header>
+    <nav className="ft-studio-phone-tabs" aria-label="Studio views">{[["demo","Demos"],["settings","Settings"]].map(([id,label])=><DesignButton key={id} palette={p} selected={phonePane===id} aria-pressed={phonePane===id} onClick={()=>setPhonePane(id)}>{label}</DesignButton>)}</nav>
+    <div className="ft-studio-workspace" data-phone-pane={phonePane}>
+    <section className="ft-studio-demos" aria-label="Live demos">
+    <StudioPreview palette={p}/>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,150px),1fr))",gap:S.space,marginTop:S.spaceLarge,alignItems:"start"}}>
+      <div>{ROLES.map(([key,label])=><div key={key} style={{display:"flex",alignItems:"center",gap:4,minHeight:21,fontSize:S.caption}}><span style={{width:12,height:12,borderRadius:2,background:p[key],border:"1px solid "+p.grid,flexShrink:0}}/>{label}</div>)}</div>
+      <PlannerPreview p={p}/>
+    </div>
+    <details style={{marginTop:12}}><summary style={{cursor:"pointer",minHeight:S.touch,display:"flex",alignItems:"center",fontWeight:600,fontSize:S.body}}>Balance wheel design preview</summary><p style={{fontSize:S.caption,color:p.muted}}>Example data only. The live Overview uses the same wheel with your own scores.</p><BalanceWheel positions={perfect?Object.fromEntries(DIMENSIONS.map(([key])=>[key,3])):EXAMPLE_POSITIONS} score={perfect?100:78} palette={p} colors={Object.fromEntries(DIMENSIONS.map(([id,label,color])=>[id,identityColour(p,color)]))}/><label style={{display:"flex",alignItems:"center",gap:S.space,minHeight:S.touch,fontSize:S.body}}><input type="checkbox" checked={perfect} onChange={e=>setPerfect(e.target.checked)}/>Preview perfect balance</label></details>
+    </section>
+    <section className="ft-studio-settings" aria-label="Appearance settings">
     <p style={{fontSize:S.caption,color:p.muted,margin:"0 0 10px"}}>Choose a shared palette. Adjust how distinct category colours look without changing their saved colours. Visual coverage is being extended across the app.</p>
     <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,marginBottom:S.space}}>
       {[true,false].map(d=><button key={String(d)} type="button" aria-pressed={previewDark===d} onClick={()=>setPreviewDark(d)} style={{...button,flex:1,borderColor:previewDark===d?p.accent:p.grid}}>{d?"Dark preview":"Light preview"}</button>)}
@@ -65,15 +91,12 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
       <label style={{display:"block",marginTop:12}}>Corner rounding <span style={{float:"right"}}>{d.rounding}px</span><input type="range" min={0} max={20} step={2} value={d.rounding} onChange={e=>setDisplay({rounding:Number(e.target.value)})} style={{display:"block",width:"100%",accentColor:p.accent}}/></label>
       <button type="button" style={{...button,marginTop:8}} onClick={()=>onDisplayChange?.({...DISPLAY_DEFAULTS})}>Reset display settings</button>
     </DesignCard>
-    <StudioPreview palette={p}/>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,150px),1fr))",gap:S.space,marginTop:S.spaceLarge,alignItems:"start"}}>
-      <div>{ROLES.map(([key,label])=><div key={key} style={{display:"flex",alignItems:"center",gap:4,minHeight:21,fontSize:S.caption}}><span style={{width:12,height:12,borderRadius:2,background:p[key],border:"1px solid "+p.grid,flexShrink:0}}/>{label}</div>)}</div>
-      <PlannerPreview p={p}/>
-    </div>
     <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,marginTop:S.space}}><input aria-label="New palette name" value={name} onChange={e=>setName(e.target.value)} maxLength={48} placeholder="Palette name" style={{...button,flex:"1 1 120px",minWidth:0}}/><button type="button" disabled={a.custom.length>=30} onClick={create} style={button}>Create</button></div>
     {current&&<><button type="button" onClick={()=>setEditing(editing===current.id?null:current.id)} style={{...button,width:"100%",marginTop:6}}>{editing===current.id?"Done editing":"Edit selected palette"}</button>
       {editing===current.id&&<div style={{marginTop:8}}>{ROLES.map(([key,label])=><label key={key} style={{display:"flex",alignItems:"center",justifyContent:"space-between",fontSize:S.body,minHeight:S.touch}}>{label}<input type="color" aria-label={label} value={p[key]} onChange={e=>changeColour(key,e.target.value)} style={{width:44,height:44,padding:3,border:0,background:"transparent"}}/></label>)}</div>}</>}
-    <details style={{marginTop:12}}><summary style={{cursor:"pointer",minHeight:S.touch,display:"flex",alignItems:"center",fontWeight:600,fontSize:S.body}}>Balance wheel design preview</summary><p style={{fontSize:S.caption,color:p.muted}}>Example data only. The live Overview uses the same wheel with your own scores.</p><BalanceWheel positions={perfect?Object.fromEntries(DIMENSIONS.map(([key])=>[key,3])):EXAMPLE_POSITIONS} score={perfect?100:78} palette={p} colors={Object.fromEntries(DIMENSIONS.map(([id,label,color])=>[id,identityColour(p,color)]))}/><label style={{display:"flex",alignItems:"center",gap:S.space,minHeight:S.touch,fontSize:S.body}}><input type="checkbox" checked={perfect} onChange={e=>setPerfect(e.target.checked)}/>Preview perfect balance</label></details>
     {warning&&<p role="status" style={{fontSize:S.caption,color:p.text}}>Some text colours may be difficult to read. Try increasing contrast.</p>}
-  </section>;
+  </section>
+    </div>
+    </dialog>,document.body)}
+  </>;
 }
