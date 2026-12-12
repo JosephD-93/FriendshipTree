@@ -1,3 +1,6 @@
+import {listDriveFiles} from "./driveDownload.js";
+import {getLinkedStackJournal} from "./stackDriveSync.js";
+import {verifyDriveAccount} from "./migrationPreview.js";
 // One compact ledger per installation per linked account/folder/seed.
 // Acknowledgements are evidence of a completed exchange, NOT permission to prune.
 // Old clients and devices that have not enrolled may still have unsynced changes.
@@ -48,4 +51,28 @@ export async function acknowledgeRecordHeads({request,storage,account,folder,see
  if(state.id){state.pending={id:state.id,value:next,create:false};}
  else{const reserved=await reserve(request,next);state.pending={...reserved,create:true};}
  persist();await complete();return {changed:true};
+}
+
+ // Read-only comparison with this installation's last confirmed record heads.
+ // This is not a full inventory of all devices or proof of global convergence.
+export async function inspectDeviceAcknowledgements({request,storage,account}){
+ const verify=async()=>{if((await verifyDriveAccount(request)).permissionId!==account)throw Error("Google account changed");};
+ await verify();
+ const {folderId:folder,journal}=await getLinkedStackJournal(request,storage,account),seed=journal.seedId;
+ const local=JSON.parse(storage.getItem(key(account,folder,seed))||"null");
+ const escaped=String(folder).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+ const files=(await listDriveFiles(request,"'"+escaped+"' in parents and trashed=false and name contains '"+PREFIX+"'")).filter(f=>f.name?.startsWith(PREFIX));
+ if(files.length>100)throw Error("Too many acknowledgement files; review linked installations");
+ const devices=[],seen=new Set();
+ for(const f of files){
+  if(f.name!==PREFIX+f.id+".json")throw Error("Unexpected acknowledgement filename");
+  const value=await request(FILES+encodeURIComponent(f.id)+"?alt=media");
+  validateDeviceAcknowledgement(value,{seed,device:value?.device});
+  if(seen.has(value.device))throw Error("Duplicate installation acknowledgement; review linking");
+  seen.add(value.device);
+  const reference=local?.confirmed?.heads||{},keys=Object.keys(reference);
+  devices.push({device:value.device,isLocal:value.device===local?.device,at:f.modifiedTime||null,acknowledged:Object.keys(value.heads).length,matching:keys.filter(k=>Object.hasOwn(value.heads,k)&&value.heads[k]===reference[k]).length,compared:keys.length});
+ }
+ await verify();
+ return {devices,localPending:!!local?.pending,checkedAt:new Date().toISOString()};
 }
