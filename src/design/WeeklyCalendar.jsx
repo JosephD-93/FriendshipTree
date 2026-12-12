@@ -1,6 +1,8 @@
 import React,{useState,useMemo} from "react";
 import {AvailabilityControls} from "./AvailabilityOverlay.jsx";
-import {ListTodo,Flag,BookOpen,Camera} from "lucide-react";
+import {ListTodo,Flag,BookOpen,Camera,CameraOff,Images,Settings,X} from "lucide-react";
+import CalendarCompressionButton from "./CalendarCompressionButton.jsx";
+import "./CalendarNavigation.css";
 import {tasksForDay} from "./taskOrganiser.js";
 import {NowDot} from "./CalendarNow.jsx";
 import {weekDates,sortedWeekEvents,weekMinutes,weekTime,shortEventDuration} from "./calendarWeek.js";
@@ -8,14 +10,17 @@ import {onColour,calendarIdentityStyle} from "./appearance.js";
 import WeeklyTimeline from "./WeeklyTimeline.jsx";
 import {CalendarPhotoStrip} from "./CalendarPhotoView.jsx";
 import "./WeeklyCalendar.css";
-export default function WeeklyCalendar({day,events,birthdays,people,onDay,onAdd,palette,now,mode="events",tasks=[],notes={},photos={},availabilityAppearance,showPhotos=false,photoSettings}){
+export default function WeeklyCalendar({day,events,birthdays,people,onDay,onAdd,palette,now,mode="events",tasks=[],notes={},photos={},availabilityAppearance,showPhotos=false,photoSettings,onModeChange,contentMode=showPhotos?"combined":"activities",onPhotoMode,settings,photoContent=null}){
   const today=now.date;
   const [ids,setIds]=useState([]),[availabilityMode,setAvailabilityMode]=useState("blocked"),[activityColours,setActivityColours]=useState(false);
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const PhotoIcon=contentMode==="photos"?Camera:contentMode==="combined"?Images:CameraOff;
   const selectedPeople=useMemo(()=>people.filter(p=>ids.includes(p.id)),[people,ids]);
   const marker=active=><div className={"ft-now-compact"+(active?" ft-now-compact-active":"")}><NowDot inline color={palette.accent}/><span>{weekTime(now.minute)} · Now</span></div>;
-  return <section className="ft-week" aria-label="Week overview" style={{"--wk-bg":palette.background,"--wk-card":palette.surface,"--wk-frame":palette.frame,"--wk-text":palette.text,"--wk-muted":palette.muted,"--wk-grid":palette.grid,"--wk-accent":palette.accent,"--wk-on":onColour(palette.accent)}}>
-    {<AvailabilityControls people={people} ids={ids} setIds={setIds} mode={availabilityMode} setMode={setAvailabilityMode} activityColours={activityColours} setActivityColours={setActivityColours}/>}
-    {mode==="day"||selectedPeople.length>0?<WeeklyTimeline day={day} events={events} birthdays={birthdays} onDay={onDay} onAdd={onAdd} palette={palette} now={now} availabilityPeople={selectedPeople} availabilityMode={availabilityMode} appearance={availabilityAppearance} activityColours={activityColours} photos={showPhotos?photos:{}} showPhotos={showPhotos} photoSettings={photoSettings}/>:<div className="ft-week-grid">{weekDates(day).map((key,index)=>{
+  return <section className="ft-week" aria-label="Week overview" style={{"--wk-bg":palette.background,"--wk-card":palette.surface,"--wk-frame":palette.frame,"--wk-text":palette.text,"--wk-muted":palette.muted,"--wk-grid":palette.grid,"--wk-accent":palette.accent,"--wk-on":onColour(palette.accent),"--cal-surface":palette.surface,"--cal-frame":palette.frame,"--cal-grid":palette.grid,"--cal-text":palette.text,"--cal-accent":palette.accent}}>
+    {<AvailabilityControls people={people} ids={ids} setIds={setIds} mode={availabilityMode} setMode={setAvailabilityMode} activityColours={activityColours} setActivityColours={setActivityColours} toolbarExtras={<>{onPhotoMode&&<button type="button" aria-label={"Calendar photos: "+contentMode} title="Change calendar photo display" aria-pressed={contentMode!=="activities"} onClick={onPhotoMode}><PhotoIcon size={23}/></button>}{onModeChange&&<CalendarCompressionButton compressed={mode==="events"&&!selectedPeople.length} disabled={selectedPeople.length>0||contentMode==="photos"} onToggle={()=>onModeChange(mode==="day"?"events":"day")}/>}{settings&&<button type="button" aria-label="Calendar settings" title="Calendar settings" aria-pressed={settingsOpen} onClick={()=>setSettingsOpen(v=>!v)}><Settings size={23}/></button>}</>}/>}
+    {settingsOpen&&<section className="ft-daily-tool-panel"><header><strong>Calendar settings</strong><button type="button" aria-label="Close settings" onClick={()=>setSettingsOpen(false)}><X size={18}/></button></header>{settings}</section>}
+    {photoContent&&!selectedPeople.length?photoContent:mode==="day"||selectedPeople.length>0?<WeeklyTimeline day={day} events={events} birthdays={birthdays} onDay={onDay} onAdd={onAdd} palette={palette} now={now} availabilityPeople={selectedPeople} availabilityMode={availabilityMode} appearance={availabilityAppearance} activityColours={activityColours} photos={showPhotos?photos:{}} showPhotos={showPhotos} photoSettings={photoSettings}/>:<div className="ft-week-grid">{weekDates(day).map((key,index)=>{
       const date=new Date(key+"T12:00:00"),list=sortedWeekEvents(events[key]),birth=birthdays[key]||[],isToday=key===today;
       const activeIndex=isToday?list.findIndex(e=>{const start=weekMinutes(e.startTime),end=weekMinutes(e.endTime);return start!==null&&start<=now.minute&&now.minute<(end!==null&&end>start?end:start+30)}):-1;
       const nextIndex=isToday&&activeIndex<0?list.findIndex(e=>{const start=weekMinutes(e.startTime);return start!==null&&start>now.minute}):-1;
