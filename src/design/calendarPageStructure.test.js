@@ -229,3 +229,21 @@ test("mood is a daily toolbar panel with timeline visibility inside, and sleep a
  const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8"),mood=readFileSync(new URL("./StateOfMind.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");
  assert.match(tools,/\["mood","Mood",Smile\]/);assert.match(source,/mood:React.createElement\(MoodLogPanel/);assert.match(mood,/Show mood on timeline/);assert.match(dailyGridSource,/const moodLane=useMoodLane\(\)/);assert.doesNotMatch(dailyGridSource,/ft-mood-daily-tools/);assert.match(css,/\.ft-daily-early-chevron\{left:1px;right:auto\}/);
 });
+
+test("daily and weekly use the same corner compression control and keep independent preferences",()=>{
+ const daily=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8");
+ const weekly=readFileSync(new URL("./WeeklyCalendar.jsx",import.meta.url),"utf8");
+ const button=readFileSync(new URL("./CalendarCompressionButton.jsx",import.meta.url),"utf8");
+ const availability=readFileSync(new URL("./AvailabilityOverlay.jsx",import.meta.url),"utf8");
+ assert.match(button,/compressed\?Maximize2:Minimize2/);
+ assert.match(daily,/<CalendarCompressionButton key=\{id\} compressed=\{condensed\} onToggle=\{onCondense\}/);
+ assert.match(weekly,/<CalendarCompressionButton compressed=\{mode==="events"&&!selectedPeople.length\}/);
+ assert.match(weekly,/disabled=\{selectedPeople.length>0\|\|contentMode==="photos"\}/);
+ assert.match(weekly,/photoContent&&!selectedPeople.length\?photoContent:mode==="day"\|\|selectedPeople.length>0/);
+ assert.match(availability,/toolbarExtras\?"ft-daily-tool-row":"ft-av-toolbar"/);
+ assert.match(source,/localStorage\.getItem\("ft_daily_condensed_v1"\)/);
+ assert.match(source,/localStorage\.setItem\("ft_daily_condensed_v1",String\(value\)\)/);
+ assert.match(source,/onModeChange:changeWeekMode,contentMode,onPhotoMode:/);
+ assert.match(source,/localStorage\.setItem\("friendshiptree_week_view_v1",value\)/);
+ for(const code of [daily,weekly,button,availability])parse(code,{sourceType:"module",plugins:["jsx"]});
+});
