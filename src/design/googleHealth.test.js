@@ -22,3 +22,9 @@ test("historical reads paginate, keep missing values distinct, and record partia
 test("401 triggers retry even when other requests succeed",async()=>{
  await assert.rejects(readGoogleHealthRange({get:async({url})=>url.includes("/sleep/")?{status:401}:{status:200,data:{}}},"token",day,next),e=>e.status===401);
 });
+
+test("missing provider values preserve measured history without treating zero as missing",()=>{
+ const day="2026-12-11",old={[day]:{"daily-resting-heart-rate":62,"daily-oxygen-saturation":0,sleep:{minutes:420}}};
+ assert.deepEqual(mergeGoogleHistory(old,{[day]:{"daily-resting-heart-rate":null,"daily-oxygen-saturation":null,sleep:null}}),old);
+ assert.equal(mergeGoogleHistory(old,{[day]:{"daily-resting-heart-rate":61}})[day]["daily-resting-heart-rate"],61);
+});
