@@ -4,24 +4,9 @@ import DesignIcon from "./DesignIcon.jsx";
 import "./AppearanceStudio.css";
 import StudioPreview from "./StudioPreview.jsx";
 import React,{useState,useEffect,useRef} from "react";
-import BalanceWheel from "./BalanceWheel.jsx";
-import {EXAMPLE_POSITIONS,DIMENSIONS} from "./balanceGeometry.js";
+import {DIMENSIONS} from "./balanceGeometry.js";
 import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables} from "./appearance.js";
 
-function PlannerPreview({p}){
-  const events=[["Morning routine","routine",0,1.5],["Work","work",2,2],["Lunch with friends","social",4.5,1.5],["Gym","health",7,2]];
-  return <svg viewBox="0 0 180 226" width="100%" role="img" aria-label="Example daily planner using this palette">
-    <rect width="180" height="226" rx="9" fill={p.background} stroke={p.grid}/>
-    <path d="M9 0H171Q180 0 180 9V40H0V9Q0 0 9 0" fill={p.frame}/>
-    <text x="9" y="15" fontSize="11" fontWeight="700" fill={p.text}>November</text>
-    {[23,24,25,26,27,28,29].map((d,i)=><g key={d}><circle cx={14+i*25} cy="29" r="8" fill={i===5?p.accent:"none"}/><text x={14+i*25} y="32" textAnchor="middle" fontSize="8" fill={i===5?onColour(p.accent):p.muted}>{d}</text></g>)}
-    <rect y="40" width="180" height="17" fill={p.surface}/><text x="8" y="51" fontSize="8" fill={p.text}>Saturday 28 · Day view</text>
-    {Array.from({length:10},(_,i)=><g key={i}><text x="3" y={65+i*15} fontSize="6.5" fill={p.muted}>{String(8+i).padStart(2,"0")}:00</text><line x1="25" x2="177" y1={62+i*15} y2={62+i*15} stroke={p.grid} strokeWidth=".7"/></g>)}
-    {events.map(([name,key,start,duration])=>{const paint=identityPaint(p,p[key]);return <g key={key}><rect x="27" y={63+start*15} width="149" height={duration*15-2} rx="3" fill={paint.background} stroke={paint.color}/><text x="32" y={73+start*15} fontSize="8" fontWeight="600" fill={paint.text}>{name}</text></g>})}
-    <path d="M0 211H180V217Q180 226 171 226H9Q0 226 0 217Z" fill={p.frame}/>
-    {["Map","Planner","Overview","More"].map((n,i)=><text key={n} x={23+i*45} y="221" textAnchor="middle" fontSize="7" fill={i===1?p.accent:p.muted}>{n}</text>)}
-  </svg>;
-}
 export default function AppearanceSettings({value,onChange,darkMode,display,onDisplayChange}){
   const a=normalizeAppearance(value);
   const [previewDark,setPreviewDark]=useState(darkMode);
@@ -36,7 +21,6 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
     return ()=>{disposed=true;listener?.remove?.();if(dialog?.open)dialog.close()};
   },[studioOpen]);
   const [name,setName]=useState("");
-  const [perfect,setPerfect]=useState(false);
   const [editing,setEditing]=useState(null);
   const mode=previewDark?"dark":"light";
   const d=normalizeDisplay(display);
@@ -50,21 +34,22 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   const current=a.custom.find(x=>x.id===a.selected);
   const changeColour=(key,colour)=>onChange({...a,custom:a.custom.map(x=>x.id===current.id?{...x,[mode]:{...x[mode],[key]:colour}}:x)});
   const S=p.scale;
+  useEffect(()=>{
+    if(!studioOpen)return;
+    const root=document.documentElement,meta=document.querySelector('meta[name="theme-color"]'),previous=root.style.backgroundColor,previousMeta=meta?.getAttribute("content");
+    root.style.backgroundColor=p.frame;meta?.setAttribute("content",p.frame);
+    return ()=>{root.style.backgroundColor=previous;if(previousMeta!==null&&previousMeta!==undefined)meta?.setAttribute("content",previousMeta)};
+  },[studioOpen,p.frame]);
   const button={...controlStyle(p),cursor:"pointer",fontSize:S.body,minWidth:0,overflowWrap:"anywhere"};
   const warning=[[p.text,p.background],[p.text,p.surface],[p.text,p.frame],[p.muted,p.background],[p.muted,p.surface],[p.muted,p.frame]].some(([fg,bg])=>contrastRatio(fg,bg)<4.5);
   return <>
     <DesignButton palette={p} onClick={()=>setStudioOpen(true)} style={{width:"100%"}}><DesignIcon name="cfg"/>Open Appearance Studio</DesignButton>
     {studioOpen&&createPortal(<dialog ref={dialogRef} className="ft-appearance-studio" aria-labelledby="ft-studio-title" onCancel={e=>{e.preventDefault();setStudioOpen(false)}} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} style={{...designVariables(p),background:p.background,color:p.text,fontSize:S.body}}>
-    <header className="ft-studio-header"><h3 id="ft-studio-title" style={{fontSize:S.heading,margin:0}}>Appearance Studio</h3><DesignButton palette={p} aria-label="Close Appearance Studio" onClick={()=>setStudioOpen(false)} style={{width:S.touch,padding:0}}><DesignIcon name="close"/></DesignButton></header>
+    <header className="ft-studio-header"><h3 id="ft-studio-title" style={{fontSize:S.body,margin:0}}>Appearance Studio</h3><DesignButton palette={p} aria-label="Close Appearance Studio" onClick={()=>setStudioOpen(false)} className="ft-studio-close" style={{width:S.touch,padding:0}}><DesignIcon name="close"/></DesignButton></header>
     <nav className="ft-studio-phone-tabs" aria-label="Studio views">{[["demo","Demos"],["settings","Settings"]].map(([id,label])=><DesignButton key={id} palette={p} selected={phonePane===id} aria-pressed={phonePane===id} onClick={()=>setPhonePane(id)}>{label}</DesignButton>)}</nav>
     <div className="ft-studio-workspace" data-phone-pane={phonePane}>
     <section className="ft-studio-demos" aria-label="Live demos">
     <StudioPreview palette={p}/>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,150px),1fr))",gap:S.space,marginTop:S.spaceLarge,alignItems:"start"}}>
-      <div>{ROLES.map(([key,label])=><div key={key} style={{display:"flex",alignItems:"center",gap:4,minHeight:21,fontSize:S.caption}}><span style={{width:12,height:12,borderRadius:2,background:p[key],border:"1px solid "+p.grid,flexShrink:0}}/>{label}</div>)}</div>
-      <PlannerPreview p={p}/>
-    </div>
-    <details style={{marginTop:12}}><summary style={{cursor:"pointer",minHeight:S.touch,display:"flex",alignItems:"center",fontWeight:600,fontSize:S.body}}>Balance wheel design preview</summary><p style={{fontSize:S.caption,color:p.muted}}>Example data only. The live Overview uses the same wheel with your own scores.</p><BalanceWheel positions={perfect?Object.fromEntries(DIMENSIONS.map(([key])=>[key,3])):EXAMPLE_POSITIONS} score={perfect?100:78} palette={p} colors={Object.fromEntries(DIMENSIONS.map(([id,label,color])=>[id,identityColour(p,color)]))}/><label style={{display:"flex",alignItems:"center",gap:S.space,minHeight:S.touch,fontSize:S.body}}><input type="checkbox" checked={perfect} onChange={e=>setPerfect(e.target.checked)}/>Preview perfect balance</label></details>
     </section>
     <section className="ft-studio-settings" aria-label="Appearance settings">
     <p style={{fontSize:S.caption,color:p.muted,margin:"0 0 10px"}}>Choose a shared palette. Adjust how distinct category colours look without changing their saved colours. Visual coverage is being extended across the app.</p>

@@ -55,7 +55,7 @@ test("live Overview mounts the same wheel as Studio and retains category navigat
  assert.doesNotMatch(read("../App.jsx"),/function OverviewBalanceMap\(/);
  assert.match(read("./LiveBalanceWheel.jsx"),/liveBalance\(dimensions\)/);
  assert.match(read("./LiveBalanceWheel.jsx"),/<BalanceWheel[^>]+onSelect=\{onSelect\}/);
- assert.match(read("./AppearanceSettings.jsx"),/<BalanceWheel positions=/);
+ assert.match(read("./StudioPreview.jsx"),/<BalanceWheel positions=/);
  assert.match(read("./BalanceWheel.jsx"),/onSelect\(d.key\)/);
  assert.match(read("./BalanceWheel.jsx"),/onKeyDown=/);
 });
