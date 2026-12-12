@@ -131,3 +131,25 @@ test("fresh post-upload listing bypasses a delayed change feed and invalidates i
  assert.deepEqual((await createDriveRecordIndex(opts).read()).files.map(f=>f.id),["a","new"]);
  assert.equal(calls[0],"/drive/v3/changes/startPageToken");
 });
+
+import {startProgress,advanceProgress,finishProgress,classifyStage,retryGroups} from "./syncProgressModel.js";
+test("sync timing accumulates repeated phases and keeps category time",()=>{
+ let p=startProgress(["health","photos"],1000);
+ p=advanceProgress(p,{phase:"local",group:"health",now:2000});
+ p=advanceProgress(p,{phase:"local",group:"health",now:2500});
+ p=advanceProgress(p,{phase:"cloud",group:"health",now:4000});
+ p=advanceProgress(p,{phase:"photoCloud",group:"photos",now:6000});
+ p=advanceProgress(p,{phase:"photoUpload",group:"photos",now:7000});
+ p=finishProgress(p,9000);
+ assert.deepEqual(p.groupTimes,{health:4000,photos:3000});
+ assert.deepEqual(p.phaseTimes,{prepare:1000,local:2000,cloud:2000,photoCloud:1000,photoUpload:2000});
+ assert.equal(classifyStage("Checking cloud index 2/5","photos"),"photoCloud");
+ assert.equal(classifyStage("Confirming device acknowledgements","health"),"ack");
+ assert.deepEqual(retryGroups(["health","photos","planner"],["photos","planner"],{issues:2}),["health","photos"]);
+});
+test("acknowledgement errors keep their category eligible for retry and photo diagnostics persist",async()=>{
+ const done=[];
+ const result=await runCombinedSync({selected:["health","photos"],syncRecords:async()=>({ok:true,sent:1,acknowledgement:{error:"not saved"}}),allowPhotos:async()=>true,syncPhotos:async()=>({ok:true,issues:1,issueDetails:[{store:"photos",key:"p",message:"unreadable"}]}),onDone:id=>done.push(id)});
+ assert.equal(result.ok,false);assert.deepEqual(done,["photos"]);assert.equal(result.issueDetails[0].key,"p");
+ assert.deepEqual(retryGroups(["health","photos"],done,result),["health","photos"]);
+});
