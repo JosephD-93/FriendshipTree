@@ -26,3 +26,22 @@ test("small histories and failed optional listings still use originals",async()=
  assert.equal((await readPackedHistory({...args,files})).length,64);
  assert.deepEqual(calls,[5,64]);
 });
+
+test("valid cloud bundle serves original packets without individual downloads; bad bundle falls back",async()=>{
+ const {pack,files}=await build(),packFile={id:"bundle",name:"record-history-pack-v1-tasks-bundle.json",size:"1234",createdTime:"2026-12-12"};
+ if(!globalThis.crypto?.subtle)return;
+ const read=async value=>{
+  const originals=[];
+  const request=async url=>{
+   if(url.includes("?alt=media"))return value;
+   const q=new URL(url).searchParams.get("q");
+   if(q.includes("record-history-pack"))return {files:[packFile]};
+   return {files};
+  };
+  const result=await readPackedHistory({request,folder:"folder",seed:"seed",collection:"tasks",files,readOriginal:async subset=>{originals.push(...subset);return subset.map(f=>({id:f.id,value:pack.entries.find(e=>e.id===f.id).value}));}});
+  return {result,originals};
+ };
+ const good=await read(pack);assert.equal(good.result.length,64);assert.equal(good.originals.length,0);
+ const bad=structuredClone(pack);bad.entries[0].value.records[0].text="corrupt";
+ const fallback=await read(bad);assert.equal(fallback.result.length,64);assert.equal(fallback.originals.length,64);
+});
