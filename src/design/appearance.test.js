@@ -365,3 +365,16 @@ test("map identity shares the activity fill modes without losing text contrast",
  const p=resolveDesignPalette(undefined,true);
  assert.equal(mapIdentityPaint(p,"#FF0000",{category:true}).fillOpacity,0);
 });
+
+test("category rails remain subtle with readable coloured labels in every placement",()=>{
+ for(const selected of Object.keys(PRESETS))for(const dark of [true,false])for(const placement of ["outline","tinted","filled"]){
+  const p=resolveDesignPalette({selected,presentation:{strength:100,placement}},dark);
+  for(const color of ["#121212","#FFFF00","#E5A2B0","#275590",p.background]){
+   const paint=mapIdentityPaint(p,color,{category:true});
+   assert.equal(paint.color,color);
+   assert.equal(paint.fillOpacity,placement==="outline"?0:placement==="tinted"?.10:.22);
+   assert.ok(contrastRatio(paint.text,paint.background)>=4.5);
+   if(placement==="outline")assert.equal(paint.background,p.background);
+  }
+ }
+});
