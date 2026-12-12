@@ -19,3 +19,15 @@ export function eligibleRecordGroups({storage,account,groups}){
   });
  }).map(([group])=>group);
 }
+
+ // Yield the shared workspace after every automatic pass. A small random
+ // offset stops installations that resume together retrying in lockstep.
+export function handoffDelay({result,random=0.5}={}){
+ const jitter=Math.round(Math.max(0,Math.min(1,random))*30000);
+ return (result?.ok?60000:45000)+jitter;
+}
+export function chooseAutomaticGroup(groups,cursor=0){
+ if(!groups.length)return {group:null,next:0};
+ const i=Math.max(0,Math.floor(cursor))%groups.length;
+ return {group:groups[i],next:(i+1)%groups.length};
+}

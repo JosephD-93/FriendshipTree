@@ -1,6 +1,6 @@
 import {exchangeRecordGroup} from "../services/recordDriveSync.js";
 import {GROUP_COLLECTIONS} from "../services/recordExchangeCore.js";
-import {SYNC_DELAY,nextSyncDelay,nextWakeAt,eligibleRecordGroups} from "../services/adaptiveSyncSchedule.js";
+import {SYNC_DELAY,nextSyncDelay,nextWakeAt,eligibleRecordGroups,chooseAutomaticGroup,handoffDelay} from "../services/adaptiveSyncSchedule.js";
 import {beginCoordinatedSync,coordinatedRequest} from "../services/cloudSyncSession.js";
 import {useEffect,useRef,useState} from "react";
 import {exchangeLocations,locationSyncEnabled} from "../services/locationDriveSync.js";
@@ -11,7 +11,7 @@ const flag=id=>"friendshiptree_foreground_sync_v1:"+id;
 export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRun}){
   const id=account?.permissionId;
   const [revision,setRevision]=useState(0),[status,setStatus]=useState({kind:"idle",message:""}),[busy,setBusy]=useState(false);
-  const latest=useRef(null),running=useRef(false),paused=useRef(null),wake=useRef(null),blockedGroups=useRef(new Set());
+  const latest=useRef(null),running=useRef(false),paused=useRef(null),wake=useRef(null),blockedGroups=useRef(new Set()),groupCursor=useRef(0);
   let stack=null,details=null,enabled=false,recordsEnabled=false;
   try{if(id){stack=getStackSyncStatus(localStorage,id);details=getDetailSyncStatus(localStorage,id);enabled=localStorage.getItem(flag(id))==="1";recordsEnabled=localStorage.getItem(recordsFlag(id))==="1";}}catch{}
   const ready=!!stack?.joined&&!!details?.joined;
@@ -27,9 +27,9 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
     let ownSession=null;
     try{
       const args=l.makeArgs(automatic);
-      if(!existingSession&&l.ready&&mode==="all")ownSession=await beginCoordinatedSync({request:args.request,storage:localStorage,account:accountId,automatic,progress:update});
+      if(!existingSession&&l.ready&&mode==="all")ownSession=await beginCoordinatedSync({request:args.request,cleanupRequest:args.cleanupRequest,storage:localStorage,account:accountId,automatic,progress:update});
       const session=existingSession||ownSession,base={request:session?coordinatedRequest(args.request,session):args.request,account:accountId,storage:localStorage,progress:update};
-      let stackResult=null,detailResult=null,locationResult=null;const recordResults=[],recordErrors=[];
+      let stackResult=null,detailResult=null,locationResult=null;const recordResults=[],recordErrors=[];let rotationPending=false;
       if(mode==="all")stackResult=await exchangeStack({...base,mode:"sync",getCurrent:args.getCurrent,getNodes:args.getNodes,apply:args.applyStack});
       if(mode==="initial"||latest.current.ready)detailResult=await exchangeDetails({...base,getNodes:args.getNodes,apply:args.applyDetails,automatic,
         confirmInitial:async(plan,nodes)=>{
@@ -41,7 +41,9 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
       if(automatic&&mode==="all"&&locationSyncEnabled(localStorage,accountId))locationResult=await exchangeLocations({...base,automatic:true,bulk:false});
       if(automatic&&mode==="all"&&l.recordsEnabled&&args.recordBridge){
         const {resolvePreferences,resolveHabits,resolveHealth,...bridge}=args.recordBridge;
-        for(const group of eligibleRecordGroups({storage:localStorage,account:accountId,groups:GROUP_COLLECTIONS})){
+        const groups=eligibleRecordGroups({storage:localStorage,account:accountId,groups:GROUP_COLLECTIONS}).filter(g=>!blockedGroups.current.has(g));
+        const selected=chooseAutomaticGroup(groups,groupCursor.current);groupCursor.current=selected.next;rotationPending=selected.next!==0;
+        for(const group of selected.group?[selected.group]:[]){
           if(blockedGroups.current.has(group))continue;
           if(document.hidden||navigator.onLine===false||latest.current.id!==accountId||!latest.current.recordsEnabled)break;
           const result=await exchangeRecordGroup({...base,group,bridge,confirmFirst:()=>false});
@@ -56,7 +58,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
       if(latest.current.id!==accountId)return {ok:false,message:"Google account changed."};
       if(detailResult?.cancelled)setStatus({kind:"idle",message:"Initial review cancelled; no details changed."});
       else setStatus({kind:blockedGroups.current.size?"paused":recordErrors.length?"idle":"synced",message:"Stack "+(stackResult?stackResult.sent+" sent, "+stackResult.received+" received":"unchanged")+"; details "+(detailResult?detailResult.sent+" sent, "+detailResult.received+" received":"not linked")+(recordErrors.length?" · "+recordErrors.join("; "):recordResults.length?" · Linked records checked.":"")+(blockedGroups.current.size?" · Some categories paused; use Sync Now to review.":""),at:new Date().toISOString()});
-      return {ok:!detailResult?.cancelled&&!recordErrors.length,stackResult,detailResult,locationResult,recordResults,message:detailResult?.cancelled?"Initial review cancelled.":"Data exchange complete."};
+      return {ok:!detailResult?.cancelled&&!recordErrors.length,stackResult,detailResult,locationResult,recordResults,rotationPending,message:detailResult?.cancelled?"Initial review cancelled.":"Data exchange complete."};
     }catch(e){
       if(latest.current.id===accountId){
         const message=e?.message||String(e);
@@ -69,7 +71,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
     }finally{try{await ownSession?.release();}finally{running.current=false;setBusy(false);setRevision(v=>v+1);if(!automatic)wake.current?.();}}
   };
   const runRef=useRef(run);runRef.current=run;
-  useEffect(()=>{paused.current=null;blockedGroups.current.clear();setStatus({kind:"idle",message:""});},[id]);
+  useEffect(()=>{paused.current=null;blockedGroups.current.clear();groupCursor.current=0;setStatus({kind:"idle",message:""});},[id]);
   useEffect(()=>{
     if(!id||!enabled||!ready||settingsOpen)return;
     let active=true,timer=null,inFlight=false,delay=SYNC_DELAY.active,lastStarted=0,due=Infinity,notBefore=0,failures=0,dirty=false;
@@ -88,7 +90,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
         if(!active)return;
         failures=result?.ok?0:failures+1;
         delay=nextSyncDelay({previous:delay,result,failures:Math.max(0,failures-1),dirty});
-        notBefore=result?.ok?0:Date.now()+delay;
+        const handoff=handoffDelay({result,random:Math.random()});if(result?.ok&&result.rotationPending)delay=Math.min(delay,SYNC_DELAY.active);delay=Math.max(delay,handoff);notBefore=Date.now()+handoff; if(!result?.ok)notBefore=Date.now()+delay;
       }catch{failures++;delay=nextSyncDelay({previous:delay,failures:failures-1});notBefore=Date.now()+delay;}finally{inFlight=false;schedule(delay);}
     };
     wake.current=()=>{dirty=true;if(!inFlight)schedule(SYNC_DELAY.edit);};

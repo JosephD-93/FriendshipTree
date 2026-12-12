@@ -22,17 +22,19 @@ export function liveSyncTickets(files,{folder,seed,now=Date.now(),ttl=TTL}){
  }
  return result.sort((a,b)=>Date.parse(a.createdTime)-Date.parse(b.createdTime)||a.id.localeCompare(b.id));
 }
-export async function acquireSyncTicket({request,folder,seed,automatic=false,progress=()=>{},now=()=>Date.now(),sleep=delay,uuid=()=>crypto.randomUUID(),maxWait=90000,ttl=TTL,heartbeat=HEARTBEAT,guardInterval=GUARD,settle=1200}){
+export async function acquireSyncTicket({request,cleanupRequest=request,folder,seed,automatic=false,progress=()=>{},now=()=>Date.now(),sleep=delay,uuid=()=>crypto.randomUUID(),maxWait=90000,ttl=TTL,heartbeat=HEARTBEAT,guardInterval=GUARD,settle=1200}){
+ // Automatic checks must not create another waiting ticket behind an owner.
+ const list=()=>listDriveFiles(request,quote(folder)+" in parents and trashed=false and name contains "+quote(PREFIX));
+ if(automatic&&liveSyncTickets(await list(),{folder,seed,now:now(),ttl}).length)throw Error("Another device is synchronising; retry when finished");
  const ticket=uuid(),name=PREFIX+ticket,props={kind:"sync-session-v1",seed,ticket};
  const id=(await request(API+"/generateIds?count=1&space=drive&type=files"))?.ids?.[0];
  if(!id)throw Error("Drive could not allocate a sync ticket");
  const url=API+"/"+encodeURIComponent(id)+"?fields="+fields;
  const get=()=>request(url);
  const patch=body=>request(url,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
- const list=()=>listDriveFiles(request,quote(folder)+" in parents and trashed=false and name contains "+quote(PREFIX));
  let closed=false,owned=false,lastBeat=0,lastCheck=0,created=false,serial=Promise.resolve();
  const valid=f=>f?.id===id&&f.name===name&&f.parents?.includes(folder)&&!f.trashed&&f.appProperties?.ticket===ticket&&f.appProperties?.seed===seed&&f.appProperties?.kind===props.kind;
- const release=async()=>{if(closed)return;closed=true;await serial.catch(()=>{});if(!created)return;try{const own=await get();if(valid(own))await patch({trashed:true});}catch{/* Expiry makes abandoned tickets nonblocking; never trash another device's ticket. */}};
+ const release=async()=>{if(closed)return;closed=true;await serial.catch(()=>{});if(!created)return;try{const own=await cleanupRequest(url);if(valid(own))await cleanupRequest(url,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({trashed:true})});}catch{/* Expiry makes abandoned tickets nonblocking; never trash another device's ticket. */}};
  const check=async({force=false,waiting=false}={})=>{
   if(closed)throw Error("Sync session ended; retry");
   if(!force&&owned&&now()-lastCheck<guardInterval)return;
@@ -48,7 +50,7 @@ export async function acquireSyncTicket({request,folder,seed,automatic=false,pro
  const serialized=opts=>{const next=serial.catch(()=>{}).then(()=>check(opts));serial=next;return next;};
  try{
   // Reserve a unique ID so an uncertain create never creates duplicate tickets.
-  try{await request(API+"?fields="+fields,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,name,mimeType:"application/json",parents:[folder],appProperties:props})});}catch(e){const existing=await get().catch(()=>null);if(!valid(existing))throw e;}
+  try{await request(API+"?fields="+fields,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,name,mimeType:"application/json",parents:[folder],appProperties:props})});}catch(e){const existing=await cleanupRequest(url).catch(()=>null);if(!valid(existing))throw e;}
   created=true;
   const start=now();lastBeat=start;
   let consecutive=0;
@@ -65,14 +67,14 @@ export async function acquireSyncTicket({request,folder,seed,automatic=false,pro
 }
 // One session covers the complete Sync Now run, including nested people
 // exchange. Foreground automatic sync uses the same queue but defers quickly.
-export async function beginCoordinatedSync({request,storage,account,automatic=false,progress=()=>{}}){
+export async function beginCoordinatedSync({request,cleanupRequest=request,storage,account,automatic=false,progress=()=>{}}){
  if(active.has(account))throw Error("Another local sync session is running");
  const marker={};active.set(account,marker);
  try{
   const verify=async()=>{if((await verifyDriveAccount(request)).permissionId!==account)throw Error("Google account changed");};
   await verify();
   const {folderId,seedId}=await getLinkedSyncScope(request,storage,account);
-  const session=await acquireSyncTicket({request,folder:folderId,seed:seedId,automatic,progress});
+  const session=await acquireSyncTicket({request,cleanupRequest,folder:folderId,seed:seedId,automatic,progress});
   marker.session=session;
   let failed=null;
   const timer=setInterval(()=>{session.guard({force:true}).catch(e=>{failed=e;});},HEARTBEAT);

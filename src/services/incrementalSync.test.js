@@ -292,3 +292,20 @@ test("enabled reconciliation falls back to full history for a branch from a hidd
  assert.deepEqual(requests,[["right"],["root","left","right"]]);assert.equal(result.covered,0);
  assert.deepEqual(result.journal.records,[left[0],right[1]]);assert.deepEqual(result.journal.merge.parents,["left","right"]);
 });
+
+test("automatic contender does not create a waiting ticket",async()=>{
+ const h=ticketHarness(),a=await acquireSyncTicket(h.opts),before=h.files.size;
+ await assert.rejects(acquireSyncTicket({...h.opts,automatic:true}),/Another device is synchronising/);
+ assert.equal(h.files.size,before);await a.release();
+});
+test("ticket cleanup still releases ownership after foreground work is cancelled",async()=>{
+ const h=ticketHarness();let cancelled=false;
+ const a=await acquireSyncTicket({...h.opts,request:async(...args)=>{if(cancelled)throw Error("Local activity changed");return h.opts.request(...args);},cleanupRequest:h.opts.request});
+ cancelled=true;await a.release();assert.equal(h.files.get(a.id).trashed,true);
+ const b=await acquireSyncTicket(h.opts);await b.release();
+});
+test("uncertain ticket creation is recovered and released even if work is cancelled",async()=>{
+ const h=ticketHarness();let cancelled=false;
+ await assert.rejects(acquireSyncTicket({...h.opts,request:async(url,options)=>{if(cancelled)throw Error("Local activity changed");const result=await h.opts.request(url,options);if(options?.method==="POST"){cancelled=true;throw Error("Local activity changed");}return result;},cleanupRequest:h.opts.request}),/Local activity changed/);
+ assert.equal([...h.files.values()].filter(f=>!f.trashed).length,0);
+});
