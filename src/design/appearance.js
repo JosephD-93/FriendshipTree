@@ -65,3 +65,10 @@ export function designVariables(p){
  const s=p.scale||DESIGN_SCALE;
  return {"--ft-ui-bg":p.background,"--ft-ui-frame":p.frame,"--ft-ui-surface":p.surface,"--ft-ui-grid":p.grid,"--ft-ui-text":p.text,"--ft-ui-muted":p.muted,"--ft-ui-accent":p.accent,"--ft-ui-on-accent":onColour(p.accent),"--ft-ui-space":s.space+"px","--ft-ui-radius":s.radiusButton+"px","--ft-ui-card-radius":s.radiusCard+"px","--ft-ui-icon":s.icon+"px","--ft-ui-touch":s.touch+"px"};
 }
+
+ // Availability and completion colours carry meaning and are not identity hues.
+export function calendarIdentityStyle(p,event,original){
+ if(!p?.presentation||!event||event.activityKind||event.schoolDay||event.private||!hex(original))return {};
+ const paint=identityPaint(p,original);
+ return {background:paint.background,color:paint.text,borderLeft:"3px solid "+paint.color,"--event-color":paint.color,"--event-text":paint.text};
+}
