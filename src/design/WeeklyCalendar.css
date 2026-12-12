@@ -67,3 +67,7 @@
 .ft-week-event,.ft-week-all-item{border-radius:var(--ft-ui-radius-small,6px)}
 .ft-week-summary{border-radius:var(--ft-ui-card-radius,14px)}
 .ft-week-date strong,.ft-week-timeline-date strong{font-size:var(--ft-ui-body,14px)}
+
+/* Match the daily toolbar even inside the availability picker. */
+.ft-week .ft-av-controls .ft-daily-tool-row button{color:var(--cal-accent)}
+.ft-week .ft-av-controls .ft-daily-tool-row button:disabled{opacity:.4;cursor:default}
