@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useRef} from "react";
-import {ChevronLeft,ChevronRight,CalendarDays,LayoutList,Columns2,Camera,CameraOff,Images} from "lucide-react";
+import {ChevronLeft,ChevronRight,CalendarDays,LayoutList,Columns2,Camera} from "lucide-react";
 import {onColour} from "./appearance.js";
 import "./CalendarNavigation.css";
 
@@ -7,7 +7,7 @@ export function CalendarNotebookHeader({view,onView,date,onDateStep,onToday,year
   const [shownLabel,setShownLabel]=useState(null),labelTimer=useRef(null);
   useEffect(()=>()=>clearTimeout(labelTimer.current),[]);
   const switchWeek=id=>{clearTimeout(labelTimer.current);setShownLabel(id);onWeekMode(id);labelTimer.current=setTimeout(()=>setShownLabel(null),1100)};
-  const MonthlyPhotoIcon=monthlyContentMode==="activities"?CameraOff:monthlyContentMode==="combined"?Images:Camera;
+  const MonthlyPhotoIcon=Camera;
   const monthlyPhotoLabel=monthlyContentMode==="activities"?"Events only":monthlyContentMode==="combined"?"Photos and events":"Photos only";
   const dateLabel=new Date(date+"T12:00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"});
   const isToday=date===(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")})();
