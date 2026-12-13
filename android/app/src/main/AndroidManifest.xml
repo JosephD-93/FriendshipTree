@@ -116,6 +116,8 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/task_widget_info" />
         </receiver>
+        <receiver android:name=".QuickLogWidget" android:exported="false" android:label="FriendshipTree Quick Log"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/quick_log_widget_info" /></receiver>
+        <activity android:name=".QuickLogWidget$EntryActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="${applicationId}.quickLog" android:theme="@style/TaskQuickAddTheme" />
         <activity android:name=".TaskQuickAddActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="${applicationId}.taskQuickAdd" android:theme="@style/TaskQuickAddTheme" />
     </application>
 
