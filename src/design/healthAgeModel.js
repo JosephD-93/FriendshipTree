@@ -23,3 +23,14 @@ export function huntVo2({age,sex,waist,rhr,pa}){if(!valid(age,20,90)||!["men","w
 const norms={men:[54,48.6,46.6,41.9,38.4,34.2],women:[42.8,39.6,37.8,33.7,30.5,26.8]};
 export function fitnessAge(vo2,sex){const n=norms[sex];if(!n||!valid(vo2,Number.MIN_VALUE))return null;const v=number(vo2);if(v>=n[0])return {age:25,bound:"≤"};if(v<=n[5])return {age:75,bound:"≥"};for(let i=0;i<5;i++)if(v>=n[i+1])return {age:25+10*i+10*(n[i]-v)/(n[i]-n[i+1]),bound:""};return null;}
 export function referencePosition(value,lo,hi){if(!valid(value,0)||!Number.isFinite(lo)||!Number.isFinite(hi)||hi<=lo)return null;return Math.max(0,Math.min(100,25+50*(number(value)-lo)/(hi-lo)));}
+
+// Explain contributions relative to the user's own laboratory interval, not an invented optimum.
+// Rankings describe model sensitivity only, never clinical urgency or a treatment target.
+export function phenoRangeInfluences(values={},ranges={}){
+ return BLOOD_FIELDS.flatMap(([key,label,unit])=>{
+  const v=number(values[key]),lo=number(ranges[key]?.lo),hi=number(ranges[key]?.hi);
+  if(!Number.isFinite(v)||!Number.isFinite(lo)||!Number.isFinite(hi)||lo<0||hi<=lo||v>=lo&&v<=hi)return [];
+  const boundary=v<lo?lo:hi,delta=phenoSensitivity(key,v,boundary);
+  return Number.isFinite(delta)?[{key,label,unit,value:v,lo,hi,boundary,delta}]:[];
+ }).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+}
