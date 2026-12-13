@@ -14,3 +14,18 @@ export function healthBodyRows(samples,key){const metric=metrics.find(m=>m[0]===
 // Suppress only equivalent overlapping measurements in the view; preserve raw rows.
 export function metricHistory(records,key){const raw=records.filter(r=>Number.isFinite(r.values[key])),fit=raw.filter(r=>r.source==="Fitdays export");const near=(a,b)=>Math.abs(Date.parse(a.localTime)-Date.parse(b.localTime))<=60000&&Math.abs(a.values[key]-b.values[key])<=.05;const filtered=raw.filter(r=>r.source==="Fitdays export"||!fit.some(f=>near(f,r)));const map=new Map();for(const r of filtered){const id=r.localTime+":"+r.values[key];if(!map.has(id)||r.source==="Fitdays export")map.set(id,r);}return [...map.values()].sort((a,b)=>a.localTime.localeCompare(b.localTime));}
 export function derivedComposition(row){const v=row.values||{},out={...v};if(Number.isFinite(v.weight)&&Number.isFinite(v.fat)){if(!Number.isFinite(v.fatMass))out.fatMass=v.weight*v.fat/100;if(!Number.isFinite(v.lean))out.lean=v.weight*(1-v.fat/100);}return out;}
+
+// Daily representative readings reduce bias from repeated measurements on one day.
+// Keep the most recent recorded value per day, preserving metric-specific sources.
+export function bodyDailyHistory(records,key){
+ const byDay=new Map();for(const row of metricHistory(records,key))byDay.set(row.localTime.slice(0,10),row);
+ return [...byDay.values()];
+}
+export function bodyTrend(records,key,days=30){
+ const rows=bodyDailyHistory(records,key),latest=rows.at(-1);if(!latest)return null;
+ const end=Date.parse(latest.localTime.slice(0,10)),recent=rows.filter(r=>end-Date.parse(r.localTime.slice(0,10))<days*86400000);
+ const prior=rows.filter(r=>{const delta=end-Date.parse(r.localTime.slice(0,10));return delta>=days*86400000&&delta<2*days*86400000});
+ const avg=a=>a.length?a.reduce((s,r)=>s+r.values[key],0)/a.length:null;
+ const mean=avg(recent),previous=avg(prior);
+ return {latest,mean,previous,change:recent.length>=3&&prior.length>=3?mean-previous:null,n:recent.length,priorN:prior.length};
+}
