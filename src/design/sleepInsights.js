@@ -99,3 +99,14 @@ export function readinessFromSources(day,main,archive,vitals,google={}){
  return {...custom,fitVibe:fitVibeReadiness(day,google)};
 }
 export function sleepPrefs(storage){try{const x=JSON.parse(storage.getItem("ft_sleep_comparison_v1")||"{}");return {days:[14,30,90].includes(x.days)?x.days:30,population:["general","active","athletic"].includes(x.population)?x.population:"general"}}catch{return {days:30,population:"general"}}}
+
+// Keep the graph tied to the selected night's actual recorded source and clock.
+export function inlineSleepStages(main,segments,googleSleep){
+ const native=stageSummary(segments,main);
+ if(native?.classified>0)return {summary:native,source:"Health Connect",start:main.bedtime,end:main.waketime};
+ if(googleSleep?.start&&googleSleep?.end&&googleSleep?.segments?.length){
+  const summary=stageSummary(googleSleep.segments,{bedtime:googleSleep.start,waketime:googleSleep.end});
+  if(summary?.classified>0)return {summary,source:"Google Health",start:googleSleep.start,end:googleSleep.end};
+ }
+ return null;
+}
