@@ -34,5 +34,5 @@ export function useQuickLogImport(){
  return()=>{gone=true;clearInterval(timer);document.removeEventListener("visibilitychange",resume);window.removeEventListener("focus",resume);listener?.remove()};
  },[]);
 }
-export const openQuickLog=kind=>native.open({kind});
+export const openQuickLog=(kind,day)=>native.open({kind,day});
 export const alcoholUnits=r=>Number.isFinite(r.ml)&&Number.isFinite(r.abv)?r.ml*r.abv/1000:null;
