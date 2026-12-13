@@ -8,6 +8,7 @@ if (!requireNamespace("AnthropoAgeR", quietly=TRUE) ||
     !requireNamespace("jsonlite", quietly=TRUE)) {
   stop("Install the reviewed AnthropoAgeR and jsonlite packages before exporting.")
 }
+suppressPackageStartupMessages(library(flexsurv))
 groups <- c("White", "Black", "Mexican-American", "Other")
 sexes <- c("Men", "Women")
 evaluate <- function(g, sex, group) {
