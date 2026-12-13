@@ -19,10 +19,10 @@ import "./DailyActivityGrid.css";
 export const STACK_HEALTH_HEIGHT=180;
 function HealthDetail({title,palette:p,onClose,children}){
  const ref=useRef(null);
- useEffect(()=>{const dialog=ref.current;dialog?.showModal();return()=>dialog?.close()},[]);
- return createPortal(<dialog ref={ref} aria-label={title} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}} style={{...designVariables(p),background:p.background,color:p.text,border:"1px solid "+p.grid,borderRadius:p.scale?.radiusPanel||18,padding:0,width:"min(94vw,620px)",maxHeight:"88dvh",overflow:"auto",boxSizing:"border-box"}}>
- <section style={{padding:12,minWidth:0}}><header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,position:"sticky",top:0,background:p.background,zIndex:2,paddingBottom:8}}><strong>{title}</strong><button type="button" aria-label="Close health details" onClick={onClose} style={{background:p.surface,border:"1px solid "+p.grid,borderRadius:8,color:p.text,padding:8}}><X size={20}/></button></header>{children}</section>
- </dialog>,document.body);
+ useEffect(()=>{ref.current?.focus({preventScroll:true})},[]);
+ return createPortal(<div className="ft-daily-sleep-overlay" onPointerDown={e=>e.stopPropagation()} onPointerMove={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();if(e.target===e.currentTarget)onClose()}} style={{...designVariables(p),boxSizing:"border-box"}}>
+ <section role="dialog" aria-modal="true" aria-label={title} style={{padding:12,minWidth:0,width:"min(100%,620px)",maxHeight:"88dvh",overflow:"auto",boxSizing:"border-box",background:p.background,color:p.text,border:"1px solid "+p.grid,borderRadius:p.scale?.radiusPanel||18}}><header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,position:"sticky",top:0,background:p.background,zIndex:2,paddingBottom:8}}><strong>{title}</strong><button ref={ref} type="button" aria-label="Close health details" onClick={onClose} style={{background:p.surface,border:"1px solid "+p.grid,borderRadius:8,color:p.text,padding:8}}><X size={20}/></button></header>{children}</section>
+ </div>,document.body);
 }
 
 export default function StackHealthOverview({palette:p,healthData,healthLoading,onRefreshHealth,onOpenHealth,tasks=[],events=[],landscape=false,width}){
@@ -42,7 +42,7 @@ export default function StackHealthOverview({palette:p,healthData,healthLoading,
  const heading={display:"flex",alignItems:"center",justifyContent:"center",gap:4,fontWeight:700,fontSize:12,whiteSpace:"normal",textAlign:"center"};
  const layout=landscape?{position:"absolute",width:STACK_HEALTH_HEIGHT,height:width,left:(width-STACK_HEALTH_HEIGHT)/2,top:(STACK_HEALTH_HEIGHT-width)/2,transform:"rotate(90deg)",gridTemplateRows:"66px 1fr 1fr"}:{width:"100%",height:STACK_HEALTH_HEIGHT,gridTemplateRows:"66px 44px 44px"};
  return <><section aria-label="Stack health overview" style={{...designVariables(p),...layout,display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6,padding:6,boxSizing:"border-box",color:p.text}}>
- <button type="button" onClick={()=>setOpen("sleep")} style={{...tile,gridColumn:"1/-1"}}><span style={heading}><Moon size={15}/>Sleep{main?.estimated?"*":""} &amp; recovery</span><SleepBars main={main&&!main.estimated?main:googleMain||main} readiness={readiness} palette={p}/></button>
+ <button type="button" onClick={()=>setOpen("sleep")} style={{...tile,gridColumn:"1/-1"}}><span style={heading}><Moon size={15}/>Sleep{main?.estimated&&!googleMain?"*":""} &amp; recovery</span><SleepBars main={main&&!main.estimated?main:googleMain||main} readiness={readiness} palette={p}/></button>
  <button type="button" onClick={()=>setOpen("mood")} style={tile}><span style={heading}>{mood?<MoodFace value={mood.mood} size={19}/>:<Smile size={17}/>}Mood</span><small style={{color:p.muted}}>{mood?"Logged today":"No entry today"}</small></button>
  <button type="button" onClick={()=>setOpen("body")} style={tile}><span style={heading}><Scale size={16}/>Body composition</span><small style={{color:p.muted}}>{latest?latest.values.weight.toFixed(1)+" kg":"No measurement"}</small></button>
  <button type="button" onClick={onOpenHealth} style={{...tile,gridColumn:"1/-1",flexDirection:"row"}}><HeartPulse size={18}/> Health records</button>
