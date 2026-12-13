@@ -1,3 +1,4 @@
+import HabitIcon from "./HabitIcon.jsx";
 import ColourPicker from "./ColourPicker.jsx";
 import {MAX_CUSTOM_PALETTES,MAX_SAVED_COLOURS,normalizeSavedColours,COLOUR_FAMILIES} from "./colourPickerModel.js";
 import {DesignCard,DesignButton,controlStyle} from "./DesignControls.jsx";
@@ -7,7 +8,7 @@ import "./AppearanceStudio.css";
 import StudioPreview from "./StudioPreview.jsx";
 import React,{useState,useEffect,useRef} from "react";
 import {DIMENSIONS} from "./balanceGeometry.js";
-import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables,categoryBaseColour,categoryPaint,categoryColour,habitCardPaint,habitIconStyle} from "./appearance.js";
+import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables,categoryBaseColour,categoryPaint,categoryColour,habitCardPaint} from "./appearance.js";
 
 export default function AppearanceSettings({value,onChange,darkMode,display,onDisplayChange,dimensions}){
   const a=normalizeAppearance(value);
@@ -86,9 +87,9 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
     </DesignCard>
     <DesignCard palette={p} style={{marginTop:12}}>
       <strong>Habit icon colours</strong>
-      <p style={{fontSize:S.caption,color:p.muted,margin:"6px 0"}}>Keep the original food and habit icons, tint them to the category, or display them in monochrome. The card follows its category colour independently.</p>
+      <p style={{fontSize:S.caption,color:p.muted,margin:"6px 0"}}>Keep the original food and habit icons, remap their distinct colours to the active palette, or use high-contrast monochrome. The card follows its category colour independently.</p>
       <div role="group" aria-label="Habit icon colours" style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall}}>{[["original","Original"],["theme","Theme"],["monochrome","Monochrome"]].map(([id,label])=><button key={id} type="button" aria-pressed={p.habitIconMode===id} onClick={()=>onChange({...a,habitIconMode:id})} style={{...button,flex:1,borderColor:p.habitIconMode===id?p.accent:p.grid}}>{label}</button>)}</div>
-      {(()=>{const color=categoryColour(p,"health",dimensions?.health?.color),paint=habitCardPaint(p,color);return <div aria-label="Live habit icon preview" style={{display:"flex",gap:8,justifyContent:"center",padding:8,marginTop:8,borderRadius:S.radiusCard,background:paint.background,border:"1px solid "+paint.color}}>{["🍎","🥦","🫐","🥕"].map((icon,i)=><span key={icon} style={{display:"grid",placeItems:"center",width:38,height:38,borderRadius:"50%",background:paint.progressBackground(i===0?1:0),border:"1px solid "+paint.color}}><span style={{fontSize:24,...habitIconStyle(p,color)}}>{icon}</span></span>)}</div>})()}
+      {(()=>{const color=categoryColour(p,"health",dimensions?.health?.color),paint=habitCardPaint(p,color);return <div aria-label="Live habit icon preview" style={{display:"flex",gap:8,justifyContent:"center",padding:8,marginTop:8,borderRadius:S.radiusCard,background:paint.background,border:"1px solid "+paint.color}}>{["🍎","🥦","🫐","🥕"].map((icon,i)=><span key={icon} style={{display:"grid",placeItems:"center",width:38,height:38,borderRadius:"50%",background:paint.progressBackground(i===0?1:0),border:"1px solid "+paint.color}}><span style={{fontSize:24}}><HabitIcon glyph={icon} palette={p}/></span></span>)}</div>})()}
     </DesignCard>
     <DesignCard palette={p} style={{marginTop:12}}>
       <strong>Display on this device</strong>
