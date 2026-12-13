@@ -285,7 +285,7 @@ test("Stack locks horizontal movement and fits the staggered grid",()=>{
  assert.match(stack,/stackedLandscape\?"auto":"pan-y"/);
  assert.match(stack,/availW\/\(\(COLS-1\)\*1\.5\+2\.75\)/);
  assert.match(stack,/const stripW=availW/);
- assert.match(stack,/background:designPalette.surface/);
+ assert.match(stack,/background:habitPaint.background/);
  assert.match(stack,/fill:designPalette.text/);
  assert.match(stack,/groupColour\(designPalette,node.personalColor\)/);
 });
