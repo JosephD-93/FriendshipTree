@@ -7,7 +7,7 @@ import "./AppearanceStudio.css";
 import StudioPreview from "./StudioPreview.jsx";
 import React,{useState,useEffect,useRef} from "react";
 import {DIMENSIONS} from "./balanceGeometry.js";
-import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables,categoryBaseColour,categoryPaint,categoryColour} from "./appearance.js";
+import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables,categoryBaseColour,categoryPaint,categoryColour,habitCardPaint,habitIconStyle} from "./appearance.js";
 
 export default function AppearanceSettings({value,onChange,darkMode,display,onDisplayChange,dimensions}){
   const a=normalizeAppearance(value);
@@ -83,6 +83,12 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
       <p style={{fontSize:S.caption,color:p.muted,margin:"6px 0"}}>Family changes the displayed colours, not your saved HEX values. Select Original colours to remove the effect. The picker edits the original colour.</p>
       <div className="ft-colour-category-grid">{DIMENSIONS.map(([id,label,c])=>{const base=categoryBaseColour(p,id,dimensions?.[id]?.color||c);return <div key={id} className="ft-colour-category"><button type="button" aria-label={"Choose "+label+" colour"} aria-expanded={picker?.kind==="category"&&picker.id===id} onClick={()=>setPicker({kind:"category",id,label})} style={{...button,display:"flex",alignItems:"center",gap:S.space}}><span className="ft-colour-swatch" style={{background:base}}/><span>{label}</span></button>{a.categoryColours?.[id]&&<button type="button" className="ft-colour-reset" aria-label={"Reset "+label+" colour"} title="Reset colour" onClick={()=>resetCategory(id)}>↺</button>}</div>})}</div>
       {pickerUI("category")}
+    </DesignCard>
+    <DesignCard palette={p} style={{marginTop:12}}>
+      <strong>Habit icon colours</strong>
+      <p style={{fontSize:S.caption,color:p.muted,margin:"6px 0"}}>Keep the original food and habit icons, tint them to the category, or display them in monochrome. The card follows its category colour independently.</p>
+      <div role="group" aria-label="Habit icon colours" style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall}}>{[["original","Original"],["theme","Theme"],["monochrome","Monochrome"]].map(([id,label])=><button key={id} type="button" aria-pressed={p.habitIconMode===id} onClick={()=>onChange({...a,habitIconMode:id})} style={{...button,flex:1,borderColor:p.habitIconMode===id?p.accent:p.grid}}>{label}</button>)}</div>
+      {(()=>{const color=categoryColour(p,"health",dimensions?.health?.color),paint=habitCardPaint(p,color);return <div aria-label="Live habit icon preview" style={{display:"flex",gap:8,justifyContent:"center",padding:8,marginTop:8,borderRadius:S.radiusCard,background:paint.background,border:"1px solid "+paint.color}}>{["🍎","🥦","🫐","🥕"].map((icon,i)=><span key={icon} style={{display:"grid",placeItems:"center",width:38,height:38,borderRadius:"50%",background:paint.progressBackground(i===0?1:0),border:"1px solid "+paint.color}}><span style={{fontSize:24,...habitIconStyle(p,color)}}>{icon}</span></span>)}</div>})()}
     </DesignCard>
     <DesignCard palette={p} style={{marginTop:12}}>
       <strong>Display on this device</strong>
