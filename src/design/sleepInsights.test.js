@@ -76,3 +76,29 @@ test("inline sleep chart falls back to recorded Google stages without inventing 
  assert.equal(inlineSleepStages({...main,estimated:true},[],null),null);
  assert.equal(inlineSleepStages(main,[{start,end,state:"asleep"}],{start,end,stages:{light:480}}),null);
 });
+
+import {circularClockMedian,estimatedSleepComparison,estimatedBarClock,sleepDurationTarget,inlineSleepEfficiency} from "./sleepInsights.js";
+test("estimated sleep uses circular personal medians, separate target and consistency bands",()=>{
+ assert.equal(circularClockMedian([1430,10]),0);
+ assert.equal(circularClockMedian([1410,0,30]),0);
+ assert.equal(circularClockMedian([null,undefined]),null);
+ const history=[{bedtime:"2026-12-01T23:30:00",waketime:"2026-12-02T07:00:00",mins:450},{bedtime:"2026-12-02T00:00:00",waketime:"2026-12-02T07:30:00",mins:450},{bedtime:"2026-12-03T00:30:00",waketime:"2026-12-03T08:00:00",mins:450}];
+ const main={bedtime:"2026-12-04T03:00:00",waketime:"2026-12-04T09:20:00",mins:380};
+ const c=estimatedSleepComparison(main,history);
+ assert.equal(c.bars[0].typical,450);assert.equal(c.bars[0].lo,420);assert.equal(c.bars[0].status,"near");
+ assert.equal(c.bars[1].actual,180);assert.equal(c.bars[1].status,"outside");
+ assert.equal(estimatedBarClock(c.bars[1].typical,c.bars[1].anchor),0);
+ assert.equal(c.bars[2].status,"near");assert.equal(c.title,"Potentially reduced readiness");
+ assert.equal(estimatedSleepComparison(main,history.slice(0,1)).bars[1].lo,null);
+ const missing=estimatedSleepComparison({mins:null,waketime:null,bedtime:null},[]);
+ assert.equal(missing.bars[0].actual,null);assert.equal(missing.bars[0].typical,null);assert.equal(missing.status,"unknown");
+ assert.equal(estimatedSleepComparison({...history[1]},history).status,"within");
+});
+test("duration targets are validated; efficiency requires recorded sleep information",()=>{
+ assert.deepEqual(sleepDurationTarget({getItem:()=>null}),{min:420,max:540});
+ assert.deepEqual(sleepDurationTarget({getItem:()=>JSON.stringify({min:450,max:510})}),{min:450,max:510});
+ assert.deepEqual(sleepDurationTarget({getItem:()=>JSON.stringify({min:600,max:300})}),{min:420,max:540});
+ assert.equal(inlineSleepEfficiency({estimated:true},[],null,null),null);
+ assert.equal(inlineSleepEfficiency({},[],{minutes:420,awake:60},null),87.5);
+ assert.equal(inlineSleepEfficiency({},[],{minutes:420},null),null);
+});

@@ -110,3 +110,53 @@ export function inlineSleepStages(main,segments,googleSleep){
  }
  return null;
 }
+
+// Clock medians are circular: 23:55 and 00:05 average around midnight, not noon.
+const clockMinute=t=>{if(!t)return null;const d=new Date(t);return finite(+d)?d.getHours()*60+d.getMinutes():null};
+const wrapClock=n=>((n%1440)+1440)%1440;
+const clockOffset=(n,anchor)=>((n-anchor+2160)%1440)-720;
+export function circularClockMedian(values){
+ const a=values.filter(finite).map(wrapClock);if(!a.length)return null;
+ const anchor=a.reduce((best,v)=>a.reduce((s,n)=>s+Math.abs(clockOffset(n,v)),0)<a.reduce((s,n)=>s+Math.abs(clockOffset(n,best)),0)?v:best,a[0]);
+ return wrapClock(anchor+median(a.map(n=>clockOffset(n,anchor))));
+}
+export const SLEEP_TARGET_KEY="ft_sleep_duration_target_v1";
+export function sleepDurationTarget(storage){try{const v=JSON.parse(storage.getItem(SLEEP_TARGET_KEY)||"null");if(finite(v?.min)&&finite(v?.max)&&v.min>=180&&v.max<=840&&v.max>v.min)return v}catch{}return {min:420,max:540}}
+export function estimatedSleepComparison(main,history,target={min:420,max:540}){
+ const duration=validNight(main?.mins)?main.mins:null;
+ const durations=history.map(r=>r.mins).filter(validNight);
+ const durationMedian=median(durations);
+ const band=(name,actual,typical,lo,hi,n,clock=false)=>{
+  const distance=actual==null||lo==null||hi==null?null:Math.max(lo-actual,actual-hi,0);
+  const status=distance==null?"unknown":distance===0?"within":distance<=(clock?60:45)?"near":"outside";
+  const min=Math.min(clock?-180:240,...[actual,typical,lo,hi].filter(finite))-15;
+  const max=Math.max(clock?180:660,...[actual,typical,lo,hi].filter(finite))+15;
+  return {name,actual,typical,lo,hi,n,clock,min,max,status};
+ };
+ const timing=(name,value,key)=>{
+  const values=history.map(r=>clockMinute(r[key])).filter(finite),mid=circularClockMedian(values),raw=clockMinute(value);
+  // Display on a local axis centred on the median, or on the actual clock time
+  // if insufficient historical data. Never make a consistency band from one night.
+  const anchor=mid??raw??0,actual=raw==null?null:clockOffset(raw,anchor),typical=mid==null?null:0;
+  return {...band(name,actual,typical,values.length>=3?-60:null,values.length>=3?60:null,values.length,true),anchor};
+ };
+ const bars=[band("Duration",duration,durationMedian,target.min,target.max,durations.length),timing("Bedtime",main?.bedtime,"bedtime"),timing("Wake time",main?.waketime,"waketime")];
+ const short=duration!=null&&(duration<target.min||(durations.length>=3&&durationMedian-duration>=45));
+ const late=bars.slice(1).filter(b=>b.status==="near"||b.status==="outside"),reasons=[];
+ if(short)reasons.push("Shorter sleep opportunity");
+ if(late.length)reasons.push(late.length===2?"Bedtime and wake time outside your usual range":late[0].name+" outside your usual range");
+ let title="Readiness uncertain",detail="Phone inactivity is not measured sleep.",status="unknown";
+ if(short||late.length){title="Potentially reduced readiness";detail=reasons.join(" · ")+". Timing alone cannot assess recovery.";status="near";}
+ else if(duration!=null&&duration<target.max+1&&bars.slice(1).every(b=>b.status==="within")&&durations.length>=3){title="No obvious sleep-related penalty";detail="Duration and timing are within your ranges. Recovery is not measured.";status="within";}
+ else if(duration!=null&&duration>target.max){detail="Longer than the target range; longer inactivity does not necessarily mean more sleep.";}
+ else if(duration!=null){detail="More comparable nights are needed for a timing assessment.";}
+ return {bars,title,detail,status};
+}
+export const estimatedBarClock=(value,anchor)=>finite(value)?wrapClock(Math.round(value+anchor)):null;
+export function inlineSleepEfficiency(main,segments,googleSleep,recorded){
+ const summary=recorded?.summary||stageSummary(segments,main);
+ // A generic asleep record without stage/awake information is not enough to infer efficiency.
+ if(summary?.classified>0&&finite(summary.efficiency))return summary.efficiency;
+ if(finite(googleSleep?.minutes)&&googleSleep.minutes>0&&finite(googleSleep?.awake)&&googleSleep.awake>=0)return 100*googleSleep.minutes/(googleSleep.minutes+googleSleep.awake);
+ return null;
+}
