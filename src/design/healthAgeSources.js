@@ -13,12 +13,13 @@ export function assessmentSources(day,rows=[],native={},google={}){
 }
 export function fillAssessment(draft,sources,{replace=false}={}){
  const next={...draft,sources:{...draft.sources}};
- for(const k of ["weight","rhr"]){const x=sources[k];if(x?.date===draft.date&&inRange(x.value,k==="rhr"?30:20,k==="rhr"?150:350)&&(replace||draft[k]==null||draft[k]==="")){next[k]=String(x.value);next.sources[k]=x;}}
+ for(const k of ["weight","rhr"]){const x=sources[k];if(x?.date===draft.date&&inRange(x.value,k==="rhr"?30:20,k==="rhr"?150:350)&&(replace||draft[k]==null||draft[k]==="")){if(k==="weight"&&String(next[k]??"")!==String(x.value))next.anthro="";next[k]=String(x.value);next.sources[k]=x;}}
  return next;
 }
 export function changeAssessment(draft,k,v){
  const next={...draft,[k]:v,sources:{...draft.sources}};
  if(k==="date"&&v!==draft.date){for(const f of ["weight","rhr","waist","anthro","frequency","intensity","duration"]){next[f]="";delete next.sources[f];}}
  else if(k==="weight"||k==="rhr"){delete next.sources[k];}
+ if(["weight","height","waist","modelSex","anthroGroup"].includes(k)&&String(v)!==String(draft[k]??""))next.anthro="";
  return next;
 }
