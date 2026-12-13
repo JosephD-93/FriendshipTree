@@ -149,7 +149,7 @@ function DailyAttendeeRail({groups,people,at,cut,height,scale,palette}){
  return <aside className="ft-daily-attendee-rail" aria-label="People in activities" style={{height,background:palette.background}}>
  {groups.map(group=>{
    const attendees=group.ids.map(id=>byId.get(id)).filter(Boolean);
-   const top=at(Math.max(cut,group.start)),h=Math.max(14,(group.end-Math.max(cut,group.start))*scale);
+   const top=at(Math.max(cut,group.start)),h=Math.max(14,at(group.end)-at(Math.max(cut,group.start)));
    const size=Math.min(24,Math.max(12,h-2));
    const capacity=Math.max(1,Math.min(4,Math.floor((h-2)/Math.max(10,size-6))));
    const shown=attendees.length>capacity?attendees.slice(0,Math.max(0,capacity-1)):attendees;
