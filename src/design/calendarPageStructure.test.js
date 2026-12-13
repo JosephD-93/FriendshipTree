@@ -261,20 +261,19 @@ test("all calendar photo controls use the camera and stacked rails use bounded t
  assert.match(label,/fontWeight:900/);
  assert.match(label,/>\{label\}<\/span>/);
  assert.doesNotMatch(label,/emoji|Icon|weeklyScore|memberCount/);
- assert.match(label,/categoryLabelCenter\(band.clientHeight,extent,start,end\)/);
+ assert.match(label,/position:"sticky"/);
+ assert.match(label,/categoryLabelStickyTop\(scroll.clientHeight,extent\)/);
+ assert.doesNotMatch(label,/addEventListener\("scroll"|scrollTop|\.getBoundingClientRect\(/);
+ assert.match(label,/overflowAnchor:"none"/);
+ assert.match(source,/overflow:"clip",overflowAnchor:"none",zIndex:2/);
  parse(label,{sourceType:"module",plugins:["jsx"]});
 });
 
-import {categoryLabelCenter,categoryLabelVisible,categoryLabelFontSize} from "./stackCategoryLabelModel.js";
-test("stack category titles track the viewport centre and stop at rail edges",()=>{
- assert.equal(categoryLabelCenter(1000,100,100,500),300);
- assert.equal(categoryLabelCenter(1000,100,500,900),700);
- assert.equal(categoryLabelCenter(1000,100,-400,200),50);
- assert.equal(categoryLabelCenter(1000,100,850,1250),950);
- assert.equal(categoryLabelCenter(160,100,-500,500),50);
- assert.equal(categoryLabelVisible(160,100,130,530),false);
- assert.equal(categoryLabelVisible(160,100,-80,110),true);
- assert.equal(categoryLabelVisible(160,100,170,570),false);
+import {categoryLabelStickyTop,categoryLabelFontSize} from "./stackCategoryLabelModel.js";
+test("native sticky category slot is centred in the scroll viewport",()=>{
+ assert.equal(categoryLabelStickyTop(600,100),250);
+ assert.equal(categoryLabelStickyTop(400,100),150);
+ assert.equal(categoryLabelStickyTop(80,100),0);
  assert.equal(categoryLabelFontSize(32,14),21);
  assert.ok(categoryLabelFontSize(22,18)<categoryLabelFontSize(32,18));
  assert.ok(categoryLabelFontSize(32,18)*1.1+8<=32);
