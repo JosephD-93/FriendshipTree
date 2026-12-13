@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from "react";
+import {useQuickLogImport} from "./quickLog.js";
 import {registerPlugin,Capacitor} from "@capacitor/core";
 import {App} from "@capacitor/app";
 import {taskDelta,applyTaskDelta} from "./taskWidgetDelta.js";
@@ -15,6 +16,7 @@ function read(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));re
 function readSnapshot(){try{const v=JSON.parse(localStorage.getItem(snapshotKey));if(Array.isArray(v?.tasks)&&(v.baseline===null||Array.isArray(v.baseline)))return v}catch{}return {tasks:read(localKey,[]),baseline:null}}
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch(e){console.warn("Task widget cache:",e)}}
 export default function useWidgetTasks(){
+ useQuickLogImport();
  const [initial]=useState(readSnapshot);
  const [tasks,setState]=useState(initial.tasks);
  const current=useRef(tasks),baseline=useRef(initial.baseline),busy=useRef(false),again=useRef(false),mounted=useRef(false);
