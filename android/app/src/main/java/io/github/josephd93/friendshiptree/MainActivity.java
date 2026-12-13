@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         registerPlugin(PhotoUploadPlugin.class);
         registerPlugin(NativePhotoLibraryPlugin.class);
         registerPlugin(TaskWidgetPlugin.class);
+        registerPlugin(QuickLogPlugin.class);
         registerPlugin(LocationRecorderPlugin.class);
         registerPlugin(WalletEvidencePlugin.class);
         registerPlugin(CommunicationHistoryPlugin.class);
