@@ -112,3 +112,26 @@ test("optional daily mood presets keep existing moment records and distinct stab
  saveMood(storage,{...item,id:day+":after-work"});saveMood(storage,{...item,id:day+":before-bed",time:"22:00"});saveMood(storage,{...item,id:"one"});saveMood(storage,{...item,id:"two"});saveMood(storage,{...item,id:day+":after-work",mood:5});
  const rows=readMood(storage);assert.equal(rows.length,4);assert.equal(rows.find(e=>moodPreset(e)==="after-work").mood,5);assert.equal(rows.filter(e=>moodPreset(e)==="moment").length,2);
 });
+
+import {sleepTimeProjection} from "./dailyActivityModel.js";
+test("fold late bedtime into one hour without removing awake hours before or after",()=>{
+ const blocks=sleepBlocks({sleepSegments:[{start:day+"T03:02:00",end:day+"T09:24:00",state:"asleep"}]},day);
+ const now={date:day,minute:840},layout=dailySleepLayout(day,now,blocks,[]);
+ const folded=sleepTimeProjection(day,layout,false,1);
+ assert.equal(folded.start,182);assert.equal(folded.end,564);assert.equal(folded.cut,0);
+ assert.equal(folded.at(0),0);assert.equal(folded.at(120),120);assert.equal(folded.span(182,564),60);
+ assert.equal(folded.at(624)-folded.at(564),60);assert.equal(folded.height,1118);
+ assert.equal(folded.inside(360),true);assert.equal(folded.inside(570),false);
+ for(const m of [0,60,182,360,564,600,1440])assert.ok(Math.abs(folded.inverse(folded.at(m))-m)<1e-8);
+ const expanded=sleepTimeProjection(day,layout,true,1);assert.equal(expanded.span(182,564),382);assert.equal(expanded.height,1440);assert.equal(expanded.inside(360),false);
+});
+test("previous evening bedtime makes the sleep bar the first visible item",()=>{
+ const blocks=sleepBlocks({sleepSegments:[{start:"2026-11-30T23:00:00",end:day+"T07:10:00",state:"asleep"}]},day);
+ const folded=sleepTimeProjection(day,dailySleepLayout(day,{date:day,minute:800},blocks,[]),false,1);
+ assert.equal(folded.start,0);assert.equal(folded.span(0,430),60);assert.equal(folded.at(490),120);
+});
+test("unknown bedtime does not invent a sleep interval",()=>{
+ const layout=dailySleepLayout(day,{date:day,minute:800},[{kind:"sleep",start:360,end:420}],[]);
+ const folded=sleepTimeProjection(day,layout,false,1);
+ assert.equal(folded.known,false);assert.equal(folded.cut,360);assert.equal(folded.span(360,420),60);
+});
