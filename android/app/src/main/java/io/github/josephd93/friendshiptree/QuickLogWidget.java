@@ -61,7 +61,7 @@ public class QuickLogWidget extends AppWidgetProvider {
   private int widgetId;private Calendar when=Calendar.getInstance();
   private LinearLayout fields;private EditText description,quantity,abv;private Spinner types;private int choice=0;private Button saveTime;
   int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
-  @Override public void onCreate(Bundle state){super.onCreate(state);widgetId=getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);String key=getIntent().getStringExtra("category");if("settings".equals(key)){configure();return;}if(index(key)<0){finish();return;}entry(key);}
+  @Override public void onCreate(Bundle state){super.onCreate(state);widgetId=getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);String key=getIntent().getStringExtra("category");String day=getIntent().getStringExtra("day");if(day!=null){try{SimpleDateFormat date=new SimpleDateFormat("yyyy-MM-dd",Locale.US);date.setLenient(false);Calendar chosen=Calendar.getInstance();chosen.setTime(date.parse(day));when.set(chosen.get(Calendar.YEAR),chosen.get(Calendar.MONTH),chosen.get(Calendar.DAY_OF_MONTH));}catch(Exception ignored){}}if("settings".equals(key)){configure();return;}if(index(key)<0){finish();return;}entry(key);}
   void configure(){boolean[] checked=new boolean[KEYS.length];ArrayList<String> current=selected(this,widgetId);for(int i=0;i<KEYS.length;i++)checked[i]=current.contains(KEYS[i]);
    AlertDialog d=new AlertDialog.Builder(this).setTitle("Quick Log · choose categories").setMultiChoiceItems(LABELS,checked,(a,i,b)->checked[i]=b).setNegativeButton("Cancel",(a,b)->finish()).setPositiveButton("Save",null).create();
    d.setOnDismissListener(a->finish());d.setOnShowListener(a->d.getButton(-1).setOnClickListener(v->{ArrayList<String> keys=new ArrayList<>();for(int i=0;i<KEYS.length;i++)if(checked[i])keys.add(KEYS[i]);if(keys.isEmpty()){Toast.makeText(this,"Choose at least one category",Toast.LENGTH_SHORT).show();return;}prefs(this).edit().putString("categories:"+widgetId,android.text.TextUtils.join(",",keys)).putInt("page:"+widgetId,0).apply();refresh(this);d.dismiss();}));d.show();
@@ -76,7 +76,7 @@ public class QuickLogWidget extends AppWidgetProvider {
    fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);fields.setPadding(dp(18),dp(4),dp(18),dp(10));
    if(k.equals("drink")||k.equals("caffeine")||k.equals("alcohol")){
     label("Type");spinner(k.equals("alcohol")?new String[]{"Beer","Wine","Cider","Spirits","Cocktail","Other"}:k.equals("caffeine")?new String[]{"Coffee","Tea","Energy drink","Other"}:new String[]{"Water","Tea","Coffee","Plant milk","Milk","Juice","Soft drink","Other"});
-    label("Volume (ml)");quantity=edit("ml",true);presets(new String[]{"150","250","330","500"});
+    label("Volume (ml)");quantity=edit("ml",true);quantity.setText(prefs(this).getString("last-volume:"+k,"250"));presets(new String[]{"150","250","330","500"});
     if(k.equals("alcohol")){label("Alcohol by volume (%)");abv=edit("ABV",true);}
     if(k.equals("caffeine")){label("Caffeine (mg, optional)");abv=edit("mg",true);}
    }else if(k.equals("urine")){label("Choose closest colour · illustrative scale");choices(new String[]{"1 · Very pale","2","3","4","5","6","7","8 · Dark"},new int[]{0xfffbf9dc,0xfff4efb2,0xffeee190,0xffe6ce55,0xffd6b038,0xffbd9029,0xff9e7024,0xff80501b});}
@@ -98,7 +98,7 @@ public class QuickLogWidget extends AppWidgetProvider {
    if(abv!=null){double n=number(abv,k.equals("alcohol")?100:2000,k.equals("caffeine"));if(n>=0)r.put(k.equals("alcohol")?"abv":"mg",n);}
    if(Arrays.asList("urine","bowel","mood","energy","fatigue","soreness","stress","thirst").contains(k)){if(choice==0)throw new Exception("Choose a value");r.put("rating",choice);}
    if(types==null&&quantity==null&&choice==0&&note.isEmpty())throw new Exception("Enter details");
-   append(this,r);
+   append(this,r);if(r.has("ml"))prefs(this).edit().putString("last-volume:"+k,quantity.getText().toString()).apply();
   }
  }
 }
