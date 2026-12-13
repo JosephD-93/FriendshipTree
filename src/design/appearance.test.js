@@ -385,7 +385,8 @@ test("category rails remain subtle with readable coloured labels in every placem
  }
 });
 
-import {habitCardPaint,habitIconStyle} from "./appearance.js";
+import {habitCardPaint} from "./appearance.js";
+import {remapHabitPixels} from "./habitIconColours.js";
 test("habit cards follow category paint independently of original, themed and monochrome icons",()=>{
  for(const selected of Object.keys(PRESETS))for(const dark of [true,false])for(const placement of ["outline","tinted","filled"]){
   const raw={selected,presentation:{strength:100,placement},categoryColours:{health:"#DDA0B0"}};
@@ -395,14 +396,34 @@ test("habit cards follow category paint independently of original, themed and mo
   assert.ok(contrastRatio(paint.muted,paint.background)>=4.5);
   assert.equal(paint.progressBackground(0).toLowerCase(),paint.background.toLowerCase());
   assert.notEqual(paint.progressBackground(1),paint.progressBackground(0));
-  assert.deepEqual(habitIconStyle(p,color),{});
+  const original=new Uint8ClampedArray([255,0,0,255,0,255,0,255,0,0,255,255]);
+  assert.deepEqual(remapHabitPixels(original.slice(),"original",p),original);
   for(const habitIconMode of ["theme","monochrome"]){
    const next=resolveDesignPalette({...raw,habitIconMode},dark);
    assert.equal(normalizeAppearance({...raw,habitIconMode}).habitIconMode,habitIconMode);
    assert.equal(habitCardPaint(next,color).background,paint.background);
-   assert.match(habitIconStyle(next,color).filter,habitIconMode==="theme"?/hue-rotate/:/^grayscale\(1\)$/);
+   const mapped=remapHabitPixels(original.slice(),habitIconMode,next);
+   assert.notDeepEqual(mapped,original);
+   for(let i=0;i<mapped.length;i+=4){assert.equal(mapped[i+3],255);if(habitIconMode==="monochrome"){assert.equal(mapped[i],mapped[i+1]);assert.equal(mapped[i+1],mapped[i+2]);}}
+   if(habitIconMode==="theme")assert.equal(new Set([0,4,8].map(i=>Array.from(mapped.slice(i,i+3)).join(","))).size,3);
   }
  }
  assert.equal(Object.hasOwn(normalizeAppearance({habitIconMode:"original"}),"habitIconMode"),false);
  assert.equal(Object.hasOwn(normalizeAppearance({habitIconMode:"invalid"}),"habitIconMode"),false);
+});
+
+test("habit icon remapping retains multiple palette hues, alpha and monochrome detail",()=>{
+ const p=resolveDesignPalette({selected:"earth",habitIconMode:"theme"},true);
+ const source=new Uint8ClampedArray([200,0,0,255,230,0,0,255,0,220,0,255,0,0,220,255,220,220,220,255,70,70,70,255,120,120,120,255,0,0,0,0]);
+ const theme=remapHabitPixels(source.slice(),"theme",p);
+ assert.notDeepEqual(theme.slice(0,3),theme.slice(4,7));
+ assert.notDeepEqual(theme.slice(4,7),theme.slice(8,11));
+ assert.notDeepEqual(theme.slice(8,11),theme.slice(12,15));
+ assert.deepEqual(theme.slice(28),source.slice(28));
+ for(let i=3;i<source.length;i+=4)assert.equal(theme[i],source[i]);
+ const gray=remapHabitPixels(source.slice(),"monochrome",p);
+ assert.ok(gray[16]-gray[20]>150);
+ assert.ok(gray[24]>gray[20]&&gray[24]<gray[16]);
+ const other=remapHabitPixels(source.slice(),"theme",resolveDesignPalette({selected:"nordic"},true));
+ assert.notDeepEqual(theme,other);
 });
