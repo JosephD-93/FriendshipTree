@@ -310,7 +310,11 @@ test("sticky Stack labels do not depend on asynchronous visibility and habits us
  assert.doesNotMatch(label,/IntersectionObserver|\.style\.opacity|intersectionRatio/);
  assert.match(label,/position:"sticky"/);
  assert.match(source,/habitCardPaint\(designPalette,dim.color\)/);
- assert.match(source,/habitIconStyle\(designPalette,dim.color\)/);
+ assert.match(source,/React.createElement\(HabitIcon,\{glyph:cat.icon,palette:designPalette\}\)/);
+ assert.match(settings,/<HabitIcon glyph=\{icon\} palette=\{p\}\/>/);
+ const icon=readFileSync(new URL("./HabitIcon.jsx",import.meta.url),"utf8");
+ assert.match(icon,/remapHabitPixels\(pixels.data,mode,palette\)/);
+ parse(icon,{sourceType:"module",plugins:["jsx"]});
  assert.match(source,/habitPaint.progressBackground\(progress\)/);
  assert.match(settings,/aria-label="Live habit icon preview"/);
  assert.match(settings,/habitIconMode:id/);
