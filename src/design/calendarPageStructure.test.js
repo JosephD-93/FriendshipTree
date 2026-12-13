@@ -142,7 +142,7 @@ test("daily long press opens the shared activity editor without range dragging",
  assert.match(source,/v==="activities"\?"combined":v==="combined"\?"photos":"activities"/);assert.match(source,/calendarPhotos:combinedMode\?pics\[date\]/);assert.match(grid,/const photoRail=shownPhotos.length>0&&<CalendarPhotoRail/);assert.match(grid,/\{collage&&photoRail\}<\/main>\{!collage&&photoRail\}/);assert.match(grid,/ft-daily-condensed-photo/);assert.match(week,/<CalendarPhotoStrip photos=\{photos\[key\]\} photoSettings=/);assert.match(weekTime,/100% - 88px/);assert.match(weekTime,/<CalendarPhotoRail photos=\{photos\[key\]\}/);assert.match(source,/ft-month-photo-cell-events/);assert.match(life,/<CalendarPhotoTile photo=\{photoById.get\(row.id\)\}/);assert.match(css,/\.ft-cal-photo-tile\{border-radius:12px\}/);
  });
 
- test("calendar photo preferences persist and apply to the photo rails and monthly collage",()=>{const view=readFileSync(new URL("./CalendarPhotoView.jsx",import.meta.url),"utf8");assert.match(source,/ft_calendar_photo_layout_v1/);assert.match(source,/React.createElement\(CalendarPhotoSettings/);assert.match(source,/React.createElement\(MonthPhotoCollage/);assert.match(view,/collageLanes\(photos\.filter\(photo=>photoMinute\(photo\)>=cut\),settings\)/);assert.match(view,/top:at\(minute\)/);assert.match(dailyGridSource,/<CalendarPhotoRail[^>]*at=\{at\}/);assert.match(view,/max="75"/);assert.match(view,/max="12"/);});
+ test("calendar photo preferences persist and apply to the photo rails and monthly collage",()=>{const view=readFileSync(new URL("./CalendarPhotoView.jsx",import.meta.url),"utf8");assert.match(source,/ft_calendar_photo_layout_v1/);assert.match(source,/React.createElement\(CalendarPhotoSettings/);assert.match(source,/React.createElement\(MonthPhotoCollage/);assert.match(view,/collageLanes\(photos\.filter\(photo=>photoMinute\(photo\)>=cut\),settings\)/);assert.match(view,/top:Math\.max\(0,at\(minute\)-size\/2\)/);assert.match(dailyGridSource,/<CalendarPhotoRail[^>]*at=\{at\}/);assert.match(view,/max="75"/);assert.match(view,/max="12"/);});
 
  test("calendar navigation avoids repeated daily and weekly dates and removes weekly per-day add buttons",()=>{const nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8"),week=readFileSync(new URL("./WeeklyCalendar.jsx",import.meta.url),"utf8");assert.match(nav,/ft-cal-date-centre-label/);assert.match(nav,/ft-cal-date-centre/);assert.match(nav,/!isToday/);assert.ok(nav.indexOf('className="ft-cal-date-centre"')<nav.indexOf('className="ft-cal-today"'));assert.doesNotMatch(week,/className="ft-week-add"/);assert.match(week,/onClick=\{\(\)=>onDay\(key\)\}/);});
 
@@ -170,7 +170,7 @@ test("daily planner keeps location stays in an independent time-aligned rail",()
 
 test("daily location rail uses slim vertical labels and keeps the full activity column",()=>{const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/\.ft-daily-time-grid\.with-location-lane\{grid-template-columns:50px minmax\(0,1fr\) 32px\}/);assert.match(css,/\.ft-daily-location-stay>span\{writing-mode:vertical-rl;text-orientation:sideways/);assert.match(dailyGridSource,/aria-label=\{v.name\+" "\+time\(v.start\)/);});
 
-test("Adventure has a separate persistent location visibility toggle shared with daily timelines",()=>{const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8"),hook=readFileSync(new URL("./useLocationLane.js",import.meta.url),"utf8");assert.match(tools,/className="ft-adventure-split"/);assert.match(tools,/onClick=\{toggleLocationLane\}/);assert.match(tools,/onClick=\{\(\)=>setMapOpen\(v=>!v\)\}/);assert.match(hook,/ft_daily_location_overlay_v1/);assert.match(hook,/useSyncExternalStore\(subscribe,snapshot/);assert.doesNotMatch(dailyGridSource,/className="ft-daily-location-toolbar"/);});
+test("Adventure has a separate persistent location visibility toggle shared with daily timelines",()=>{const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8"),hook=readFileSync(new URL("./useLocationLane.js",import.meta.url),"utf8");const viewer=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.doesNotMatch(tools,/className="ft-adventure-split"/);assert.match(viewer,/checked=\{locationOn\} onChange=\{toggleLocationLane\}/);assert.match(tools,/onClick=\{\(\)=>setMapOpen\(v=>!v\)\}/);assert.match(hook,/ft_daily_location_overlay_v1/);assert.match(hook,/useSyncExternalStore\(subscribe,snapshot/);assert.doesNotMatch(dailyGridSource,/className="ft-daily-location-toolbar"/);});
 
 test("Adventure offers duration markers, chronological stays and integrated activity review",()=>{const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/paths=\{route.segments\}/);assert.match(view,/simpleRoute=\{simpleRoute\}/);assert.match(view,/adventurePlaceMarkers\(displayStops\)/);assert.match(view,/const displayStops=stops.map/);assert.match(view,/Group buildings/);assert.match(view,/resolvedAdventureZones\(allStops\)/);assert.match(view,/adventureTimelineRows\(\[\.\.\.displayStops,\.\.\.journeys\]/);assert.match(view,/estimateJourneys\(day,points,resolved,regions,places\)/);assert.match(view,/<WalletEvidencePanel/);assert.match(view,/<JourneyRecordEditor/);assert.match(view,/activeId===m.id/);assert.match(view,/resolveAdventureSelection\(timelineRows,selected,selectionAnchor\)/);assert.match(view,/sheetOpen&&<aside className="ft-adventure-editor-sheet"/);assert.match(view,/aria-expanded=\{activeId===m.id&&sheetOpen\}/);assert.match(readFileSync(new URL("./AdventureReview.css",import.meta.url),"utf8"),/\.ft-adventure-editor-sheet\{position:fixed/);assert.match(view,/makeAdventureEdit/);assert.match(readFileSync(new URL("./JourneyRecordEditor.jsx",import.meta.url),"utf8"),/aria-label="Journey details"/);assert.match(view,/ft-adventure-zone-label/);assert.doesNotMatch(view,/Locations are not activities/);assert.match(view,/Recording & automated activities/);assert.match(view,/Hide irrelevant stay/);assert.match(view,/Choose exact pin/);assert.match(view,/Restore/);});
 
@@ -195,9 +195,11 @@ test("daily photo arrangement remains independent of location lane and concurren
  assert.match(css,/\.ft-daily-time-grid\.photo-overlap \.ft-photo-overlap-rail\{position:absolute;right:0;top:0/);
 });
 
-test("daily photos retain full image framing and location labels face the opposite direction",()=>{
+test("daily photo previews fill their frames, full-size images stay uncropped, and location labels face the opposite direction",()=>{
  const css=readFileSync(new URL("./CalendarPhotoView.css",import.meta.url),"utf8"),dailyCss=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8"),adventure=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");
- assert.match(css,/\.ft-daily-time-grid \.ft-cal-photo-rail \.ft-cal-photo-tile img\{object-fit:contain/);
+ assert.match(css,/\.ft-daily-time-grid \.ft-cal-photo-rail \.ft-cal-photo-tile:not\(\.ft-watch-poster-tile\) img\{object-fit:cover;object-position:center/);
+ assert.match(css,/\.ft-cal-photo-overlay>img\{[^}]*object-fit:contain/);
+ assert.match(css,/\.ft-cal-photo-tile\.ft-watch-poster-tile img\{object-fit:contain/);
  assert.doesNotMatch(css,/max-width:calc\(100cqw - 10px\)/);
  assert.match(dailyCss,/\.ft-daily-location-stay>span\{[^}]*transform:rotate\(180deg\)/);
  assert.match(adventure,/<strong>Unidentified<\/strong>/);
@@ -319,4 +321,17 @@ test("sticky Stack labels do not depend on asynchronous visibility and habits us
  assert.match(settings,/aria-label="Live habit icon preview"/);
  assert.match(settings,/habitIconMode:id/);
  parse(settings,{sourceType:"module",plugins:["jsx"]});
+});
+
+test("food uses the boxed daily tool row without standalone timeline log controls",()=>{
+ const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8");
+ assert.match(tools,/\["food","Food log",Apple\]/);
+ assert.match(tools,/food:<DailyLogControls/);
+ assert.doesNotMatch(dailyGridSource,/<DailyLogControls/);
+});
+test("expanded sleep metrics anchor to the full card bottom right; journal tiles fill the frame",()=>{
+ const css=readFileSync(new URL("./CalendarPhotoView.css",import.meta.url),"utf8");
+ assert.match(dailyGridSource,/expandedCard\?" expanded-sleep":photoShared/);
+ assert.match(dailyGridSource,/position:"absolute",right:0,bottom:0,width:"75%"/);
+ assert.match(css,/\.ft-cal-photo-tile:not\(\.ft-watch-poster-tile\) img\{object-fit:cover/);
 });
