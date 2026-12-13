@@ -78,3 +78,26 @@ export function visibleDailyCards(cards,{condensed=false,hasSleep=false,cut=0}={
 // Vertical movement belongs to the native calendar scroller. Only a stationary
 // tap or a deliberate horizontal swipe should open/change an activity.
 export function activityPointerAction(dx,dy){if(Math.hypot(dx,dy)<=10)return "tap";const dir=direction(dx,dy);return dir==="left"||dir==="right"?dir:null;}
+
+// Piecewise clock projection. A known overnight interval is folded, not removed:
+// all awake time before and after it retains its original pixels per minute.
+export function sleepTimeProjection(day,layout,expanded=false,scale=52/60){
+ const {mainSleep,start:compactStart,end}=layout;
+ let start=compactStart,known=false;
+ if(mainSleep?.bedtime&&mainSleep?.waketime){
+  const bed=new Date(mainSleep.bedtime),wake=new Date(mainSleep.waketime);
+  if(Number.isFinite(+bed)&&Number.isFinite(+wake)&&bed<wake&&dayOf(wake)===day){
+   start=dayOf(bed)<day?0:minute(bed);
+   known=start>=0&&start<end;
+  }
+ }
+ if(!known)start=compactStart;
+ const cut=known?0:layout.cut;
+ const duration=end-start,folded=known&&!expanded&&duration>60;
+ const ratio=folded?60/duration:1;
+ const at=m=>(m-cut-(folded?Math.max(0,Math.min(duration,m-start))*(1-ratio):0))*scale;
+ const inverse=y=>{const v=y/scale+cut;if(!folded||v<=start)return v;if(v<start+60)return start+(v-start)/ratio;return v+duration-60;};
+ const inside=m=>folded&&m>=start&&m<end;
+ const span=(a,b)=>Math.max(0,at(b)-at(a));
+ return {start,end,cut,known,folded,at,inverse,inside,span,height:at(1440)};
+}
