@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {ageOn,phenoAge,phenoSensitivity,activityIndex,huntVo2,fitnessAge,referencePosition} from "./healthAgeModel.js";
+import {ageOn,phenoAge,phenoSensitivity,activityIndex,huntVo2,fitnessAge,referencePosition,phenoRangeInfluences} from "./healthAgeModel.js";
 const panel={albumin:42,creatinine:80,glucose:5.3,crp:2,lymph:30,mcv:90,rdw:13.3,alp:72,wbc:6.8};
 const close=(a,b,t=1e-8)=>assert.ok(Math.abs(a-b)<t,`${a} != ${b}`);
 test("chronological age is measured at sample date and invalid dates are rejected",()=>{assert.equal(ageOn("1993-12-15","2026-12-13"),32);assert.equal(ageOn("1993-12-15","2026-12-15"),33);assert.equal(ageOn("1993-02-30","2026-12-13"),null);assert.equal(ageOn("1993-01-01","1992-01-01"),null);});
@@ -11,3 +11,4 @@ test("HUNT input validation and interpolation",()=>{assert.equal(activityIndex("
 test("reference range maps midpoint to centre and rejects missing data",()=>{assert.equal(referencePosition(20,10,30),50);assert.equal(referencePosition(10,10,30),25);assert.equal(referencePosition(30,10,30),75);assert.equal(referencePosition("",10,30),null);});
 
 test("HUNT questionnaire does not require intensity or duration for less than weekly activity",()=>{assert.equal(activityIndex(.5,"",""),.5);assert.equal(activityIndex(.5,3,1),.5);});
+test("range influences exclude healthy, missing and invalid reference intervals",()=>{const r=phenoRangeInfluences({rdw:16,albumin:40,crp:8},{rdw:{lo:11,hi:14},albumin:{lo:35,hi:50},crp:{lo:0,hi:5}});assert.deepEqual(r.map(x=>x.key),["rdw","crp"]);close(r[0].delta,phenoSensitivity("rdw",16,14));assert.deepEqual(phenoRangeInfluences({rdw:16},{rdw:{lo:14,hi:11}}),[]);});
