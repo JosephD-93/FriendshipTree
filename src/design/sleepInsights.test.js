@@ -66,3 +66,13 @@ import {cycleBarScale} from "./sleepArchitectureAnalysis.js";
 import {saveMood,readMood,deleteMood,moodPatterns,morningComparison,emotionGroup,valenceRating} from "./stateOfMind.js";
 test("cycle bars share a scale, median occupies 80% unless longer cycles need space",()=>{const a=cycleBarScale([{minutes:70,complete:true},{minutes:90,complete:true},{minutes:100,complete:true}]);assert.equal(a.median,90);assert.equal(a.median/a.max,.8);assert.equal(cycleBarScale([{minutes:70,complete:true},{minutes:90,complete:true},{minutes:150,complete:false}]).max,150);});
 test("mood entries preserve mixed feelings and distinguish moments, day mood and morning check-ins",()=>{const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)};const base={day:"2020-01-01",time:"08:00",mood:4};const m=saveMood(storage,{...base,kind:"moment",emotions:["Calm","Anxious"]});saveMood(storage,{...base,kind:"day"});saveMood(storage,{...base,kind:"morning",energy:2});saveMood(storage,{...base,kind:"morning",energy:3});assert.equal(readMood(storage).length,3);assert.deepEqual(readMood(storage).find(x=>x.id===m.id).emotions,["Calm","Anxious"]);assert.equal(readMood(storage).find(x=>x.kind==="morning").energy,3);assert.equal(moodPatterns(readMood(storage),base.day).momentCount,1);assert.equal(morningComparison(readMood(storage),base.day,()=>70).energy,null);deleteMood(storage,m.id);assert.equal(readMood(storage).length,2);assert.equal(emotionGroup(80,10),"calm");assert.equal(valenceRating(100),5);});
+
+import {inlineSleepStages} from "./sleepInsights.js";
+test("inline sleep chart falls back to recorded Google stages without inventing stages",()=>{
+ const start="2026-12-12T23:00:00Z",end="2026-12-13T07:00:00Z",main={bedtime:start,waketime:end};
+ const segments=[{start,end,state:"light"}];
+ assert.equal(inlineSleepStages(main,segments,null).source,"Health Connect");
+ assert.equal(inlineSleepStages(main,[{start,end,state:"asleep"}],{start,end,segments}).source,"Google Health");
+ assert.equal(inlineSleepStages({...main,estimated:true},[],null),null);
+ assert.equal(inlineSleepStages(main,[{start,end,state:"asleep"}],{start,end,stages:{light:480}}),null);
+});
