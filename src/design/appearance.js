@@ -1,5 +1,5 @@
 import {DIMENSIONS} from "./balanceGeometry.js";
-import {normalizeHex,normalizeSavedColours,MAX_CUSTOM_PALETTES,normalizeFamily,familyColour,hexToHsv} from "./colourPickerModel.js";
+import {normalizeHex,normalizeSavedColours,MAX_CUSTOM_PALETTES,normalizeFamily,familyColour} from "./colourPickerModel.js";
 // Shared semantic appearance tokens. Existing relationship and dimension colours are not changed.
 export const ROLES = [
   ["background","Background"],["frame","Frame"],["surface","Surface"],["grid","Grid lines / borders"],
@@ -134,11 +134,4 @@ export function habitCardPaint(p,category){
  const text=contrastRatio(p.text,background)>=4.5?p.text:onColour(background);
  const muted=contrastRatio(p.muted,background)>=4.5?p.muted:text;
  return {color,background,text,muted,progressBackground:n=>mixColour(background,color,Math.max(0,Math.min(1,n))*.55)};
-}
-// Filter only the original emoji glyph; its container retains the category paint.
-export function habitIconStyle(p,category){
- if(p.habitIconMode==="monochrome")return {filter:"grayscale(1)"};
- if(p.habitIconMode!=="theme")return {};
- const {h,s}=hexToHsv(category||p.health||p.accent);
- return {filter:"grayscale(1) sepia(1) hue-rotate("+(h-40).toFixed(1)+"deg) saturate("+(.35+1.15*s).toFixed(2)+")"};
 }
