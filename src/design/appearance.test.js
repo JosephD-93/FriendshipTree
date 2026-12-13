@@ -384,3 +384,25 @@ test("category rails remain subtle with readable coloured labels in every placem
   }
  }
 });
+
+import {habitCardPaint,habitIconStyle} from "./appearance.js";
+test("habit cards follow category paint independently of original, themed and monochrome icons",()=>{
+ for(const selected of Object.keys(PRESETS))for(const dark of [true,false])for(const placement of ["outline","tinted","filled"]){
+  const raw={selected,presentation:{strength:100,placement},categoryColours:{health:"#DDA0B0"}};
+  const p=resolveDesignPalette(raw,dark),color=categoryColour(p,"health"),paint=habitCardPaint(p,color);
+  assert.equal(paint.color.toLowerCase(),color.toLowerCase());
+  assert.ok(contrastRatio(paint.text,paint.background)>=4.5);
+  assert.ok(contrastRatio(paint.muted,paint.background)>=4.5);
+  assert.equal(paint.progressBackground(0).toLowerCase(),paint.background.toLowerCase());
+  assert.notEqual(paint.progressBackground(1),paint.progressBackground(0));
+  assert.deepEqual(habitIconStyle(p,color),{});
+  for(const habitIconMode of ["theme","monochrome"]){
+   const next=resolveDesignPalette({...raw,habitIconMode},dark);
+   assert.equal(normalizeAppearance({...raw,habitIconMode}).habitIconMode,habitIconMode);
+   assert.equal(habitCardPaint(next,color).background,paint.background);
+   assert.match(habitIconStyle(next,color).filter,habitIconMode==="theme"?/hue-rotate/:/^grayscale\(1\)$/);
+  }
+ }
+ assert.equal(Object.hasOwn(normalizeAppearance({habitIconMode:"original"}),"habitIconMode"),false);
+ assert.equal(Object.hasOwn(normalizeAppearance({habitIconMode:"invalid"}),"habitIconMode"),false);
+});
