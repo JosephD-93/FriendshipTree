@@ -21,15 +21,9 @@ export default function StackCategoryLabel({label,color,landscape=false,bodySize
   const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure)};
   const resize=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;
   resize?.observe(band);resize?.observe(scroll);
-  // Native sticky positioning moves the slot with the scroll compositor.
-  // Intersection only affects paint, never position, size or scroll offset.
-  const observer=typeof IntersectionObserver!=="undefined"?new IntersectionObserver(([entry])=>{
-   el.style.opacity=entry.intersectionRatio>=.99?"1":"0";
-  },{root:scroll,threshold:[0,.99,1]}):null;
-  if(observer){el.style.opacity="0";observer.observe(el)}
-  else el.style.opacity="1";
+  // Native clipping handles the viewport boundary without asynchronous hiding.
   measure();
-  return()=>{cancelAnimationFrame(frame);resize?.disconnect();observer?.disconnect()};
+  return()=>{cancelAnimationFrame(frame);resize?.disconnect()};
  },[label,landscape,bodySize]);
  return <div ref={slotRef} style={{position:"sticky",top:0,height:0,width:"100%",visibility:"hidden",overflowAnchor:"none",pointerEvents:"none"}}><span ref={ref} style={{position:"absolute",top:"50%",left:"50%",lineHeight:1.1,transform:"translate(-50%, -50%) rotate("+(landscape?90:-90)+"deg)",whiteSpace:"nowrap",fontSize:"var(--ft-ui-body,14px)",fontWeight:900,letterSpacing:".2px",color,pointerEvents:"none",overflowAnchor:"none"}}>{label}</span></div>;
 }

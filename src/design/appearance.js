@@ -1,5 +1,5 @@
 import {DIMENSIONS} from "./balanceGeometry.js";
-import {normalizeHex,normalizeSavedColours,MAX_CUSTOM_PALETTES,normalizeFamily,familyColour} from "./colourPickerModel.js";
+import {normalizeHex,normalizeSavedColours,MAX_CUSTOM_PALETTES,normalizeFamily,familyColour,hexToHsv} from "./colourPickerModel.js";
 // Shared semantic appearance tokens. Existing relationship and dimension colours are not changed.
 export const ROLES = [
   ["background","Background"],["frame","Frame"],["surface","Surface"],["grid","Grid lines / borders"],
@@ -27,7 +27,7 @@ export function normalizeAppearance(raw){
   const categoryColours=Object.fromEntries(DIMENSIONS.flatMap(([id])=>{const color=normalizeHex(raw?.categoryColours?.[id]);return color?[[id,color]]:[]}));
   const savedColours=normalizeSavedColours(raw?.savedColours);
   const categoryFamily=normalizeFamily(raw?.categoryFamily);
-  return {selected,custom,...(presentation?{presentation}:{}),...(Object.keys(categoryColours).length?{categoryColours}:{}),...(savedColours.length?{savedColours}:{}),...(categoryFamily!=="full"?{categoryFamily}:{})};
+  return {selected,custom,...(presentation?{presentation}:{}),...(Object.keys(categoryColours).length?{categoryColours}:{}),...(savedColours.length?{savedColours}:{}),...(categoryFamily!=="full"?{categoryFamily}:{}),...(["theme","monochrome"].includes(raw?.habitIconMode)?{habitIconMode:raw.habitIconMode}:{})};
 }
 export function resolvePalette(raw,darkMode){
   const a=normalizeAppearance(raw);
@@ -54,7 +54,7 @@ export function mixColour(a,b,t){
 }
 export function resolveDesignPalette(raw,darkMode,display){
  const a=normalizeAppearance(raw),p=resolvePalette(a,darkMode);
- return {...p,presentation:a.presentation||null,categoryColours:a.categoryColours||{},categoryFamily:a.categoryFamily||"full",scale:resolveDisplayScale(display)};
+ return {...p,presentation:a.presentation||null,categoryColours:a.categoryColours||{},categoryFamily:a.categoryFamily||"full",habitIconMode:a.habitIconMode||"original",scale:resolveDisplayScale(display)};
 }
 export function identityColour(p,original){
  if(!p?.presentation||!hex(original))return original||p?.accent||"#64748B";
@@ -124,4 +124,21 @@ export function mapIdentityPaint(p,color,{category=false}={}){
  for(let step=1;contrastRatio(text,background)<4.5&&step<=10;step++)text=mixColour(color,target,step/10);
  if(contrastRatio(text,background)<4.5)text=target;
  return {color,background,text,fill:opacity===0?"none":color,fillOpacity:opacity};
+}
+
+// Use the displayed category hue, without rewriting saved list colours.
+export function habitCardPaint(p,category){
+ const color=normalizeHex(category)||p.health||p.accent;
+ const placement=p.presentation?.placement||"outline";
+ const background=mixColour(p.surface,color,placement==="filled"?.22:placement==="tinted"?.10:0);
+ const text=contrastRatio(p.text,background)>=4.5?p.text:onColour(background);
+ const muted=contrastRatio(p.muted,background)>=4.5?p.muted:text;
+ return {color,background,text,muted,progressBackground:n=>mixColour(background,color,Math.max(0,Math.min(1,n))*.55)};
+}
+// Filter only the original emoji glyph; its container retains the category paint.
+export function habitIconStyle(p,category){
+ if(p.habitIconMode==="monochrome")return {filter:"grayscale(1)"};
+ if(p.habitIconMode!=="theme")return {};
+ const {h,s}=hexToHsv(category||p.health||p.accent);
+ return {filter:"grayscale(1) sepia(1) hue-rotate("+(h-40).toFixed(1)+"deg) saturate("+(.35+1.15*s).toFixed(2)+")"};
 }

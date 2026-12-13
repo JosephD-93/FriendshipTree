@@ -285,7 +285,7 @@ test("Stack locks horizontal movement and fits the staggered grid",()=>{
  assert.match(stack,/stackedLandscape\?"auto":"pan-y"/);
  assert.match(stack,/availW\/\(\(COLS-1\)\*1\.5\+2\.75\)/);
  assert.match(stack,/const stripW=availW/);
- assert.match(stack,/background:designPalette.surface/);
+ assert.match(stack,/background:habitPaint.background/);
  assert.match(stack,/fill:designPalette.text/);
  assert.match(stack,/groupColour\(designPalette,node.personalColor\)/);
 });
@@ -303,4 +303,16 @@ test("Stack uses existing health interfaces and reserves one consistent header h
  assert.match(overview,/readBody\(localStorage\)/);
  assert.match(overview,/background:p.surface,color:p.text/);
  parse(overview,{sourceType:"module",plugins:["jsx"]});
+});
+
+test("sticky Stack labels do not depend on asynchronous visibility and habits use the shared paint",()=>{
+ const label=readFileSync(new URL("./StackCategoryLabel.jsx",import.meta.url),"utf8"),settings=readFileSync(new URL("./AppearanceSettings.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(label,/IntersectionObserver|\.style\.opacity|intersectionRatio/);
+ assert.match(label,/position:"sticky"/);
+ assert.match(source,/habitCardPaint\(designPalette,dim.color\)/);
+ assert.match(source,/habitIconStyle\(designPalette,dim.color\)/);
+ assert.match(source,/habitPaint.progressBackground\(progress\)/);
+ assert.match(settings,/aria-label="Live habit icon preview"/);
+ assert.match(settings,/habitIconMode:id/);
+ parse(settings,{sourceType:"module",plugins:["jsx"]});
 });
