@@ -278,3 +278,29 @@ test("native sticky category slot is centred in the scroll viewport",()=>{
  assert.ok(categoryLabelFontSize(22,18)<categoryLabelFontSize(32,18));
  assert.ok(categoryLabelFontSize(32,18)*1.1+8<=32);
 });
+
+test("Stack locks horizontal movement and fits the staggered grid",()=>{
+ const stack=source.slice(source.indexOf('const BAND_W='),source.indexOf('feedShowSettings&&React.createElement(React.Fragment',source.indexOf('const BAND_W=')));
+ assert.match(stack,/overflowX:"hidden",overscrollBehaviorX:"none"/);
+ assert.match(stack,/stackedLandscape\?"auto":"pan-y"/);
+ assert.match(stack,/availW\/\(\(COLS-1\)\*1\.5\+2\.75\)/);
+ assert.match(stack,/const stripW=availW/);
+ assert.match(stack,/background:designPalette.surface/);
+ assert.match(stack,/fill:designPalette.text/);
+ assert.match(stack,/groupColour\(designPalette,node.personalColor\)/);
+});
+test("Stack uses existing health interfaces and reserves one consistent header height",()=>{
+ const stack=source.slice(source.indexOf('const BAND_W='),source.indexOf('feedShowSettings&&React.createElement(React.Fragment',source.indexOf('const BAND_W=')));
+ const overview=readFileSync(new URL("./StackHealthOverview.jsx",import.meta.url),"utf8");
+ assert.match(stack,/React.createElement\(StackHealthOverview,/);
+ assert.doesNotMatch(stack,/const HEALTH_METRICS=|const HEALTH_COLORS=|==="health"\?148/);
+ assert.match(stack,/healthCardsExtra=dimKey==="health"\?STACK_HEALTH_HEIGHT:0/);
+ assert.match(stack,/yOffsetForDrop=cDimKey==="health"\?STACK_HEALTH_HEIGHT\+50:50/);
+ for(const component of ["SleepBars","SleepInsights","StateOfMind","BodyComposition"]){
+  assert.ok(new RegExp("<"+component+"(?:\\s|/|>)").test(overview),component+" reused");
+ }
+ assert.match(overview,/readinessFromSources\(day,main,measured.archive,recovery.vitals,google\)/);
+ assert.match(overview,/readBody\(localStorage\)/);
+ assert.match(overview,/background:p.surface,color:p.text/);
+ parse(overview,{sourceType:"module",plugins:["jsx"]});
+});

@@ -73,7 +73,13 @@ test("Google Health uses visible themed controls and the unified health dashboar
   assert.match(sleep,/<HealthDashboard\b/);
   assert.match(sleep,/aria-label="Personal baseline"/);
   assert.doesNotMatch(sleep,/<select\b/);
-  assert.match(app,/Health records · body composition, mood and imports/);
+  const stackHealth=read("./StackHealthOverview.jsx");
+  assert.match(app,/React\.createElement\(StackHealthOverview,/);
+  assert.match(stackHealth,/<SleepBars\b/);
+  assert.match(stackHealth,/<SleepInsights\b/);
+  assert.match(stackHealth,/<StateOfMind\/>/);
+  assert.match(stackHealth,/<BodyComposition\/>/);
+  assert.match(stackHealth,/onClick=\{onOpenHealth\}/);
   assert.equal((app.match(/React\.createElement\(GoogleHealthConnection\)/g)||[]).length,1);
 });
 
