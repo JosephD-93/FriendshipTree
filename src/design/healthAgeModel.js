@@ -18,7 +18,7 @@ export function phenoAge(age,values={}){if(!valid(age,20,84)||BLOOD_FIELDS.some(
  return Number.isFinite(result)?result:null;
 }
 export function phenoSensitivity(key,from,to){if(!Object.hasOwn(coeff,key)||!valid(from,Number.MIN_VALUE)||!valid(to,Number.MIN_VALUE))return null;return coeff[key]*(key==="crp"?Math.log(number(to)/number(from)):number(to)-number(from))/.090165;}
-export function activityIndex(frequency,intensity,duration){if(![0,.5,1,2.5,5].includes(number(frequency)))return null;if(number(frequency)===0)return 0;if(![1,2,3].includes(number(intensity))||![.1,.38,.75,1].includes(number(duration)))return null;return number(frequency)*number(intensity)*number(duration);}
+export function activityIndex(frequency,intensity,duration){if(![0,.5,1,2.5,5].includes(number(frequency)))return null;if(number(frequency)<1)return number(frequency);if(![1,2,3].includes(number(intensity))||![.1,.38,.75,1].includes(number(duration)))return null;return number(frequency)*number(intensity)*number(duration);}
 export function huntVo2({age,sex,waist,rhr,pa}){if(!valid(age,20,90)||!["men","women"].includes(sex)||!valid(waist,40,200)||!valid(rhr,30,150)||!valid(pa,0,15))return null;const [a,b,c,d,e]=sex==="men"?[100.27,.296,.369,.155,.226]:[74.74,.247,.259,.114,.198];const v=a-b*number(age)-c*number(waist)-d*number(rhr)+e*number(pa);return v>0?v:null;}
 const norms={men:[54,48.6,46.6,41.9,38.4,34.2],women:[42.8,39.6,37.8,33.7,30.5,26.8]};
 export function fitnessAge(vo2,sex){const n=norms[sex];if(!n||!valid(vo2,Number.MIN_VALUE))return null;const v=number(vo2);if(v>=n[0])return {age:25,bound:"≤"};if(v<=n[5])return {age:75,bound:"≥"};for(let i=0;i<5;i++)if(v>=n[i+1])return {age:25+10*i+10*(n[i]-v)/(n[i]-n[i+1]),bound:""};return null;}
