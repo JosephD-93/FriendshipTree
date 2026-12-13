@@ -21,7 +21,9 @@ jobs:
       - name: Install model dependencies
         run: Rscript -e 'install.packages(c("remotes","jsonlite","flexsurv","tibble","tidyr","doParallel","foreach"))'
       - name: Install pinned authors model
-        run: Rscript -e 'remotes::install_github("oyaxbell/AnthropoAgeR@98116535786b19b0d493b040cf586ff816100ba1", upgrade="never", dependencies=FALSE)'
+        run: |
+          curl --fail --location --retry 3 https://codeload.github.com/oyaxbell/AnthropoAgeR/tar.gz/98116535786b19b0d493b040cf586ff816100ba1 -o /tmp/anthropoage.tar.gz
+          R CMD INSTALL /tmp/anthropoage.tar.gz
       - name: Export and verify independent synthetic examples
         run: |
           Rscript scripts/export-anthropoage.R > anthropoage-model.json
