@@ -258,7 +258,24 @@ test("all calendar photo controls use the camera and stacked rails use bounded t
  assert.match(daily,/\["photos","Photo journal",Camera\]/);
  assert.match(source,/React.createElement\(StackCategoryLabel,\{label:dim.label,color:mapIdentityPaint/);
  assert.match(source,/fill:paint.fill,fillOpacity:paint.fillOpacity,stroke:gColor/);
- assert.match(label,/fontWeight:800/);
+ assert.match(label,/fontWeight:900/);
+ assert.match(label,/>\{label\}<\/span>/);
+ assert.doesNotMatch(label,/emoji|Icon|weeklyScore|memberCount/);
  assert.match(label,/categoryLabelCenter\(band.clientHeight,extent,start,end\)/);
  parse(label,{sourceType:"module",plugins:["jsx"]});
+});
+
+import {categoryLabelCenter,categoryLabelVisible,categoryLabelFontSize} from "./stackCategoryLabelModel.js";
+test("stack category titles track the viewport centre and stop at rail edges",()=>{
+ assert.equal(categoryLabelCenter(1000,100,100,500),300);
+ assert.equal(categoryLabelCenter(1000,100,500,900),700);
+ assert.equal(categoryLabelCenter(1000,100,-400,200),50);
+ assert.equal(categoryLabelCenter(1000,100,850,1250),950);
+ assert.equal(categoryLabelCenter(160,100,-500,500),50);
+ assert.equal(categoryLabelVisible(160,100,130,530),false);
+ assert.equal(categoryLabelVisible(160,100,-80,110),true);
+ assert.equal(categoryLabelVisible(160,100,170,570),false);
+ assert.equal(categoryLabelFontSize(32,14),21);
+ assert.ok(categoryLabelFontSize(22,18)<categoryLabelFontSize(32,18));
+ assert.ok(categoryLabelFontSize(32,18)*1.1+8<=32);
 });
