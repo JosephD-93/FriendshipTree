@@ -1,0 +1,33 @@
+name: Verify AnthropoAge model export
+on:
+  pull_request:
+    paths:
+      - scripts/export-anthropoage.R
+      - .github/workflows/verify-anthropoage.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Install model dependencies
+        run: Rscript -e 'install.packages(c("remotes","jsonlite","flexsurv","tibble","tidyr","doParallel","foreach"))'
+      - name: Install pinned authors model
+        run: Rscript -e 'remotes::install_github("oyaxbell/AnthropoAgeR@98116535786b19b0d493b040cf586ff816100ba1", upgrade="never", dependencies=FALSE)'
+      - name: Export and verify independent synthetic examples
+        run: |
+          Rscript scripts/export-anthropoage.R > anthropoage-model.json
+          Rscript -e 'd <- jsonlite::fromJSON("anthropoage-model.json", simplifyVector=FALSE); for(s in names(d$models)) for(g in names(d$models[[s]])){m <- d$models[[s]][[g]]; print(jsonlite::toJSON(list(sex=s,group=g,coefficients=m$coefficients,maxHoldoutError=m$maxHoldoutError),auto_unbox=TRUE,digits=16))}'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anthropoage-verified-model
+          path: anthropoage-model.json
+          retention-days: 14

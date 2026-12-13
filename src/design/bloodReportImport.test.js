@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseBloodReport,bloodDraftFromReview} from "./bloodReportImport.js";
+test("explicit UK units and supported US conversions",()=>{
+ const r=parseBloodReport("marker,value,unit,lower,upper,date\nAlbumin,4.2,g/dL,3.5,5,2026-12-01\nCreatinine,1,mg/dL,,,2026-12-01\nCRP,0.2,mg/dL,,,2026-12-01\nWhite blood cells,6.8,10^3/uL,,,2026-12-01");
+ assert.equal(r.blocked,false);assert.equal(r.date,"2026-12-01");
+ assert.equal(r.candidates.length,4);assert.equal(r.candidates[0].value,42);assert.deepEqual(r.candidates[0].range,{lo:35,hi:50});assert.equal(r.candidates[1].value,88.4);assert.equal(r.candidates[2].value,2);assert.equal(r.candidates[3].value,6.8);
+});
+test("paste text with explicit units and intervals",()=>{
+ const r=parseBloodReport("Albumin 42 g/L 35-50\nFasting glucose 5.3 mmol/L\nMCV 90 fL\nLymphocytes 30 %");
+ assert.deepEqual(r.candidates.map(x=>x.key),["albumin","glucose","mcv","lymph"]);
+ assert.deepEqual(r.candidates[0].range,{lo:35,hi:50});
+});
+test("ambiguous glucose, absolute lymphocyte counts, censored CRP and RDW-SD never imported",()=>{
+ const r=parseBloodReport("Glucose 5.3 mmol/L\nLymphocytes 2.1 x10^9/L\nCRP < 1 mg/L\nRDW-SD 40 fL");
+ assert.equal(r.candidates.length,0);assert.equal(r.issues.length,4);
+});
+test("duplicate marker and multiple dates cannot silently merge",()=>{
+ const r=parseBloodReport("marker,value,unit,date\nAlbumin,42,g/L,2026-12-01\nAlbumin,43,g/L,2026-12-02\nCRP,2,mg/L,2026-12-02");
+ assert.equal(r.blocked,true);assert.deepEqual(r.candidates.map(x=>x.key),["crp"]);
+ assert.throws(()=>bloodDraftFromReview(r,["crp"],"2026-12-02"));
+});
+test("only individually confirmed markers populate a new draft; date must match",()=>{
+ const r=parseBloodReport("date: 2026-12-01\nAlbumin 42 g/L\nCRP 2 mg/L");
+ assert.throws(()=>bloodDraftFromReview(r,[],"2026-12-01"));
+ assert.throws(()=>bloodDraftFromReview(r,["albumin"],"2026-12-02"));
+ assert.deepEqual(bloodDraftFromReview(r,["albumin"],"2026-12-01","report").values,{albumin:"42"});
+ assert.equal(bloodDraftFromReview(r,["albumin"],"2026-12-01").imported.albumin.originalUnit,"g/L");
+});
