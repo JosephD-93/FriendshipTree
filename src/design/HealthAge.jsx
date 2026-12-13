@@ -3,7 +3,7 @@ import {BLOOD_FIELDS,EXTRA_FIELDS,ageOn,number,phenoAge,phenoSensitivity,activit
 import {createVaultConfig,unlockVault,sealActivityPayload,openActivityPayload} from "../services/privateVault.js";
 import "./HealthAge.css";
 import {anthroScenario,huntScenario,waistReference,comparableChange} from "./healthAgeInsights.js";
-import {ANTHRO_GROUPS,anthropoAge,ageModels,historyComparison} from "./anthropoAgeModel.js";
+import {ANTHRO_GROUPS,anthropoAge,ageModels} from "./anthropoAgeModel.js";
 import BloodReportImport from "./BloodReportImport.jsx";
 import {assessmentSources,fillAssessment,changeAssessment} from "./healthAgeSources.js";
 import {readVitals,vitalMean} from "./sleepInsights.js";
@@ -19,7 +19,7 @@ const sorted=xs=>[...xs].sort((a,b)=>b.date.localeCompare(a.date));
 const Field=({label,value,onChange,type="number",...rest})=><label className="ft-age-field"><span>{label}</span><input type={type} value={value??""} onChange={e=>onChange(e.target.value)} {...rest}/></label>;
 const Select=({label,value,onChange,options})=><label className="ft-age-field"><span>{label}</span><select value={value??""} onChange={e=>onChange(e.target.value)}><option value="">Choose</option>{options.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>;
 function AgeRow({name,value,actual,date,bound="",note}){const delta=Number.isFinite(value)&&Number.isFinite(actual)?value-actual:null;const pos=delta===null?50:Math.max(2,Math.min(98,50+delta*2.5));return <div className="ft-age-row"><div><span>{name}</span><strong>{Number.isFinite(value)?bound+fmt(value)+" yrs":"—"}</strong></div><div className="ft-age-track"><i className="ft-age-centre"/>{delta!==null&&<><b style={{left:Math.min(pos,50)+"%",width:Math.abs(pos-50)+"%"}}/><em style={{left:pos+"%"}}/></>}</div><small>{date||""}{delta!==null?" · "+(bound?"bounded estimate":(delta>=0?"+":"")+fmt(delta)+" yrs vs age at reading"):""}{note?" · "+note:""}</small></div>}
-function RangeRow({name,v,lo,hi,unit,compact=false}){const p=referencePosition(v,lo,hi);if(p===null)return null;return <div className="ft-age-row">{!compact&&<div><span>{name}</span><strong>{unit===""?v.toFixed(2):fmt(v)} {unit}</strong></div>}<div className="ft-age-track"><i className="ft-age-band"/><i className="ft-age-centre"/><em style={{left:p+"%"}}/></div><small>Reference {lo}–{hi} {unit} · {v<lo?"below range":v>hi?"above range":"within range"}</small></div>}
+function RangeRow({name,v,lo,hi,unit,compact=false,upperExclusive=false}){const p=referencePosition(v,lo,hi);if(p===null)return null;return <div className="ft-age-row">{!compact&&<div><span>{name}</span><strong>{unit===""?v.toFixed(2):fmt(v)} {unit}</strong></div>}<div className="ft-age-track"><i className="ft-age-band"/><i className="ft-age-centre"/><em style={{left:p+"%"}}/></div><small>Reference {lo}–{upperExclusive?"<":""}{hi} {unit} · {v<lo?"below range":v>hi||upperExclusive&&v===hi?"above range":"within range"}</small></div>}
 const AGE_LABELS={anthro:"AnthropoAge",hunt:"HUNT fitness age",pheno:"PhenoAge",fitdays:"Fitdays"};
 function AgeHistory({histories}){
  const [model,setModel]=useState("anthro"),[period,setPeriod]=useState("all");
@@ -94,7 +94,7 @@ const setL=(k,v)=>setLab(l=>({...l,[k]:v}));const setVal=(k,v)=>setLab(l=>{const
 
 function WaistGuidance({record,age}){
  const r=waistReference({...record,age});if(!r)return null;
- return <div className="ft-age-row">{r.eligible&&<RangeRow name="Waist-to-height ratio" v={r.ratio} lo={.4} hi={.5} unit=""/>}<small>{r.status} · ratio {r.ratio.toFixed(3)} · {record.date}</small>{r.eligible&&<small>NICE NG246: adult BMI below 35; ratio of 0.50 or more indicates increased risk. Half-height is {r.threshold.toFixed(1)} cm, not a personal optimum. The lower boundary is not a recommendation to gain or lose weight.</small>}<a href="https://www.nice.org.uk/guidance/ng246/chapter/Identifying-and-assessing-overweight-obesity-and-central-adiposity" target="_blank" rel="noreferrer">NICE reference guidance</a></div>;
+ return <div className="ft-age-row">{r.eligible&&<RangeRow name="Waist-to-height ratio" v={r.ratio} lo={.4} hi={.5} unit="" upperExclusive/>}<small>{r.status} · ratio {r.ratio.toFixed(3)} · {record.date}</small>{r.eligible&&<small>NICE NG246: adult BMI below 35; ratio of 0.50 or more indicates increased risk. Half-height is {r.threshold.toFixed(1)} cm, not a personal optimum. The lower boundary is not a recommendation to gain or lose weight.</small>}<a href="https://www.nice.org.uk/guidance/ng246/chapter/Identifying-and-assessing-overweight-obesity-and-central-adiposity" target="_blank" rel="noreferrer">NICE reference guidance</a></div>;
 }
 function ModelScenarios({anth,hunt,profile}){
  const [values,setValues]=useState({}),set=(k,v)=>setValues(x=>({...x,[k]:v})),a=anth?.assessment,h=hunt?.assessment;
