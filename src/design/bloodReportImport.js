@@ -29,7 +29,7 @@ const dateOK=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00
 export function parseBloodReport(text){
  if(typeof text!=="string"||text.length>200000)throw Error("Use a text or CSV report under 200,000 characters");
  const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- const result={candidates:[],issues:[],date:"",blocked:false};
+ const result={candidates:[],additional:[],issues:[],date:"",blocked:false};
  if(!lines.length)return result;
  const first=lines[0],delimiter=first.includes("\t")?"\t":first.includes(",")?",":first.includes(";")?";":null;
  const head=delimiter?split(first,delimiter):null;
@@ -55,11 +55,14 @@ export function parseBloodReport(text){
    if(m)[,marker,value,unit,low,high]=m;
   }
   if(date){if(dateOK(date))dates.add(date);else{result.issues.push({line:lineNo,reason:"Invalid sample date; use YYYY-MM-DD"});result.blocked=true;}}
+  // Preserve unfamiliar, censored or unsupported observations separately from model inputs.
+  // A reviewer must confirm that this is an actual test, not a header or OCR artefact.
+  const preserve=()=>{if(!marker?.trim()||!String(value??"").trim())return;result.additional.push({key:"extra:"+lineNo,name:marker.trim(),result:String(value).trim(),unit:String(unit??"").trim(),reference:[low,high].filter(Boolean).join(" – "),category:"Unclassified",line:lineNo});};
   const key=labels.get(norm(marker));
-  if(!key){result.issues.push({line:lineNo,reason:"Unrecognised marker or row format"});continue;}
+  if(!key){preserve();result.issues.push({line:lineNo,reason:"Unrecognised marker or row format"});continue;}
   const n=numeric(value),factor=convert(key,unit);
-  if(n===null||factor===null){result.issues.push({line:lineNo,reason:"Unquantified result or unsupported unit for "+marker});continue;}
-  if(key==="lymph"&&n>100){result.issues.push({line:lineNo,reason:"Lymphocytes must be a percentage"});continue;}
+  if(n===null||factor===null){preserve();result.issues.push({line:lineNo,reason:"Unquantified result or unsupported unit for "+marker});continue;}
+  if(key==="lymph"&&n>100){preserve();result.issues.push({line:lineNo,reason:"Lymphocytes must be a percentage"});continue;}
   const [id,label,targetUnit]=fields.find(x=>x[0]===key);
   const r={key:id,label,value:round(n*factor),unit:targetUnit,originalValue:n,originalUnit:unit,line:lineNo};
   if(low||high){
@@ -78,6 +81,7 @@ export function parseBloodReport(text){
 export function bloodDraftFromReview(review,keys,date,source=""){
  if(review?.blocked||!dateOK(date)||(review.date&&review.date!==date))throw Error("Confirm the single blood draw date");
  const chosen=review.candidates.filter(r=>keys.includes(r.key));
- if(!chosen.length)throw Error("Select at least one result");
- return {date,source,values:Object.fromEntries(chosen.map(r=>[r.key,String(r.value)])),ranges:Object.fromEntries(chosen.filter(r=>r.range).map(r=>[r.key,{lo:String(r.range.lo),hi:String(r.range.hi)}])),imported:Object.fromEntries(chosen.map(r=>[r.key,{originalValue:r.originalValue,originalUnit:r.originalUnit,line:r.line}]))};
+ const additional=(review.additional||[]).filter(r=>keys.includes(r.key));
+ if(!chosen.length&&!additional.length)throw Error("Select at least one result");
+ return {date,source,additional,values:Object.fromEntries(chosen.map(r=>[r.key,String(r.value)])),ranges:Object.fromEntries(chosen.filter(r=>r.range).map(r=>[r.key,{lo:String(r.range.lo),hi:String(r.range.hi)}])),imported:Object.fromEntries(chosen.map(r=>[r.key,{originalValue:r.originalValue,originalUnit:r.originalUnit,line:r.line}]))};
 }
