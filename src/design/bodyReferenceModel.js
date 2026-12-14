@@ -1,13 +1,15 @@
 import {HEALTH_EVIDENCE} from "./healthReferenceEvidence.js";
 import {derivedComposition} from "./bodyComposition.js";
 export const BODY_REFERENCE_PROFILE_KEY="ft_body_reference_profile_v1";
-export const BODY_AGE_GROUPS=[["18-19","18–19"],["20-23","20–23"],["24-34","24–34"],["35-39","35–39"],["40-59","40–59"],["60-79","60–79"],["80+","80+"]];
+export const BODY_AGE_GROUPS=[["18-19","18–19"],["20-23","20–23"],["24-34","24–34"],["35-39","35–39"],["40-54","40–54"],["55-59","55–59"],["60-74","60–74"],["75-79","75–79"],["80+","80+"],["40-59","40–59 (legacy selection)"],["60-79","60–79 (legacy selection)"]];
 // Gallagher et al. (2000), tables 4 and 5. Rounded BMI-equivalent cutoffs, not outcome-derived targets.
 const FAT={combined:{men:[[8,20],[11,22],[13,25]],women:[[21,33],[23,34],[24,36]]},japan:{men:[[13,23],[13,24],[14,24]],women:[[25,35],[25,35],[25,36]]}};
 const checked="2026-12-14";
 const research={kind:"Research reference",organisation:"Gallagher et al. · Columbia, Cambridge and Jikei universities",reference:"AJCN 72:694–701 · Tables 4–5",year:"2000",published:"2000-09",updated:null,checked,url:"https://pubmed.ncbi.nlm.nih.gov/10966886/",scope:"Provisional BMI-equivalent body fat estimates from four-compartment/DXA data. Not direct health-outcome thresholds; consumer BIA estimates may differ. Original study excluded people in physical training programmes. Population categories are study samples, not biological classifications."};
 const glim={kind:"Clinical guideline",organisation:"GLIM · international nutrition consensus",reference:"2025 five-year update · Table 2",year:"2019",published:"2025",updated:"2025",checked,url:"https://doi.org/10.1002/jpen.2756",scope:"Example low FFMI threshold (BIA), not an optimal target or diagnostic result. Cutoffs depend on sex, population and device. Malnutrition diagnosis requires additional clinical criteria. Consumer-scale estimates are not validated clinical BIA."};
-const schutz={kind:"Research reference",organisation:"University of Lausanne · Schutz, Kyle and Pichard",reference:"International Journal of Obesity 26:953–960",year:"2002",published:"2002-07",updated:null,checked,url:"https://pubmed.ncbi.nlm.nih.gov/12080449/",scope:"Young-adult median from a non-random Swiss White population using 50-kHz tetrapolar BIA validated against DXA. A median is descriptive, not an optimal target. App restricts this comparison to ages 24–34, within the abstract's stated sample age range and young group."};
+const schutz={kind:"Research reference",organisation:"University of Lausanne · Schutz, Kyle and Pichard",reference:"International Journal of Obesity 26:953–960 · FMI percentiles",year:"2002",published:"2002-07",updated:null,checked,url:"https://pubmed.ncbi.nlm.nih.gov/12080449/",secondary:"https://nutritionalassessment.nl/new/wp-content/uploads/2025/09/NAP-SOP-SFBIA-versie8.pdf#page=23",secondaryLabel:"NAP reproduced percentile table",scope:"Swiss White reference sample using 50-kHz tetrapolar BIA. P5–P95 and P50 are descriptive population percentiles, not health or optimal targets. Consumer BIA may differ. Use only explicitly selected, applicable study groups."};
+const FMI={men:[[2.2,4,7],[2.5,4.8,7.9],[2.8,5.7,9.3]],women:[[3.5,5.5,8.7],[3.4,5.9,9.9],[4.5,8.3,13.5]]};
+const fmiAgeIndex=g=>g==="24-34"?0:["35-39","40-54"].includes(g)?1:["55-59","60-74"].includes(g)?2:-1;
 export const BIA_EVIDENCE={kind:"Measurement methodology",organisation:"Expert-endorsed body composition methodological guide · AJCN",reference:"Bioimpedance, DXA, CT and ultrasound",year:"2026",published:"2026",updated:null,checked,url:"https://pmc.ncbi.nlm.nih.gov/articles/PMC13197919/",scope:"BIA estimates depend on device, population, prediction equations and hydration. Use consistent measurement conditions. No universal clinical interval is supplied for this scale output."};
 const notes={weight:"Body weight alone is not a universal health target.",muscleMass:"Fitdays muscle mass may include water and other lean components; not appendicular skeletal muscle.",muscleRate:"Scale muscle percentage is not a clinical muscle-mass index.",skeletal:"Whole-body skeletal muscle percentage is not appendicular skeletal muscle index. EWGSOP2 cutoffs cannot be substituted.",water:"Total body water percentage varies with body composition and does not independently diagnose hydration.",waterMass:"Estimated water mass is not a hydration target.",protein:"Scale-estimated body protein is not dietary protein intake or a blood protein measurement.",proteinMass:"Scale-estimated protein mass is model-derived, not independently measured.",visceral:"Proprietary visceral fat index is not CT visceral fat area. Use separately measured waist-to-height ratio for central adiposity risk.",subcutaneous:"Scale estimate is not a validated clinical subcutaneous fat reference.",bone:"Estimated bone mass is not DXA bone mineral density.",bmr:"Estimated basal energy use is not a calorie-intake target.",whr:"Scale-estimated WHR is not a measured waist-to-height ratio.",age:"Manufacturer body age is not a clinical age measurement.",ideal:"Manufacturer ideal weight is not an independent health target."};
 export function metricEvidence(key){return {...BIA_EVIDENCE,scope:(notes[key]?notes[key]+" ":"")+BIA_EVIDENCE.scope};}
@@ -26,7 +28,7 @@ export function compositionRows(rows,profile={}){
  return {...row,values:v};
  });
 }
-const ageIndex=g=>["20-23","24-34","35-39"].includes(g)?0:g==="40-59"?1:g==="60-79"?2:-1;
+const ageIndex=g=>["20-23","24-34","35-39"].includes(g)?0:["40-54","55-59","40-59"].includes(g)?1:["60-74","75-79","60-79"].includes(g)?2:-1;
 const band=(lo,hi,evidence,kind="research",upperExclusive=false)=>({type:"band",lo,hi,evidence,kind,upperExclusive});
 export function scientificReference(key,row,raw={}){
  const p=normalizeBodyProfile(raw),v=row?.values||{},idx=ageIndex(p.ageGroup),h=p.height?p.height/100:null,adult=!!p.ageGroup;
@@ -41,7 +43,7 @@ export function scientificReference(key,row,raw={}){
   const cutoff=(p.sex==="men"?17:15)*(key==="lean"?h*h:1);
   return {type:"threshold",lo:cutoff,kind:"clinical",evidence:{...glim,scope:glim.scope+(key==="lean"?" Equivalent mass threshold calculated from confirmed height.":"")}};
  }
- if(key==="fmi"&&p.swiss&&p.sex&&p.ageGroup==="24-34"&&h)return {type:"median",median:p.sex==="men"?4:5.5,kind:"research",evidence:schutz};
+ if(key==="fmi"&&p.swiss&&p.sex&&fmiAgeIndex(p.ageGroup)>=0&&h){const i=fmiAgeIndex(p.ageGroup),[lo,median,hi]=FMI[p.sex][i];return {...band(lo,hi,{...schutz,scope:schutz.scope+" Published age band: "+["18–34","35–54","55–74"][i]+"; selected "+p.ageGroup+"."}),median,kind:"population"};}
  return null;
 }
 const quantile=(xs,q)=>{const pos=(xs.length-1)*q,i=Math.floor(pos);return xs[i]+(xs[Math.min(i+1,xs.length-1)]-xs[i])*(pos-i);};
@@ -70,6 +72,7 @@ export function chooseBodyReference(rows,key,row,profile,custom){
 export function referenceStatus(value,ref){
  if(!ref)return "";
  if(ref.type==="threshold")return value<ref.lo?"Below example low-mass threshold":"At or above low-mass threshold";
+ if(ref.kind==="population")return value<ref.lo?"Below P5":value>ref.hi?"Above P95":"Within population P5–P95";
  if(ref.type==="median")return value===ref.median?"At comparison median":value<ref.median?"Below comparison median":"Above comparison median";
  return value<ref.lo?"Below comparison band":value>ref.hi||ref.upperExclusive&&value===ref.hi?"Above comparison band":"Within comparison band";
 }
