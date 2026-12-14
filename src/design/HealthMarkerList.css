@@ -60,3 +60,34 @@
  .ft-marker-column-head .ft-aligned-marker-reading>span:first-child{display:none}
  .ft-marker-info .ft-age-evidence-panel{width:min(240px,82cqi)}
 }
+
+/* Inline unit switching and a separate trend action before favourite/evidence. */
+.ft-health-markers[data-aligned=true]{--marker-columns:minmax(0,1fr) 7.4rem minmax(98px,1.3fr) 32px}
+.ft-aligned-marker-value{display:grid;grid-template-columns:minmax(0,1fr) 3.15rem;align-items:baseline;gap:3px;white-space:nowrap}
+.ft-aligned-marker-value strong{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ft-aligned-marker-value small,.ft-aligned-marker-value .ft-marker-unit{text-align:left;font-size:10px;line-height:1.15;white-space:nowrap}
+.ft-age-section .ft-aligned-marker-value button.ft-marker-unit{color:var(--ft-ui-muted,currentColor);padding:4px 0;background:transparent;border:0;min-height:28px;min-width:0;font-size:10px;font-weight:400;white-space:nowrap}
+.ft-age-section button.ft-marker-trend{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;width:32px;min-height:44px;padding:0;border:0;background:transparent;color:var(--ft-ui-muted,currentColor)}
+.ft-marker-trend small{font-size:9px;line-height:1}
+.ft-age-section button.ft-marker-trend[data-trend=better]{color:#45a76a}
+.ft-age-section button.ft-marker-trend[data-trend=worse]{color:#d36660}
+.ft-marker-history-dialog{padding:0;border:1px solid var(--ft-ui-grid,#777);border-radius:16px;max-height:85dvh;width:min(94vw,640px);max-width:none;box-sizing:border-box;background:var(--ft-ui-frame,Canvas);color:var(--ft-ui-text,CanvasText);overflow:auto;overscroll-behavior:contain}
+.ft-marker-history-dialog::backdrop{background:#0009}
+.ft-marker-history-panel{display:grid;gap:12px;padding:16px}
+.ft-marker-history-panel>header{display:flex;justify-content:space-between;align-items:center}
+.ft-marker-history-panel button{font:inherit;color:inherit;border:1px solid var(--ft-ui-grid,#888);background:transparent;border-radius:8px;padding:8px;min-height:38px}
+.ft-marker-history-panel button[aria-pressed=true]{background:var(--ft-ui-accent,#789d86);color:var(--ft-ui-on-accent,#fff)}
+.ft-marker-history-panel small{font-size:11px;line-height:1.4}
+.ft-marker-history-chart{width:100%;height:auto;overflow:visible}
+.ft-marker-history-records{display:grid;gap:4px}
+.ft-marker-history-records .ft-age-history-line strong{white-space:normal;overflow-wrap:anywhere;max-width:50%}
+.ft-marker-history-records .ft-age-history-line strong small{display:block;font-weight:400;color:var(--ft-ui-muted,currentColor)}
+@container (max-width:480px){
+ .ft-aligned-marker-reading{grid-template-columns:minmax(0,6.6rem) minmax(0,1fr) 30px;column-gap:4px;row-gap:2px}
+ .ft-aligned-marker-name,.ft-marker-column-head .ft-aligned-marker-reading>span:first-child{grid-column:1/-1}
+ .ft-aligned-marker-name{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:5px}
+ .ft-marker-column-head .ft-aligned-marker-reading>span:first-child{display:none}
+ .ft-aligned-marker-value{grid-template-columns:minmax(0,1fr) 2.7rem}
+ .ft-aligned-marker-value small,.ft-age-section .ft-aligned-marker-value button.ft-marker-unit{font-size:9px}
+ .ft-age-section button.ft-marker-trend{width:30px}
+}
