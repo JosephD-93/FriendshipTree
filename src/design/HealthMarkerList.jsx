@@ -2,11 +2,11 @@ import React,{useEffect,useRef,useState} from "react";
 import {GripVertical,Star,ArrowDownAZ} from "lucide-react";
 import {markerPrefs,orderedMarkers,toggleMarker,moveMarker,resetMarkerOrder} from "./healthMarkerPreferences.js";
 import "./HealthMarkerList.css";
-export default function HealthMarkerList({items,preferences,onChange,renderMarker,disabled=false,emptyText="No measured markers yet."}){
+export default function HealthMarkerList({items,preferences,onChange,renderMarker,category="",disabled=false,emptyText="No measured markers yet."}){
  const [only,setOnly]=useState(false),[preview,setPreview]=useState(null),[notice,setNotice]=useState("");
  const root=useRef(null),drag=useRef(null),animation=useRef(null),current=useRef(null);
- const pref=markerPrefs(preview||preferences),favourites=new Set(pref.favourites),all=orderedMarkers(items,pref),visible=all.filter(r=>!only||favourites.has(r.id));
- const domRows=drag.current?orderedMarkers(items,drag.current.base).filter(r=>!only||favourites.has(r.id)):visible;
+ const pref=markerPrefs(preview||preferences),favourites=new Set(pref.favourites),all=orderedMarkers(items,pref),visible=all.filter(r=>(!category||r.category===category)&&(!only||favourites.has(r.id)));
+ const domRows=drag.current?orderedMarkers(items,drag.current.base).filter(r=>(!category||r.category===category)&&(!only||favourites.has(r.id))):visible;
  current.current={items,visible,preferences,disabled,onChange};
  const stopScroll=()=>{if(animation.current!=null)cancelAnimationFrame(animation.current);animation.current=null};
  useEffect(()=>()=>{stopScroll();drag.current=null},[]);
@@ -35,11 +35,11 @@ export default function HealthMarkerList({items,preferences,onChange,renderMarke
  const finish=e=>{const d=drag.current;if(!d||d.pointer!==e.pointerId)return;const next=d.next;cancel();if(next&&!disabled){onChange(next);setNotice("Marker order updated")}};
  const keyboard=(e,id)=>{if(disabled||!["ArrowUp","ArrowDown"].includes(e.key))return;e.preventDefault();const index=visible.findIndex(r=>r.id===id),target=visible[index+(e.key==="ArrowUp"?-1:1)];if(target){onChange(moveMarker(preferences,items,visible.map(r=>r.id),id,target.id));setNotice("Marker order updated")}};
  return <div className="ft-health-markers" ref={root}>
- <div className="ft-marker-toolbar"><button type="button" aria-pressed={!only} onClick={()=>{cancel();setOnly(false)}}>All measured ({all.length})</button><button type="button" aria-pressed={only} onClick={()=>{cancel();setOnly(true)}}><Star size={15} fill={only?"currentColor":"none"}/> Favourites ({all.filter(r=>favourites.has(r.id)).length})</button><button type="button" disabled={disabled||!pref.order.length} title="Restore alphabetical order" aria-label="Restore alphabetical order" onClick={()=>{cancel();onChange(resetMarkerOrder(preferences));setNotice("Alphabetical order restored")}}><ArrowDownAZ size={18}/></button></div>
+ <div className="ft-marker-toolbar"><button type="button" aria-pressed={!only} onClick={()=>{cancel();setOnly(false)}}>All measured ({all.filter(r=>!category||r.category===category).length})</button><button type="button" aria-pressed={only} onClick={()=>{cancel();setOnly(true)}}><Star size={15} fill={only?"currentColor":"none"}/> Favourites ({all.filter(r=>(!category||r.category===category)&&favourites.has(r.id)).length})</button><button type="button" disabled={disabled||!pref.order.length} title="Restore alphabetical order" aria-label="Restore alphabetical order" onClick={()=>{cancel();onChange(resetMarkerOrder(preferences));setNotice("Alphabetical order restored")}}><ArrowDownAZ size={18}/></button></div>
  <small>Star a marker to track it. Hold the six dots and drag, or use the up and down arrow keys on a focused handle.</small>
  {!visible.length&&<small>{only?"No favourites yet. Star a measured marker in All measured.":emptyText}</small>}
  {domRows.map(r=><div key={r.id} style={{order:visible.findIndex(x=>x.id===r.id)+1}} data-marker-row={r.id} className="ft-marker-row" data-dragging={drag.current?.id===r.id?"true":undefined}>
- <button type="button" className="ft-marker-handle" aria-label={"Reorder "+r.label} title="Hold and drag; arrow keys move up or down" disabled={disabled||visible.length<2} onPointerDown={e=>start(e,r.id)} onPointerMove={moving} onPointerUp={finish} onPointerCancel={cancel} onLostPointerCapture={cancel} onKeyDown={e=>keyboard(e,r.id)}><GripVertical size={19}/></button>
+ <button type="button" className="ft-marker-handle" aria-label={"Reorder "+r.label} title="Hold and drag; arrow keys move up or down" disabled={disabled||visible.length<2} onPointerDown={e=>start(e,r.id)} onPointerMove={moving} onPointerUp={finish} onPointerCancel={cancel} onLostPointerCapture={e=>{if(drag.current?.pointer===e.pointerId)cancel()}} onKeyDown={e=>keyboard(e,r.id)}><GripVertical size={19}/></button>
  <div className="ft-marker-content">{renderMarker(r)}</div>
  <button type="button" className="ft-marker-star" aria-label={(favourites.has(r.id)?"Unfavourite ":"Favourite ")+r.label} aria-pressed={favourites.has(r.id)} disabled={disabled} onClick={()=>{onChange(toggleMarker(preferences,r.id));setNotice(favourites.has(r.id)?"Removed from favourites":"Added to favourites")}}><Star size={17} fill={favourites.has(r.id)?"currentColor":"none"}/></button>
  </div>)}
