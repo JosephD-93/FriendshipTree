@@ -4,3 +4,5 @@
 .ft-body button[aria-pressed=true]{background:var(--ft-ui-accent,transparent);color:var(--ft-ui-on-accent,inherit);border-color:var(--ft-ui-accent,currentColor)}
 .ft-body small{font-size:var(--ft-ui-caption,12px)}
 .ft-body-preview{border-radius:var(--ft-ui-card-radius,14px);border-color:var(--ft-ui-grid,currentColor)}
+
+.ft-body-source-audit{min-width:0}.ft-body-source-row{display:grid;gap:3px;padding:8px 0;border-bottom:1px solid var(--ft-ui-grid,currentColor);overflow-wrap:anywhere}.ft-body-source-row>div{display:grid;gap:3px}.ft-body-source-row small{color:var(--ft-ui-muted,inherit)}
