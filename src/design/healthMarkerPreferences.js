@@ -1,7 +1,12 @@
 // Marker preferences contain identities only. Laboratory preferences belong inside the encrypted vault.
 export const BODY_MARKER_PREFS_KEY="ft_body_marker_preferences_v1";
 const ids=a=>Array.isArray(a)?[...new Set(a.filter(k=>typeof k==="string"&&k.length>0&&k.length<=1024))]:[];
-export function markerPrefs(raw){return {order:ids(raw?.order),favourites:ids(raw?.favourites)}}
+export function markerPrefs(raw){
+ const p={order:ids(raw?.order),favourites:ids(raw?.favourites)};
+ const units=Object.fromEntries(Object.entries(raw?.units||{}).filter(([id,u])=>id.length<=1024&&typeof u==="string"&&u.length<=32));
+ if(Object.keys(units).length)p.units=units;return p;
+}
+export function setMarkerUnit(raw,id,unit){const p=markerPrefs(raw);return markerPrefs({...p,units:{...p.units,[id]:unit}})}
 export function orderedMarkers(items,raw){
  const {order}=markerPrefs(raw),map=new Map(items.map(r=>[r.id,r]));
  const sorted=[...map.values()].sort((a,b)=>a.label.localeCompare(b.label,"en",{sensitivity:"base",numeric:true})||String(a.unit||"").localeCompare(String(b.unit||""))||a.id.localeCompare(b.id));
