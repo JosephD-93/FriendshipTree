@@ -2,3 +2,13 @@
 .ft-age-history-line{display:flex;justify-content:space-between;align-items:start;gap:10px;padding:5px 0;border-bottom:1px solid var(--ft-ui-grid,transparent)}.ft-age-history-line strong{text-align:right;white-space:nowrap}.ft-age-history-line span{min-width:0}.ft-age-reference-item{display:grid;gap:3px}.ft-age-reference-item .ft-age-line{border-bottom:0}.ft-age-reference-item small{opacity:.85}
 
 .ft-age-review-group{display:grid;gap:5px;padding:5px 0}.ft-age-review-entry{display:grid;gap:2px;padding:6px 0;border-bottom:1px solid var(--ft-ui-grid,transparent);overflow-wrap:anywhere}.ft-age-review-entry span{font-size:var(--ft-ui-caption,12px);font-weight:600}
+
+/* Compact, theme-aware reference disclosures; no evidence wall on the default view. */
+.ft-age-evidence{display:inline;position:relative;vertical-align:middle;font-size:inherit;opacity:1}
+.ft-age-section button.ft-age-evidence-toggle{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;margin:0 2px;border:0;background:transparent;color:inherit;box-shadow:none;border-radius:50%;font:inherit}
+.ft-age-evidence-toggle>span{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;font-size:11px;font-weight:600;line-height:1;opacity:.8}
+.ft-age-evidence-toggle[aria-expanded="true"]>span{color:var(--ft-ui-accent,currentColor);opacity:1}
+.ft-age-evidence-toggle:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.ft-age-evidence-panel{display:grid;gap:5px;padding:8px;margin:4px 0;border:1px solid var(--ft-ui-grid,currentColor);border-radius:var(--ft-ui-radius,8px);background:var(--ft-ui-frame,transparent);font-size:var(--ft-ui-caption,12px);line-height:1.4;overflow-wrap:anywhere;white-space:normal;text-align:left}
+.ft-age-evidence-panel small{font-size:inherit;opacity:1}
+.ft-age-evidence-panel a{color:inherit;text-decoration:underline}
