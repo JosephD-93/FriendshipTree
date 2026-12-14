@@ -38,6 +38,7 @@ public class QuickLogWidget extends AppWidgetProvider {
   return PendingIntent.getActivity(c,0,in,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
  }
  static void render(Context c,AppWidgetManager m,int id){
+  if(WidgetStudio.active(c,id)){WidgetStudio.render(c,m,id);return;}
   ArrayList<String> keys=selected(c,id);
   Bundle size=m.getAppWidgetOptions(id);int count=size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,140)<110?3:6;
   int pages=Math.max(1,(keys.size()+count-1)/count),page=Math.floorMod(prefs(c).getInt("page:"+id,0),pages);
@@ -56,7 +57,7 @@ public class QuickLogWidget extends AppWidgetProvider {
  static void refresh(Context c){AppWidgetManager m=AppWidgetManager.getInstance(c);for(int id:m.getAppWidgetIds(new ComponentName(c,QuickLogWidget.class)))render(c,m,id);}
  @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){for(int id:ids)render(c,m,id);}
  @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle b){render(c,m,id);}
- @Override public void onDeleted(Context c,int[] ids){for(int id:ids)prefs(c).edit().remove("categories:"+id).remove("page:"+id).apply();}
+ @Override public void onDeleted(Context c,int[] ids){for(int id:ids)prefs(c).edit().remove("categories:"+id).remove("page:"+id).remove(WidgetStudio.PREFIX+id).apply();}
  @Override public void onReceive(Context c,Intent in){super.onReceive(c,in);if("ft.quicklog.NEXT".equals(in.getAction())){int id=in.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);if(id>=0){prefs(c).edit().putInt("page:"+id,prefs(c).getInt("page:"+id,0)+1).apply();render(c,AppWidgetManager.getInstance(c),id);}}}
  public static class EntryActivity extends Activity {
   private int widgetId;private Calendar when=Calendar.getInstance();
@@ -91,11 +92,11 @@ public class QuickLogWidget extends AppWidgetProvider {
     for(int s=0;s<3;s++){final int key=k,size=s;JSONObject details=DrinkPresetIcons.preset(this,key,size);
      Button b=new Button(this);b.setAllCaps(false);b.setTextSize(10);b.setPadding(0,dp(3),0,dp(3));b.setMinWidth(0);b.setMinimumWidth(0);b.setText(displayAmount(details.optDouble("ml"))+" ml");b.setContentDescription(DrinkPresetIcons.NAMES[key]+" "+new String[]{"small","medium","large"}[size]+", "+b.getText());b.setCompoundDrawables(null,DrinkPresetIcons.icon(this,key,size,42),null,null);b.setGravity(Gravity.CENTER);
      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(65),1);lp.setMargins(dp(1),0,dp(1),0);row.addView(b,lp);
-     b.setOnClickListener(v->{try{Calendar tap=(Calendar)when.clone();Calendar now=Calendar.getInstance();tap.set(Calendar.HOUR_OF_DAY,now.get(Calendar.HOUR_OF_DAY));tap.set(Calendar.MINUTE,now.get(Calendar.MINUTE));tap.set(Calendar.SECOND,now.get(Calendar.SECOND));tap.set(Calendar.MILLISECOND,now.get(Calendar.MILLISECOND));JSONObject log=recordDrink(key,size,DrinkPresetIcons.preset(this,key,size),tap);lastDrinkId=log.getString("id");status.setText(log.getString("type")+" logged · "+displayAmount(log.getDouble("ml"))+" ml");undo.setVisibility(View.VISIBLE);}catch(Exception e){status.setText(e.getMessage());}});
+     b.setOnClickListener(v->{try{Calendar tap=(Calendar)when.clone();Calendar now=Calendar.getInstance();tap.set(Calendar.HOUR_OF_DAY,now.get(Calendar.HOUR_OF_DAY));tap.set(Calendar.MINUTE,now.get(Calendar.MINUTE));tap.set(Calendar.SECOND,now.get(Calendar.SECOND));tap.set(Calendar.MILLISECOND,now.get(Calendar.MILLISECOND));JSONObject log=recordDrink(key,size,DrinkPresetIcons.preset(this,key,size),tap);lastDrinkId=log.getString("id");WidgetStudio.feedback(this,v,"activate");status.setText(log.getString("type")+" logged · "+displayAmount(log.getDouble("ml"))+" ml");undo.setVisibility(View.VISIBLE);}catch(Exception e){status.setText(e.getMessage());}});
      b.setOnLongClickListener(v->{editDrink(key,size,status,undo);return true;});
     }body.addView(row);
    }
-   body.addView(status);body.addView(undo);undo.setOnClickListener(v->{try{if(lastDrinkId!=null){boolean removed=undoPending(this,lastDrinkId);status.setText(removed?"Entry removed":"Already imported; remove this entry in Quick Log.");lastDrinkId=null;undo.setVisibility(View.GONE);}}catch(Exception e){status.setText(e.getMessage());}});
+   body.addView(status);body.addView(undo);undo.setOnClickListener(v->{try{if(lastDrinkId!=null){boolean removed=undoPending(this,lastDrinkId);status.setText(removed?"Entry removed":"Already imported; remove this entry in Quick Log.");lastDrinkId=null;if(removed)WidgetStudio.feedback(this,v,"tick");undo.setVisibility(View.GONE);}}catch(Exception e){status.setText(e.getMessage());}});
    Button custom=new Button(this);custom.setAllCaps(false);custom.setText("Custom amount");body.addView(custom);custom.setOnClickListener(v->editDrink(4,1,status,undo));
    ScrollView scroll=new ScrollView(this);scroll.addView(body);
    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Add drink").setView(scroll).setPositiveButton("Done",(a,b)->finish()).create();
@@ -141,7 +142,7 @@ public class QuickLogWidget extends AppWidgetProvider {
    if(description==null){label("Notes (optional)");description=edit("Optional notes",false);}
    saveTime=new Button(this);saveTime.setAllCaps(false);saveTime.setText(whenLabel());fields.addView(saveTime);saveTime.setOnClickListener(v->new DatePickerDialog(this,(p,y,m,d)->{when.set(y,m,d);new TimePickerDialog(this,(q,h,min)->{when.set(Calendar.HOUR_OF_DAY,h);when.set(Calendar.MINUTE,min);when.set(Calendar.SECOND,0);saveTime.setText(whenLabel());},when.get(Calendar.HOUR_OF_DAY),when.get(Calendar.MINUTE),true).show();},when.get(Calendar.YEAR),when.get(Calendar.MONTH),when.get(Calendar.DAY_OF_MONTH)).show());
    ScrollView scroll=new ScrollView(this);scroll.addView(fields);AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Log "+LABELS[index(k)]).setView(scroll).setNegativeButton("Cancel",(d,w)->finish()).setPositiveButton("Save",null).create();
-   dialog.setOnDismissListener(d->finish());dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{save(k);Toast.makeText(this,"Logged",Toast.LENGTH_SHORT).show();dialog.dismiss();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}}));dialog.show();
+   dialog.setOnDismissListener(d->finish());dialog.setOnShowListener(d->dialog.getButton(-1).setOnClickListener(v->{try{save(k);WidgetStudio.feedback(this,v,"activate");Toast.makeText(this,"Logged",Toast.LENGTH_SHORT).show();dialog.dismiss();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}}));dialog.show();
   }
   double number(EditText t,double max,boolean optional)throws Exception{String s=t.getText().toString().trim();if(optional&&s.isEmpty())return -1;double n;try{n=Double.parseDouble(s.replace(',','.'));}catch(Exception e){throw new Exception("Enter a valid number");}if(!Double.isFinite(n)||n<0||n>max||(!optional&&n==0))throw new Exception("Enter a valid quantity");return n;}
   void save(String k)throws Exception{

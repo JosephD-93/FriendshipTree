@@ -1,4 +1,5 @@
 import {useEffect} from "react";
+import {syncWidgetHaptics} from "./haptics.js";
 import {Capacitor,registerPlugin} from "@capacitor/core";
 import {App} from "@capacitor/app";
 import {readMood,saveMood,MOOD_EVENT} from "./stateOfMind.js";
@@ -29,7 +30,7 @@ export async function drainQuickLogs(){
  }catch(e){console.warn("Quick Log import retained for retry",e)}finally{draining=false}
 }
 export function useQuickLogImport(){
- useEffect(()=>{let gone=false,listener;const resume=()=>{if(document.visibilityState!=="hidden")void drainQuickLogs()};resume();document.addEventListener("visibilitychange",resume);window.addEventListener("focus",resume);const timer=setInterval(resume,15000);
+ useEffect(()=>{syncWidgetHaptics();let gone=false,listener;const resume=()=>{if(document.visibilityState!=="hidden")void drainQuickLogs()};resume();document.addEventListener("visibilitychange",resume);window.addEventListener("focus",resume);const timer=setInterval(resume,15000);
  if(available())App.addListener("appStateChange",s=>{if(s.isActive)resume()}).then(l=>{if(gone)l.remove();else listener=l}).catch(()=>{});
  return()=>{gone=true;clearInterval(timer);document.removeEventListener("visibilitychange",resume);window.removeEventListener("focus",resume);listener?.remove()};
  },[]);

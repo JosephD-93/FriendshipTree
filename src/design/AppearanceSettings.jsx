@@ -1,4 +1,5 @@
 import HapticSettings from "./HapticSettings.jsx";
+import WidgetStudio from "./WidgetStudio.jsx";
 import HabitIcon from "./HabitIcon.jsx";
 import ColourPicker from "./ColourPicker.jsx";
 import {MAX_CUSTOM_PALETTES,MAX_SAVED_COLOURS,normalizeSavedColours,COLOUR_FAMILIES} from "./colourPickerModel.js";
@@ -53,6 +54,7 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   const warning=[[p.text,p.background],[p.text,p.surface],[p.text,p.frame],[p.muted,p.background],[p.muted,p.surface],[p.muted,p.frame]].some(([fg,bg])=>contrastRatio(fg,bg)<4.5);
   return <>
     <HapticSettings/>
+    <WidgetStudio palette={p}/>
     <DesignButton palette={p} onClick={()=>setStudioOpen(true)} style={{width:"100%"}}><DesignIcon name="cfg"/>Open Appearance Studio</DesignButton>
     {studioOpen&&createPortal(<dialog ref={dialogRef} className="ft-appearance-studio" aria-labelledby="ft-studio-title" onCancel={e=>{e.preventDefault();setStudioOpen(false)}} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} style={{...designVariables(p),background:p.background,color:p.text,fontSize:S.body}}>
     <header className="ft-studio-header"><h3 id="ft-studio-title" style={{fontSize:S.body,margin:0}}>Appearance Studio</h3><DesignButton palette={p} aria-label="Close Appearance Studio" onClick={()=>setStudioOpen(false)} className="ft-studio-close" style={{width:S.touch,padding:0}}><DesignIcon name="close"/></DesignButton></header>
