@@ -1,5 +1,6 @@
 import {HEALTH_EVIDENCE} from "./healthReferenceEvidence.js";
 import {derivedComposition} from "./bodyComposition.js";
+import {bodySessionRows} from "./bodyHealthSources.js";
 export const BODY_REFERENCE_PROFILE_KEY="ft_body_reference_profile_v1";
 export const BODY_AGE_GROUPS=[["18-19","18–19"],["20-23","20–23"],["24-34","24–34"],["35-39","35–39"],["40-54","40–54"],["55-59","55–59"],["60-74","60–74"],["75-79","75–79"],["80+","80+"],["40-59","40–59 (legacy selection)"],["60-79","60–79 (legacy selection)"]];
 // Gallagher et al. (2000), tables 4 and 5. Rounded BMI-equivalent cutoffs, not outcome-derived targets.
@@ -22,8 +23,9 @@ export function normalizeBodyProfile(raw={}){
 export function readBodyProfile(storage=localStorage){try{return normalizeBodyProfile(JSON.parse(storage.getItem(BODY_REFERENCE_PROFILE_KEY)||"{}"))}catch{return normalizeBodyProfile()}}
 export function compositionRows(rows,profile={}){
  const p=normalizeBodyProfile(profile),h=p.height?p.height/100:null;
- return rows.map(row=>{const v=derivedComposition(row);
+ return bodySessionRows(rows).map(row=>{const v=derivedComposition(row);
  // Only derive indexes from mass in the same measurement row. Never pair unrelated records.
+ if(h&&positive(v.weight)&&!finite(v.bmi))v.bmi=v.weight/(h*h);
  if(h&&positive(v.lean))v.ffmi=v.lean/(h*h);
  if(h&&finite(v.fatMass)&&v.fatMass>=0)v.fmi=v.fatMass/(h*h);
  return {...row,values:v};
