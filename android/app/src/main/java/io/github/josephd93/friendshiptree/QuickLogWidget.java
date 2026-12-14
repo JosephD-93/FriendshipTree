@@ -90,7 +90,7 @@ public class QuickLogWidget extends AppWidgetProvider {
     for(int s=0;s<3;s++){final int key=k,size=s;JSONObject details=DrinkPresetIcons.preset(this,key,size);
      Button b=new Button(this);b.setAllCaps(false);b.setTextSize(10);b.setPadding(0,dp(3),0,dp(3));b.setMinWidth(0);b.setMinimumWidth(0);b.setText(displayAmount(details.optDouble("ml"))+" ml");b.setContentDescription(DrinkPresetIcons.NAMES[key]+" "+new String[]{"small","medium","large"}[size]+", "+b.getText());b.setCompoundDrawables(null,DrinkPresetIcons.icon(this,key,size,42),null,null);b.setGravity(Gravity.CENTER);
      LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(65),1);lp.setMargins(dp(1),0,dp(1),0);row.addView(b,lp);
-     b.setOnClickListener(v->{try{JSONObject log=recordDrink(key,size,DrinkPresetIcons.preset(this,key,size),when);lastDrinkId=log.getString("id");status.setText(log.getString("type")+" logged · "+displayAmount(log.getDouble("ml"))+" ml");undo.setVisibility(View.VISIBLE);}catch(Exception e){status.setText(e.getMessage());}});
+     b.setOnClickListener(v->{try{Calendar tap=(Calendar)when.clone();Calendar now=Calendar.getInstance();tap.set(Calendar.HOUR_OF_DAY,now.get(Calendar.HOUR_OF_DAY));tap.set(Calendar.MINUTE,now.get(Calendar.MINUTE));tap.set(Calendar.SECOND,now.get(Calendar.SECOND));tap.set(Calendar.MILLISECOND,now.get(Calendar.MILLISECOND));JSONObject log=recordDrink(key,size,DrinkPresetIcons.preset(this,key,size),tap);lastDrinkId=log.getString("id");status.setText(log.getString("type")+" logged · "+displayAmount(log.getDouble("ml"))+" ml");undo.setVisibility(View.VISIBLE);}catch(Exception e){status.setText(e.getMessage());}});
      b.setOnLongClickListener(v->{editDrink(key,size,status,undo);return true;});
     }body.addView(row);
    }
@@ -98,6 +98,7 @@ public class QuickLogWidget extends AppWidgetProvider {
    Button custom=new Button(this);custom.setAllCaps(false);custom.setText("Custom amount");body.addView(custom);custom.setOnClickListener(v->editDrink(4,1,status,undo));
    ScrollView scroll=new ScrollView(this);scroll.addView(body);
    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Add drink").setView(scroll).setPositiveButton("Done",(a,b)->finish()).create();
+   Button other=new Button(this);other.setAllCaps(false);other.setText("Other drink (e.g. plant milk)");body.addView(other);other.setOnClickListener(v->{dialog.setOnDismissListener(null);dialog.dismiss();entry("drink");});
    dialog.setOnDismissListener(a->finish());dialog.show();
   }
   void editDrink(int initialKey,int initialSize,TextView status,Button undo){
@@ -106,7 +107,7 @@ public class QuickLogWidget extends AppWidgetProvider {
    Spinner sizes=new Spinner(this);sizes.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Small","Medium","Large"}));sizes.setSelection(initialSize);panel.addView(sizes);
    String[] labels={"Volume (ml)","Calories (kcal, optional)","Caffeine (mg, optional)","Sugar (g, optional)","Milk, sugar or notes"};String[] keys={"ml","kcal","mg","sugar","note"};EditText[] edits=new EditText[5];
    for(int i=0;i<edits.length;i++){TextView label=new TextView(this);label.setText(labels[i]);panel.addView(label);EditText input=new EditText(this);input.setSingleLine(true);if(i<4)input.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);panel.addView(input);edits[i]=input;}
-   Runnable populate=()->{JSONObject preset=DrinkPresetIcons.preset(this,drink.getSelectedItemPosition(),sizes.getSelectedItemPosition());for(int i=0;i<keys.length;i++)edits[i].setText(preset.has(keys[i])?preset.optString(keys[i]):"");};
+   Runnable populate=()->{int k=drink.getSelectedItemPosition(),s=sizes.getSelectedItemPosition();if(k<0||s<0)return;JSONObject preset=DrinkPresetIcons.preset(this,k,s);for(int i=0;i<keys.length;i++)edits[i].setText(preset.has(keys[i])?preset.optString(keys[i]):"");};
    AdapterView.OnItemSelectedListener changed=new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){populate.run();}public void onNothingSelected(AdapterView<?> p){}};
    drink.setOnItemSelectedListener(changed);sizes.setOnItemSelectedListener(changed);populate.run();
    Calendar date=(Calendar)when.clone();Button time=new Button(this);time.setAllCaps(false);time.setText(new SimpleDateFormat("dd MMM · HH:mm",Locale.UK).format(date.getTime()));panel.addView(time);
