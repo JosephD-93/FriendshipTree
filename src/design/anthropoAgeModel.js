@@ -28,12 +28,17 @@ export function ageModels(data={},rows=[]){
   const age=ageOn(data.dob,r.date),sex=r.modelSex||data.sex,group=r.anthroGroup;
   const anthro=anthropoAge({...r,age,sex,group}),manual=number(r.anthro);
   if(anthro!==null)add("anthro",r.date,age,anthro,"S-AnthropoAge · local model","",r.id,{assessment:r});
-  else if(Number.isFinite(manual))add("anthro",r.date,age,manual,"Manually recorded S-AnthropoAge","",r.id,{assessment:r});
+  else if(Number.isFinite(manual)&&manual>0)add("anthro",r.date,age,manual,"Manually recorded S-AnthropoAge","",r.id,{assessment:r});
   const vo2=huntVo2({age,sex,waist:r.waist,rhr:r.rhr,pa:activityIndex(r.frequency,r.intensity,r.duration)}),fitness=fitnessAge(vo2,sex);
   if(fitness)add("hunt",r.date,age,fitness.age,"HUNT estimated VO₂peak",fitness.bound,r.id,{assessment:r,vo2});
  }
  for(const r of data.blood||[]){const age=ageOn(data.dob,r.date);add("pheno",r.date,age,phenoAge(age,r.values),"Blood-based PhenoAge","",r.id,{blood:r});}
- for(const r of rows){const date=r.localTime?.slice(0,10);add("fitdays",date,ageOn(data.dob,date),r.values?.age,r.source||"Scale","",r.id);}
+ const scaleDays=new Map();
+ for(const r of [...rows].sort((a,b)=>String(a.localTime).localeCompare(String(b.localTime))||String(a.id).localeCompare(String(b.id)))){
+  const date=r.localTime?.slice(0,10);
+  if(r.source==="Fitdays export"&&Number.isFinite(r.values?.age)&&ageOn(data.dob,date)!==null)scaleDays.set(date,r);
+ }
+ for(const [date,r] of scaleDays)add("fitdays",date,ageOn(data.dob,date),r.values.age,"Fitdays export","",r.id);
  for(const list of Object.values(result))list.sort((a,b)=>a.date.localeCompare(b.date));
  return result;
 }
