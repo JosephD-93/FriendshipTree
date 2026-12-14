@@ -36,3 +36,6 @@ export function useQuickLogImport(){
 }
 export const openQuickLog=(kind,day)=>native.open({kind,day});
 export const alcoholUnits=r=>Number.isFinite(r.ml)&&Number.isFinite(r.abv)?r.ml*r.abv/1000:null;
+
+// Widget receives only preset configuration and palette, never historical records.
+export const configureDrinkWidget=(presets,palette)=>native.configureDrinks({presets,palette:{habitIconMode:palette.habitIconMode||"original",text:palette.text,surface:palette.surface,accent:palette.accent,routine:palette.routine,social:palette.social,work:palette.work,health:palette.health}});
