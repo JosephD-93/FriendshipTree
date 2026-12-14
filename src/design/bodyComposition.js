@@ -8,9 +8,25 @@ function parseValue(raw,metric){const [,label,unit,,lo,hi]=metric,s=String(raw??
 const canonical=v=>JSON.stringify(Object.keys(v).sort().map(k=>[k,v[k]]));
 export function parseFitdaysRows(rows){const header=rows[0]?.map(x=>String(x??"").trim().toLowerCase())||[],timeCol=header.indexOf("time");if(timeCol<0||!header.includes("weight")||!header.includes("body fat"))throw Error("Not a recognised Fitdays export");const out=[];let skipped=0;for(const row of rows.slice(1)){if(!row.some(v=>String(v??"").trim()))continue;const localTime=fitdaysTime(row[timeCol]);if(!localTime){skipped++;continue;}const values={};for(const m of metrics){const i=header.indexOf(m[1].toLowerCase());if(i<0)continue;const v=parseValue(row[i],m);if(v!==null)values[m[0]]=v;}if(!Number.isFinite(values.weight)){skipped++;continue;}out.push({id:"fitdays:"+localTime+":"+canonical(values),source:"Fitdays export",localTime,values});}return {records:out,skipped};}
 export function readBody(storage){try{const v=JSON.parse(storage.getItem(BODY_KEY)||"[]");return Array.isArray(v)?v.filter(r=>r&&typeof r.id==="string"&&r.values&&typeof r.localTime==="string"):[]}catch{return [];}}
-export function mergeBody(old,incoming){const map=new Map(old.map(x=>[x.id,x]));for(const r of incoming)map.set(r.id,r);return [...map.values()].sort((a,b)=>a.localTime.localeCompare(b.localTime)||a.id.localeCompare(b.id));}
+// Canonicalize equivalent ISO representations without collapsing sub-millisecond instants.
+export function bodyInstantKey(instant){
+ if(typeof instant!=="string"||!Number.isFinite(Date.parse(instant)))return null;
+ const frac=/\.(\d+)(?:Z|[+-]\d{2}:\d{2})$/.exec(instant),digits=(frac?.[1]||"").replace(/0+$/,"");
+ if(digits.length>3)return instant.replace(/(\.\d*?[1-9])0+(?=Z|[+-]\d{2}:\d{2}$)/,"$1");
+ return new Date(instant).toISOString();
+}
+const hcSignature=r=>r.source==="Health Connect"&&r.origin&&r.origin!=="Health Connect"&&bodyInstantKey(r.instant)?JSON.stringify([r.origin,bodyInstantKey(r.instant),canonical(r.values)]):null;
+export function mergeBody(old,incoming){
+ const map=new Map(old.map(x=>[x.id,x])),seen=new Map();
+ for(const r of old){const sig=hcSignature(r);if(sig&&!seen.has(sig))seen.set(sig,r.id);}
+ for(const r of incoming){const sig=hcSignature(r),prior=sig&&seen.get(sig);
+  if(prior&&map.has(prior)){const saved=map.get(prior);if(r.recordId&&!saved.recordId)map.set(prior,{...saved,recordId:r.recordId});continue;}
+  map.set(r.id,r);if(sig)seen.set(sig,r.id);
+ }
+ return [...map.values()].sort((a,b)=>a.localTime.localeCompare(b.localTime)||a.id.localeCompare(b.id));
+}
 export function localTimestamp(iso){const d=new Date(iso);if(!Number.isFinite(+d))return null;const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());}
-export function healthBodyRows(samples,key){const metric=metrics.find(m=>m[0]===key);if(!metric)return [];return samples.flatMap(s=>{const t=s.startDate||s.start,localTime=localTimestamp(t),v=s.value;if(!localTime||!Number.isFinite(v)||v<metric[4]||v>metric[5])return [];const origin=String(s.sourceId||s.sourceName||s.source||"Health Connect").slice(0,200);return [{id:"hc:"+key+":"+t+":"+origin+":"+v,source:"Health Connect",origin,localTime,instant:t,...(typeof s.recordId==="string"?{recordId:s.recordId}:{}),values:{[key]:v}}];});}
+export function healthBodyRows(samples,key){const metric=metrics.find(m=>m[0]===key);if(!metric)return [];return samples.flatMap(s=>{const t=s.startDate||s.start,localTime=localTimestamp(t),v=s.value;if(!localTime||!Number.isFinite(v)||v<metric[4]||v>metric[5])return [];const origin=([s.sourceId,s.sourceName,s.source].find(v=>typeof v==="string"&&v.trim())||"Health Connect").slice(0,200);return [{id:"hc:"+key+":"+t+":"+origin+":"+v,source:"Health Connect",origin,localTime,instant:t,...(typeof s.recordId==="string"?{recordId:s.recordId}:{}),values:{[key]:v}}];});}
 // Suppress only equivalent overlapping measurements in the view; preserve raw rows.
 export function metricHistory(records,key){const raw=records.filter(r=>Number.isFinite(r.values[key])),fit=raw.filter(r=>r.source==="Fitdays export");const near=(a,b)=>Math.abs(Date.parse(a.localTime)-Date.parse(b.localTime))<=60000&&Math.abs(a.values[key]-b.values[key])<=.05;const filtered=raw.filter(r=>r.source==="Fitdays export"||!fit.some(f=>near(f,r)));const map=new Map();for(const r of filtered){const id=r.localTime+":"+r.values[key];if(!map.has(id)||r.source==="Fitdays export")map.set(id,r);}return [...map.values()].sort((a,b)=>a.localTime.localeCompare(b.localTime));}
 export function derivedComposition(row){const v=row.values||{},out={...v};if(Number.isFinite(v.weight)&&Number.isFinite(v.fat)){if(!Number.isFinite(v.fatMass))out.fatMass=v.weight*v.fat/100;if(!Number.isFinite(v.lean))out.lean=v.weight*(1-v.fat/100);}if(Number.isFinite(v.weight)&&v.weight>0&&Number.isFinite(v.waterMass)&&v.waterMass>=0&&v.waterMass<=v.weight&&!Number.isFinite(v.water))out.water=100*v.waterMass/v.weight;return out;}
