@@ -33,3 +33,5 @@ test("manufacturer and custom references are explicit, no inferred identity or f
  assert.equal(normalizeBodyProfile({height:"",sex:"?",group:"?"}).height,null);
  const geo=bodyReferenceGeometry(20,{type:"threshold",lo:17});assert.ok(geo.pos>geo.line);
 });
+
+test("FMI P5/P50/P95 verified age-specific bands and safe legacy selection",()=>{const band=scientificReference("fmi",row,profile);assert.deepEqual([band.lo,band.median,band.hi,band.kind],[2.2,4,7,"population"]);assert.equal(referenceStatus(2.2,band),"Within population P5–P95");assert.equal(referenceStatus(2,band),"Below P5");const female=scientificReference("fmi",row,{...profile,sex:"women",ageGroup:"55-59"});assert.deepEqual([female.lo,female.median,female.hi],[4.5,8.3,13.5]);assert.equal(scientificReference("fmi",row,{...profile,ageGroup:"40-59"}),null);assert.equal(scientificReference("fmi",row,{...profile,ageGroup:"75-79"}),null);assert.equal(scientificReference("fat",row,{...profile,ageGroup:"55-59"}).hi,22);});
