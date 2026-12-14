@@ -35,3 +35,11 @@ test("legacy reader normalizes metres and reports unavailable expanded types",as
  const legacy={checkAuthorization:async()=>({readAuthorized:["height","bodyFat"]}),readSamples:async({dataType})=>({samples:[{startDate:t,sourceId:"legacy",value:dataType==="height"?1.78:12.2}]})};
  const r=await refreshBodyHealth({legacy,now});assert.equal(r.mode,"legacy");assert.equal(r.data.find(v=>v.values.height).values.height,178);assert.equal(r.states.lean.state,"unsupported");assert.equal(r.states.weight.state,"permission");assert.equal(r.states.fat.state,"available");
 });
+
+test("ISO timestamp formatting duplicates collapse, but different precise instants remain distinct",()=>{
+ const a=rec("weight",73.2,"com.fitdays","2026-12-11T07:00:00.000Z"),b=rec("weight",73.2);
+ assert.equal(mergeBody([a],[b]).length,1);assert.equal(mergeBody([a],[rec("weight",74)]).length,2);
+ const x=rec("weight",73,"com.fitdays","2026-12-11T07:00:00.123456Z"),y=rec("fat",12,"com.fitdays","2026-12-11T07:00:00.123457Z");
+ assert.equal(bodySessionRows([x,y]).length,2);
+ assert.equal(bodySessionRows([a,rec("fat",12)]).length,1);
+});
