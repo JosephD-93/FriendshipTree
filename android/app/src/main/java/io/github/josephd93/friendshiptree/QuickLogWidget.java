@@ -13,9 +13,10 @@ import java.util.*;
 import java.text.SimpleDateFormat;
 
 public class QuickLogWidget extends AppWidgetProvider {
- static final String[] KEYS={"drink","urine","meal","snack","alcohol","caffeine","thirst","mood","energy","fatigue","soreness","stress","bowel","weight","medication","symptom","activity","note"};
- static final String[] LABELS={"Drink","Urine","Meal","Snack","Alcohol","Caffeine","Thirst","Mood","Energy","Fatigue","Soreness","Stress","Bowel","Weight","Medication","Symptom","Activity","Note"};
- static final String[] SYMBOLS={"♧","◇","≡","≋","◡","☕","◌","☺","ϟ","◒","∿","≈","▤","↕","+","!","→","✎"};
+ static final String[] KEYS={"drink","urine","meal","snack","alcohol","caffeine","thirst","mood","energy","fatigue","soreness","stress","bowel","weight","medication","symptom","activity","note","headache","migraine"};
+ static final String[] LABELS={"Drink","Urine","Meal","Snack","Alcohol","Caffeine","Thirst","Mood","Energy","Fatigue","Soreness","Stress","Bowel","Weight","Medication","Symptom","Activity","Note","Headache","Migraine"};
+ static final String[] SYMBOLS={"♧","◇","≡","≋","◡","☕","◌","☺","ϟ","◒","∿","≈","▤","↕","+","!","→","✎","⚡","⚡"};
+ static boolean protectedKind(String k){return "headache".equals(k)||"migraine".equals(k)||"medication".equals(k)||"symptom".equals(k);}
  static final String DEFAULT="drink,urine,meal,mood,energy,thirst";
  static SharedPreferences prefs(Context c){return c.getSharedPreferences("FriendshipTreeQuickLog",Context.MODE_PRIVATE);}
  static int index(String key){return Arrays.asList(KEYS).indexOf(key);}
@@ -49,7 +50,7 @@ public class QuickLogWidget extends AppWidgetProvider {
   Intent cycle=new Intent(c,QuickLogWidget.class).setAction("ft.quicklog.NEXT").setData(Uri.parse("ft-quicklog://next/"+id)).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id);
   v.setOnClickPendingIntent(R.id.ql_more,PendingIntent.getBroadcast(c,0,cycle,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
   v.setViewVisibility(R.id.ql_row2,count==6&&keys.size()>page*count+3?View.VISIBLE:View.GONE);
-  for(int i=0;i<slots.length;i++){int n=page*count+i;boolean show=i<count&&n<keys.size();v.setViewVisibility(slots[i],show?View.VISIBLE:View.INVISIBLE);if(show){String k=keys.get(n);int j=index(k);v.setTextViewText(slots[i],SYMBOLS[j]+"\n"+LABELS[j]);v.setTextColor(slots[i],ink);v.setContentDescription(slots[i],"Log "+LABELS[j]);v.setOnClickPendingIntent(slots[i],launch(c,id,k));}}
+  for(int i=0;i<slots.length;i++){int n=page*count+i;boolean show=i<count&&n<keys.size();v.setViewVisibility(slots[i],show?View.VISIBLE:View.INVISIBLE);if(show){String k=keys.get(n);int j=index(k);int icon="headache".equals(k)?R.drawable.ql_headache:"migraine".equals(k)?R.drawable.ql_migraine:0;v.setTextViewCompoundDrawables(slots[i],0,icon,0,0);v.setTextViewText(slots[i],icon!=0?LABELS[j]:SYMBOLS[j]+"\n"+LABELS[j]);v.setTextColor(slots[i],ink);v.setContentDescription(slots[i],"Log "+LABELS[j]);v.setOnClickPendingIntent(slots[i],launch(c,id,k));}}
   m.updateAppWidget(id,v);
  }
  static void refresh(Context c){AppWidgetManager m=AppWidgetManager.getInstance(c);for(int id:m.getAppWidgetIds(new ComponentName(c,QuickLogWidget.class)))render(c,m,id);}
@@ -61,7 +62,7 @@ public class QuickLogWidget extends AppWidgetProvider {
   private int widgetId;private Calendar when=Calendar.getInstance();
   private LinearLayout fields;private EditText description,quantity,abv;private Spinner types;private int choice=0;private Button saveTime;
   int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
-  @Override public void onCreate(Bundle state){super.onCreate(state);widgetId=getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);String key=getIntent().getStringExtra("category");String day=getIntent().getStringExtra("day");if(day!=null){try{SimpleDateFormat date=new SimpleDateFormat("yyyy-MM-dd",Locale.US);date.setLenient(false);Calendar chosen=Calendar.getInstance();chosen.setTime(date.parse(day));when.set(chosen.get(Calendar.YEAR),chosen.get(Calendar.MONTH),chosen.get(Calendar.DAY_OF_MONTH));}catch(Exception ignored){}}if("settings".equals(key)){configure();return;}if(index(key)<0){finish();return;}if("drink".equals(key)){drinkPicker();return;}entry(key);}
+  @Override public void onCreate(Bundle state){super.onCreate(state);widgetId=getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);String key=getIntent().getStringExtra("category");String day=getIntent().getStringExtra("day");if(day!=null){try{SimpleDateFormat date=new SimpleDateFormat("yyyy-MM-dd",Locale.US);date.setLenient(false);Calendar chosen=Calendar.getInstance();chosen.setTime(date.parse(day));when.set(chosen.get(Calendar.YEAR),chosen.get(Calendar.MONTH),chosen.get(Calendar.DAY_OF_MONTH));}catch(Exception ignored){}}if("settings".equals(key)){configure();return;}if(index(key)<0){finish();return;}if(protectedKind(key)){QuickLogPlugin.requestProtected(key,day);startActivity(new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));finish();return;}if("drink".equals(key)){drinkPicker();return;}entry(key);}
   private String lastDrinkId=null;
   String displayAmount(double v){return v==(long)v?Long.toString((long)v):Double.toString(v);}
   JSONObject recordDrink(int key,int size,JSONObject details,Calendar time)throws Exception{
