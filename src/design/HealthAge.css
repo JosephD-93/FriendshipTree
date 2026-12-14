@@ -12,3 +12,17 @@
 .ft-age-evidence-panel{display:grid;gap:5px;padding:8px;margin:4px 0;border:1px solid var(--ft-ui-grid,currentColor);border-radius:var(--ft-ui-radius,8px);background:var(--ft-ui-frame,transparent);font-size:var(--ft-ui-caption,12px);line-height:1.4;overflow-wrap:anywhere;white-space:normal;text-align:left}
 .ft-age-evidence-panel small{font-size:inherit;opacity:1}
 .ft-age-evidence-panel a{color:inherit;text-decoration:underline}
+
+/* Reference centre is the actual historical or population median when known. */
+.ft-body-reference-modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.ft-body-reference-modes button{font:inherit;font-size:var(--ft-ui-caption,12px);min-height:40px}
+.ft-body-reference-modes button[aria-pressed=true]{border-color:var(--ft-ui-accent,currentColor);background:color-mix(in srgb,var(--ft-ui-accent,currentColor) 14%,transparent)}
+.ft-body-reference-bar{display:grid;gap:1px;min-width:0}
+.ft-body-reference-track{height:13px;position:relative;border-radius:8px;background:color-mix(in srgb,currentColor 9%,transparent);overflow:hidden}
+.ft-body-reference-band{position:absolute;left:25%;width:50%;height:100%;background:var(--ft-ui-accent,#86bd9a);opacity:.24}
+.ft-body-reference-bar[data-kind=personal] .ft-body-reference-band,.ft-body-reference-bar[data-kind=population] .ft-body-reference-band{background:currentColor;opacity:.16}
+.ft-body-reference-bar[data-kind=threshold] .ft-body-reference-band{background:currentColor;opacity:.2}
+.ft-body-reference-centre{position:absolute;left:50%;width:1px;height:100%;background:currentColor;opacity:.75}
+.ft-body-reference-track em{position:absolute;top:1px;width:11px;height:11px;transform:translateX(-50%);border:1px solid currentColor;border-radius:50%;background:var(--ft-ui-accent,#86bd9a);box-sizing:border-box}
+.ft-body-reference-ticks{position:relative;height:15px;font-size:10px;opacity:.8;font-variant-numeric:tabular-nums}
+.ft-body-reference-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
