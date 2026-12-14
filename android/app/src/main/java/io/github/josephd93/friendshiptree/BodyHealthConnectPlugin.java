@@ -48,7 +48,7 @@ public class BodyHealthConnectPlugin extends Plugin {
  private static final String[] KEYS={"weight","height","fat","lean","bone","waterMass","bmr"};
  private static final String[] PERMISSIONS={"WEIGHT","HEIGHT","BODY_FAT","LEAN_BODY_MASS","BONE_MASS","BODY_WATER_MASS","BASAL_METABOLIC_RATE"};
  private final ExecutorService executor=Executors.newSingleThreadExecutor();
- private boolean supported(){return Build.VERSION.SDK_INT>=34 && (Build.VERSION.SDK_INT>=35||SdkExtensions.getExtensionVersion(34)>=7) && getContext().getSystemService("healthconnect")!=null;}
+ private boolean supported(){return Build.VERSION.SDK_INT>=34 && (Build.VERSION.SDK_INT>=35||SdkExtensions.getExtensionVersion(34)>=7) && getContext().getSystemService(Context.HEALTHCONNECT_SERVICE)!=null;}
  private boolean granted(int i){return getContext().checkSelfPermission("android.permission.health.READ_"+PERMISSIONS[i])==PackageManager.PERMISSION_GRANTED;}
  private int index(String key){for(int i=0;i<KEYS.length;i++)if(KEYS[i].equals(key))return i;return -1;}
  private void report(PluginCall call){
