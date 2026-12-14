@@ -34,7 +34,7 @@ public class PrivateActivityBiometricPlugin extends Plugin {
     private String id(PluginCall call) {
         String id=call.getString("vaultId");
         if(id==null || !id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) throw new IllegalArgumentException();
-        return id;
+        return "health".equals(call.getString("scope"))?"health."+id:id;
     }
     private String alias(String id) { return "ft.personal.biometric."+id; }
     private AtomicFile file(String id) { return new AtomicFile(new File(getContext().getNoBackupFilesDir(),alias(id))); }
@@ -77,7 +77,7 @@ public class PrivateActivityBiometricPlugin extends Plugin {
             final byte[] sealed=encrypted;
             final CancellationSignal cancel=new CancellationSignal();
             BiometricPrompt prompt=new BiometricPrompt.Builder(getActivity())
-                .setTitle("Calendar access").setSubtitle("Authenticate to continue")
+                .setTitle(id.startsWith("health.")?"Health records":"Calendar access").setSubtitle("Authenticate to continue")
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                 .setNegativeButton("Use access code",getActivity().getMainExecutor(),(dialog,which)->cancel.cancel()).build();
             prompt.authenticate(new BiometricPrompt.CryptoObject(cipher),cancel,getActivity().getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
