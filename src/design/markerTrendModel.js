@@ -7,7 +7,7 @@ const opt=(unit,scale=1,offset=0)=>({unit,scale,offset});
 const blood={
  albumin:[opt("g/dL",.1)],creatinine:[opt("mg/dL",1/88.4)],glucose:[opt("mg/dL",1/.0555)],
  crp:[opt("mg/dL",.1)],b12:[opt("pg/mL"),opt("pmol/L",.738)],
- ferritin:[opt("ng/mL")],hba1c:[opt("%",.09148,2.152)],
+ vitd:[opt("ng/mL",.40066)],ferritin:[opt("ng/mL")],hba1c:[opt("%",.09148,2.152)],
  totalChol:[opt("mg/dL",1/.0259)],hdl:[opt("mg/dL",1/.0259)],ldl:[opt("mg/dL",1/.0259)],
  triglycerides:[opt("mg/dL",1/.0113)],tsh:[opt("µIU/mL")],wbc:[opt("×10³/µL")]
 };
