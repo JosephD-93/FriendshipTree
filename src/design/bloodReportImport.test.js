@@ -27,3 +27,22 @@ test("only individually confirmed markers populate a new draft; date must match"
  assert.deepEqual(bloodDraftFromReview(r,["albumin"],"2026-12-01","report").values,{albumin:"42"});
  assert.equal(bloodDraftFromReview(r,["albumin"],"2026-12-01").imported.albumin.originalUnit,"g/L");
 });
+
+test("unfamiliar, censored and qualitative observations are retained only in additional records",()=>{
+ const r=parseBloodReport("marker,value,unit,lower,upper,date\nAFP,3.1,kIU/L,0,7,2026-12-01\nCRP,<1,mg/L,,,2026-12-01\nAntibody screen,Negative,,,,2026-12-01\nAlbumin,42,g/L,,,2026-12-01");
+ assert.deepEqual(r.candidates.map(x=>x.key),["albumin"]);
+ assert.deepEqual(r.additional.map(x=>x.name),["AFP","CRP","Antibody screen"]);
+ assert.equal(r.additional[0].reference,"0 – 7");
+ const d=bloodDraftFromReview(r,[r.additional[0].key,r.additional[1].key,r.additional[2].key],"2026-12-01");
+ assert.deepEqual(d.values,{});
+ assert.equal(d.additional[1].result,"<1");
+ assert.equal(d.additional[2].result,"Negative");
+ assert.throws(()=>bloodDraftFromReview(r,[],"2026-12-01"));
+});
+test("unfamiliar text observations require explicit selection and a single draw date",()=>{
+ const r=parseBloodReport("date: 2026-12-01\nPSA 1.2 ng/mL\nAlbumin 42 g/L");
+ assert.equal(r.additional.length,1);
+ assert.deepEqual(bloodDraftFromReview(r,["albumin"],"2026-12-01").additional,[]);
+ const mixed=parseBloodReport("date: 2026-12-01\nPSA 1.2 ng/mL\ndate: 2026-12-02");
+ assert.throws(()=>bloodDraftFromReview(mixed,[mixed.additional[0].key],"2026-12-01"));
+});
