@@ -117,6 +117,52 @@ jobs:
           mv "$SIGNED_APK" "$SOURCE_APK"
           echo "Finished APK signing certificate verified: $APK_SIGNING_SHA256"
 
+      - name: Check APK size and report packaged components
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, pathlib, zipfile, zlib
+          from collections import defaultdict
+
+          apk = pathlib.Path("android/app/build/outputs/apk/debug/app-debug.apk")
+          raw = apk.stat().st_size
+          compressor = zlib.compressobj(6)
+          compressed = 0
+          with apk.open("rb") as source:
+              for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                  compressed += len(compressor.compress(chunk))
+          compressed += len(compressor.flush())
+          # Conservative initial budgets based on pre-OCR artifact (~11.15 MB).
+          # Adjust only deliberately after reviewing the largest components.
+          raw_limit = 25 * 1024 * 1024
+          compressed_limit = 16 * 1024 * 1024
+          groups = defaultdict(int)
+          with zipfile.ZipFile(apk) as archive:
+              for entry in archive.infolist():
+                  parts = entry.filename.split("/")
+                  group = "/".join(parts[:2]) if parts[0] == "lib" else parts[0]
+                  groups[group] += entry.file_size
+              largest = sorted(archive.infolist(), key=lambda x: x.file_size, reverse=True)[:10]
+          summary = [
+              "## Android APK size",
+              f"- Actual APK: {raw / 1024**2:.2f} MiB (limit 25 MiB)",
+              f"- Estimated deflated download: {compressed / 1024**2:.2f} MiB (limit 16 MiB)",
+              "",
+              "Packaged components (uncompressed):",
+              *[f"- {group}: {size / 1024**2:.2f} MiB" for group, size in sorted(groups.items(), key=lambda x: -x[1])[:12]],
+              "",
+              "Largest files:",
+              *[f"- {entry.filename}: {entry.file_size / 1024**2:.2f} MiB" for entry in largest],
+          ]
+          report = "\n".join(summary)
+          print(report)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              out.write(report + "\n")
+          if raw > raw_limit or compressed > compressed_limit:
+              raise SystemExit("::error::APK size budget exceeded. Inspect packaged components before increasing the budget.")
+          PY
+
       - name: Name APK and create checksum
         id: package
         shell: bash

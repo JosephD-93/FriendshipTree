@@ -14,6 +14,12 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.android.gms.tasks.Tasks;
+import com.google.android.gms.common.ConnectionResult;
+import com.google.android.gms.common.GoogleApiAvailability;
+import com.google.android.gms.common.moduleinstall.ModuleInstall;
+import com.google.android.gms.common.moduleinstall.ModuleInstallClient;
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest;
+import com.google.android.gms.common.moduleinstall.ModuleInstallResponse;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
@@ -26,12 +32,42 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-// Bundled Latin text recognition. Never persist recognised text or send documents to a service.
+// Downloadable Latin recognition model. Never send documents or recognised text to a service.
 @CapacitorPlugin(name="BloodDocumentScan")
 public class BloodDocumentScanPlugin extends Plugin {
     private static final int MAX_BYTES=12*1024*1024, MAX_EDGE=2400, MAX_PAGES=8, MAX_TEXT=200000;
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy=new AtomicBoolean(false);
+    private void verifyPlayServices(){
+        if(GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(getContext())!=ConnectionResult.SUCCESS)
+            throw new IllegalStateException("Google Play Services unavailable or needs updating.");
+    }
+    private boolean modelReady(ModuleInstallClient client,TextRecognizer recognizer)throws Exception{
+        return Tasks.await(client.areModulesAvailable(recognizer),15,TimeUnit.SECONDS).areModulesAvailable();
+    }
+    // This operation accepts no documents or personal data. A request completing does not
+    // necessarily mean the module is installed; always check actual availability.
+    @PluginMethod public void prepare(PluginCall call){
+        if(!busy.compareAndSet(false,true)){call.reject("Another scanner operation is running","OCR_BUSY");return;}
+        boolean request=Boolean.TRUE.equals(call.getBoolean("download",false));
+        executor.execute(()->{
+            TextRecognizer recognizer=null;
+            try{
+                verifyPlayServices();
+                recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                ModuleInstallClient client=ModuleInstall.getClient(getContext());
+                boolean ready=modelReady(client,recognizer);
+                if(!ready&&request){
+                    ModuleInstallResponse response=Tasks.await(client.installModules(
+                        ModuleInstallRequest.newBuilder().addApi(recognizer).build()),30,TimeUnit.SECONDS);
+                    // Recheck even for session zero. Play services owns the asynchronous download.
+                    ready=modelReady(client,recognizer);
+                }
+                JSObject result=new JSObject();result.put("ready",ready);result.put("downloadRequested",!ready&&request);call.resolve(result);
+            }catch(Exception e){call.reject("Scanner setup unavailable. Check Google Play Services and internet access, then retry. Text import remains available.","OCR_SETUP");}
+            finally{if(recognizer!=null)recognizer.close();busy.set(false);}
+        });
+    }
     @PluginMethod public void scan(PluginCall call){
         String encoded=call.getString("base64"),kind=call.getString("kind","");
         if(encoded==null || encoded.length()>4L*((MAX_BYTES+2)/3) || !("pdf".equals(kind)||"image".equals(kind))){
@@ -41,9 +77,15 @@ public class BloodDocumentScanPlugin extends Plugin {
         executor.execute(()->{
             TextRecognizer recognizer=null;
             try{
+                recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+                try{
+                    verifyPlayServices();
+                    if(!modelReady(ModuleInstall.getClient(getContext()),recognizer)){
+                        call.reject("Scanner model is not ready. Download or check the scanner in the importer first.","OCR_NOT_READY");return;
+                    }
+                }catch(Exception e){call.reject("Cannot check scanner readiness. Update Google Play Services or retry setup.","OCR_SETUP");return;}
                 byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
                 if(bytes.length==0||bytes.length>MAX_BYTES)throw new IllegalArgumentException("Invalid file size");
-                recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
                 String text;int count=1;
                 if("pdf".equals(kind)){
                     if(bytes.length<5||bytes[0]!='%'||bytes[1]!='P'||bytes[2]!='D'||bytes[3]!='F'||bytes[4]!='-')throw new IllegalArgumentException("Invalid PDF file");
@@ -78,7 +120,8 @@ public class BloodDocumentScanPlugin extends Plugin {
                 }
                 if(text.trim().isEmpty()||text.length()>MAX_TEXT)throw new IllegalArgumentException("No readable text or report too long");
                 JSObject result=new JSObject();result.put("text",text);result.put("pages",count);call.resolve(result);
-            }catch(Exception e){call.reject("Document could not be read. Check image clarity, file format and size, or paste the results manually.");}
+            }catch(IllegalArgumentException e){call.reject("Document format, size or readable text is unsupported. Check the report or paste results manually.","OCR_DOCUMENT");}
+            catch(Exception e){call.reject("On-device recognition failed. Check image clarity or try scanner setup again. Text import remains available.","OCR_RECOGNITION");}
             finally{if(recognizer!=null)recognizer.close();busy.set(false);}
         });
     }
