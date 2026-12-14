@@ -1,4 +1,4 @@
-import {healthBodyRows,metrics} from "./bodyComposition.js";
+import {healthBodyRows,metrics,bodyInstantKey} from "./bodyComposition.js";
 export const HC_BODY_KEYS=["weight","height","fat","lean","bone","waterMass","bmr"];
 const fallback={weight:"weight",height:"height",fat:"bodyFat"};
 const finite=Number.isFinite;
@@ -8,8 +8,8 @@ const originKnown=r=>typeof r.origin==="string"&&r.origin.length>0&&r.origin!=="
 export function bodySessionRows(rows){
  const groups=new Map(),out=[];
  for(const r of rows){
-  if(r.source!=="Health Connect"||!originKnown(r)||!finite(Date.parse(r.instant))){out.push(r);continue;}
-  const k=JSON.stringify([r.origin,Date.parse(r.instant)]);
+  if(r.source!=="Health Connect"||!originKnown(r)||!bodyInstantKey(r.instant)){out.push(r);continue;}
+  const k=JSON.stringify([r.origin,bodyInstantKey(r.instant)]);
   if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);
  }
  for(const [k,group] of groups){
