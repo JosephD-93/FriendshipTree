@@ -14,9 +14,9 @@ export function healthReview(profile={},histories={}){
   if(activityIndex(a.frequency,a.intensity,a.duration)===null)missing.push({label:"Exercise questionnaire",detail:"Complete it for HUNT on "+a.date});
   const w=waistReference({...a,age:ageOn(profile.dob,a.date)});
   if(w?.eligible){const item={label:"Waist-to-height ratio",detail:w.ratio.toFixed(3)+" · "+a.date+" · "+w.status};(w.ratio>=.4&&w.ratio<.5?within:review).push(item);}
-  if(!histories.anthro?.some(x=>x.date===a.date&&x.source.startsWith("S-AnthropoAge")))info.push({label:"Offline AnthropoAge",detail:"Latest assessment lacks supported inputs or a selected research category. An older or manual estimate may still be shown."});
+  if(!histories.anthro?.some(x=>x.date===a.date&&String(x.source||"").startsWith("S-AnthropoAge")))info.push({label:"Offline AnthropoAge",detail:"Latest assessment lacks supported inputs or a selected research category. An older or manual estimate may still be shown."});
  }
- if(!profile.dob||ageOn(profile.dob,a?.date||b?.date||"")===null)missing.push({label:"Birth date",detail:"Required for dated age comparisons."});
+ if(!profile.dob||ageOn(profile.dob,a?.date||b?.date||new Date().toISOString().slice(0,10))===null)missing.push({label:"Birth date",detail:"Required for dated age comparisons."});
  if(!b)missing.push({label:"Blood test history",detail:"Import or enter a dated blood report when available."});
  else{
   const gaps=BLOOD_FIELDS.filter(([k])=>!hasValue(b.values?.[k])||k==="lymph"&&number(b.values[k])>100).map(([,label])=>label);
