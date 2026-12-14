@@ -13,3 +13,50 @@
 .ft-marker-row .ft-marker-content .ft-age-line strong{flex-shrink:0}
 .ft-marker-row .ft-marker-content details{margin:0;padding:0;border-top:0}
 .ft-marker-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* One shared grid per row: grip, name/value/range, favourite, reference info. */
+.ft-health-markers[data-aligned=true]{container-type:inline-size;--marker-columns:minmax(0,1fr) 4.9rem minmax(104px,1.3fr);--marker-gaps:5px}
+.ft-health-markers[data-aligned=true] .ft-marker-row,.ft-marker-column-head{display:grid;grid-template-columns:24px minmax(0,1fr) 27px 28px;gap:var(--marker-gaps);align-items:center}
+.ft-marker-column-head{font-size:10px;color:var(--ft-ui-muted,currentColor);padding:0 0 2px}
+.ft-marker-column-head .ft-aligned-marker-reading>span:nth-child(2){text-align:right}
+.ft-marker-column-head .ft-aligned-marker-reading>span:nth-child(3){text-align:center}
+.ft-aligned-marker-reading{display:grid;grid-template-columns:var(--marker-columns);gap:var(--marker-gaps);align-items:center;min-width:0}
+.ft-aligned-marker-name,.ft-aligned-marker-value,.ft-aligned-marker-range{min-width:0;overflow-wrap:anywhere}
+.ft-aligned-marker-name{display:grid;gap:2px}
+.ft-age-section .ft-aligned-marker-name button.ft-aligned-marker-name-button{padding:0;text-align:left;border:0;background:transparent;color:inherit;font:inherit;font-weight:600;font-size:var(--ft-ui-caption,12px);min-height:32px;overflow-wrap:anywhere}
+.ft-aligned-marker-name>span{font-size:var(--ft-ui-caption,12px);font-weight:600}
+.ft-aligned-marker-name small,.ft-aligned-marker-value small{font-size:10px;color:var(--ft-ui-muted,currentColor);line-height:1.2}
+.ft-aligned-marker-value{text-align:right;font-variant-numeric:tabular-nums;display:grid;gap:1px}
+.ft-aligned-marker-value strong{font-size:clamp(12px,3.7cqi,16px);font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.ft-aligned-marker-reading[data-tone=within] .ft-aligned-marker-value strong{color:color-mix(in srgb,#279653 68%,var(--ft-ui-text,currentColor))}
+.ft-aligned-marker-reading[data-tone=outside] .ft-aligned-marker-value strong{color:color-mix(in srgb,#bd801f 72%,var(--ft-ui-text,currentColor))}
+.ft-aligned-marker-range{display:grid;gap:3px;text-align:center}
+.ft-aligned-marker-range .ft-age-track{height:13px}
+.ft-aligned-marker-range .ft-age-band{background:currentColor;opacity:.15}
+.ft-aligned-marker-range[data-reference-kind=clinical] .ft-age-band,.ft-aligned-marker-range[data-reference-kind=laboratory] .ft-age-band{background:#45a76a;opacity:.32}
+.ft-aligned-marker-range .ft-age-track em{background:var(--ft-ui-text,currentColor)}
+.ft-aligned-marker-reading[data-tone=within] .ft-aligned-marker-range .ft-age-track em{background:#45a76a}
+.ft-aligned-marker-reading[data-tone=outside] .ft-aligned-marker-range .ft-age-track em{background:#d5a14d}
+.ft-aligned-marker-labels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;font-size:9px;line-height:1.1;gap:1px;font-variant-numeric:tabular-nums}
+.ft-aligned-marker-labels span{overflow-wrap:anywhere;text-align:center}
+.ft-aligned-marker-labels span:first-child{text-align:left}
+.ft-aligned-marker-labels span:last-child{text-align:right}
+.ft-aligned-marker-empty{color:var(--ft-ui-muted,currentColor);height:13px;line-height:13px}
+.ft-aligned-marker-range>small{font-size:10px;color:var(--ft-ui-muted,currentColor)}
+.ft-aligned-marker-history{grid-column:1/-1;min-width:0}
+.ft-marker-info{position:relative;min-width:0;align-self:center}
+.ft-marker-info .ft-age-evidence{display:block;position:static}
+.ft-marker-info .ft-age-evidence-panel{position:absolute;right:0;top:100%;width:min(250px,75cqi);box-sizing:border-box;z-index:20;text-align:left;box-shadow:0 4px 15px #0003}
+.ft-age-section .ft-marker-info button.ft-age-evidence-toggle{margin:0;width:28px;height:44px;min-height:44px}
+.ft-marker-row:has(.ft-age-evidence-toggle[aria-expanded=true]){position:relative;z-index:21}
+/* Small phone panels retain identical reading/range positions: name gets its
+   own line, never a differently sized number or bar column. */
+@container (max-width:399px){
+ .ft-health-markers[data-aligned=true] .ft-marker-row,.ft-marker-column-head{grid-template-columns:22px minmax(0,1fr) 24px 26px;gap:3px}
+ .ft-aligned-marker-reading{grid-template-columns:4.5rem minmax(0,1fr);column-gap:8px;row-gap:2px}
+ .ft-aligned-marker-name,.ft-marker-column-head .ft-aligned-marker-reading>span:first-child{grid-column:1/-1}
+ .ft-aligned-marker-name{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:5px}
+ .ft-age-section .ft-aligned-marker-name button.ft-aligned-marker-name-button{min-height:24px}
+ .ft-marker-column-head .ft-aligned-marker-reading>span:first-child{display:none}
+ .ft-marker-info .ft-age-evidence-panel{width:min(240px,82cqi)}
+}
