@@ -28,15 +28,15 @@
 .ft-aligned-marker-name small,.ft-aligned-marker-value small{font-size:10px;color:var(--ft-ui-muted,currentColor);line-height:1.2}
 .ft-aligned-marker-value{text-align:right;font-variant-numeric:tabular-nums;display:grid;gap:1px}
 .ft-aligned-marker-value strong{font-size:clamp(12px,3.7cqi,16px);font-weight:700;line-height:1.15;overflow-wrap:anywhere}
-.ft-aligned-marker-reading[data-tone=within] .ft-aligned-marker-value strong{color:color-mix(in srgb,#279653 68%,var(--ft-ui-text,currentColor))}
-.ft-aligned-marker-reading[data-tone=outside] .ft-aligned-marker-value strong{color:color-mix(in srgb,#bd801f 72%,var(--ft-ui-text,currentColor))}
+.ft-aligned-marker-reading[data-tone=within] .ft-aligned-marker-value strong{color:var(--ft-health-good,#68d495)!important}
+.ft-aligned-marker-reading[data-tone=outside] .ft-aligned-marker-value strong{color:var(--ft-health-caution,#f5c368)!important}
 .ft-aligned-marker-range{display:grid;gap:3px;text-align:center}
 .ft-aligned-marker-range .ft-age-track{height:13px}
 .ft-aligned-marker-range .ft-age-band{background:currentColor;opacity:.15}
-.ft-aligned-marker-range[data-reference-kind=clinical] .ft-age-band,.ft-aligned-marker-range[data-reference-kind=laboratory] .ft-age-band{background:#45a76a;opacity:.32}
+.ft-aligned-marker-range[data-reference-kind=clinical] .ft-age-band,.ft-aligned-marker-range[data-reference-kind=laboratory] .ft-age-band{background:var(--ft-health-good,#68d495);opacity:.32}
 .ft-aligned-marker-range .ft-age-track em{background:var(--ft-ui-text,currentColor)}
-.ft-aligned-marker-reading[data-tone=within] .ft-aligned-marker-range .ft-age-track em{background:#45a76a}
-.ft-aligned-marker-reading[data-tone=outside] .ft-aligned-marker-range .ft-age-track em{background:#d5a14d}
+.ft-aligned-marker-reading[data-tone=within] .ft-aligned-marker-range .ft-age-track em{background:var(--ft-health-good,#68d495)}
+.ft-aligned-marker-reading[data-tone=outside] .ft-aligned-marker-range .ft-age-track em{background:var(--ft-health-caution,#f5c368)}
 .ft-aligned-marker-labels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;font-size:9px;line-height:1.1;gap:1px;font-variant-numeric:tabular-nums}
 .ft-aligned-marker-labels span{overflow-wrap:anywhere;text-align:center}
 .ft-aligned-marker-labels span:first-child{text-align:left}
@@ -62,15 +62,15 @@
 }
 
 /* Inline unit switching and a separate trend action before favourite/evidence. */
-.ft-health-markers[data-aligned=true]{--marker-columns:minmax(0,1fr) 7.4rem minmax(98px,1.3fr) 32px}
+.ft-health-markers[data-aligned=true]{--marker-columns:minmax(0,1fr) 7.4rem 32px minmax(98px,1.3fr)}
 .ft-aligned-marker-value{display:grid;grid-template-columns:minmax(0,1fr) 3.15rem;align-items:baseline;gap:3px;white-space:nowrap}
 .ft-aligned-marker-value strong{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ft-aligned-marker-value small,.ft-aligned-marker-value .ft-marker-unit{text-align:left;font-size:10px;line-height:1.15;white-space:nowrap}
 .ft-age-section .ft-aligned-marker-value button.ft-marker-unit{color:var(--ft-ui-muted,currentColor);padding:4px 0;background:transparent;border:0;min-height:28px;min-width:0;font-size:10px;font-weight:400;white-space:nowrap}
 .ft-age-section button.ft-marker-trend{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;width:32px;min-height:44px;padding:0;border:0;background:transparent;color:var(--ft-ui-muted,currentColor)}
 .ft-marker-trend small{font-size:9px;line-height:1}
-.ft-age-section button.ft-marker-trend[data-trend=better]{color:#45a76a}
-.ft-age-section button.ft-marker-trend[data-trend=worse]{color:#d36660}
+.ft-age-section button.ft-marker-trend[data-trend=better]{color:var(--ft-health-good,#68d495)!important}
+.ft-age-section button.ft-marker-trend[data-trend=worse]{color:var(--ft-health-bad,#ff8585)!important}
 .ft-marker-history-dialog{padding:0;border:1px solid var(--ft-ui-grid,#777);border-radius:16px;max-height:85dvh;width:min(94vw,640px);max-width:none;box-sizing:border-box;background:var(--ft-ui-frame,Canvas);color:var(--ft-ui-text,CanvasText);overflow:auto;overscroll-behavior:contain}
 .ft-marker-history-dialog::backdrop{background:#0009}
 .ft-marker-history-panel{display:grid;gap:12px;padding:16px}
@@ -83,7 +83,7 @@
 .ft-marker-history-records .ft-age-history-line strong{white-space:normal;overflow-wrap:anywhere;max-width:50%}
 .ft-marker-history-records .ft-age-history-line strong small{display:block;font-weight:400;color:var(--ft-ui-muted,currentColor)}
 @container (max-width:480px){
- .ft-aligned-marker-reading{grid-template-columns:minmax(0,6.6rem) minmax(0,1fr) 30px;column-gap:4px;row-gap:2px}
+ .ft-aligned-marker-reading{grid-template-columns:minmax(0,6.6rem) 30px minmax(0,1fr);column-gap:4px;row-gap:2px}
  .ft-aligned-marker-name,.ft-marker-column-head .ft-aligned-marker-reading>span:first-child{grid-column:1/-1}
  .ft-aligned-marker-name{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:5px}
  .ft-marker-column-head .ft-aligned-marker-reading>span:first-child{display:none}
@@ -91,3 +91,7 @@
  .ft-aligned-marker-value small,.ft-age-section .ft-aligned-marker-value button.ft-marker-unit{font-size:9px}
  .ft-age-section button.ft-marker-trend{width:30px}
 }
+
+.ft-marker-column-head .ft-aligned-marker-reading>span:nth-child(4){text-align:center}
+.ft-age-section button.ft-marker-trend[data-trend=better] svg,.ft-age-section button.ft-marker-trend[data-trend=worse] svg{color:inherit!important;stroke:currentColor!important}
+.ft-aligned-marker-range[data-reference-kind=clinical] .ft-body-threshold-zone{background:var(--ft-health-caution,#f5c368);opacity:.28}
