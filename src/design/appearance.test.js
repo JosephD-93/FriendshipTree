@@ -427,3 +427,6 @@ test("habit icon remapping retains multiple palette hues, alpha and monochrome d
  const other=remapHabitPixels(source.slice(),"theme",resolveDesignPalette({selected:"nordic"},true));
  assert.notDeepEqual(theme,other);
 });
+
+import {healthStatusColours} from "./appearance.js";
+test("health status hues stay independent of theme and choose contrasting light/dark variants",()=>{assert.deepEqual(healthStatusColours("#ffffff"),{good:"#16703a",caution:"#87520b",bad:"#b42332"});assert.deepEqual(healthStatusColours("#40382a"),{good:"#68d495",caution:"#f5c368",bad:"#ff8585"});assert.deepEqual(healthStatusColours("#111827"),{good:"#68d495",caution:"#f5c368",bad:"#ff8585"});});
