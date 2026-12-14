@@ -19,8 +19,9 @@ export function validateVaultRecord(r,vaultId){
   return r;
 }
 const aad=(...parts)=>enc.encode(JSON.stringify(parts));
-async function derive(secret,salt){
-  if(!validSecret(secret))throw Error("Use at least six digits or a passphrase of at least 12 characters");
+export const validHealthSecret=s=>typeof s==="string"&&s.length>=4&&s.length<=128&&s.trim().length>0;
+async function derive(secret,salt,health=false){
+  if(!(health?validHealthSecret(secret):validSecret(secret)))throw Error(health?"Use a PIN or password of at least four characters":"Use at least six digits or a passphrase of at least 12 characters");
   const c=secure(),material=await c.subtle.importKey("raw",enc.encode(secret),"PBKDF2",false,["deriveKey"]);
   return c.subtle.deriveKey({name:"PBKDF2",hash:"SHA-256",salt,iterations:ITERATIONS},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
 }
@@ -31,14 +32,14 @@ async function encrypt(key,clear,context){
 }
 const decrypt=(key,iv,cipher,context)=>secure().subtle.decrypt({name:"AES-GCM",iv:un64(iv),additionalData:context},key,un64(cipher));
 const CHECK="FriendshipTree vault"; // 20 bytes + 16 byte authentication tag
-export async function createVaultConfig(secret){
-  const c=secure(),salt=c.getRandomValues(new Uint8Array(16)),vaultId=c.randomUUID(),key=await derive(secret,salt);
+export async function createVaultConfig(secret,{health=false}={}){
+  const c=secure(),salt=c.getRandomValues(new Uint8Array(16)),vaultId=c.randomUUID(),key=await derive(secret,salt,health);
   const result=await encrypt(key,enc.encode(CHECK),aad("vault",VERSION,vaultId));
   return {config:validateVaultConfig({version:VERSION,vaultId,salt:b64(salt),iterations:ITERATIONS,iv:result.iv,check:result.cipher}),key};
 }
-export async function unlockVault(config,secret){
+export async function unlockVault(config,secret,{health=false}={}){
   validateVaultConfig(config);
-  const key=await derive(secret,un64(config.salt));
+  const key=await derive(secret,un64(config.salt),health);
   try{const clear=await decrypt(key,config.iv,config.check,aad("vault",VERSION,config.vaultId));if(dec.decode(clear)!==CHECK)throw Error();}
   catch{throw Error("Incorrect PIN/passphrase or damaged vault");}
   return key;
