@@ -61,7 +61,59 @@ public class QuickLogWidget extends AppWidgetProvider {
   private int widgetId;private Calendar when=Calendar.getInstance();
   private LinearLayout fields;private EditText description,quantity,abv;private Spinner types;private int choice=0;private Button saveTime;
   int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
-  @Override public void onCreate(Bundle state){super.onCreate(state);widgetId=getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);String key=getIntent().getStringExtra("category");String day=getIntent().getStringExtra("day");if(day!=null){try{SimpleDateFormat date=new SimpleDateFormat("yyyy-MM-dd",Locale.US);date.setLenient(false);Calendar chosen=Calendar.getInstance();chosen.setTime(date.parse(day));when.set(chosen.get(Calendar.YEAR),chosen.get(Calendar.MONTH),chosen.get(Calendar.DAY_OF_MONTH));}catch(Exception ignored){}}if("settings".equals(key)){configure();return;}if(index(key)<0){finish();return;}entry(key);}
+  @Override public void onCreate(Bundle state){super.onCreate(state);widgetId=getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);String key=getIntent().getStringExtra("category");String day=getIntent().getStringExtra("day");if(day!=null){try{SimpleDateFormat date=new SimpleDateFormat("yyyy-MM-dd",Locale.US);date.setLenient(false);Calendar chosen=Calendar.getInstance();chosen.setTime(date.parse(day));when.set(chosen.get(Calendar.YEAR),chosen.get(Calendar.MONTH),chosen.get(Calendar.DAY_OF_MONTH));}catch(Exception ignored){}}if("settings".equals(key)){configure();return;}if(index(key)<0){finish();return;}if("drink".equals(key)){drinkPicker();return;}entry(key);}
+  private String lastDrinkId=null;
+  String displayAmount(double v){return v==(long)v?Long.toString((long)v):Double.toString(v);}
+  JSONObject recordDrink(int key,int size,JSONObject details,Calendar time)throws Exception{
+   if(time.getTimeInMillis()>System.currentTimeMillis()+1000)throw new Exception("Choose a time that has already happened");
+   double ml=details.optDouble("ml",-1);if(!Double.isFinite(ml)||ml<1||ml>10000)throw new Exception("Enter a valid volume");
+   JSONObject row=new JSONObject().put("id",UUID.randomUUID().toString()).put("kind","drink")
+    .put("type",DrinkPresetIcons.NAMES[key]).put("drinkKey",DrinkPresetIcons.KEYS[key]).put("drinkSize",size)
+    .put("day",new SimpleDateFormat("yyyy-MM-dd",Locale.US).format(time.getTime())).put("time",new SimpleDateFormat("HH:mm",Locale.US).format(time.getTime())).put("timestamp",time.getTimeInMillis()).put("ml",ml);
+   for(String field:new String[]{"kcal","mg","sugar","note"})if(details.has(field))row.put(field,details.get(field));
+   append(this,row);return row;
+  }
+  static synchronized boolean undoPending(Context context,String id)throws Exception{
+   JSONArray old=pending(context),next=new JSONArray();boolean found=false;
+   for(int i=0;i<old.length();i++){JSONObject row=old.getJSONObject(i);if(id.equals(row.optString("id")))found=true;else next.put(row);}
+   if(found&&!prefs(context).edit().putString("queue",next.toString()).commit())throw new Exception("Storage unavailable");
+   return found;
+  }
+  void drinkPicker(){
+   LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(12),dp(4),dp(12),dp(8));
+   TextView help=new TextView(this);help.setText("Tap to log · hold to adjust");body.addView(help);
+   LinearLayout header=new LinearLayout(this);header.addView(new TextView(this),new LinearLayout.LayoutParams(dp(65),dp(30)));
+   for(String s:new String[]{"Small","Medium","Large"}){TextView t=new TextView(this);t.setText(s);t.setTextSize(11);t.setGravity(Gravity.CENTER);header.addView(t,new LinearLayout.LayoutParams(0,dp(30),1));}body.addView(header);
+   TextView status=new TextView(this);Button undo=new Button(this);undo.setText("Undo");undo.setAllCaps(false);undo.setVisibility(View.GONE);
+   for(int k=0;k<DrinkPresetIcons.KEYS.length;k++){
+    LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);TextView name=new TextView(this);name.setText(k==3?"Fizzy":DrinkPresetIcons.NAMES[k]);name.setTextSize(12);row.addView(name,new LinearLayout.LayoutParams(dp(65),-2));
+    for(int s=0;s<3;s++){final int key=k,size=s;JSONObject details=DrinkPresetIcons.preset(this,key,size);
+     Button b=new Button(this);b.setAllCaps(false);b.setTextSize(10);b.setPadding(0,dp(3),0,dp(3));b.setMinWidth(0);b.setMinimumWidth(0);b.setText(displayAmount(details.optDouble("ml"))+" ml");b.setContentDescription(DrinkPresetIcons.NAMES[key]+" "+new String[]{"small","medium","large"}[size]+", "+b.getText());b.setCompoundDrawables(null,DrinkPresetIcons.icon(this,key,size,42),null,null);b.setGravity(Gravity.CENTER);
+     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(65),1);lp.setMargins(dp(1),0,dp(1),0);row.addView(b,lp);
+     b.setOnClickListener(v->{try{JSONObject log=recordDrink(key,size,DrinkPresetIcons.preset(this,key,size),when);lastDrinkId=log.getString("id");status.setText(log.getString("type")+" logged · "+displayAmount(log.getDouble("ml"))+" ml");undo.setVisibility(View.VISIBLE);}catch(Exception e){status.setText(e.getMessage());}});
+     b.setOnLongClickListener(v->{editDrink(key,size,status,undo);return true;});
+    }body.addView(row);
+   }
+   body.addView(status);body.addView(undo);undo.setOnClickListener(v->{try{if(lastDrinkId!=null){boolean removed=undoPending(this,lastDrinkId);status.setText(removed?"Entry removed":"Already imported; remove this entry in Quick Log.");lastDrinkId=null;undo.setVisibility(View.GONE);}}catch(Exception e){status.setText(e.getMessage());}});
+   Button custom=new Button(this);custom.setAllCaps(false);custom.setText("Custom amount");body.addView(custom);custom.setOnClickListener(v->editDrink(4,1,status,undo));
+   ScrollView scroll=new ScrollView(this);scroll.addView(body);
+   AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Add drink").setView(scroll).setPositiveButton("Done",(a,b)->finish()).create();
+   dialog.setOnDismissListener(a->finish());dialog.show();
+  }
+  void editDrink(int initialKey,int initialSize,TextView status,Button undo){
+   LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(16),dp(6),dp(16),dp(10));
+   Spinner drink=new Spinner(this);drink.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,DrinkPresetIcons.NAMES));drink.setSelection(initialKey);panel.addView(drink);
+   Spinner sizes=new Spinner(this);sizes.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Small","Medium","Large"}));sizes.setSelection(initialSize);panel.addView(sizes);
+   String[] labels={"Volume (ml)","Calories (kcal, optional)","Caffeine (mg, optional)","Sugar (g, optional)","Milk, sugar or notes"};String[] keys={"ml","kcal","mg","sugar","note"};EditText[] edits=new EditText[5];
+   for(int i=0;i<edits.length;i++){TextView label=new TextView(this);label.setText(labels[i]);panel.addView(label);EditText input=new EditText(this);input.setSingleLine(true);if(i<4)input.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);panel.addView(input);edits[i]=input;}
+   Runnable populate=()->{JSONObject preset=DrinkPresetIcons.preset(this,drink.getSelectedItemPosition(),sizes.getSelectedItemPosition());for(int i=0;i<keys.length;i++)edits[i].setText(preset.has(keys[i])?preset.optString(keys[i]):"");};
+   AdapterView.OnItemSelectedListener changed=new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){populate.run();}public void onNothingSelected(AdapterView<?> p){}};
+   drink.setOnItemSelectedListener(changed);sizes.setOnItemSelectedListener(changed);populate.run();
+   Calendar date=(Calendar)when.clone();Button time=new Button(this);time.setAllCaps(false);time.setText(new SimpleDateFormat("dd MMM · HH:mm",Locale.UK).format(date.getTime()));panel.addView(time);
+   time.setOnClickListener(v->new DatePickerDialog(this,(p,y,m,d)->{date.set(y,m,d);new TimePickerDialog(this,(q,h,min)->{date.set(Calendar.HOUR_OF_DAY,h);date.set(Calendar.MINUTE,min);date.set(Calendar.SECOND,0);time.setText(new SimpleDateFormat("dd MMM · HH:mm",Locale.UK).format(date.getTime()));},date.get(Calendar.HOUR_OF_DAY),date.get(Calendar.MINUTE),true).show();},date.get(Calendar.YEAR),date.get(Calendar.MONTH),date.get(Calendar.DAY_OF_MONTH)).show());
+   ScrollView scroll=new ScrollView(this);scroll.addView(panel);AlertDialog d=new AlertDialog.Builder(this).setTitle("Customise drink").setView(scroll).setNegativeButton("Cancel",null).setPositiveButton("Log",null).create();
+   d.setOnShowListener(a->d.getButton(-1).setOnClickListener(v->{try{JSONObject details=new JSONObject();double[] max={10000,10000,2000,1000};for(int i=0;i<4;i++){double val=number(edits[i],max[i],i!=0);if(val>=0)details.put(keys[i],val);}String note=edits[4].getText().toString().trim();if(!note.isEmpty())details.put("note",note.substring(0,Math.min(2000,note.length())));JSONObject log=recordDrink(drink.getSelectedItemPosition(),sizes.getSelectedItemPosition(),details,date);lastDrinkId=log.getString("id");status.setText(log.getString("type")+" logged · "+displayAmount(log.getDouble("ml"))+" ml");undo.setVisibility(View.VISIBLE);d.dismiss();}catch(Exception e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}}));d.show();
+  }
   void configure(){boolean[] checked=new boolean[KEYS.length];ArrayList<String> current=selected(this,widgetId);for(int i=0;i<KEYS.length;i++)checked[i]=current.contains(KEYS[i]);
    AlertDialog d=new AlertDialog.Builder(this).setTitle("Quick Log · choose categories").setMultiChoiceItems(LABELS,checked,(a,i,b)->checked[i]=b).setNegativeButton("Cancel",(a,b)->finish()).setPositiveButton("Save",null).create();
    d.setOnDismissListener(a->finish());d.setOnShowListener(a->d.getButton(-1).setOnClickListener(v->{ArrayList<String> keys=new ArrayList<>();for(int i=0;i<KEYS.length;i++)if(checked[i])keys.add(KEYS[i]);if(keys.isEmpty()){Toast.makeText(this,"Choose at least one category",Toast.LENGTH_SHORT).show();return;}prefs(this).edit().putString("categories:"+widgetId,android.text.TextUtils.join(",",keys)).putInt("page:"+widgetId,0).apply();refresh(this);d.dismiss();}));d.show();
