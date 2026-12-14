@@ -17,7 +17,7 @@ function HistoryGraph({points,transform}){
  const x=t=>L+plotW*(last===first?.5:(t-first)/(last-first)),y=v=>T+plotH*(hi-v)/(hi-lo);
  const common=pts.every(p=>sig(p.r)===sig(pts[0].r))?pts[0].r:null;
  const drawBand=(r,left,width,key)=>{
-  if(!r)return null;const ok=clinical(r),good=ok?"#55a978":"currentColor",out=ok?"#d3994d":"currentColor";
+  if(!r)return null;const ok=clinical(r),good=ok?"var(--ft-health-good,#68d495)":"currentColor",out=ok?"var(--ft-health-caution,#f5c368)":"currentColor";
   return <g key={key}>{interval(r)?<><rect x={left} width={width} y={T} height={y(r.hi)-T} fill={out} opacity={ok?.12:.035}/><rect x={left} width={width} y={y(r.hi)} height={y(r.lo)-y(r.hi)} fill={good} opacity={ok?.2:.1}/><rect x={left} width={width} y={y(r.lo)} height={T+plotH-y(r.lo)} fill={out} opacity={ok?.12:.035}/><path d={"M"+left+" "+y(r.lo)+"h"+width+"M"+left+" "+y(r.hi)+"h"+width} stroke={good} opacity=".55" strokeDasharray="3 3"/></>:threshold(r)?<><rect x={left} width={width} y={y(r.lo)} height={T+plotH-y(r.lo)} fill={out} opacity=".15"/><path d={"M"+left+" "+y(r.lo)+"h"+width} stroke={out} strokeDasharray="3 3"/></>:r.type==="median"&&Number.isFinite(r.median)?<path d={"M"+left+" "+y(r.median)+"h"+width} stroke="currentColor" opacity=".4" strokeDasharray="3 3"/>:null}</g>;
  };
  const groups=new Map();for(const p of pts){const k=p.group||"";if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p)}

@@ -14,13 +14,14 @@ export default function AlignedMarkerReading({id,name,value,displayValue,unit,re
  return <div className="ft-aligned-marker-reading" data-tone={tone}>
  <div className="ft-aligned-marker-name">{onSelect?<button type="button" onClick={onSelect} className="ft-aligned-marker-name-button">{name}</button>:<span>{name}</span>}{source&&<small>{source}</small>}</div>
  <div className="ft-aligned-marker-value" title={status}><strong aria-label={String(value)+" "+(unit||"")+". "+status}>{formatMarkerUnitValue(value,transform,displayValue)}</strong>{transform.unit&&(options.length>1?<button type="button" disabled={disabled||converted===null} className="ft-marker-unit" onClick={next} title={"Switch "+name+" display unit"} aria-label={"Switch "+name+" unit, currently "+transform.unit}>{transform.unit}</button>:<small>{transform.unit}</small>)}</div>
+ <button type="button" className="ft-marker-trend" data-trend={trend?.tone||"neutral"} disabled={!points.length} aria-label={name+" history · "+desc} title={desc} onClick={()=>setOpen(true)}><Icon size={trend?.size||14} strokeWidth={2.4}/>{hasHistory&&<small>{points.length}</small>}</button>
  <div className="ft-aligned-marker-range" data-reference-kind={r?.kind||"none"} title={markerReferenceLabel(reference)+" · "+status}>
  {g?<><div className="ft-age-track" role="img" aria-label={markerReferenceLabel(reference)+". "+status}>
  {band&&<i className="ft-age-band"/>}{threshold&&<i className="ft-body-threshold-zone" style={{width:"50%"}}/>}<i className="ft-age-centre" style={{left:"50%"}}/>{g.pos!==null&&<em style={{left:g.pos+"%"}}/>}</div>
  <div className="ft-aligned-marker-labels">{band?<><span>{label(r.lo)}</span><span>{label(g.centre)}</span><span>{r.upperExclusive?"<":""}{label(r.hi)}</span></>:<><span/><span>{threshold?"≥":""}{label(g.centre)}</span><span/></>}</div>
  </>:<><div className="ft-aligned-marker-empty" aria-label="No numeric reference">—</div><small>No range</small></>}
  </div>
- <button type="button" className="ft-marker-trend" data-trend={trend?.tone||"neutral"} disabled={!points.length} aria-label={name+" history · "+desc} title={desc} onClick={()=>setOpen(true)}><Icon size={trend?.size||14} strokeWidth={2.4}/>{hasHistory&&<small>{points.length}</small>}</button>
+
  {open&&<MarkerHistoryDialog name={name} points={points} originalUnit={unit} transform={transform} trend={trend} close={()=>setOpen(false)} body={body} conversionSource={options.length>1&&id.startsWith("known:")?(id==="known:hba1c"?HBA1C_SOURCE:id==="known:vitd"?"https://wwwn.cdc.gov/Nchs/Nhanes/VitaminD/AnalyticalNote.aspx":CONVERSION_SOURCE):null}/>}
  </div>
 }

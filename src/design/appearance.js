@@ -66,9 +66,14 @@ export function identityPaint(p,original){
  const text=placement==="filled"?onColour(background):p?.text||onColour(background);
  return {color,background,text:contrastRatio(text,background)>=4.5?text:onColour(background)};
 }
+// Health meaning is fixed; choose light/dark variants by contrast, never theme hue.
+export function healthStatusColours(background){
+ const candidates={good:["#16703a","#68d495"],caution:["#87520b","#f5c368"],bad:["#b42332","#ff8585"]};
+ return Object.fromEntries(Object.entries(candidates).map(([key,choices])=>[key,[...choices].sort((a,b)=>contrastRatio(b,background)-contrastRatio(a,background))[0]]));
+}
 export function designVariables(p){
- const s=p.scale||DESIGN_SCALE;
- return {"--ft-ui-bg":p.background,"--ft-ui-frame":p.frame,"--ft-ui-surface":p.surface,"--ft-ui-grid":p.grid,"--ft-ui-text":p.text,"--ft-ui-muted":p.muted,"--ft-ui-accent":p.accent,"--ft-ui-on-accent":onColour(p.accent),"--ft-ui-space":s.space+"px","--ft-ui-radius":s.radiusButton+"px","--ft-ui-card-radius":s.radiusCard+"px","--ft-ui-icon":s.icon+"px","--ft-ui-icon-small":s.iconSmall+"px","--ft-ui-icon-large":s.iconLarge+"px","--ft-ui-radius-small":s.radiusSmall+"px","--ft-ui-space-small":s.spaceSmall+"px","--ft-ui-touch":s.touch+"px","--ft-ui-space-large":s.spaceLarge+"px","--ft-ui-body":s.body+"px","--ft-ui-caption":s.caption+"px","--ft-ui-heading":s.heading+"px","--ft-ui-panel-radius":s.radiusPanel+"px"};
+ const s=p.scale||DESIGN_SCALE,health=healthStatusColours(p.surface||p.background);
+ return {"--ft-health-good":health.good,"--ft-health-caution":health.caution,"--ft-health-bad":health.bad,"--ft-ui-bg":p.background,"--ft-ui-frame":p.frame,"--ft-ui-surface":p.surface,"--ft-ui-grid":p.grid,"--ft-ui-text":p.text,"--ft-ui-muted":p.muted,"--ft-ui-accent":p.accent,"--ft-ui-on-accent":onColour(p.accent),"--ft-ui-space":s.space+"px","--ft-ui-radius":s.radiusButton+"px","--ft-ui-card-radius":s.radiusCard+"px","--ft-ui-icon":s.icon+"px","--ft-ui-icon-small":s.iconSmall+"px","--ft-ui-icon-large":s.iconLarge+"px","--ft-ui-radius-small":s.radiusSmall+"px","--ft-ui-space-small":s.spaceSmall+"px","--ft-ui-touch":s.touch+"px","--ft-ui-space-large":s.spaceLarge+"px","--ft-ui-body":s.body+"px","--ft-ui-caption":s.caption+"px","--ft-ui-heading":s.heading+"px","--ft-ui-panel-radius":s.radiusPanel+"px"};
 }
 
  // Availability and completion colours carry meaning and are not identity hues.
