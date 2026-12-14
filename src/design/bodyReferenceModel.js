@@ -8,6 +8,8 @@ export const BODY_EVIDENCE={
  ffmi:{kind:"Clinical screening threshold",organisation:"Global Leadership Initiative on Malnutrition (GLIM)",reference:"2019 consensus · 2025 update, Table 2",year:"2019",updated:"2025",checked,url:"https://doi.org/10.1002/jpen.2756",scope:"Low FFMI by BIA: men below 17, women below 15 kg/m². Not an optimum or upper limit; not a diagnosis alone. Consumer scales may differ from validated BIA."},
  fmi:{kind:"Research reference",organisation:"Schutz, Kyle & Pichard / University of Lausanne",reference:"2002 population percentiles · P5, P50, P95",year:"2002",published:"2002-07",checked,url:"https://pubmed.ncbi.nlm.nih.gov/12080449/",secondary:"https://nutritionalassessment.nl/new/wp-content/uploads/2025/09/NAP-SOP-SFBIA-versie8.pdf#page=23",secondaryLabel:"NAP reproduced percentile table",scope:"Swiss Caucasian reference population; BIA, not a clinical healthy range. The interval contains the middle 90% of that sample; median is not a target. No extrapolation beyond age 74 in this implementation."},
  bia:{kind:"Measurement methodology",organisation:"Expert-endorsed body composition methodology guide / AJCN",reference:"2026 body composition assessment standards",year:"2026",published:"2026-05",checked,url:"https://pubmed.ncbi.nlm.nih.gov/41864542/",scope:"Device-specific equations, measurement conditions and hydration affect estimated composition. Personal comparison is descriptive, not a clinical reference."},
+ bone:{kind:"Clinical methodology",organisation:"International Society for Clinical Densitometry (ISCD)",reference:"Adult Official Positions",year:"2023",updated:"2023-08-24",checked,url:"https://iscd.org/official-positions-2023/",scope:"DXA bone mineral density and its age-appropriate scores cannot be substituted with Fitdays estimated bone mass in kg."},
+ visceral:{...HEALTH_EVIDENCE.waist,scope:"Waist-to-height ratio is a separate clinical risk indicator, not a conversion or reference for Fitdays proprietary visceral-fat index. See the waist guidance in the health assessment."},
  skeletal:{kind:"Clinical methodology",organisation:"European Working Group on Sarcopenia in Older People (EWGSOP2)",reference:"2019 consensus; correction July 2019",year:"2019",updated:"2019-07",checked,url:"https://doi.org/10.1093/ageing/afy169",scope:"Appendicular skeletal muscle mass and strength are different from Fitdays whole-body skeletal muscle percentage. These clinical thresholds cannot be applied to this reading."}
 };
 const groups=["African American","Asian","White"];
@@ -29,7 +31,6 @@ export function bodyReferenceRows(rows,p={}){
  const h=cleanReferenceProfile(p).height;
  return rows.map(r=>{const values=derivedComposition(r);if(h&&finite(values.lean)&&values.lean>=0)values.ffmi=values.lean/(h/100)**2;if(h&&finite(values.fatMass)&&values.fatMass>=0)values.fmi=values.fatMass/(h/100)**2;return {...r,values};});
 }
-const round=v=>Math.round(v*100)/100;
 const band=(lo,hi,evidence,kind="research",centre=(lo+hi)/2)=>({lo,hi,centre,evidence,kind});
 export function scientificBand(key,row,p={}){
  p=cleanReferenceProfile(p);const age=p.age,sex=p.sex,v=row?.values||{};
@@ -38,13 +39,18 @@ export function scientificBand(key,row,p={}){
   const [lo,hi]=fatTable[sex][Math.floor((age-20)/20)][groups.indexOf(p.group)];
   const evidence={...BODY_EVIDENCE.fat,scope:BODY_EVIDENCE.fat.scope+" Selected study group: "+p.group+"; age "+(20+20*Math.floor((age-20)/20))+"–"+(39+20*Math.floor((age-20)/20))+". "+(key==="fat"?"":"Mass band calculated from same-session weight, not an independent reference.")};
   if(key==="fat")return {...band(lo,hi,evidence),upperExclusive:true};
-  if(finite(v.weight)&&v.weight>0)return key==="fatMass"?{...band(round(v.weight*lo/100),round(v.weight*hi/100),evidence),upperExclusive:true}:{...band(round(v.weight*(1-hi/100)),round(v.weight*(1-lo/100)),evidence),lowerExclusive:true};
+  if(finite(v.weight)&&v.weight>0)return key==="fatMass"?{...band(v.weight*lo/100,v.weight*hi/100,evidence),upperExclusive:true}:{...band(v.weight*(1-hi/100),v.weight*(1-lo/100),evidence),lowerExclusive:true};
  }
  if(key==="ffmi"&&age>=18&&sex)return {kind:"threshold",threshold:sex==="men"?17:15,evidence:BODY_EVIDENCE.ffmi};
  if(key==="fmi"&&p.population&&age>=18&&age<=74&&sex){const [lo,mid,hi]=fmiTable[sex][age<=34?0:age<=54?1:2];return band(lo,hi,BODY_EVIDENCE.fmi,"population",mid)}
  return null;
 }
 const quantile=(sorted,q)=>{const i=(sorted.length-1)*q,j=Math.floor(i);return sorted[j]+(sorted[Math.min(j+1,sorted.length-1)]-sorted[j])*(i-j)};
+const historyEvidence=key=>{
+ const e=BODY_EVIDENCE[key]&&["skeletal","bone","visceral"].includes(key)?BODY_EVIDENCE[key]:BODY_EVIDENCE.bia;
+ const specific={water:"Body-water percentage is not a standalone hydration assessment.",waterMass:"Water mass alone is not a hydration diagnosis.",muscleMass:"Scale-estimated muscle mass is not directly measured anatomical or appendicular muscle.",muscleRate:"Scale-estimated muscle percentage is not a validated sarcopenia threshold.",protein:"Estimated body protein percentage is not a dietary protein target or laboratory measurement.",proteinMass:"Estimated protein mass is not a dietary protein requirement.",bmr:"Estimated BMR is not a recommended calorie intake."}[key];
+ return specific?{...e,scope:e.scope+" "+specific}:e;
+};
 export function personalBand(key,row,rows){
  if(!row)return null;
  // Previous 90 calendar days, one latest reading per day, same source and origin.
@@ -55,9 +61,9 @@ export function personalBand(key,row,rows){
   byDay.set(d,r.values[key]);
  }
  const values=[...byDay.values()].sort((a,b)=>a-b);
- if(values.length<5)return {kind:"insufficient",n:values.length,evidence:key==="skeletal"?BODY_EVIDENCE.skeletal:BODY_EVIDENCE.bia};
+ if(values.length<5)return {kind:"insufficient",n:values.length,evidence:historyEvidence(key)};
  const lo=quantile(values,.1),hi=quantile(values,.9),centre=quantile(values,.5);
- return {kind:"personal",lo,hi,centre,n:values.length,evidence:{...(key==="skeletal"?BODY_EVIDENCE.skeletal:BODY_EVIDENCE.bia),scope:(key==="skeletal"?BODY_EVIDENCE.skeletal.scope:BODY_EVIDENCE.bia.scope)+" Previous 90 days, "+values.length+" distinct days, same recorded source; P10–P90 and median. Current day excluded."}};
+ return {kind:"personal",lo,hi,centre,n:values.length,evidence:{...historyEvidence(key),scope:historyEvidence(key).scope+" Previous 90 days, "+values.length+" distinct days, same recorded source; P10–P90 and median. Current day excluded."}};
 }
 export function chooseBodyReference(key,row,rows,profile,custom){
  const p=cleanReferenceProfile(profile);
