@@ -9,6 +9,7 @@ import {SYNC_GROUPS,useSyncActivity,startSyncActivity,updateSyncActivity,reportS
 import {exchangeLocations} from "../services/locationDriveSync.js";
 import {exchangePrivateVault} from "../services/privateVaultDrive.js";
 import {exchangePrivateActivities} from "../services/privateActivityDrive.js";
+import {exchangePrivateHealth} from "../services/privateHealthDrive.js";
 import {exchangeRecordGroup} from "../services/recordDriveSync.js";
 import {photoNetworkAllowed,runCombinedSync,completionLabel} from "../services/combinedSync.js";
 import {SyncSectionTitle} from "./SyncSettingsLayout.jsx";
@@ -129,6 +130,12 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
     finally{lock.current=false;setVaultBusy(false);setBusy(false);endSession()}
   };
   const [calendarVaultStatus,setCalendarVaultStatus]=useState("");
+  const [healthVaultStatus,setHealthVaultStatus]=useState("");
+  const syncHealthVault=async()=>{if(!account||!linked||sharedBusy||busy||vaultBusy||lock.current||nativeBlocked)return;
+    if(!window.confirm("Exchange encrypted blood tests and health assessments with "+(account.email||"your linked Google account")+"? This is separate from ordinary health sync. Sync your existing vault to a new device before creating another vault. Both copies will be retained if they conflict. Drive retains encrypted revision history."))return;
+    if(!beginSession()){setHealthVaultStatus("Another data operation is running.");return;}
+    lock.current=true;setVaultBusy(true);setBusy(true);try{const args=makeArgs(),result=await exchangePrivateHealth({...args,account:account.permissionId,storage:localStorage,progress:setHealthVaultStatus});setHealthVaultStatus(result.configured?"Encrypted health records synced: "+result.sent+" sent · "+result.received+" received. Unlock health records again to review.":"No encrypted health records on either device.");}catch(e){setHealthVaultStatus(e.message||"Encrypted health sync incomplete");}finally{lock.current=false;setVaultBusy(false);setBusy(false);endSession();}
+  };
   const syncCalendarVault=async()=>{if(!account||!linked||sharedBusy||busy||vaultBusy||lock.current||nativeBlocked)return;if(!window.confirm("Exchange encrypted calendar records with "+(account.email||"the connected Google account")+"? Use a strong passphrase. The actual data and calibration are encrypted; fingerprint enrolment stays on this device."))return;if(!beginSession())return;lock.current=true;setVaultBusy(true);setBusy(true);try{const args=makeArgs(),result=await exchangePrivateActivities({...args,account:account.permissionId,storage:localStorage,progress:setCalendarVaultStatus});setCalendarVaultStatus(result.configured?"Encrypted calendar synced: "+result.sent+" sent · "+result.received+" received.":"No encrypted calendar on either device.");}catch(e){setCalendarVaultStatus(e.message||"Calendar sync incomplete");}finally{lock.current=false;setVaultBusy(false);setBusy(false);endSession();}};
   const syncNow=async(requested=selection)=>{
     if(sharedBusy||combinedLock.current||lock.current||!sync?.ready||!account||!requested.length)return;
@@ -277,7 +284,7 @@ export default function PhotoLibrarySync({account,makeArgs,recordBridge,openData
       <p>Separate from ordinary photos and backups. Sync here before creating a vault on another device. A PIN or passphrase is needed to view photos, not to transfer them.</p>
       <button type="button" style={button} disabled={!account||!linked||sharedBusy||busy||vaultBusy||nativeBlocked} onClick={syncVault}>{vaultBusy?"Syncing encrypted photos…":"Sync private gallery"}</button>
       {vaultStatus&&<p role="status">{vaultStatus}</p>}
-      <strong>Encrypted personal calendar</strong><p>Sync before creating access on another device. If both devices edited independently, exchange stops without overwriting either copy.</p><button type="button" style={button} disabled={!account||!linked||sharedBusy||busy||vaultBusy||nativeBlocked} onClick={syncCalendarVault}>Sync encrypted calendar</button>{calendarVaultStatus&&<p role="status">{calendarVaultStatus}</p>}
+      <strong>Encrypted personal calendar</strong><p>Sync before creating access on another device. If both devices edited independently, exchange stops without overwriting either copy.</p><button type="button" style={button} disabled={!account||!linked||sharedBusy||busy||vaultBusy||nativeBlocked} onClick={syncCalendarVault}>Sync encrypted calendar</button>{calendarVaultStatus&&<p role="status">{calendarVaultStatus}</p>}<strong>Encrypted blood & health records</strong><p>Manual exchange only, using a separate encrypted revision journal. On a new device sync before creating a health passphrase. If both devices have independent changes, sync stops and retains both copies. Cloud revisions remain encrypted; deleting a local result does not erase earlier cloud revisions.</p><button type="button" style={button} disabled={!account||!linked||sharedBusy||busy||vaultBusy||nativeBlocked} onClick={syncHealthVault}>Sync encrypted health records</button>{healthVaultStatus&&<p role="status">{healthVaultStatus}</p>}
     </div>
     {preview&&<div style={{padding:8,marginTop:8,border:"1px solid var(--ft-ui-grid,#64748b)",borderRadius:"var(--ft-ui-radius,8px)"}}>
       <p>Device: {preview.localUnique} unique images / {preview.localRefs} associations</p>
