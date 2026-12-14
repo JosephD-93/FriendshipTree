@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 
 import App from './App.jsx';
+import {ProtectedSymptomShortcut} from './design/SymptomDaily.jsx';
 import {installLocationRecorder} from './design/locationRecorder.js';
 import {installLocationInference} from './design/locationInferenceStore.js';
 import {applyPendingRestore} from './services/restoreJournal.js';
@@ -80,6 +81,7 @@ function FriendshipTreeRoot(){
 
   return <>
     <App showWellbeingShortcut={showWellbeingShortcut} onWellbeingShortcutChange={changeWellbeingShortcut}/>
+    <ProtectedSymptomShortcut/>
     {showWellbeingShortcut&&!plannerOpen&&<button
       aria-label="Open Mind Body Soul wellbeing view"
       onClick={()=>setWellbeingOpen(true)}

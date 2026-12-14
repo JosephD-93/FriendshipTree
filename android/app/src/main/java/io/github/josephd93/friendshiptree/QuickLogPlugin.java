@@ -5,6 +5,13 @@ import android.content.Intent;
 import android.graphics.Color;
 @CapacitorPlugin(name="QuickLog")
 public class QuickLogPlugin extends Plugin {
+ // One short-lived, in-memory navigation request; never a saved symptom or widget queue item.
+ private static String requestedKind=null,requestedDay=null;
+ private static long requestedAt=0;
+ static synchronized void requestProtected(String kind,String day){if(!QuickLogWidget.protectedKind(kind))return;requestedKind=kind;requestedDay=day;requestedAt=System.currentTimeMillis();}
+ @PluginMethod public void takeProtectedRequest(PluginCall call){JSObject result=new JSObject();synchronized(QuickLogPlugin.class){long age=System.currentTimeMillis()-requestedAt;if(requestedKind!=null&&age>=0&&age<120000){result.put("kind",requestedKind);result.put("at",requestedAt);if(requestedDay!=null)result.put("day",requestedDay);}requestedKind=requestedDay=null;requestedAt=0;}call.resolve(result);}
+ @PluginMethod public void severityTick(PluginCall call){Integer level=call.getInt("level",0);if(level==null||level<1||level>10){call.reject("Invalid severity");return;}getActivity().runOnUiThread(()->{android.view.View view=getBridge().getWebView();if(view!=null&&view.isShown()&&view.hasWindowFocus()){int feedback=level==10?(android.os.Build.VERSION.SDK_INT>=30?android.view.HapticFeedbackConstants.CONFIRM:android.view.HapticFeedbackConstants.LONG_PRESS):android.view.HapticFeedbackConstants.CLOCK_TICK;view.performHapticFeedback(feedback);}call.resolve();});}
+
  @PluginMethod public void read(PluginCall call){try{JSObject out=new JSObject();out.put("entries",QuickLogWidget.pending(getContext()));call.resolve(out);}catch(Exception e){call.reject("Unable to read quick logs",e);}}
  @PluginMethod public void acknowledge(PluginCall call){try{org.json.JSONArray ids=call.getArray("ids");if(ids==null)throw new Exception("Missing IDs");QuickLogWidget.acknowledge(getContext(),ids);call.resolve();}catch(Exception e){call.reject("Unable to acknowledge quick logs",e);}}
  @PluginMethod public void open(PluginCall call){String key=call.getString("kind","drink");if(QuickLogWidget.index(key)<0){call.reject("Unknown log type");return;}Intent i=new Intent(getContext(),QuickLogWidget.EntryActivity.class).putExtra("category",key).putExtra("day",call.getString("day")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);getContext().startActivity(i);call.resolve();}
