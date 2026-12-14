@@ -46,3 +46,26 @@ test("unfamiliar text observations require explicit selection and a single draw 
  const mixed=parseBloodReport("date: 2026-12-01\nPSA 1.2 ng/mL\ndate: 2026-12-02");
  assert.throws(()=>bloodDraftFromReview(mixed,[mixed.additional[0].key],"2026-12-01"));
 });
+
+import {catalogueTests,catalogueKey,exportCatalogue,reviewCatalogueCorrections,applyCatalogueCorrections} from "./labCatalogueExchange.js";
+test("catalogue export is selective and excludes personal results, dates, references and sources",()=>{
+ const draws=[{date:"2026-12-01",source:"Private lab",values:{albumin:42},additional:[{name:"AFP",unit:"kIU/L",result:"3.1",reference:"0–7"},{name:"PSA",unit:"ng/mL",result:"1.2"}]}];
+ const [a]=catalogueTests(draws);
+ const out=JSON.parse(exportCatalogue(draws,[catalogueKey(a)]));
+ assert.deepEqual(out,{version:1,kind:"friendshiptree-test-catalogue",tests:[{name:"AFP",unit:"kIU/L"}]});
+});
+test("approved corrections change only classification, retain original identity and never modify model inputs",()=>{
+ const draws=[{date:"2026-12-01",values:{albumin:42},additional:[{name:"AFP",unit:"kIU/L",result:"3.1",reference:"0–7"},{name:"AFP",unit:"ng/mL",result:"2"}]}];
+ const correction={version:1,kind:"friendshiptree-test-corrections",tests:[{name:"AFP",unit:"kIU/L",displayName:"Alpha-fetoprotein",category:"Specialist tests"}]};
+ const text=JSON.stringify(correction),[r]=reviewCatalogueCorrections(text,draws);
+ const next=applyCatalogueCorrections(draws,text,[r.key]);
+ assert.deepEqual(next[0].values,draws[0].values);
+ assert.deepEqual(next[0].additional[0],{...draws[0].additional[0],name:"Alpha-fetoprotein",reportedName:"AFP",category:"Specialist tests"});
+ assert.deepEqual(next[0].additional[1],draws[0].additional[1]);
+ assert.equal(draws[0].additional[0].name,"AFP");
+ assert.equal(catalogueTests(next)[0].name,"AFP");
+ assert.throws(()=>applyCatalogueCorrections(draws,text,[]));
+ assert.throws(()=>reviewCatalogueCorrections(JSON.stringify({...correction,tests:[{...correction.tests[0],unit:"wrong"}]}),draws));
+ assert.throws(()=>reviewCatalogueCorrections(JSON.stringify({...correction,tests:[{...correction.tests[0],result:"9"}]}),draws));
+ assert.throws(()=>reviewCatalogueCorrections(JSON.stringify({...correction,tests:[correction.tests[0],correction.tests[0]]}),draws));
+});
