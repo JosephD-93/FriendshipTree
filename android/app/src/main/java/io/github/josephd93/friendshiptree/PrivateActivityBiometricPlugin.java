@@ -58,7 +58,7 @@ public class PrivateActivityBiometricPlugin extends Plugin {
             KeyStore ks=keys(); Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
             byte[] encrypted=null;
             if(enroll) {
-                if(secret==null||secret.length()<6||secret.length()>128||store.getBaseFile().exists())throw new IllegalArgumentException();
+                if(secret==null||secret.length()<(id.startsWith("health.")?4:6)||secret.length()>128||store.getBaseFile().exists())throw new IllegalArgumentException();
                 ks.deleteEntry(alias(id));
                 KeyGenerator generator=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
                 generator.init(new KeyGenParameterSpec.Builder(alias(id),KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
