@@ -1,3 +1,4 @@
+import {gestureHaptic} from "./haptics.js";
 import {useLocationLane,toggleLocationLane} from "./useLocationLane.js";
 import {calendarStayCandidates,reconcileCalendarStay} from "./calendarStayReconciliation.js";
 import React,{useEffect,useMemo,useState,useRef,useId,useLayoutEffect,useSyncExternalStore} from "react";
@@ -86,11 +87,11 @@ function AdventureViewerContent({day,palette,onClose,tasks=[],setTasks,events=[]
  const cancelMulti=()=>{cancelHold();setMulti([]);setSelectingReference(false);setMultiNotice("");setJourneyDraft(null)};
  const beginMulti=row=>{
   if(!row.journey&&!canReferenceLocation(row)){setMultiNotice("Choose a journey or recognised location first.");return;}
-  closeEditor();setKnownOnly(false);setMulti([row]);setMultiMode(row.journey&&Object.hasOwn(JOURNEY_MODES,row.mode)?row.mode:"unknown");setJourneyDraft(null);setMultiNotice("");
+  gestureHaptic("activate");closeEditor();setKnownOnly(false);setMulti([row]);setMultiMode(row.journey&&Object.hasOwn(JOURNEY_MODES,row.mode)?row.mode:"unknown");setJourneyDraft(null);setMultiNotice("");
  };
  const toggleMulti=row=>{
   if(!journeyMulti&&row.journey){setMultiNotice("Start by holding a journey to combine travel records.");return;}
-  setJourneyDraft(null);setMultiNotice("");setMulti(old=>{
+  if(multi[0]?.id!==row.id||multi.length===1)gestureHaptic("tick");setJourneyDraft(null);setMultiNotice("");setMulti(old=>{
    if(old[0]?.id===row.id)return old.length===1?[]:old;
    return old.some(r=>r.id===row.id)?old.filter(r=>r.id!==row.id):[...old,row];
   });

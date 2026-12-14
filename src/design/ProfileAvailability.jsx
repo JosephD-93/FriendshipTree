@@ -1,3 +1,4 @@
+import {gestureHaptic} from "./haptics.js";
 import React,{useState,useRef,useEffect,useLayoutEffect} from "react";
 import {createPortal} from "react-dom";
 import {CalendarDays,Plus,X,ChevronRight,Settings,Check,ChevronDown,MoreHorizontal} from "lucide-react";
@@ -122,7 +123,7 @@ function AvailabilityEditor({node,onUpdate,theme,onClose,catalog,onAppearance}){
    const g=gesture.current;if(!g||g.id!==e.pointerId)return;
    const delta=e.clientY-g.y;if(!g.moved&&Math.abs(delta)<5)return;
    g.moved=true;suppressClick.current=true;
-   updateRange(dragAvailabilityRange(g.rule,g.mode,delta*(1440-cut)/g.height,cut));
+   const next=dragAvailabilityRange(g.rule,g.mode,delta*(1440-cut)/g.height,cut);const key=next.start+":"+next.end;const previous=g.lastRange??(g.rule.start+":"+g.rule.end);if(key!==previous){g.lastRange=key;gestureHaptic("tick")}updateRange(next);
  }
  function finishDrag(e,cancel=false){
    const g=gesture.current;if(!g||g.id!==e.pointerId)return;

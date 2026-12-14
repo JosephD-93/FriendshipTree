@@ -1,3 +1,4 @@
+import {gestureHaptic} from "./design/haptics.js";
 export function createDailyPlannerGestureController({getSlot,setSelection,finishSelection,cancelSelection,holdMs=350,moveThreshold=12}){
   let state=null;
   const cleanup=()=>{
@@ -47,6 +48,7 @@ export function createDailyPlannerGestureController({getSlot,setSelection,finish
     state.timer=setTimeout(()=>{
       if(!state)return;
       state.active=true;
+      gestureHaptic("activate");
       setSelection(state.date,state.start,state.start);
     },holdMs);
   };

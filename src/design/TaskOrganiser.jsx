@@ -1,3 +1,4 @@
+import {gestureHaptic} from "./haptics.js";
 import {designVariables} from "./appearance.js";
 import {DesignDialogHeader} from "./DesignControls.jsx";
 import React,{useState,useRef,useEffect} from "react";
@@ -61,8 +62,8 @@ function TaskRow({task,today,method,completedMode="hide",onAssign,onComplete,onE
  const category=effectiveCategory(task,today),target=preview||category;
  useEffect(()=>()=>clearTimeout(timer.current),[]);
  const cycle=()=>{clearTimeout(timer.current);const options=TASK_CATEGORIES.map(c=>c.id),next=options[(options.indexOf(current.current||category)+1)%options.length];current.current=next;setPreview(next);timer.current=setTimeout(()=>{current.current=null;setPreview(null);onAssign(next)},3000)};
- const start=e=>{if(method==="tap"||task.done)return;e.currentTarget.setPointerCapture(e.pointerId);clearTimeout(timer.current);current.current=null;gesture.current={x:e.clientX,y:e.clientY};};
- const move=e=>{if(!gesture.current)return;const dx=e.clientX-gesture.current.x,dy=e.clientY-gesture.current.y;setShift([Math.max(-110,Math.min(110,dx)),Math.max(0,Math.min(65,dy))]);setPreview(swipeCategory(dx,dy))};
+ const start=e=>{if(method==="tap"||task.done)return;e.currentTarget.setPointerCapture(e.pointerId);clearTimeout(timer.current);current.current=null;gesture.current={x:e.clientX,y:e.clientY,last:category};};
+ const move=e=>{if(!gesture.current)return;const dx=e.clientX-gesture.current.x,dy=e.clientY-gesture.current.y;setShift([Math.max(-110,Math.min(110,dx)),Math.max(0,Math.min(65,dy))]);const next=swipeCategory(dx,dy);const effective=next||category;if(effective!==gesture.current.last){gesture.current.last=effective;gestureHaptic("tick")}setPreview(next)};
  const end=e=>{if(!gesture.current)return;const g=gesture.current;gesture.current=null;const next=swipeCategory(e.clientX-g.x,e.clientY-g.y);setShift([0,0]);setPreview(null);if(next)onAssign(next);else if(method==="both")cycle()};
  return <div className="ft-task-row-wrap"><div className={"ft-task-row"+(task.done&&completedMode==="grey"?" ft-task-completed-grey":"")} style={{transform:`translate(${shift[0]}px,${shift[1]}px)`,"--target":TASK_CATEGORIES.find(c=>c.id===target)?.color||"#94a3b8"}} data-preview={!!preview||undefined}>
  <button className="ft-task-check" aria-label={task.done?"Reopen task":"Complete task"} aria-pressed={task.done} onClick={onComplete}>{task.done&&<Check size={17}/>}</button><button type="button" className="ft-task-text ft-task-edit-content" aria-label={"Edit "+task.text} onClick={onEdit}><span style={{textDecoration:task.done&&completedMode==="strike"?"line-through":"none"}}>{task.text}</span><small>{task.category==="plan"?([task.preferred,task.deadline].filter(Boolean).join(" → ")||"Dates optional"):severity(task,today)>1&&!task.done?`${severity(task,today)-1} days carried forward`:task.createdDay}{task.time?" · "+task.time:""}{task.durationMinutes?" · "+task.durationMinutes+"m":""}{task.dimensionId?" · "+sectionLabel(task.dimensionId):""}</small></button>

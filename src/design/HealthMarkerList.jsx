@@ -1,3 +1,4 @@
+import {gestureHaptic} from "./haptics.js";
 import React,{useEffect,useRef,useState} from "react";
 import {GripVertical,Star,ArrowDownAZ} from "lucide-react";
 import {markerPrefs,orderedMarkers,toggleMarker,moveMarker,resetMarkerOrder} from "./healthMarkerPreferences.js";
@@ -17,7 +18,7 @@ export default function HealthMarkerList({items,preferences,onChange,renderMarke
   const elements=[...root.current.querySelectorAll("[data-marker-row]")];
   const candidates=elements.filter(e=>e.getAttribute("data-marker-row")!==d.id);
   let target=null;for(const el of candidates){const rect=el.getBoundingClientRect();if(y>=rect.top&&y<=rect.bottom){target=el.getAttribute("data-marker-row");break}}
-  if(target&&target!==d.target){d.target=target;const next=moveMarker(d.base,current.current.items,d.visible,d.id,target);d.next=next;setPreview(next)}
+  if(target&&target!==d.target){gestureHaptic("tick");d.target=target;const next=moveMarker(d.base,current.current.items,d.visible,d.id,target);d.next=next;setPreview(next)}
  };
  const tick=()=>{
   const d=drag.current;if(!d){animation.current=null;return}

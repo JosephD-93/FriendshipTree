@@ -1,3 +1,4 @@
+import {gestureHaptic} from "./haptics.js";
 import React,{useEffect,useRef,useState} from "react";
 import {Apple,Plus,Undo2,Settings2} from "lucide-react";
 import DrinkIcon from "./DrinkIcon.jsx";
@@ -9,7 +10,7 @@ function PresetButton({kind,size,label,preset,palette,onLog,onEdit,disabled}){
  const timer=useRef(null),held=useRef(false),origin=useRef(null);
  const clear=()=>{clearTimeout(timer.current);timer.current=null};
  useEffect(()=>clear,[]);
- return <button className="ft-drink-preset" type="button" disabled={disabled} aria-label={label+" "+SIZES[size]+", "+preset.ml+" ml"} title="Tap to log; hold to customise" onPointerDown={e=>{if(e.button!==0)return;held.current=false;origin.current=[e.clientX,e.clientY];clear();timer.current=setTimeout(()=>{held.current=true;onEdit()},500)}} onPointerMove={e=>{if(origin.current&&Math.hypot(e.clientX-origin.current[0],e.clientY-origin.current[1])>12)clear()}} onPointerUp={clear} onPointerLeave={clear} onPointerCancel={()=>{clear();held.current=false}} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(!held.current)onLog();held.current=false}}><DrinkIcon kind={kind} size={size} palette={palette}/><small>{preset.ml} ml</small></button>;
+ return <button className="ft-drink-preset" type="button" disabled={disabled} aria-label={label+" "+SIZES[size]+", "+preset.ml+" ml"} title="Tap to log; hold to customise" onPointerDown={e=>{if(e.button!==0)return;held.current=false;origin.current=[e.clientX,e.clientY];clear();timer.current=setTimeout(()=>{held.current=true;gestureHaptic("activate");onEdit()},500)}} onPointerMove={e=>{if(origin.current&&Math.hypot(e.clientX-origin.current[0],e.clientY-origin.current[1])>12)clear()}} onPointerUp={clear} onPointerLeave={clear} onPointerCancel={()=>{clear();held.current=false}} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(!held.current)onLog();held.current=false}}><DrinkIcon kind={kind} size={size} palette={palette}/><small>{preset.ml} ml</small></button>;
 }
 export default function QuickFoodDrink({day,palette:p,initialOpen=false}){
  const target=day||localDay(new Date()),[open,setOpen]=useState(initialOpen),[mode,setMode]=useState("drink"),[presets,setPresets]=useState(readDrinkPresets),[edit,setEdit]=useState(null),[status,setStatus]=useState(""),[error,setError]=useState(""),[last,setLast]=useState(null),[food,setFood]=useState(""),[foodKind,setFoodKind]=useState("meal"),[foodTime,setFoodTime]=useState(()=>localTime(new Date())),[search,setSearch]=useState(""),[settings,setSettings]=useState(false);
