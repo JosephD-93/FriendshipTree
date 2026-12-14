@@ -22,3 +22,5 @@
 .ft-body-threshold-zone{position:absolute;inset:0 auto 0 0;background:currentColor;opacity:.14}
 .ft-age-section .ft-body-reference-checkbox{display:flex;gap:8px;align-items:center;font-size:12px}
 .ft-age-section .ft-body-reference-checkbox input{width:auto;min-height:0;flex-shrink:0}
+
+.ft-body-comparison[data-reference-kind="population"] .ft-age-band{background:currentColor;opacity:.17}
