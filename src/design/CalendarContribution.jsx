@@ -1,8 +1,9 @@
 import React,{useState} from "react";
 import {CONTRIBUTION_LEVELS,readContributions,saveContributions} from "./contributionModel.js";
 import {lifeSections} from "./lifeSections.js";
+import {calendarContributionId} from "./calendarContributionId.js";
 // The event key is namespaced to avoid collisions with goal IDs.
-export const calendarContributionId=id=>"calendar:"+String(id);
+
 export function CalendarContribution({event,palette}){
  const id=calendarContributionId(event.id);
  const [record,setRecord]=useState(()=>readContributions(localStorage).find(x=>x.id===id)||null);
