@@ -1,6 +1,7 @@
 import {gestureHaptic} from "./haptics.js";
 import React,{useEffect,useRef,useState} from "react";
-import {Apple,Plus,Undo2,Settings2} from "lucide-react";
+import {Apple,Undo2,Settings2} from "lucide-react";
+import {AddLogIcon,LogInfo} from "./LogControls.jsx";
 import DrinkIcon from "./DrinkIcon.jsx";
 import {DRINKS,SIZES,DRINK_PRESETS_KEY,readDrinkPresets,drinkPresets,parseDrinkDraft,localDay,localTime,makeDrinkLog,makeFoodLog} from "./drinkPresets.js";
 import {readQuickLogs,saveQuickLogs,mergeLogs,available,configureDrinkWidget} from "./quickLog.js";
@@ -26,19 +27,19 @@ export default function QuickFoodDrink({day,palette:p,initialOpen=false}){
  const future=target>localDay(new Date());
  const library=mode==="food"?foodLibrary(readCronometer()).filter(f=>search.trim()&&(f.name+" "+f.nickname).toLowerCase().includes(search.toLowerCase())).slice(0,8):[];
  return <section className="ft-food-drink" style={theme}>
- {!initialOpen&&<button type="button" className="ft-fd-add" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Apple size={18}/><span>Add food or drink</span><Plus size={16}/></button>}
+ {!initialOpen&&<button type="button" className="ft-add-log-action" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><AddLogIcon icon={Apple}/><span>Add food or drink</span></button>}
  {open&&<>
  <div className="ft-fd-tabs"><button type="button" aria-pressed={mode==="drink"} onClick={()=>{setMode("drink");setEdit(null)}}>Drink</button><button type="button" aria-pressed={mode==="food"} onClick={()=>{setMode("food");setEdit(null)}}>Food</button></div>
  {future&&<small role="alert">Choose today or a previous date to log consumption.</small>}
  {mode==="drink"?<>
  <div className="ft-fd-grid"><span/><small>Small</small><small>Medium</small><small>Large</small>{DRINKS.map(([key,label])=><React.Fragment key={key}><span>{label==="Soft drink"?"Fizzy":label}</span>{SIZES.map((s,i)=><PresetButton key={i} kind={key} size={i} label={label} preset={presets[key][i]} palette={p} disabled={future&&!settings} onLog={()=>settings?startEdit(key,i,true):log(key,i)} onEdit={()=>startEdit(key,i,settings)}/>)}</React.Fragment>)}</div>
  <div className="ft-fd-actions"><button type="button" aria-pressed={settings} onClick={()=>{setSettings(v=>!v);setEdit(null)}}><Settings2 size={15}/> {settings?"Done editing presets":"Edit presets"}</button><button type="button" onClick={()=>{setSettings(false);startEdit("water",1)}}>Custom amount</button></div>
- <small>{settings?"Tap any icon to edit its default.":"Tap to log · hold to edit amount, time or nutrition."}</small>
+ <LogInfo label="How to use drink presets">{settings?"Tap any icon to edit its default.":"Tap to log · hold to edit amount, time or nutrition."}</LogInfo>
  {edit&&<div className="ft-fd-editor"><label>Drink<select value={edit.key} onChange={e=>setEdit({...edit,key:e.target.value,draft:{...presets[e.target.value][edit.size]}})}>{DRINKS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></label><label>Size<select value={edit.size} onChange={e=>{const size=Number(e.target.value);setEdit({...edit,size,draft:{...presets[edit.key][size]}})}}>{SIZES.map((s,i)=><option key={s} value={i}>{s}</option>)}</select></label>
  {[["ml","Volume (ml)"],["kcal","Calories (kcal)"],["mg","Caffeine (mg)"],["sugar","Sugar (g)"]].map(([k,label])=><label key={k}>{label}<input type="number" inputMode="decimal" min={k==="ml"?1:0} step="any" placeholder={k==="ml"?"Required":"Unknown"} value={edit.draft[k]??""} onChange={e=>setEdit({...edit,draft:{...edit.draft,[k]:e.target.value}})}/></label>)}
  <label>Milk, sugar or notes<input value={edit.draft.note||""} onChange={e=>setEdit({...edit,draft:{...edit.draft,note:e.target.value}})}/></label>{!edit.asPreset&&<label>Time<input type="time" value={edit.time} onChange={e=>setEdit({...edit,time:e.target.value})}/></label>}
  <div className="ft-fd-actions"><button type="button" onClick={()=>setEdit(null)}>Cancel</button><button type="button" disabled={future&&!edit.asPreset} onClick={()=>edit.asPreset?savePreset():log(edit.key,edit.size,edit.draft,edit.time)}>{edit.asPreset?"Save preset":"Log drink"}</button></div></div>}
- </>:<div className="ft-fd-editor"><label>Food or snack<select value={foodKind} onChange={e=>setFoodKind(e.target.value)}><option value="meal">Meal</option><option value="snack">Snack</option></select></label><label>Search previous Cronometer foods<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a food"/></label>{library.map(f=><button type="button" key={f.key} onClick={()=>{setFood(f.nickname||f.name);setSearch("")}}>{f.nickname||f.name}</button>)}<label>Description<input value={food} onChange={e=>setFood(e.target.value)} placeholder="Food, quantity or meal"/></label><label>Time<input type="time" value={foodTime} onChange={e=>setFoodTime(e.target.value)}/></label><button type="button" disabled={future||!food.trim()} onClick={saveFood}>Log food</button><small>Quick description only. Imported Cronometer nutrition remains separate.</small></div>}
+ </>:<div className="ft-fd-editor"><label>Food or snack<select value={foodKind} onChange={e=>setFoodKind(e.target.value)}><option value="meal">Meal</option><option value="snack">Snack</option></select></label><label>Search previous Cronometer foods<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find a food"/></label>{library.map(f=><button type="button" key={f.key} onClick={()=>{setFood(f.nickname||f.name);setSearch("")}}>{f.nickname||f.name}</button>)}<label>Description<input value={food} onChange={e=>setFood(e.target.value)} placeholder="Food, quantity or meal"/></label><label>Time<input type="time" value={foodTime} onChange={e=>setFoodTime(e.target.value)}/></label><button type="button" disabled={future||!food.trim()} onClick={saveFood}>Log food</button><LogInfo label="About quick food entries">Quick description only. Imported Cronometer nutrition remains separate.</LogInfo></div>}
  {status&&<div className="ft-fd-status" role="status"><small>{status}</small>{last&&<button type="button" onClick={undo}><Undo2 size={14}/> Undo</button>}</div>}
  {error&&<small role="alert">{error}</small>}
  </>}
