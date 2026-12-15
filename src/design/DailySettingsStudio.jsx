@@ -8,6 +8,7 @@ import {useMoodLane,setMoodLane} from "./StateOfMind.jsx";
 import {useLocationLane,toggleLocationLane} from "./useLocationLane.js";
 import {useSymptomLane,setSymptomLane} from "./useSymptomLane.js";
 import {gestureHaptic} from "./haptics.js";
+import {LogInfo} from "./LogControls.jsx";
 import {designVariables} from "./appearance.js";
 import "./DailySettingsStudio.css";
 function Toggle({label,Icon,value,change}){return <button type="button" role="switch" aria-checked={value} className="ft-daily-studio-toggle" onClick={()=>{change(!value);gestureHaptic("tick")}}><Icon size={18}/><span>{label}</span><i aria-hidden="true"/></button>}
@@ -25,7 +26,7 @@ export default function DailySettingsStudio({palette:p,settings,condensed,onCond
  <Toggle label="Mood markers" Icon={Smile} value={mood} change={setMoodLane}/>
  <Toggle label="Symptoms column" Icon={HeartPulse} value={symptoms} change={setSymptomLane}/>
  <div className="ft-daily-studio-preview" aria-label="Illustrative preview of timeline visibility"><div className="ft-daily-studio-preview-hour">8<br/>9</div><div className="ft-daily-studio-preview-main"><span>Example activity</span>{mood&&<Smile size={17}/>}</div>{symptoms&&<div className="ft-daily-studio-preview-rail"><HeartPulse size={17}/></div>}{location&&<div className="ft-daily-studio-preview-rail"><MapPin size={17}/></div>}</div>
- <small style={{color:p.muted}}>{condensed?"Condensed list selected.":"Timed calendar selected."} Visibility changes apply immediately. Records are not deleted.</small>
+ <small style={{color:p.muted}}>{condensed?"Condensed timeline":"Timed calendar"}</small><LogInfo label="About timeline visibility">Visibility changes apply immediately. Records are not deleted.</LogInfo>
  </DesignCard>
  {visual.length>0&&<section className="ft-daily-studio-group"><strong className="ft-daily-studio-heading"><Clock size={17}/> Layout and time</strong>{visual}</section>}
  {(photos.length>0||photoControl)&&<section className="ft-daily-studio-group"><strong className="ft-daily-studio-heading"><Camera size={17}/> Photos</strong>{photoControl}{photos}</section>}
