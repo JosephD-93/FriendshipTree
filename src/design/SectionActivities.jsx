@@ -9,6 +9,7 @@ import WatchJournal from "./WatchJournal.jsx";
 import PersonalValues from "./PersonalValues.jsx";
 import DailyReviewPanel from "./DailyReviewPanel.jsx";
 import WeeklyReflectionPanel from "./WeeklyReflectionPanel.jsx";
+import MonthlyReflectionPanel from "./MonthlyReflectionPanel.jsx";
 import {readReflections,saveReflection,recommendReflections} from "./reflectionEngine.js";
 import {unusualContributionPrompts} from "./contextualReflections.js";
 import {readContributions,saveContributions,CONTRIBUTION_LEVELS} from "./contributionModel.js";
@@ -24,7 +25,7 @@ export default function SectionActivities({dimensionId,tasks,setTasks,palette}){
  const section={marginBottom:12,display:"grid",gap:8,"--task-bg":p.frame,"--task-surface":p.surface,"--task-grid":p.grid,"--task-text":p.text,"--task-muted":p.muted};
  return <DesignCard palette={p} frame style={section} aria-label={sectionLabel(dimensionId)+" tasks, routines and goals"} className="ft-task-organiser" >
   <strong>{sectionLabel(dimensionId)} · Tasks, routines &amp; goals</strong>
-  {dimensionId==="growth"&&<><DailyReviewPanel/><WeeklyReflectionPanel/></>}
+  {dimensionId==="growth"&&<><DailyReviewPanel/><WeeklyReflectionPanel/><MonthlyReflectionPanel/></>}
   {dimensionId==="rest"&&<details><summary>Films and series</summary><WatchJournal day={day} palette={palette}/></details>}
   <details><summary>Tasks ({items.filter(t=>!t.done).length} outstanding)</summary>{items.filter(t=>!t.done).map(t=><div key={t.id} style={{display:"flex",alignItems:"center",gap:7,padding:"6px 0"}}><button style={button} aria-label={"Complete "+t.text} onClick={()=>setTasks(prev=>prev.map(x=>x.id===t.id?completeTask(x,day):x))}>✓</button><span style={{flex:1}}>{t.text}</span><button style={button} onClick={()=>setEditing(t)}>Edit</button></div>)}<button style={button} onClick={()=>setEditing({...newTask("","inbox",day),dimensionId,isNew:true})}>+ Task</button></details>
   <div style={{"--task-bg":p.frame,"--task-surface":p.surface,"--task-grid":p.grid,"--task-text":p.text,"--task-muted":p.muted}}><RoutinesPanel tasks={tasks} setTasks={setTasks} day={day} dimensionId={dimensionId}/></div>
