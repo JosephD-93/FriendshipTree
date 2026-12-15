@@ -1,0 +1,11 @@
+/* Shared logging actions, separate from navigation and save/cancel controls. */
+.ft-food-drink button.ft-add-log-action,.ft-mood-log-panel button.ft-add-log-action,.ft-symptom-actions button.ft-add-log-action{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;min-height:56px;width:100%;box-sizing:border-box;padding:8px 12px;font:inherit;font-weight:650;border:1px solid var(--cal-accent,var(--ft-ui-accent,currentColor));border-radius:var(--ft-ui-radius,10px);background:var(--cal-surface,var(--ft-ui-surface,transparent));color:var(--cal-accent,var(--ft-ui-accent,currentColor));cursor:pointer}
+.ft-symptom-actions button.ft-add-log-action{flex:1 0 100%}
+.ft-add-log-symbol{display:inline-grid;position:relative;width:37px;height:33px;place-items:center;flex:none;vertical-align:middle}
+.ft-add-log-symbol>svg{grid-area:1/1}
+.ft-add-log-plus{position:absolute;right:-2px;bottom:-2px;display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:var(--cal-surface,var(--fd-bg,var(--ft-ui-surface,#222)));color:inherit;border:1px solid currentColor;box-sizing:border-box}
+.ft-log-info{display:block;min-width:0;color:inherit}
+.ft-log-info>summary{display:grid!important;place-items:center;list-style:none;cursor:pointer;width:36px;height:36px;margin-left:auto;padding:0!important;border:0;border-radius:50%;color:var(--cal-muted,var(--ft-ui-muted,currentColor))}
+.ft-log-info>summary::-webkit-details-marker{display:none}
+.ft-log-info>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.ft-log-info-body{margin:2px 0 6px;padding:8px;line-height:1.45;font-size:12px;border:1px solid var(--cal-grid,var(--ft-ui-grid,#777));border-radius:var(--ft-ui-radius,8px);overflow-wrap:anywhere}
