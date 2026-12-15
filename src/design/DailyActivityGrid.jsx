@@ -1,4 +1,5 @@
 import {SymptomRail} from "./SymptomDaily.jsx";
+import {CalendarContribution} from "./CalendarContribution.jsx";
 import {useSymptomLane} from "./useSymptomLane.js";
 import {useSymptomSession} from "./symptomSession.js";
 import {dayRows as symptomDayRows} from "./symptomModel.js";
@@ -135,6 +136,7 @@ function Actions({event,initial,palette:p,close,save,onShortTitle,removeTask,ser
  <div className="ft-daily-actions-body"><header className="ft-daily-actions-head"><strong>{event.title}</strong><button type="button" aria-label="Close activity actions" style={btn(p)} onClick={close}><X size={16}/></button></header>
  <div className="ft-daily-action-fields"><label>Monthly short title <input maxLength={80} value={shortName} placeholder={monthlyEventTitle({...event,shortTitle:""},[])} onChange={e=>{setShortName(e.target.value);setShortMessage("")}}/></label><button type="button" style={btn(p)} onClick={()=>{try{rememberShortTitle(localStorage,event.title,shortName);onShortTitle?.(event,shortName.trim());window.dispatchEvent(new Event(SHORT_TITLE_EVENT));setShortMessage(shortName.trim()?"Short title saved for similar events.":"Automatic title restored.");}catch(e){setShortMessage(e.message||"Could not save short title")}}}>Save monthly title</button>{shortMessage&&<small role="status">{shortMessage}</small>}</div>
  <LocationEvidenceDetails evidence={event.activityEvidence||[]} palette={p}/>
+ <CalendarContribution event={event} palette={p}/>
  {!editable(event)?<p>Managed by the device calendar. Edit in its original calendar.</p>:<>
  <div className="ft-daily-action-buttons">{["confirm","postpone","move","scrap"].map(a=><button key={a} style={{...btn(p),borderColor:action===a?p.accent:p.grid}} aria-pressed={action===a} onClick={()=>{setDial(null);setAction(a);setDate(a==="postpone"?shiftDay(event.date,1):event.date)}}>{labels[a]}</button>)}</div>
  {action==="scrap"?<><p>Remove from the timetable, retain in recoverable history. Location records are unchanged.</p>{removeTask&&seriesAvailable&&<fieldset style={{display:"grid",gap:8}}><legend>Delete task occurrences</legend>{[["one","This occurrence only"],["past","This and previous occurrences"],...(futureAvailable?[["future","This and future occurrences"],["all","All occurrences (past and future)"]]:[["all","All existing occurrences"]])].map(([value,label])=><label key={value} style={{display:"flex",gap:8,alignItems:"center"}}><input type="radio" name="location-removal-scope" checked={removalScope===value} onChange={()=>setRemovalScope(value)}/>{label}</label>)}</fieldset>}</>:<div className="ft-daily-action-fields">
