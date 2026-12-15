@@ -13,3 +13,9 @@ test("ratings do not modify original records and malformed storage is safe",()=>
  assert.equal(readContributions(storage)[0].contributions.social,3);
  data.set("ft_activity_contributions_v1","bad");assert.deepEqual(readContributions(storage),[]);
 });
+
+test("calendar event contribution records are namespaced from goals",async()=>{
+ const {calendarContributionId}=await import("./calendarContributionId.js");
+ assert.equal(calendarContributionId("event-42"),"calendar:event-42");
+ assert.notEqual(calendarContributionId("event-42"),"event-42");
+});
