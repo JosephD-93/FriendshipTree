@@ -135,3 +135,17 @@ test("unknown bedtime does not invent a sleep interval",()=>{
  const folded=sleepTimeProjection(day,layout,false,1);
  assert.equal(folded.known,false);assert.equal(folded.cut,360);assert.equal(folded.span(360,420),60);
 });
+
+test("daily sleep card keeps recorded sleep visible and interactive while health is refreshing",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const source=readFileSync(new URL("./DailyActivityGrid.jsx",import.meta.url),"utf8");
+ const start=source.indexOf('aria-label={hasSleep?"Open sleep details":"Sync sleep data"}');
+ assert.ok(start>=0);
+ const card=source.slice(start,source.indexOf("</button>",start));
+ assert.match(card,/aria-busy=\{!hasSleep&&sleepBusy\}/);
+ assert.match(card,/disabled=\{!hasSleep&&\(sleepBusy\|\|!canRefresh\)\}/);
+ assert.match(card,/\{!hasSleep&&sleepBusy\?<span className="ft-daily-sleep-shimmer"/);
+ assert.match(card,/\{hasSleep&&expandedCard&&<ExpandedSleepSummary/);
+ assert.match(card,/\{hasSleep&&<span[^]*?<SleepBars/);
+ assert.doesNotMatch(card,/!sleepBusy&&hasSleep/);
+});
