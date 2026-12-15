@@ -4,10 +4,11 @@ import {SymptomDaily,SYMPTOM_EDIT_EVENT} from "./SymptomDaily.jsx";
 import {gestureHaptic} from "./haptics.js";
 import {BookOpen,Camera,Map,Apple,Minimize2,ListTodo,Settings,X,Smile,HeartPulse} from "lucide-react";
 import DailyLogControls from "./DailyLogControls.jsx";
+import {BacteriumIcon} from "./LogControls.jsx";
 import {onColour} from "./appearance.js";
 import "./CalendarNavigation.css";
 import CalendarCompressionButton from "./CalendarCompressionButton.jsx";
-const tools=[["journal","Journal",BookOpen],["photos","Photo journal",Camera],["adventure","Adventure",Map],["condense","Condensed timeline",Minimize2],["tasks","Tasks",ListTodo],["mood","Mood",Smile],["symptoms","Symptoms & medication",HeartPulse],["food","Food log",Apple],["settings","Calendar settings",Settings]];
+const tools=[["journal","Journal",BookOpen],["photos","Photo journal",Camera],["adventure","Adventure",Map],["condense","Condensed timeline",Minimize2],["tasks","Tasks",ListTodo],["mood","Mood",Smile],["symptoms","Symptoms & medication",BacteriumIcon],["food","Food log",Apple],["settings","Calendar settings",Settings]];
 export default function DailyPlannerTools({day,palette:p,condensed,onCondense,journal,photos,adventure,tasks,settings,mood,visibleTools=null}){
  const [panel,setPanel]=useState(null),[mapOpen,setMapOpen]=useState(false);
  const symptomEnabled=!!day&&(!visibleTools||visibleTools.includes("symptoms"));
