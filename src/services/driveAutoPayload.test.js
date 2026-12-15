@@ -46,3 +46,12 @@ test("native Google authorization excludes previously granted scopes for Health 
     for(const request of requests) assert.match(request,/\.setOptOutIncludingGrantedScopes\(true\)/,name+" must not combine previously granted OAuth scopes");
   }
 });
+
+test("reflection history and contribution ratings are backed up but private credentials are not",()=>{
+ const history=JSON.stringify([{topicId:"connection",answer:"Good conversation",createdAt:"2026-12-15T10:00:00Z"}]);
+ const ratings=JSON.stringify([{id:"climb-1",contributions:{health:3,social:2}}]);
+ const p=JSON.parse(buildAutoPayload(storage({...base,ft_reflection_history:history,ft_activity_contributions_v1:ratings,ft_ai_keys:"secret"}),"4.3.38"));
+ assert.equal(p.localStorageData.ft_reflection_history,history);
+ assert.equal(p.localStorageData.ft_activity_contributions_v1,ratings);
+ assert.equal(p.localStorageData.ft_ai_keys,undefined);
+});
