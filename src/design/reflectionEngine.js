@@ -7,8 +7,8 @@ export const reflectionTopics=[
  {id:"meaning",area:"purpose",question:"Did this activity feel aligned with what matters to you?",followUp:"What part felt most meaningful?"},
  {id:"recovery",area:"rest",question:"Did this give you the rest or enjoyment you needed?",followUp:"What would help you recharge next time?"}
 ];
-export function readReflections(storage){try{const value=JSON.parse(storage.getItem(REFLECTION_KEY)||"[]");return Array.isArray(value)?value:[]}catch{return []}}
-export function saveReflection(storage,entry){const items=readReflections(storage);const next=[...items,{...entry,createdAt:entry.createdAt||new Date().toISOString()}];storage.setItem(REFLECTION_KEY,JSON.stringify(next));return next}
+export function readReflections(storage){try{const value=JSON.parse(storage.getItem(REFLECTION_KEY)||"[]");if(!Array.isArray(value))return [];const next=value.map((item,i)=>item&&typeof item==="object"&&!item.id?{...item,id:"legacy-reflection-"+i+"-"+String(item.createdAt||"unknown").replace(/[^a-zA-Z0-9-]/g,"-")}:item);if(next.some((x,i)=>x!==value[i]))storage.setItem(REFLECTION_KEY,JSON.stringify(next));return next}catch{return []}}
+export function saveReflection(storage,entry){const items=readReflections(storage);const next=[...items,{...entry,id:entry.id||globalThis.crypto?.randomUUID?.()||"reflection-"+Date.now()+"-"+Math.random().toString(36).slice(2),createdAt:entry.createdAt||new Date().toISOString()}];storage.setItem(REFLECTION_KEY,JSON.stringify(next));return next}
 export function recommendReflections({activities=[],history=[],now=Date.now(),limit=2}={}){
  const areas=new Set(activities.flatMap(a=>[a?.dimensionId,...(Array.isArray(a?.dimensionIds)?a.dimensionIds:[])].filter(Boolean)));
  return reflectionTopics.map(topic=>{
