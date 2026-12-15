@@ -1,15 +1,16 @@
 import React,{useState} from "react";
 import {readReflections} from "./reflectionEngine.js";
 import {DAILY_REVIEW_FIELDS,localReviewDay,dailyReviews,saveDailyReview} from "./dailyReview.js";
-export default function DailyReviewPanel(){
- const [day,setDay]=useState(()=>localReviewDay()),[period,setPeriod]=useState("morning"),[answers,setAnswers]=useState({}),[records,setRecords]=useState(()=>readReflections(localStorage)),[error,setError]=useState("");
+export default function DailyReviewPanel({selectedDay=null,compact=false}){
+ const [ownDay,setDay]=useState(()=>localReviewDay()),[period,setPeriod]=useState("morning"),[answers,setAnswers]=useState({}),[records,setRecords]=useState(()=>readReflections(localStorage)),[error,setError]=useState("");
+ const day=selectedDay||ownDay;
  const latest=dailyReviews(records,day).find(row=>row.period===period);
  const changeDay=value=>{setDay(value);setAnswers({});setError("")};
  const changePeriod=value=>{setPeriod(value);setAnswers({});setError("")};
  const save=e=>{e.preventDefault();try{const next=saveDailyReview(localStorage,{day,period,answers});setRecords(next);setAnswers({});setError("")}catch(err){setError(err.message||"Could not save reflection")}};
- return <details><summary>Daily intentions &amp; reflections</summary><div style={{display:"grid",gap:9,padding:8}}>
+ return <details><summary>{compact?"Reflect on this day":"Daily intentions & reflections"}</summary><div style={{display:"grid",gap:9,padding:8}}>
  <p>Optional reflections, not scores. You can write one answer or several; previous entries remain in your history.</p>
- <label>Date <input type="date" value={day} onChange={e=>changeDay(e.target.value)}/></label>
+ {!selectedDay&&<label>Date <input type="date" value={day} onChange={e=>changeDay(e.target.value)}/></label>}
  <div role="group" aria-label="Reflection time" style={{display:"flex",gap:8}}>{[["morning","Morning intention"],["evening","Evening review"]].map(([key,label])=><button key={key} type="button" aria-pressed={period===key} onClick={()=>changePeriod(key)}>{label}</button>)}</div>
  <form onSubmit={save} style={{display:"grid",gap:8}}>{DAILY_REVIEW_FIELDS[period].map(([key,label])=><label key={key} style={{display:"grid",gap:4}}>{label}<textarea rows={2} maxLength={1000} value={answers[key]||""} onChange={e=>setAnswers(old=>({...old,[key]:e.target.value}))}/></label>)}<button type="submit" disabled={!Object.values(answers).some(value=>value.trim())}>Save {period==="morning"?"intention":"review"}</button></form>
  {latest&&<details><summary>Latest {period} entry</summary>{DAILY_REVIEW_FIELDS[period].filter(([key])=>latest.answers?.[key]).map(([key,label])=><p key={key}><strong>{label}:</strong> {latest.answers[key]}</p>)}</details>}
