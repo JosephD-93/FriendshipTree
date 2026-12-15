@@ -1,9 +1,10 @@
-import React,{useState} from "react";
+import React,{useState,useEffect} from "react";
 import {readReflections} from "./reflectionEngine.js";
-import {localReviewDay,DAILY_REVIEW_FIELDS} from "./dailyReview.js";
+import {localReviewDay,DAILY_REVIEW_FIELDS,DAILY_REVIEW_EVENT} from "./dailyReview.js";
 import {weekStart,weeklyReflectionSummary} from "./weeklyReflectionSummary.js";
 export default function WeeklyReflectionPanel(){
  const [day,setDay]=useState(()=>localReviewDay()),[revision,setRevision]=useState(0);
+ useEffect(()=>{const refresh=()=>setRevision(v=>v+1);window.addEventListener(DAILY_REVIEW_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(DAILY_REVIEW_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);
  const summary=weeklyReflectionSummary(readReflections(localStorage),day);
  const labels=Object.fromEntries(Object.values(DAILY_REVIEW_FIELDS).flat().map(([key,label])=>[key,label]));
  const move=delta=>{const date=new Date(weekStart(day)+"T12:00:00Z");date.setUTCDate(date.getUTCDate()+delta*7);setDay(date.toISOString().slice(0,10))};
