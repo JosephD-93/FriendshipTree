@@ -1,9 +1,10 @@
-import React,{useState} from "react";
+import React,{useState,useEffect} from "react";
 import {readReflections} from "./reflectionEngine.js";
-import {localReviewDay,DAILY_REVIEW_FIELDS} from "./dailyReview.js";
+import {localReviewDay,DAILY_REVIEW_FIELDS,DAILY_REVIEW_EVENT} from "./dailyReview.js";
 import {monthlyReflectionSummary} from "./monthlyReflectionSummary.js";
 export default function MonthlyReflectionPanel(){
  const [month,setMonth]=useState(()=>localReviewDay().slice(0,7)),[revision,setRevision]=useState(0);
+ useEffect(()=>{const refresh=()=>setRevision(v=>v+1);window.addEventListener(DAILY_REVIEW_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(DAILY_REVIEW_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);
  const summary=monthlyReflectionSummary(readReflections(localStorage),month);
  const labels=Object.fromEntries(Object.values(DAILY_REVIEW_FIELDS).flat().map(([key,label])=>[key,label]));
  const move=delta=>{const [year,m]=month.split("-").map(Number),date=new Date(Date.UTC(year,m-1+delta,1));setMonth(date.toISOString().slice(0,7))};

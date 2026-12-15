@@ -1,8 +1,9 @@
-import React,{useState} from "react";
+import React,{useState,useEffect} from "react";
 import {readReflections} from "./reflectionEngine.js";
-import {DAILY_REVIEW_FIELDS,localReviewDay,dailyReviews,saveDailyReview} from "./dailyReview.js";
+import {DAILY_REVIEW_FIELDS,DAILY_REVIEW_EVENT,localReviewDay,dailyReviews,saveDailyReview} from "./dailyReview.js";
 export default function DailyReviewPanel({selectedDay=null,compact=false}){
  const [ownDay,setDay]=useState(()=>localReviewDay()),[period,setPeriod]=useState("morning"),[answers,setAnswers]=useState({}),[records,setRecords]=useState(()=>readReflections(localStorage)),[error,setError]=useState("");
+ useEffect(()=>{const refresh=()=>setRecords(readReflections(localStorage));window.addEventListener(DAILY_REVIEW_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(DAILY_REVIEW_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);
  const day=selectedDay||ownDay;
  const latest=dailyReviews(records,day).find(row=>row.period===period);
  const changeDay=value=>{setDay(value);setAnswers({});setError("")};
