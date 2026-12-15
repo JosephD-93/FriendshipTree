@@ -103,3 +103,17 @@ test("missing nighttime vital does not erase an existing zero or measured value"
  assert.deepEqual(healthPlan("sleepVitals",[row(null)],[row(42)]).records,[row(42)]);
  assert.equal(healthPlan("sleepVitals",[row(41)],[row(42)]).ok,false);
 });
+
+test("reflection and contribution collections are syncable by stable record ID",async()=>{
+ const {GROUP_COLLECTIONS,STORAGE_KEYS}=await import("./recordExchangeCore.js");
+ assert.ok(GROUP_COLLECTIONS.journals.includes("reflections"));
+ assert.ok(GROUP_COLLECTIONS.habits.includes("activityContributions"));
+ assert.equal(STORAGE_KEYS.reflections,"ft_reflection_history");
+ assert.equal(STORAGE_KEYS.activityContributions,"ft_activity_contributions_v1");
+ for(const collection of ["reflections","activityContributions"]){
+  const rows=[{id:"a",value:"phone"},{id:"b",value:"tablet"}];
+  const packet=makeRecordPacket({seedId:"seed",collection,parent:null,before:[],after:rows});
+  const decoded=decodeCollection([{id:"initial",value:packet}],"seed",collection);
+  assert.deepEqual(decoded.records,rows);
+ }
+});
