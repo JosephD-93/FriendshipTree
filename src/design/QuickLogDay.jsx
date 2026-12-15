@@ -2,6 +2,7 @@ import React,{useEffect,useState} from "react";
 import {Droplets,Plus,Trash2} from "lucide-react";
 import {categories,available,openQuickLog,readQuickLogs,saveQuickLogs,QUICK_LOG_EVENT,alcoholUnits} from "./quickLog.js";
 import DrinkIcon from "./DrinkIcon.jsx";
+import {LogInfo} from "./LogControls.jsx";
 import {drinkIdentity,fluidSummary} from "./drinkPresets.js";
 const urineColours=["#fbf9dc","#f4efb2","#eee190","#e6ce55","#d6b038","#bd9029","#9e7024","#80501b"];
 const names=Object.fromEntries(categories);
@@ -17,6 +18,6 @@ export default function QuickLogDay({day,palette:p,foodOnly=false,defaultOpen=fa
  {error&&<small role="alert">{error}</small>}
  {daily.length===0&&<small style={{color:p.muted}}>No entries for this day.</small>}
  {!foodOnly&&fluids.knownCalories>0&&<small>{Math.round(fluids.kcal*10)/10} kcal from {fluids.knownCalories} of {fluids.count} quick-logged drinks · separate from Cronometer totals</small>}{daily.map(r=><div key={r.id} style={{display:"flex",alignItems:"center",gap:7,borderTop:"1px solid "+p.grid,paddingTop:5}}><small style={{color:p.muted}}>{r.time}</small>{r.kind==="drink"&&drinkIdentity(r)&&<DrinkIcon kind={drinkIdentity(r)[0]} size={drinkIdentity(r)[1]} palette={p} width={32}/>}{r.kind==="urine"&&urineColours[r.rating-1]&&<span aria-label={"Urine colour "+r.rating} style={{background:urineColours[r.rating-1],width:17,height:17,borderRadius:4,flexShrink:0}}/>}<span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}><b style={{fontSize:12}}>{names[r.kind]||r.kind}</b><small style={{display:"block",color:p.muted}}>{label(r)}</small></span><button type="button" aria-label={"Delete "+names[r.kind]+" log"} style={control} onClick={()=>remove(r.id)}><Trash2 size={14}/></button></div>)}
- <small style={{color:p.muted}}>Fluid total excludes alcohol; avoid recording the same drink twice. Meal descriptions are quick records, not analysed nutrition. Mood uses the existing mood log. Observations are not diagnostic measurements.</small>
+ <LogInfo label="About quick log entries">{foodOnly?"Meal descriptions are quick records, not analysed nutrition.":"Fluid total excludes alcohol; avoid recording the same drink twice. Meal descriptions are quick records, not analysed nutrition. Mood uses the existing mood log. Observations are not diagnostic measurements."}</LogInfo>
  </div></details>;
 }
