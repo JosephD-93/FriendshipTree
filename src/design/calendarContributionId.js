@@ -1,0 +1,1 @@
+// Stable namespaced key shared by calendar contribution records.\nexport const calendarContributionId=id=>"calendar:"+String(id);\n
