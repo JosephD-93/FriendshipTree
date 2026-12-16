@@ -51,9 +51,10 @@ export function generateInspirationTheme(colours,{style="balanced",faithfulness=
  const cfg=INSPIRATION_STYLES[style]||INSPIRATION_STYLES.balanced;
  const faith=Number.isFinite(faithfulness)?clamp(faithfulness,0,100)/100:.7;
  const anchor=input.find(c=>hsl(c)[1]>.12)||input[0], [baseHue,baseSat]=hsl(anchor);
- const swatches=Array.from({length:4},(_,i)=>{
-  const src=input[i%input.length];if(locked.includes(src))return src;
-  const [h,s,l]=hsl(src),target=wrap(baseHue+cfg.offsets[i]),delta=wrap(target-h+180)-180;
+ const ordered=[...input.filter(c=>locked.includes(c)),...input.filter(c=>!locked.includes(c))];
+ const swatches=Array.from({length:5},(_,i)=>{
+  const src=ordered[i%ordered.length];if(locked.includes(src))return src;
+  const [h,s,l]=hsl(src),target=wrap(baseHue+cfg.offsets[i%cfg.offsets.length]),delta=wrap(target-h+180)-180;
   return fromHsl(h+delta*(1-faith),s*(faith+(1-faith)*cfg.s),l);
  });
  const palette=dark=>{
@@ -63,7 +64,7 @@ export function generateInspirationTheme(colours,{style="balanced",faithfulness=
   return {background,frame,surface,grid:fromHsl(baseHue,sat,dark?.28:.78),
    text:ensure(fromHsl(baseHue,.12,dark?.94:.12),surfaces),
    muted:ensure(fromHsl(baseHue,.16,dark?.73:.35),surfaces),
-   accent:ensure(swatches[0],surfaces),routine:swatches[0],work:swatches[1],social:swatches[2],health:swatches[3]};
+   accent:ensure(swatches[4],surfaces),routine:swatches[0],work:swatches[1],social:swatches[2],health:swatches[3]};
  };
  return {dark:palette(true),light:palette(false),presentation:{strength:cfg.strength,placement:cfg.placement}};
 }
