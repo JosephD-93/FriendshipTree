@@ -163,6 +163,27 @@ jobs:
               raise SystemExit("::error::APK size budget exceeded. Inspect packaged components before increasing the budget.")
           PY
 
+      - name: Report APK growth against latest release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current="$(stat -c%s android/app/build/outputs/apk/debug/app-debug.apk)"
+          if ! baseline="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '[.assets[] | select(.name | endswith(".apk")) | .size] | first // empty')"; then
+            echo "::warning::Latest release unavailable; APK delta could not be measured."
+            exit 0
+          fi
+          if [[ ! "$baseline" =~ ^[0-9]+$ ]] || [ "$baseline" -eq 0 ]; then
+            echo "::warning::No published APK size available for comparison."
+            exit 0
+          fi
+          delta=$((current - baseline))
+          printf '\nAPK growth versus latest published release: %+d bytes (current %d, previous %d).\n' "$delta" "$current" "$baseline" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$delta" -gt 500000 ]; then
+            echo "::warning::APK grew by more than 0.5 MB; review size before merging. Existing hard APK limits still apply."
+          fi
+
       - name: Name APK and create checksum
         id: package
         shell: bash
