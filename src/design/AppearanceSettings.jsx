@@ -8,6 +8,7 @@ import {createPortal} from "react-dom";
 import DesignIcon from "./DesignIcon.jsx";
 import "./AppearanceStudio.css";
 import StudioPreview from "./StudioPreview.jsx";
+import InspirationStudio from "./InspirationStudio.jsx";
 import AppearanceComponentCatalogue from "./AppearanceComponentCatalogue.jsx";
 import React,{useState,useEffect,useRef} from "react";
 import {DIMENSIONS} from "./balanceGeometry.js";
@@ -71,6 +72,7 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
     <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,marginBottom:S.space}}>
       {[true,false].map(d=><button key={String(d)} type="button" aria-pressed={previewDark===d} onClick={()=>setPreviewDark(d)} style={{...button,flex:1,borderColor:previewDark===d?p.accent:p.grid}}>{d?"Dark preview":"Light preview"}</button>)}
     </div>
+    <InspirationStudio palette={p} previewDark={previewDark} display={d} atCapacity={a.custom.length>=MAX_CUSTOM_PALETTES} onApply={theme=>{if(a.custom.length>=MAX_CUSTOM_PALETTES)return;const id="custom-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);const {name,dark,light,presentation}=theme;onChange({...a,selected:id,custom:[...a.custom,{id,name,dark,light}],presentation});setEditing(null);setPicker(null)}}/>
     <div style={{display:"grid",gap:S.space}}>
       {choices.map(([id,label])=>{const q=resolvePalette({...a,selected:id},previewDark);return <button key={id} type="button" aria-pressed={a.selected===id} onClick={()=>select(id)} style={{...button,textAlign:"left",borderColor:a.selected===id?p.accent:p.grid,display:"flex",flexWrap:"wrap",alignItems:"center",gap:S.space}}><span style={{flex:1,minWidth:0}}>{label}{a.selected===id?" ✓":""}</span><span style={{display:"flex",gap:2}}>{["background","frame","accent","routine","work","health"].map(k=><span key={k} style={{width:12,height:17,borderRadius:2,background:q[k],border:"1px solid "+p.grid}}/>)}</span></button>})}
     </div>
