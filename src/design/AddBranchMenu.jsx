@@ -8,7 +8,7 @@ const groups=[
  {id:"health",label:"Health",icon:HeartPulse,colour:"health",items:[["tracker","Health tracker",Activity],["quick-health","Quick health log",HeartPulse]]}
 ];
 const ADD_LAYOUT_KEY="ft_vertical_add_menu";
-function readVerticalAdd(){try{return localStorage.getItem(ADD_LAYOUT_KEY)!=="false"}catch{return true}}
+export function readVerticalAdd(){try{return localStorage.getItem(ADD_LAYOUT_KEY)!=="false"}catch{return true}}
 export function AddMenuSettings(){const [vertical,setVertical]=useState(readVerticalAdd);return <label style={{display:"flex",alignItems:"center",gap:8,minHeight:44}}><input type="checkbox" checked={vertical} onChange={e=>{const v=e.target.checked;setVertical(v);try{localStorage.setItem(ADD_LAYOUT_KEY,String(v))}catch{}}}/>Vertical quick-add menu</label>}
 function AddGlyph({Icon}){return <svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true"><Icon x={1} y={4} width={21} height={21} strokeWidth={1.8}/><path d="M23 2v6M20 5h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>}
 export default function AddBranchMenu({palette,onClose,onSelect}){
