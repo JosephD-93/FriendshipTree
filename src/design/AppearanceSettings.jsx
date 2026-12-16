@@ -8,6 +8,7 @@ import {createPortal} from "react-dom";
 import DesignIcon from "./DesignIcon.jsx";
 import "./AppearanceStudio.css";
 import StudioPreview from "./StudioPreview.jsx";
+import AppearanceComponentCatalogue from "./AppearanceComponentCatalogue.jsx";
 import React,{useState,useEffect,useRef} from "react";
 import {DIMENSIONS} from "./balanceGeometry.js";
 import {ROLES,PRESETS,normalizeAppearance,resolvePalette,resolveDesignPalette,identityPaint,identityColour,contrastRatio,onColour,normalizeDisplay,DISPLAY_DEFAULTS,designVariables,categoryBaseColour,categoryPaint,categoryColour,habitCardPaint} from "./appearance.js";
@@ -17,6 +18,7 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   const [previewDark,setPreviewDark]=useState(darkMode);
   const [studioOpen,setStudioOpen]=useState(false);
   const [phonePane,setPhonePane]=useState("settings");
+  const [demoPane,setDemoPane]=useState("screens");
   const dialogRef=useRef(null);
   useEffect(()=>{
     if(!studioOpen)return;
@@ -61,7 +63,8 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
     <nav className="ft-studio-phone-tabs" aria-label="Studio views">{[["demo","Demos"],["settings","Settings"]].map(([id,label])=><DesignButton key={id} palette={p} selected={phonePane===id} aria-pressed={phonePane===id} onClick={()=>setPhonePane(id)}>{label}</DesignButton>)}</nav>
     <div className="ft-studio-workspace" data-phone-pane={phonePane}>
     <section className="ft-studio-demos" aria-label="Live demos">
-    <StudioPreview palette={p}/>
+    <nav aria-label="Preview type" style={{display:"flex",gap:S.spaceSmall,marginBottom:S.space}}><DesignButton palette={p} selected={demoPane==="screens"} aria-pressed={demoPane==="screens"} onClick={()=>setDemoPane("screens")}>Screen demos</DesignButton><DesignButton palette={p} selected={demoPane==="components"} aria-pressed={demoPane==="components"} onClick={()=>setDemoPane("components")}>Component sheet</DesignButton></nav>
+    {demoPane==="components"?<AppearanceComponentCatalogue palette={p}/>:<StudioPreview palette={p}/> }
     </section>
     <section className="ft-studio-settings" aria-label="Appearance settings">
     <p style={{fontSize:S.caption,color:p.muted,margin:"0 0 10px"}}>Choose a shared palette. Adjust how distinct category colours look without changing their saved colours. Visual coverage is being extended across the app.</p>
