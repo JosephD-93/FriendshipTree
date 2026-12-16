@@ -46,3 +46,5 @@ export default function AppearanceComponentCatalogue({palette:p}){
   <div style={{fontSize:S.caption,color:p.muted}}>Shape examples are independent of real settings. Status colours, touch behaviour, calendar times and stored data remain unchanged.</div>
  </section>;
 }
+
+// CI verification: rebuild this component sheet after regression-test merge.
