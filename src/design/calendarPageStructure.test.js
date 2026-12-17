@@ -335,3 +335,23 @@ test("expanded sleep metrics anchor to the full card bottom right; journal tiles
  assert.match(dailyGridSource,/position:"absolute",right:0,bottom:0,width:"75%"/);
  assert.match(css,/\.ft-cal-photo-tile:not\(\.ft-watch-poster-tile\) img\{object-fit:cover/);
 });
+
+test("vertical quick-add menus share the measured Add tab anchor and larger left-branching tiles",()=>{
+ const branch=readFileSync(new URL("./AddBranchMenu.jsx",import.meta.url),"utf8");
+ const calendar=readFileSync(new URL("./CalendarAddMenu.jsx",import.meta.url),"utf8");
+ assert.ok(source.includes('"data-ft-add-tab":isAddTab?"true":undefined'));
+ assert.ok(branch.includes('[data-ft-add-tab="true"]'));
+ assert.match(branch,/getBoundingClientRect\(\)/);
+ assert.match(branch,/r\.left\+r\.width\/2/);
+ assert.match(branch,/QUICK_ADD_TILE=54/);
+ assert.match(branch,/flexDirection:"row-reverse"/);
+ assert.match(branch,/alignItems:"flex-end"/);
+ for(const code of [branch,calendar]){
+  assert.ok(code.includes("anchorStyle=useQuickAddAnchor()"));
+  assert.ok(code.includes("width:QUICK_ADD_TILE,height:QUICK_ADD_TILE"));
+  assert.ok(code.includes("style={quickAddRowStyle}"));
+  assert.ok(code.includes("style={quickAddPresetsStyle}"));
+  assert.ok(!code.includes("50% - 110px"));
+  parse(code,{sourceType:"module",plugins:["jsx"]});
+ }
+});
