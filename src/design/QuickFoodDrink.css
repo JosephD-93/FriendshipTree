@@ -56,3 +56,11 @@
 .ft-food-nutrient-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px}
 .ft-food-nutrient-grid>div{display:grid;gap:3px;padding:7px;border:1px solid var(--fd-grid);border-radius:8px}
 .ft-food-day summary{cursor:pointer;min-height:var(--ft-ui-touch,48px);padding:8px 0;box-sizing:border-box}
+
+.ft-recipe-builder{gap:10px}
+.ft-recipe-ingredient,.ft-recipe-lookup{display:grid;gap:7px;border:1px solid var(--fd-grid);padding:8px;border-radius:var(--ft-ui-radius,10px);min-width:0}
+.ft-recipe-amount{display:grid;grid-template-columns:minmax(0,2fr) minmax(64px,1fr);gap:8px}
+.ft-recipe-builder button:not(.ft-fd-choice){display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
+.ft-recipe-builder textarea{width:100%;box-sizing:border-box;min-height:84px;padding:8px;color:inherit;background:var(--fd-bg);border:1px solid var(--fd-grid);border-radius:var(--ft-ui-radius,8px);font:inherit}
+.ft-recipe-builder details>label,.ft-recipe-builder details>button{margin-top:8px;width:100%}
+.ft-recipe-builder a{color:var(--fd-accent);overflow-wrap:anywhere}
