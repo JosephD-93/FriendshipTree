@@ -36,3 +36,18 @@ test("historical detected visits stay on their original days and never fill the 
  const confirmed=changeScheduledTask(activity,event=>changeEvent(event,"confirm"),today);assert.equal(confirmed.completedDay,day);assert.equal(taskQueueItems([confirmed]).length,0);assert.equal(scheduledTasks([confirmed],day)[0].plannerStatus,"completed");
  assert.equal(taskQueueItems([{...activity,locationDetected:undefined}]).length,0);
 });
+
+import {dragTaskAssignment,undoDragTaskAssignment} from "./taskOrganiser.js";
+test("drag sorting preserves identity and notes, supports all five targets and avoids a forced schedule",()=>{
+ const day="2026-12-17",task={...newTask("Sort me","inbox",day,"drag"),notes:"Keep this"};
+ for(const category of ["now","sort","plan","whenever","shopping"]){
+  const moved=dragTaskAssignment(task,category,day);
+  assert.equal(moved.category,category);assert.equal(moved.id,task.id);assert.equal(moved.notes,"Keep this");
+  assert.equal(moved.time,undefined);assert.equal(dragTaskAssignment(moved,category,day),moved);
+  assert.equal(undoDragTaskAssignment(moved,task,moved),task);
+  const edited={...moved,notes:"Newer edit"};assert.equal(undoDragTaskAssignment(edited,task,moved),edited);
+ }
+ assert.equal(dragTaskAssignment(task,"invalid",day),task);
+ const done={...task,done:true};assert.equal(dragTaskAssignment(done,"now",day),done);
+ const detected={...task,locationDetected:true};assert.equal(dragTaskAssignment(detected,"now",day),detected);
+});

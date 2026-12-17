@@ -142,3 +142,20 @@
 .ft-design-dialog .ft-task-editor-fields input,.ft-design-dialog .ft-task-editor-fields select,.ft-design-dialog .ft-task-editor-fields textarea{border-radius:var(--ft-ui-radius,10px);font-size:var(--ft-ui-body,14px);color:var(--task-text);background:var(--task-surface)}
 .ft-design-dialog .ft-task-date-grid button[aria-pressed=true]{background:var(--ft-ui-accent);color:var(--ft-ui-on-accent)}
 .ft-design-dialog .ft-task-date-grid button[data-between=true]{background:color-mix(in srgb,var(--ft-ui-accent) 20%,var(--task-surface))}
+
+/* A dedicated left handle keeps the existing right-hand swipe/tap control intact. */
+.ft-task-organiser .ft-task-row .ft-task-drag-grip{display:grid;place-items:center;flex:0 0 22px;width:22px;min-height:36px;padding:0;border:0;background:transparent;color:var(--task-muted);touch-action:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
+.ft-task-drag-grip:active{cursor:grabbing}
+.ft-task-drop-overlay{position:fixed;inset:0;z-index:15000;pointer-events:none;color:var(--task-text);font:inherit}
+.ft-task-drop-overlay.ft-task-drop-picker{pointer-events:auto;background:#0005}
+.ft-task-drop-panel{position:absolute;bottom:calc(76px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(420px,calc(100% - 24px));box-sizing:border-box;background:var(--task-bg,#222);border:1px solid var(--task-grid,#666);border-radius:var(--ft-ui-panel-radius,16px);padding:10px;box-shadow:0 10px 35px #0006;pointer-events:auto}
+.ft-task-drop-heading{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;padding:0 2px 8px}
+.ft-task-drop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"now plan" "sort whenever" "shopping shopping";gap:7px}
+.ft-task-drop-grid button,.ft-task-drop-heading button{color:var(--task-text);font:inherit;border:1px solid var(--task-grid);background:var(--task-surface);border-radius:var(--ft-ui-radius,10px);padding:8px}
+.ft-task-drop-grid button{min-height:51px;display:flex;align-items:center;justify-content:center;gap:6px;border-color:color-mix(in srgb,var(--drop-colour) 55%,var(--task-grid));background:color-mix(in srgb,var(--drop-colour) 12%,var(--task-surface));font-size:13px}
+.ft-task-drop-grid button[data-active=true],.ft-task-drop-grid button:focus-visible{border-color:var(--drop-colour);background:color-mix(in srgb,var(--drop-colour) 33%,var(--task-surface));box-shadow:0 0 13px color-mix(in srgb,var(--drop-colour) 70%,transparent);outline:none}
+.ft-task-drag-ghost{position:absolute;transform:translate(-50%,calc(-100% - 12px));max-width:min(260px,75vw);display:flex;align-items:center;gap:6px;box-sizing:border-box;padding:9px 12px;border-radius:var(--ft-ui-radius,10px);border:1px solid var(--task-grid);background:var(--task-surface);box-shadow:0 5px 20px #0007;pointer-events:none;font-size:13px;z-index:1}
+.ft-task-drag-ghost span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ft-task-drag-notice{position:fixed;bottom:calc(76px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:14999;display:flex;align-items:center;gap:10px;max-width:calc(100% - 20px);box-sizing:border-box;padding:7px 10px;border:1px solid var(--task-grid);border-radius:var(--ft-ui-radius,10px);background:var(--task-bg);color:var(--task-text);box-shadow:0 4px 14px #0004;font-size:13px}
+.ft-task-drag-notice button{font:inherit;color:inherit;background:transparent;border:0;padding:8px;white-space:nowrap}
+@media(max-height:420px){.ft-task-drop-panel{bottom:55px;padding:6px}.ft-task-drop-grid button{min-height:36px;padding:3px}.ft-task-drop-heading{padding-bottom:3px}}

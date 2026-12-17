@@ -32,3 +32,14 @@ export function updateTaskDetails(task,details,today=taskDay()){
 
 // Keep each shopping item independently checkable, including its optional amount.
 export function shoppingTaskTexts(rows){return rows.flatMap(row=>{const name=String(row?.name??"").trim(),amount=String(row?.amount??"").trim();return name?[amount?name+" · "+amount:name]:[];});}
+
+// Direct drag sorting is a single categorisation action, without forcing the editor.
+export function dragTaskAssignment(task,category,today){
+ if(!task||task.done||task.scrapped||isLocationActivity(task)||task.category===category)return task;
+ return assignTask(task,category,today);
+}
+// Undo only the exact assignment that is still present; never overwrite newer edits.
+export function undoDragTaskAssignment(task,before,after){
+ if(!task||!before||!after||task.id!==after.id||before.id!==after.id||JSON.stringify(task)!==JSON.stringify(after))return task;
+ return before;
+}
