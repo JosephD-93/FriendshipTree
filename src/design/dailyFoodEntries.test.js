@@ -24,3 +24,9 @@ test("daily timeline refreshes after time correction and deletion",()=>{
  assert.equal(dailyFoodEntries(day,[],changed)[0].drinkKey,"coffee");
  assert.deepEqual(dailyFoodEntries(day,[],removeFoodLog(changed,"coffee",day)),[]);
 });
+
+test("composed meal remains one timeline entry with individual side names and icons",()=>{
+ const components=[{iconId:"curry",name:"Lentil curry",role:"main"},{iconId:"toast",name:"Naan",role:"side"}];
+ const rows=dailyFoodEntries(day,[],[{id:"m",kind:"meal",day,time:"11:00",timestamp:1,note:"Lentil curry + Naan",iconId:"curry",components}]);
+ assert.equal(rows.length,1);assert.equal(rows[0].iconId,"curry");assert.deepEqual(rows[0].components,components);
+});
