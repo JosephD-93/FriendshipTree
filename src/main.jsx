@@ -1,5 +1,8 @@
 import React,{useEffect,useState} from 'react';
 import ReactDOM from 'react-dom/client';
+import {Capacitor} from '@capacitor/core';
+import {Preferences} from '@capacitor/preferences';
+import {hydrateDrinkPresets} from './design/drinkPresets.js';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 
 import App from './App.jsx';
@@ -113,6 +116,7 @@ async function boot(){
   try{
     const message=await applyPendingRestore();
     if(message)window.alert(message);
+    if(Capacitor.isNativePlatform()){try{await hydrateDrinkPresets(localStorage,Preferences)}catch(error){console.warn("Drink preset protection unavailable",error)}}
     installLocationRecorder();installLocationInference();
     ReactDOM.createRoot(root).render(<FriendshipTreeRoot />);
     confirmAppReady();
