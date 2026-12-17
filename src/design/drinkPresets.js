@@ -1,9 +1,10 @@
+import {markBackupMutation} from "../services/backupMutationJournal.js";
 // Shared, unit-safe presets. Nutrition stays unknown unless explicitly entered.
 export const DRINKS=[
  ["coffee","Coffee",[150,250,350]],["tea","Tea",[150,250,350]],["juice","Juice",[150,250,350]],["fizzy","Soft drink",[150,330,500]],["water","Water",[250,500,750]]
 ];
 export const SIZES=["Small","Medium","Large"];
-export const DRINK_PRESETS_KEY="ft_drink_presets_v1";
+export const DRINK_PRESETS_KEY="ft_drink_presets_v1",DRINK_PRESETS_EVENT="ft-drink-presets-changed";
 const validNumber=(v,max,positive=false)=>typeof v==="number"&&Number.isFinite(v)&&v>=(positive?1:0)&&v<=max;
 export function drinkPresets(raw={}){
  return Object.fromEntries(DRINKS.map(([key,label,volumes])=>[key,volumes.map((ml,i)=>{
@@ -14,6 +15,33 @@ export function drinkPresets(raw={}){
  })]));
 }
 export function readDrinkPresets(storage=localStorage){try{return drinkPresets(JSON.parse(storage.getItem(DRINK_PRESETS_KEY)||"{}"))}catch{return drinkPresets()}}
+function savedPresets(raw){
+ try{const v=JSON.parse(raw);return DRINKS.some(([key])=>Array.isArray(v?.[key])&&v[key].some(r=>validNumber(r?.ml,10000,true)))?drinkPresets(v):null}catch{return null}
+}
+// Explicitly saved preferences are mirrored to native app storage. Defaults are
+// never written merely by opening the editor. Existing browser data is authoritative
+// (including an intentional reset or a user-approved restore).
+export async function hydrateDrinkPresets(storage,prefs){
+ if(!prefs)return readDrinkPresets(storage);
+ const local=savedPresets(storage.getItem(DRINK_PRESETS_KEY));
+ if(local){await prefs.set({key:DRINK_PRESETS_KEY,value:JSON.stringify(local)});return local}
+ const native=savedPresets((await prefs.get({key:DRINK_PRESETS_KEY})).value);
+ if(native){writeDrinkPresets(storage,native);return native}
+ return drinkPresets();
+}
+function writeDrinkPresets(storage,next){
+ const before=storage.getItem(DRINK_PRESETS_KEY),raw=JSON.stringify(next);
+ storage.setItem(DRINK_PRESETS_KEY,raw);
+ markBackupMutation(DRINK_PRESETS_KEY,before,raw,storage);
+ if(typeof window!=="undefined")window.dispatchEvent(new Event(DRINK_PRESETS_EVENT));
+}
+export async function saveDrinkPreset(storage,prefs,key,size,draft){
+ if(!DRINKS.some(d=>d[0]===key)||!Number.isInteger(size)||size<0||size>2)throw Error("Unknown drink preset");
+ const current=readDrinkPresets(storage),next=drinkPresets({...current,[key]:current[key].map((v,i)=>i===size?parseDrinkDraft(draft):v)});
+ writeDrinkPresets(storage,next);
+ if(prefs){try{await prefs.set({key:DRINK_PRESETS_KEY,value:JSON.stringify(next)})}catch{return {presets:next,protected:false}}}
+ return {presets:next,protected:!!prefs};
+}
 export function parseDrinkDraft(draft){
  const out={};
  for(const [k,max,required] of [["ml",10000,true],["kcal",10000,false],["mg",2000,false],["sugar",1000,false]]){

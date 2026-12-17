@@ -134,7 +134,7 @@ test("studio uses live palette and isolated example data with shared control geo
  assert.match(studio,/setView\(id\)/);
  assert.match(settings,/<StudioPreview palette=\{p\}/);
  assert.doesNotMatch(studio,/localStorage|indexedDB|fetch\(/);
- assert.match(controls,/minHeight:compact\?32:s\.touch/);
+ assert.match(controls,/minHeight:s\.touch,minWidth:s\.touch/);
  assert.match(read("./CalendarAddMenu.jsx"),/<DesignDialogHeader/);
  assert.match(read("./SectionActivities.jsx"),/<DesignCard/);
 });
@@ -147,7 +147,7 @@ test("device display settings are bounded and retain minimum touch targets",()=>
  const spacious=resolveDisplayScale({density:"spacious",text:90,rounding:20});
  assert.ok(compact.space<spacious.space);
  assert.ok(compact.body>spacious.body);
- assert.ok(compact.touch>=44&&spacious.touch>=44);
+ assert.equal(compact.touch,48);assert.equal(spacious.touch,60);
  assert.equal(compact.radiusCard,0);assert.equal(spacious.radiusCard,28);
  assert.equal(designVariables(resolveDesignPalette(undefined,true,{density:"spacious",text:125,rounding:8}))["--ft-ui-radius"],"8px");
 });

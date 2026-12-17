@@ -66,3 +66,8 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 @media(prefers-reduced-motion:reduce){.ft-drive-sync-shortcut[data-status=syncing] .ft-drive-sync-status{animation:none}}
 
 .ft-drive-sync-shortcut{color:var(--ft-ui-accent);border-color:var(--ft-ui-grid)!important}.ft-drive-sync-shortcut[data-status=syncing] .ft-drive-sync-status{background:var(--ft-ui-accent)!important}.ft-drive-sync-shortcut[data-status=syncing]>svg{animation:pulse 1.8s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.ft-drive-sync-shortcut[data-status=syncing]>svg{animation:none}}
+
+/* Shared touch geometry for ordinary controls; calendar/map markers retain their measured layout. */
+.ft-bottom-tab,.ft-drive-sync-shortcut,.ft-design-dialog-header>button,.ft-daily-actions-head>button,.ft-daily-sleep-overlay>section>header>button,.ft-location-dialog>header>button{min-width:var(--ft-ui-touch,48px);min-height:var(--ft-ui-touch,48px)}
+.ft-overview-category-grid .ft-overview-section-tab{min-height:var(--ft-ui-touch,48px)}
+.ft-overview-category-grid{grid-template-columns:repeat(auto-fit,minmax(var(--ft-ui-touch,48px),1fr))}

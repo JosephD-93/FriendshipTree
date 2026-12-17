@@ -8,3 +8,17 @@
 .ft-fd-grid>small{text-align:center;color:var(--fd-muted);font-size:10px}.ft-food-drink .ft-drink-preset{display:flex;align-items:center;flex-direction:column;justify-content:center;gap:0;padding:4px 0;min-height:52px;touch-action:pan-y;user-select:none}
 .ft-drink-preset svg{max-width:100%}.ft-drink-preset small{font-size:10px;white-space:nowrap}.ft-fd-actions button,.ft-fd-status button{display:flex;align-items:center;gap:4px;font-size:12px}.ft-fd-status small{flex:1}.ft-food-drink small{color:var(--fd-muted)}
 .ft-fd-editor{display:grid;gap:6px;padding:8px;border:1px solid var(--fd-grid);border-radius:var(--ft-ui-radius,8px)}.ft-fd-editor label{display:grid;gap:3px;font-size:12px}.ft-fd-editor input,.ft-fd-editor select{width:100%;min-height:40px}
+
+/* Use the shared minimum for general controls; quick logging gets a larger target. */
+.ft-food-drink button{min-height:var(--ft-ui-touch,48px);min-width:var(--ft-ui-touch,48px)}
+.ft-fd-editor input:not([type=checkbox]),.ft-fd-editor select{min-height:var(--ft-ui-touch,48px)}
+.ft-fd-grid{grid-template-columns:minmax(36px,.8fr) repeat(3,minmax(48px,1fr));gap:6px}
+.ft-food-drink .ft-drink-preset{min-height:max(64px,var(--ft-ui-touch,48px));padding:5px 0;gap:2px}
+.ft-food-drink .ft-drink-preset small{font-size:12px}
+.ft-fd-choice-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.ft-fd-choice-grid>*{min-width:0}
+.ft-food-drink .ft-fd-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:max(64px,var(--ft-ui-touch,48px));width:100%;padding:6px;overflow-wrap:anywhere;touch-action:pan-y}
+.ft-food-drink .ft-fd-choice small{font-size:11px;line-height:1.2;text-align:center}
+.ft-food-drink .ft-fd-ingredient-row{min-height:56px;min-width:0}
+.ft-food-drink .ft-fd-ingredient-row>button{flex-shrink:0}
+.ft-food-drink .ft-fd-editor input[type=checkbox]{width:24px;height:24px;min-height:24px;flex:none}
