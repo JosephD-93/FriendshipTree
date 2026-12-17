@@ -1,8 +1,8 @@
-export const CRONO_KEY="ft_cronometer_history_v1";
+export const CRONO_KEY="ft_cronometer_history_v1",CRONO_EVENT="ft-cronometer-history-changed";
 const empty=()=>({foods:[],days:{},aliases:{},mealAliases:{},threshold:null,overrides:{}});
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 export function readCronometer(storage=localStorage){try{const v=JSON.parse(storage.getItem(CRONO_KEY)||"null");return v&&Array.isArray(v.foods)?{...empty(),...v}:empty()}catch{return empty()}}
-export function writeCronometer(data,storage=localStorage){storage.setItem(CRONO_KEY,JSON.stringify(data))}
+export function writeCronometer(data,storage=localStorage){storage.setItem(CRONO_KEY,JSON.stringify(data));if(typeof window!=="undefined")window.dispatchEvent(new Event(CRONO_EVENT))}
 export function parseCSV(input){
  const rows=[];let row=[],cell="",quoted=false;
  const s=String(input).replace(/^\uFEFF/,"");
