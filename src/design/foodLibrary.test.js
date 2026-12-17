@@ -6,3 +6,11 @@ test("a recipe snapshot scales portions and keeps ingredient classification",()=
 import {readFileSync} from "node:fs";
 import {parse} from "@babel/parser";
 test("food icon and library panel compile as valid JSX",()=>{for(const path of ["FoodIcon.jsx","FoodLibraryPanel.jsx","QuickFoodDrink.jsx","CalendarAddMenu.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]})});
+
+test("food selection tiles have large icons and comfortable touch targets",()=>{
+ const css=readFileSync(new URL("./QuickFoodDrink.css",import.meta.url),"utf8");
+ const panel=readFileSync(new URL("./FoodLibraryPanel.jsx",import.meta.url),"utf8");
+ assert.match(css,/\.ft-food-drink \.ft-fd-choice\{[^}]*min-height:max\(64px/);
+ assert.match(css,/\.ft-food-drink \.ft-drink-preset\{[^}]*min-height:max\(64px/);
+ assert.match(panel,/className="ft-fd-choice"/);assert.match(panel,/width=\{42\}/);
+});
