@@ -3,17 +3,16 @@ import {Plus,X,Star,Check,ChevronDown} from "lucide-react";
 import FoodIcon from "./FoodIcon.jsx";
 import QuickFoodDrink from "./QuickFoodDrink.jsx";
 import CronometerHistory from "./CronometerHistory.jsx";
-import {useFoodLibrary,changeFoodLibrary,logMealPreset,FavouriteStar} from "./FoodLibraryPanel.jsx";
+import {useFoodLibrary,changeFoodLibrary} from "./FoodLibraryPanel.jsx";
 import {GROUPS,NUTRIENT_FIELDS,logPortions,groupTotals,dayNutrition,logNutrition,reviseMealLog,presetFromLog,collectionStart} from "./foodLibrary.js";
 import {readQuickLogs,saveQuickLogs,QUICK_LOG_EVENT} from "./quickLog.js";
 import {readCronometer,dailyNutrition,CRONO_KEY,CRONO_EVENT} from "./cronometerHistory.js";
-import {localTime} from "./drinkPresets.js";
 import {dailyFoodEntries} from "./dailyFoodEntries.js";
 import "./QuickFoodDrink.css";
 const fmt=n=>Number(Number(n).toFixed(2));
 const FOOD_KINDS=["meal","snack","drink","alcohol","caffeine"];
-function PortionChips({values,palette:p}){
- return <span className="ft-food-portion-chips">{GROUPS.filter(([id])=>values[id]>0).map(([id,label])=><span key={id} className="ft-food-portion-chip" title={label+": "+fmt(values[id])+" portions"} aria-label={label+" "+fmt(values[id])+" portions"}><FoodIcon id={id} palette={p} width={22}/><b>{fmt(values[id])}</b></span>)}</span>;
+function PortionChips({values,palette:p,visible}){
+ return <span className="ft-food-portion-chips">{GROUPS.filter(([id])=>values[id]>0&&visible.includes(id)).map(([id,label])=><span key={id} className="ft-food-portion-chip" title={label+": "+fmt(values[id])+" portions"} aria-label={label+" "+fmt(values[id])+" portions"}><FoodIcon id={id} palette={p} width={22}/><b>{fmt(values[id])}</b></span>)}</span>;
 }
 function MealContributionEditor({row,library,palette:p,onClose,onSaved}){
  const [portions,setPortions]=useState(()=>logPortions(row)),[nutrition,setNutrition]=useState(()=>logNutrition(row)),[name,setName]=useState(row.components?.[0]?.name||row.note||"Meal"),[all,setAll]=useState(false),[error,setError]=useState("");
@@ -37,19 +36,18 @@ function MealContributionEditor({row,library,palette:p,onClose,onSaved}){
  </section>
 }
 export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
- const library=useFoodLibrary(),[logs,setLogs]=useState(readQuickLogs),[crono,setCrono]=useState(readCronometer),[adding,setAdding]=useState(false),[editing,setEditing]=useState(null),[collectionId,setCollectionId]=useState(""),[notice,setNotice]=useState(""),[presetTime,setPresetTime]=useState(()=>localTime(new Date()));
+ const library=useFoodLibrary(),[logs,setLogs]=useState(readQuickLogs),[crono,setCrono]=useState(readCronometer),[adding,setAdding]=useState(false),[editing,setEditing]=useState(null),[collectionId,setCollectionId]=useState(""),[notice,setNotice]=useState("");
  useEffect(()=>{const refresh=()=>setLogs(readQuickLogs()),refreshCrono=()=>setCrono(readCronometer()),storage=e=>{if(!e.key||e.key===CRONO_KEY)refreshCrono();refresh()};window.addEventListener(QUICK_LOG_EVENT,refresh);window.addEventListener(CRONO_EVENT,refreshCrono);window.addEventListener("storage",storage);window.addEventListener("focus",refresh);return()=>{window.removeEventListener(QUICK_LOG_EVENT,refresh);window.removeEventListener(CRONO_EVENT,refreshCrono);window.removeEventListener("storage",storage);window.removeEventListener("focus",refresh)}},[]);
  const foodLogs=logs.filter(r=>FOOD_KINDS.includes(r.kind)),rows=foodLogs.filter(r=>r.day===day).sort((a,b)=>a.time.localeCompare(b.time));
  const legacy=dailyFoodEntries(day,foodDiaryEntries,[]).filter(r=>!rows.some(q=>String(q.id)===String(r.id)));
  const active=library.collections.find(c=>c.id===collectionId),daily=groupTotals(foodLogs,day,day),progress=active?groupTotals(foodLogs,collectionStart(day,active.period),day):daily;
- const totals=dayNutrition(foodLogs,day),imported=dailyNutrition(crono)[day],current=rows.find(r=>r.id===editing);
+ const totals=dayNutrition(foodLogs,day),imported=dailyNutrition(crono)[day];
  const theme={"--fd-bg":p.surface,"--fd-ink":p.text,"--fd-grid":p.grid,"--fd-muted":p.muted,"--fd-accent":p.accent};
- const addPreset=preset=>{try{const row=logMealPreset(preset,day,presetTime);setNotice(preset.name+" logged at "+row.time)}catch(e){setNotice(e.message)}};
  return <section className="ft-food-drink ft-food-day" style={theme} aria-label="Daily food overview">
-  <div className="ft-food-day-heading"><div><strong>Meals, snacks &amp; drinks</strong><small style={{display:"block"}}>{rows.length+legacy.length} entries</small></div><button type="button" aria-label={adding?"Close add food":"Add food or drink"} aria-expanded={adding} onClick={()=>{if(!adding)setPresetTime(localTime(new Date()));setAdding(v=>!v)}}>{adding?<X size={22}/>:<Plus size={24}/>}</button></div>
-  {adding&&<div className="ft-food-day-section"><QuickFoodDrink key={day} day={day} palette={p} initialOpen initialMode="food"/>{library.presets.length>0&&<details><summary>Use a saved meal</summary><label className="ft-food-edit-row">Consumed at<input type="time" value={presetTime} onChange={e=>setPresetTime(e.target.value)}/></label><div className="ft-fd-choice-grid">{library.presets.map(m=><button type="button" className="ft-fd-choice" key={m.id} style={{position:"relative"}} onClick={()=>addPreset(m)}><FoodIcon id={m.icon} palette={p} width={42}/>{m.favourite&&<FavouriteStar/>}<small>{m.name}</small></button>)}</div></details>}</div>}
+  <div className="ft-food-day-heading"><div><strong>Meals, snacks &amp; drinks</strong><small style={{display:"block"}}>{rows.length+legacy.length} entries</small></div><button type="button" aria-label={adding?"Close add food":"Add food or drink"} aria-expanded={adding} onClick={()=>setAdding(v=>!v)}>{adding?<X size={22}/>:<Plus size={24}/>}</button></div>
+  {adding&&<div className="ft-food-day-section"><QuickFoodDrink key={day} day={day} palette={p} initialOpen initialMode="food"/></div>}
   {!rows.length&&!legacy.length&&<small>No food or drink recorded for this day.</small>}
-  {rows.map(row=><React.Fragment key={row.id}><button type="button" className="ft-food-day-row" aria-expanded={editing===row.id} onClick={()=>setEditing(v=>v===row.id?null:row.id)}><small>{row.time}</small><FoodIcon id={row.iconId||(row.kind==="drink"?"beverages":"meal")} drinkKey={row.drinkKey} drinkSize={row.drinkSize} palette={p} width={34}/><span className="ft-food-day-name"><b>{row.type||row.note||row.kind}</b>{row.type&&row.note&&<small>{row.note}</small>}{Number.isFinite(row.ml)&&<small>{row.ml} ml</small>}</span><PortionChips values={logPortions(row)} palette={p}/><ChevronDown size={16}/></button>{editing===row.id&&(["meal","snack"].includes(row.kind)?<MealContributionEditor key={row.id} row={row} library={library} palette={p} onClose={()=>setEditing(null)} onSaved={setNotice}/>:<small>Drink quantities are shown above. Edit or delete the entry in the timeline details.</small>)}</React.Fragment>)}
+  {rows.map(row=><React.Fragment key={row.id}><button type="button" className="ft-food-day-row" aria-expanded={editing===row.id} onClick={()=>setEditing(v=>v===row.id?null:row.id)}><small>{row.time}</small><FoodIcon id={row.iconId||(row.kind==="drink"?"beverages":"meal")} drinkKey={row.drinkKey} drinkSize={row.drinkSize} palette={p} width={34}/><span className="ft-food-day-name"><b>{row.type||row.note||row.kind}</b>{row.type&&row.note&&<small>{row.note}</small>}{Number.isFinite(row.ml)&&<small>{row.ml} ml</small>}{["meal","snack"].includes(row.kind)&&!Object.hasOwn(row,"portions")&&!row.ingredients?.length&&<small>Portions not set</small>}</span><PortionChips values={logPortions(row)} palette={p} visible={library.visible}/><ChevronDown size={16}/></button>{editing===row.id&&(["meal","snack"].includes(row.kind)?<MealContributionEditor key={row.id} row={row} library={library} palette={p} onClose={()=>setEditing(null)} onSaved={setNotice}/>:<small>Drink quantities are shown above. Edit or delete the entry in the timeline details.</small>)}</React.Fragment>)}
   {legacy.map(row=><div className="ft-food-day-row" key={"diary:"+row.id}><small>{row.time||new Date(row.timestamp).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}</small><FoodIcon id="meal" palette={p} width={34}/><span className="ft-food-day-name"><b>{row.description}</b><small>Original food diary</small></span></div>)}
   {notice&&<small role="status">{notice}</small>}
   <section className="ft-food-day-section"><div className="ft-food-day-heading"><strong>Food-group portions</strong><select aria-label="Tracking collection" value={collectionId} onChange={e=>setCollectionId(e.target.value)}><option value="">All visible groups</option>{library.collections.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
