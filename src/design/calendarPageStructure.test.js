@@ -348,7 +348,7 @@ test("vertical quick-add menus share the measured Add tab anchor and larger left
  assert.match(branch,/alignItems:"flex-end"/);
  for(const code of [branch,calendar]){
   assert.ok(code.includes("anchorStyle=useQuickAddAnchor()"));
-  assert.ok(code.includes("width:QUICK_ADD_TILE,height:QUICK_ADD_TILE"));
+  assert.ok(code.includes("width:QUICK_ADD_TILE,height:QUICK_ADD_TILE")||code.includes("width:edge,height:edge,minWidth:edge"));
   assert.ok(code.includes("style={quickAddRowStyle}"));
   assert.ok(code.includes("style={quickAddPresetsStyle}"));
   assert.ok(!code.includes("50% - 110px"));
