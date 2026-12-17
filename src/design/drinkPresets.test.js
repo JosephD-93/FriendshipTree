@@ -40,3 +40,17 @@ test("native write failure keeps valid local edits and reports protection failur
  const result=await saveDrinkPreset(s,p,"water",1,{ml:425});assert.equal(result.protected,false);
  assert.equal(readDrinkPresets(s).water[1].ml,425);
 });
+
+import {changeFoodLogTime,removeFoodLog} from "./drinkPresets.js";
+test("late logging uses consumption time; retiming preserves identity and nutrition",()=>{
+ const now=new Date(2026,11,17,17,40),day="2026-12-17";
+ const coffee=makeDrinkLog({key:"coffee",size:1,day,time:"11:00",id:"coffee",draft:{ml:250,mg:80,note:"Soya milk"},now});
+ assert.equal(coffee.timestamp,+new Date(2026,11,17,11,0));
+ const mistaken={...coffee,time:"17:40",timestamp:+now};
+ const moved=changeFoodLogTime([mistaken],"coffee",day,"11:00",now);
+ assert.deepEqual(moved,[coffee]);assert.equal(mistaken.time,"17:40");
+ assert.throws(()=>changeFoodLogTime(moved,"coffee",day,"19:00",now));
+ const unrelated={...coffee,id:"other",kind:"mood"};
+ assert.deepEqual(removeFoodLog([...moved,unrelated],"coffee",day),[unrelated]);
+ assert.deepEqual(removeFoodLog(moved,"coffee","2026-12-16"),moved);
+});

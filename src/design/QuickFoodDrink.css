@@ -22,3 +22,6 @@
 .ft-food-drink .ft-fd-ingredient-row{min-height:56px;min-width:0}
 .ft-food-drink .ft-fd-ingredient-row>button{flex-shrink:0}
 .ft-food-drink .ft-fd-editor input[type=checkbox]{width:24px;height:24px;min-height:24px;flex:none}
+
+.ft-fd-consumption-time{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:var(--ft-ui-body,14px)}
+.ft-fd-consumption-time input{min-height:var(--ft-ui-touch,48px);min-width:0;flex:1;color:var(--fd-ink);background:var(--fd-bg);border:1px solid var(--fd-grid);border-radius:var(--ft-ui-radius,10px);padding:6px 8px}

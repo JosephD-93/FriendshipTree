@@ -80,3 +80,13 @@ export function fluidSummary(rows,day){
  const drinks=rows.filter(r=>r.day===day&&["drink","caffeine"].includes(r.kind));
  return {ml:drinks.reduce((s,r)=>s+(validNumber(r.ml,10000,true)?r.ml:0),0),kcal:drinks.reduce((s,r)=>s+(validNumber(r.kcal,10000)?r.kcal:0),0),knownCalories:drinks.filter(r=>validNumber(r.kcal,10000)).length,count:drinks.length};
 }
+
+export function changeFoodLogTime(rows,id,day,time,now=new Date()){
+ const target=rows.find(r=>r.id===id&&r.day===day&&["meal","snack","drink","alcohol","caffeine"].includes(r.kind));
+ if(!target)throw Error("Food or drink entry not found");
+ const timestamp=logTime(day,time,now);
+ return rows.map(r=>r===target?{...r,time,timestamp}:r).sort((a,b)=>b.timestamp-a.timestamp);
+}
+export function removeFoodLog(rows,id,day){
+ return rows.filter(r=>!(r.id===id&&r.day===day&&["meal","snack","drink","alcohol","caffeine"].includes(r.kind)));
+}

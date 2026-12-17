@@ -14,3 +14,8 @@ test("food selection tiles have large icons and comfortable touch targets",()=>{
  assert.match(css,/\.ft-food-drink \.ft-drink-preset\{[^}]*min-height:max\(64px/);
  assert.match(panel,/className="ft-fd-choice"/);assert.match(panel,/width=\{42\}/);
 });
+
+test("the shared consumption time is passed to drinks, foods and library meals",()=>{
+ const food=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8"),panel=readFileSync(new URL("./FoodLibraryPanel.jsx",import.meta.url),"utf8");
+ assert.match(food,/time=foodTime/);assert.match(food,/time:foodTime/);assert.match(food,/consumptionTime=\{foodTime\}/);assert.match(panel,/consumptionTime\?\?localLogTime/);
+});
