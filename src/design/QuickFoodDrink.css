@@ -31,3 +31,28 @@
 .ft-meal-component>svg{flex-shrink:0}
 .ft-meal-component>button{flex-shrink:0}
 .ft-meal-composer .ft-fd-choice[aria-pressed=true]{border-color:var(--fd-accent);box-shadow:inset 0 0 0 1px var(--fd-accent)}
+
+/* Daily nutrition overview: compact log rows, same glyphs and tap targets. */
+.ft-food-day{gap:9px;padding:4px}
+.ft-food-day-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ft-food-day-heading>button{display:grid;place-items:center;flex-shrink:0}
+.ft-food-day-heading select{max-width:52%;min-height:var(--ft-ui-touch,48px)}
+.ft-food-day-section,.ft-food-contribution-editor{display:grid;gap:8px;border:1px solid var(--fd-grid);border-radius:var(--ft-ui-radius,10px);padding:8px;min-width:0}
+.ft-food-drink .ft-food-day-row,.ft-food-day-row{display:flex;align-items:center;gap:6px;text-align:left;width:100%;min-height:64px;padding:6px;min-width:0}
+.ft-food-day-row>svg{flex-shrink:0}
+.ft-food-day-name{display:grid;gap:2px;flex:1;min-width:55px;overflow-wrap:anywhere}
+.ft-food-portion-chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:45%;flex-shrink:1}
+.ft-food-portion-chip{display:inline-flex;align-items:center;gap:2px;font-size:12px;border:1px solid var(--fd-grid);border-radius:6px;padding:3px}
+.ft-food-group-total{display:flex;align-items:center;gap:8px;min-height:34px}
+.ft-food-group-total>span:first-of-type{flex:1;overflow-wrap:anywhere}
+.ft-food-progress{height:7px;flex:0 1 76px;min-width:24px;background:var(--fd-grid);border-radius:10px;overflow:hidden}
+.ft-food-progress>span{display:block;height:100%;background:var(--fd-accent);border-radius:10px}
+.ft-food-group-total>b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ft-food-edit-row{display:flex;align-items:center;gap:8px;margin:3px 0}
+.ft-food-edit-row>span{flex:1}
+.ft-food-edit-row input{margin-left:auto;max-width:100px;min-height:var(--ft-ui-touch,48px)}
+.ft-food-contribution-editor>label:not(.ft-food-edit-row){display:grid;gap:4px}
+.ft-food-contribution-editor>button{display:flex;justify-content:center;align-items:center;gap:6px}
+.ft-food-nutrient-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px}
+.ft-food-nutrient-grid>div{display:grid;gap:3px;padding:7px;border:1px solid var(--fd-grid);border-radius:8px}
+.ft-food-day summary{cursor:pointer;min-height:var(--ft-ui-touch,48px);padding:8px 0;box-sizing:border-box}
