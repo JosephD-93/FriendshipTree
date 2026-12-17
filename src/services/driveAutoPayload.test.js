@@ -55,3 +55,9 @@ test("reflection history and contribution ratings are backed up but private cred
  assert.equal(p.localStorageData.ft_activity_contributions_v1,ratings);
  assert.equal(p.localStorageData.ft_ai_keys,undefined);
 });
+
+test("custom drink presets and favourites are included in app-data backups",()=>{
+ const presets=JSON.stringify({coffee:[{ml:175,mg:75,note:"Soya milk"}]}),library=JSON.stringify({drinkFavourites:["coffee:0"]});
+ const p=JSON.parse(buildAutoPayload(storage({...base,ft_drink_presets_v1:presets,ft_food_library_v1:library}),"4.3.65"));
+ assert.equal(p.localStorageData.ft_drink_presets_v1,presets);assert.equal(p.localStorageData.ft_food_library_v1,library);
+});
