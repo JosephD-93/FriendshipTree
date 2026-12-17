@@ -1,3 +1,4 @@
+import {markBackupMutation} from "../services/backupMutationJournal.js";
 import {useEffect} from "react";
 import {syncWidgetHaptics} from "./haptics.js";
 import {Capacitor,registerPlugin} from "@capacitor/core";
@@ -9,7 +10,7 @@ const validKinds=new Set(categories.map(([k])=>k));
 const native=registerPlugin("QuickLog");
 export const available=()=>Capacitor.getPlatform()==="android"&&Capacitor.isPluginAvailable("QuickLog");
 export function readQuickLogs(storage=localStorage){try{const a=JSON.parse(storage.getItem(QUICK_LOG_KEY)||"[]");return Array.isArray(a)?a:[]}catch{return []}}
-export function saveQuickLogs(rows,storage=localStorage){storage.setItem(QUICK_LOG_KEY,JSON.stringify(rows));if(typeof window!=="undefined")window.dispatchEvent(new Event(QUICK_LOG_EVENT))}
+export function saveQuickLogs(rows,storage=localStorage){const before=storage.getItem(QUICK_LOG_KEY),raw=JSON.stringify(rows);storage.setItem(QUICK_LOG_KEY,raw);markBackupMutation(QUICK_LOG_KEY,before,raw,storage);if(typeof window!=="undefined")window.dispatchEvent(new Event(QUICK_LOG_EVENT))}
 export function validLog(r){return typeof r?.id==="string"&&r.id.length>0&&validKinds.has(r.kind)&&/^\d{4}-\d{2}-\d{2}$/.test(r.day)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)&&Number.isFinite(r.timestamp)}
 export function mergeLogs(existing,incoming){const map=new Map(existing.filter(validLog).map(r=>[r.id,r]));for(const r of incoming.filter(validLog))if(!map.has(r.id))map.set(r.id,r);return [...map.values()].sort((a,b)=>b.timestamp-a.timestamp)}
 let draining=false;
