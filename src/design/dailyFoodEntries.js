@@ -6,7 +6,7 @@ export function dailyFoodEntries(day,diary=[],logs=[]){
   if(!log||log.day!==day||!["meal","snack","drink","alcohol","caffeine"].includes(log.kind)||!log.id||!/^([01]\d|2[0-3]):[0-5]\d$/.test(log.time)||seen.has(String(log.id)))continue;
   const drink=["drink","alcohol","caffeine"].includes(log.kind);
   const description=drink?[log.type||"Drink",Number.isFinite(log.ml)&&log.ml>0?log.ml+" ml":null,log.note].filter(Boolean).join(" · "):String(log.note||log.type|| (log.kind==="snack"?"Snack":"Meal"));
-  rows.push({id:String(log.id),date:day,time:log.time,timestamp:log.timestamp,entryType:drink?"drink":"food",description,source:"quick-log"});
+  rows.push({id:String(log.id),date:day,time:log.time,timestamp:log.timestamp,entryType:drink?"drink":"food",description,source:"quick-log",iconId:log.iconId,drinkKey:log.drinkKey,drinkSize:log.drinkSize,ingredients:log.ingredients,presetId:log.presetId});
   seen.add(String(log.id));
  }
  return rows;
