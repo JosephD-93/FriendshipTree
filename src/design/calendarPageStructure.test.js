@@ -355,3 +355,33 @@ test("vertical quick-add menus share the measured Add tab anchor and larger left
   parse(code,{sourceType:"module",plugins:["jsx"]});
  }
 });
+
+import {snapQuickAddMinute,quickAddTime,timedQuickAddKinds} from "./calendarQuickAddDrag.js";
+test("quick-add drop times snap to the nearest 15 minutes, within the visible day",()=>{
+ assert.equal(quickAddTime(snapQuickAddMinute(10*60+7)), "10:00");
+ assert.equal(quickAddTime(snapQuickAddMinute(10*60+8)), "10:15");
+ assert.equal(quickAddTime(snapQuickAddMinute(361,367)), "06:15");
+ assert.equal(quickAddTime(snapQuickAddMinute(1439)), "23:45");
+ assert.ok(timedQuickAddKinds.includes("watch"));
+ assert.ok(!timedQuickAddKinds.includes("shopping"));
+});
+test("quick-add drag captures the pointer, rejects invalid drops and passes the selected time to editors",()=>{
+ const gesture=readFileSync(new URL("./calendarQuickAddDrag.js",import.meta.url),"utf8");
+ const watch=readFileSync(new URL("./WatchJournal.jsx",import.meta.url),"utf8");
+ const food=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8");
+ const photo=readFileSync(new URL("./CalendarPhotoImport.jsx",import.meta.url),"utf8");
+ assert.match(gesture,/setPointerCapture\(e.pointerId\)/);
+ assert.match(gesture,/onPointerCancel:/);
+ assert.match(gesture,/if\(valid\)onDrop\(kind,target\)/);
+ assert.match(gesture,/elementsFromPoint\(x,y\)/);
+ assert.match(addMenuSource,/\.\.\.handlers\(key\)/);
+ assert.match(addMenuSource,/initialStart=\{dropTime\}/);
+ assert.match(addMenuSource,/startTask\(target.day,target.time\)/);
+ assert.match(dailyGridSource,/snapQuickAddMinute\(raw,cut\)/);
+ assert.match(dailyGridSource,/data-ft-quick-add-grid=\{day\}/);
+ assert.match(watch,/addOnly\?initial\(day,initialStart\):null/);
+ assert.match(watch,/initial\(d.day,d.start\)/);
+ assert.match(food,/initialTime\|\|localTime/);
+ assert.match(photo,/initialTime\?day\+"T"\+initialTime/);
+ for(const code of [gesture,watch,food,photo,addMenuSource,dailyGridSource])parse(code,{sourceType:"module",plugins:["jsx"]});
+});
