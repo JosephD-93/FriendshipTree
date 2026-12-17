@@ -20,7 +20,7 @@ export function useCalendarQuickAddDrag(onDrop){
  useEffect(()=>{const cancel=()=>{if(document.hidden)clear()};document.addEventListener("visibilitychange",cancel);return()=>{clearTimeout(gesture.current?.timer);document.removeEventListener("visibilitychange",cancel)}},[]);
  const show=(g,x,y)=>{g.x=x;g.y=y;setDrag({kind:g.kind,x,y,target:findTarget(x,y)})};
  const activate=(g,x,y)=>{if(!g.active){g.active=true;suppress.current=true;gestureHaptic("activate")}show(g,x,y)};
- const handlers=kind=>!timedQuickAddKinds.includes(kind)?{}:{
+ const handlers=kind=>!timedQuickAddKinds.includes(kind)?{onPointerDown:()=>{suppress.current=false}}:{
   onPointerDown:e=>{if(e.button!==0||!e.isPrimary||gesture.current)return;e.stopPropagation();suppress.current=false;const g={kind,id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,active:false};gesture.current=g;e.currentTarget.setPointerCapture(e.pointerId);g.timer=setTimeout(()=>{if(gesture.current===g)activate(g,g.x,g.y)},350)},
   onPointerMove:e=>{const g=gesture.current;if(!g||g.id!==e.pointerId)return;e.stopPropagation();if(g.active||Math.hypot(e.clientX-g.startX,e.clientY-g.startY)>=8){clearTimeout(g.timer);activate(g,e.clientX,e.clientY)}},
   onPointerUp:e=>{const g=gesture.current;if(!g||g.id!==e.pointerId)return;e.stopPropagation();const moved=Math.hypot(e.clientX-g.startX,e.clientY-g.startY)>=8;const target=g.active?findTarget(e.clientX,e.clientY):null;const valid=g.active&&moved&&target;clear();if(valid)onDrop(kind,target);},
