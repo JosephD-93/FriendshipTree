@@ -40,3 +40,22 @@ test("named curry and naan share a single meal without assuming ingredients",()=
  parse(composer,{sourceType:"module",plugins:["jsx"]});
  assert.match(composer,/className="ft-fd-choice"/);
 });
+
+import {logPortions,reviseMealLog,presetFromLog,dayNutrition} from "./foodLibrary.js";
+test("meal contributions can be corrected once and reused without double counting",()=>{
+ const day="2026-12-17",old={id:"meal",day,kind:"meal",iconId:"toast",note:"Avocado toast",ingredients:[{group:"grains",portions:2}]};
+ const rows=reviseMealLog([old],"meal",day,{grains:1,fruit:0.5,spices:0.25},{kcal:300,protein:8});
+ assert.deepEqual(logPortions(rows[0]),{grains:1,fruit:0.5,spices:0.25});assert.equal(old.ingredients[0].portions,2);
+ assert.deepEqual(groupTotals(rows,day,day),{grains:1,fruit:0.5,spices:0.25});
+ const p=presetFromLog(rows[0],"preset","Avocado toast");const snap=mealSnapshot(p,[],2);
+ assert.deepEqual(snap.portions,{grains:2,fruit:1,spices:0.5});assert.deepEqual(snap.nutrition,{kcal:600,protein:16});assert.equal(snap.iconId,"toast");
+ assert.throws(()=>reviseMealLog(rows,"meal",day,{grains:-1},{}));
+ const drink={id:"drink",day,kind:"drink",drinkKey:"coffee",ml:250,kcal:0},unknown={id:"unknown",day,kind:"snack"};
+ assert.deepEqual(dayNutrition([...rows,drink,unknown],day),{amounts:{kcal:300,protein:8},counts:{kcal:2,protein:1},entries:3});
+ assert.equal(groupTotals([...rows,drink],day,day).beverages,1);
+});
+test("daily food panel opens overview with add, portion chips, editable contributions and independent imported totals",()=>{
+ const panel=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8"),controls=readFileSync(new URL("./DailyLogControls.jsx",import.meta.url),"utf8");
+ parse(panel,{sourceType:"module",plugins:["jsx"]});
+ assert.match(controls,/<DailyFoodOverview/);assert.match(panel,/aria-label="Daily food overview"/);assert.match(panel,/<PortionChips/);assert.match(panel,/Save meal and new preset/);assert.match(panel,/dailyNutrition\(crono\)/);
+});
