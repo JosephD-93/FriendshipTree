@@ -7,3 +7,5 @@
 .ft-pa-dialog button[aria-pressed=true]{background:var(--ft-ui-accent,#537360);color:var(--ft-ui-on-accent,#fff);border-color:var(--ft-ui-accent,#b5d1bf)}
 .ft-pa-dialog label,.ft-pa-dialog small{font-size:var(--ft-ui-caption,12px)}
 .ft-pa-dialog button:focus-visible,.ft-pa-dialog input:focus-visible{outline:2px solid var(--ft-ui-accent,currentColor);outline-offset:2px}
+
+.ft-pixel-reveal{position:absolute;left:0;top:0;width:100%;height:calc(100% + 70px);pointer-events:none;z-index:4;visibility:hidden}.ft-pixel-preview{position:relative;display:grid;place-items:center;height:56px;border-radius:var(--ft-ui-radius,10px);margin:8px 0;isolation:isolate}.ft-pixel-preview strong{font-size:14px}.ft-pa-dialog details:has(.ft-pixel-preview){display:grid;gap:7px}.ft-pa-dialog details:has(.ft-pixel-preview) label{margin:6px 0}
