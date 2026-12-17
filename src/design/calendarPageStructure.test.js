@@ -336,18 +336,19 @@ test("expanded sleep metrics anchor to the full card bottom right; journal tiles
  assert.match(css,/\.ft-cal-photo-tile:not\(\.ft-watch-poster-tile\) img\{object-fit:cover/);
 });
 
-test("vertical quick-add menus share the measured Add tab anchor and larger left-branching tiles",()=>{
+test("quick-add menus share measured navigation geometry and adaptive branching",()=>{
  const branch=readFileSync(new URL("./AddBranchMenu.jsx",import.meta.url),"utf8");
  const calendar=readFileSync(new URL("./CalendarAddMenu.jsx",import.meta.url),"utf8");
  assert.ok(source.includes('"data-ft-add-tab":isAddTab?"true":undefined'));
  assert.ok(branch.includes('[data-ft-add-tab="true"]'));
  assert.match(branch,/getBoundingClientRect\(\)/);
- assert.match(branch,/r\.left\+r\.width\/2/);
- assert.match(branch,/QUICK_ADD_TILE=54/);
- assert.match(branch,/flexDirection:"row-reverse"/);
- assert.match(branch,/alignItems:"flex-end"/);
+ const layout=readFileSync(new URL("./quickAddLayout.js",import.meta.url),"utf8");
+ assert.match(branch,/quickAddLayout\(w,h,nav\?\.getBoundingClientRect\(\),add\?\.getBoundingClientRect\(\)\)/);
+ assert.match(layout,/QUICK_ADD_TILE=54/);
+ assert.match(layout,/flexDirection:"row-reverse"/);
+ assert.match(layout,/alignItems:"flex-end"/);
  for(const code of [branch,calendar]){
-  assert.ok(code.includes("anchorStyle=useQuickAddAnchor()"));
+  assert.ok(code.includes("{anchorStyle,rowStyle:quickAddRowStyle,presetsStyle:quickAddPresetsStyle}=useQuickAddAnchor()"));
   assert.ok(code.includes("width:QUICK_ADD_TILE,height:QUICK_ADD_TILE")||code.includes("width:edge,height:edge,minWidth:edge"));
   assert.ok(code.includes("style={quickAddRowStyle}"));
   assert.ok(code.includes("style={quickAddPresetsStyle}"));
@@ -384,4 +385,20 @@ test("quick-add drag captures the pointer, rejects invalid drops and passes the 
  assert.match(food,/initialTime\|\|localTime/);
  assert.match(photo,/initialTime\?day\+"T"\+initialTime/);
  for(const code of [gesture,watch,food,photo,addMenuSource,dailyGridSource])parse(code,{sourceType:"module",plugins:["jsx"]});
+});
+
+import {quickAddLayout} from "./quickAddLayout.js";
+test("quick add uses measured side rail even in portrait; branches inward and then perpendicular",()=>{
+ const w=900,h=1400,n={left:824,right:900,top:0,bottom:1400,width:76,height:1400},a={left:824,right:900,top:1150,bottom:1226,width:76,height:76};
+ const right=quickAddLayout(w,h,n,a);
+ assert.equal(right.side,true);assert.equal(right.anchorStyle.right,84);assert.equal(right.anchorStyle.flexDirection,"row-reverse");
+ assert.equal(right.rowStyle.flexDirection,"column-reverse");assert.ok(right.anchorStyle.maxHeight>54);
+ assert.equal(w-right.anchorStyle.right,n.left-8);
+ assert.equal(right.anchorStyle.maxWidth,808);
+ const left=quickAddLayout(w,h,{...n,left:0,right:76},{...a,left:0,right:76,top:150,bottom:226});
+ assert.equal(left.anchorStyle.left,84);assert.equal(left.anchorStyle.flexDirection,"row");assert.equal(left.rowStyle.flexDirection,"column");assert.equal(left.anchorStyle.top,161);
+});
+test("bottom bar retains vertical primary row and horizontal sub-branches",()=>{
+ const result=quickAddLayout(412,890,{left:0,right:412,top:820,bottom:890,width:412,height:70},{left:309,right:412,top:820,bottom:890,width:103,height:70});
+ assert.equal(result.side,false);assert.equal(result.anchorStyle.bottom,78);assert.equal(result.anchorStyle.flexDirection,"column");assert.equal(result.rowStyle.flexDirection,"row-reverse");assert.ok(result.anchorStyle.maxHeight>5*54);
 });
