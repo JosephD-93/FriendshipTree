@@ -1,5 +1,6 @@
 import React,{useState,useLayoutEffect} from "react";
 import {createPortal} from "react-dom";
+import {quickAddLayout,QUICK_ADD_TILE} from "./quickAddLayout.js";
 import {CalendarDays,ListTodo,Users,HeartPulse,UserRound,ShoppingBasket,Camera,Apple,BookOpen,ContactRound,Activity,X,ChevronRight} from "lucide-react";
 const groups=[
  {id:"calendar",label:"Calendar",icon:CalendarDays,colour:"accent",items:[["event","Event",CalendarDays],["food","Food or drink",Apple],["photo","Photo journal",Camera],["work","Work timetable",BookOpen]]},
@@ -9,20 +10,16 @@ const groups=[
 ];
 const ADD_LAYOUT_KEY="ft_vertical_add_menu";
 export function readVerticalAdd(){try{return localStorage.getItem(ADD_LAYOUT_KEY)!=="false"}catch{return true}}
-export function AddMenuSettings(){const [vertical,setVertical]=useState(readVerticalAdd);return <label style={{display:"flex",alignItems:"center",gap:8,minHeight:48}}><input type="checkbox" checked={vertical} onChange={e=>{const v=e.target.checked;setVertical(v);try{localStorage.setItem(ADD_LAYOUT_KEY,String(v))}catch{}}}/>Vertical quick-add menu</label>}
-export const QUICK_ADD_TILE=54;
-export const quickAddRowStyle={display:"flex",flexDirection:"row-reverse",alignItems:"center",gap:6,maxWidth:"100%",minWidth:0};
-export const quickAddPresetsStyle={display:"flex",flexDirection:"row-reverse",gap:6,overflowX:"auto",minWidth:0,scrollbarWidth:"none"};
+export function AddMenuSettings(){const [vertical,setVertical]=useState(readVerticalAdd);return <label style={{display:"flex",alignItems:"center",gap:8,minHeight:48}}><input type="checkbox" checked={vertical} onChange={e=>{const v=e.target.checked;setVertical(v);try{localStorage.setItem(ADD_LAYOUT_KEY,String(v))}catch{}}}/>Branching quick-add menu</label>}
+export {QUICK_ADD_TILE} from "./quickAddLayout.js";
 export function useQuickAddAnchor(){
- const [anchor,setAnchor]=useState(()=>({right:Math.max(8,window.innerWidth/8-QUICK_ADD_TILE/2),bottom:76,maxWidth:Math.max(QUICK_ADD_TILE,window.innerWidth*7/8+QUICK_ADD_TILE/2-8),maxHeight:Math.max(QUICK_ADD_TILE,window.innerHeight-84)}));
+ const [layout,setLayout]=useState(()=>quickAddLayout(window.innerWidth,window.innerHeight));
  useLayoutEffect(()=>{
   const nav=document.querySelector(".ft-bottom-tabs"),add=document.querySelector('[data-ft-add-tab="true"]');
   const measure=()=>{
-   const w=window.innerWidth,h=window.innerHeight,r=add?.getBoundingClientRect(),n=nav?.getBoundingClientRect();
-   const center=r&&r.width>0?r.left+r.width/2:w*7/8;
-   const right=Math.max(8,w-center-QUICK_ADD_TILE/2),bottom=Math.max(8,h-(n?.top??r?.top??h-68)+8);
-   const next={right,bottom,maxWidth:Math.max(QUICK_ADD_TILE,w-right-8),maxHeight:Math.max(QUICK_ADD_TILE,h-bottom-8)};
-   setAnchor(prev=>Object.keys(next).every(k=>next[k]===prev[k])?prev:next);
+   const w=window.innerWidth,h=window.innerHeight;
+   const next=quickAddLayout(w,h,nav?.getBoundingClientRect(),add?.getBoundingClientRect());
+   setLayout(prev=>JSON.stringify(prev)===JSON.stringify(next)?prev:next);
   };
   measure();
   const ro=typeof ResizeObserver!=="undefined"?new ResizeObserver(measure):null;
@@ -30,12 +27,12 @@ export function useQuickAddAnchor(){
   window.addEventListener("resize",measure);window.visualViewport?.addEventListener("resize",measure);
   return()=>{ro?.disconnect();window.removeEventListener("resize",measure);window.visualViewport?.removeEventListener("resize",measure)};
  },[]);
- return {position:"fixed",zIndex:999,...anchor,width:"max-content",boxSizing:"border-box",overflowY:"auto",overflowX:"hidden",scrollbarWidth:"none",display:"flex",flexDirection:"column",alignItems:"flex-end",gap:6,padding:0};
+ return layout;
 }
 function AddGlyph({Icon}){return <svg viewBox="0 0 28 28" width="32" height="32" aria-hidden="true"><Icon x={1} y={4} width={21} height={21} strokeWidth={1.8}/><path d="M23 2v6M20 5h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>}
 export default function AddBranchMenu({palette,onClose,onSelect}){
  const [expanded,setExpanded]=useState("");
- const vertical=readVerticalAdd(),anchorStyle=useQuickAddAnchor();
+ const vertical=readVerticalAdd(),{anchorStyle,rowStyle:quickAddRowStyle,presetsStyle:quickAddPresetsStyle}=useQuickAddAnchor();
  const colour=g=>palette[g.colour]||palette.accent;
  const button=(active=false)=>({border:"1px solid "+palette.grid,background:active?palette.surface:palette.frame,color:palette.text,borderRadius:999,minHeight:Math.max(48,palette.scale?.touch||48),minWidth:48,padding:"8px 12px",display:"flex",alignItems:"center",gap:8,font:"inherit",fontSize:13,fontWeight:700,boxShadow:active?"0 0 0 1px "+palette.accent+",0 0 14px color-mix(in srgb,"+palette.accent+" 24%,transparent)":"0 5px 18px #0002"});
  if(vertical)return createPortal(<><button aria-label="Close add menu" onClick={onClose} style={{position:"fixed",inset:0,zIndex:998,border:0,background:"#0002"}}/><section aria-label="Quick add" style={anchorStyle}>
