@@ -3,10 +3,10 @@ import {Apple,Bean,Cherry,Leaf,Carrot,Nut,Wheat,GlassWater,Egg,Fish,Drumstick,Be
 import DrinkIcon from "./DrinkIcon.jsx";
 import {MEAL_ICONS} from "./mealIcons.js";
 const icons={beans:[Bean,"#B68D70"],berries:[Cherry,"#B478AE"],fruit:[Apple,"#DB8576"],greens:[Leaf,"#6A9A70"],vegetables:[Carrot,"#E4A066"],nuts:[Nut,"#C0A17C"],grains:[Wheat,"#D6BB7E"],beverages:[GlassWater,"#80B6D6"],eggs:[Egg,"#DDC9A2"],fish:[Fish,"#83ACC6"],shellfish:[Fish,"#CA9184"],poultry:[Drumstick,"#CFA57E"],meat:[Beef,"#C98080"],dairy:[Milk,"#C4C8D1"],refined:[Sandwich,"#C4AD91"],oils:[Droplets,"#C7B75D"],sugar:[Candy,"#C39BC3"],alcohol:[Wine,"#9D7895"],sandwich:[Sandwich,"#D8AC76"],soup:[Soup,"#C48C60"],porridge:[Soup,"#C5B594"],salad:[Salad,"#90B77D"],pizza:[Pizza,"#DF9F61"],curry:[CookingPot,"#DBB065"],stirfry:[CookingPot,"#B6A26A"],wrap:[Sandwich,"#D8AC76"],dessert:[CakeSlice,"#C993B2"],meal:[Utensils,"#C5B594"]};
-export default function FoodIcon({id="meal",drinkKey,drinkSize=1,palette:p={},width=30}){
+export default function FoodIcon({id="meal",drinkKey,drinkSize=1,palette:p={},width=30,add=false}){
  if(drinkKey)return <DrinkIcon kind={drinkKey} size={drinkSize} palette={p} width={width}/>;
  const glyph=Object.hasOwn(MEAL_ICONS,id)?MEAL_ICONS[id]:null;
- if(glyph){const colour=p.habitIconMode==="monochrome"?p.text||"#CBD5E1":p.habitIconMode==="theme"?p.routine||p.accent||glyph.colour:glyph.colour;return <svg width={width} height={width} viewBox="0 0 48 48" aria-hidden="true" style={{display:"block",flexShrink:0}}><path d={glyph.path} fill="none" stroke={colour} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+ if(glyph){const colour=p.habitIconMode==="monochrome"?p.text||"#CBD5E1":p.habitIconMode==="theme"?p.routine||p.accent||glyph.colour:glyph.colour;return <svg width={width} height={width} viewBox="0 0 48 48" aria-hidden="true" style={{display:"block",flexShrink:0}}><g fill="none" stroke={colour} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d={glyph.path} transform={add?"translate(1 9) scale(.78)":undefined}/>{add&&<path d="M41 2V12M36 7H46" strokeWidth="2.6"/>}</g></svg>}
  const [Icon,base]=icons[id]||[Utensils,"#C5B594"];
  const custom={flax:"#B58A60",cruciferous:"#77A36F",spices:"#CF6558",processed:"#AA7777"};
  const c=p.habitIconMode==="monochrome"?p.text||"#CBD5E1":p.habitIconMode==="theme"?p.routine||p.accent||base:custom[id]||base;
