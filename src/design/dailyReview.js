@@ -20,3 +20,19 @@ export function morningIntention(rows,day){
  const fields=DAILY_REVIEW_FIELDS.morning.flatMap(([key,label])=>typeof entry.answers?.[key]==="string"&&entry.answers[key].trim()?[{key,label,value:entry.answers[key].trim()}]:[]);
  return fields.length?{id:entry.id,fields,preview:fields.find(f=>f.key==="matters")?.value||"Intention recorded"}:null;
 }
+
+const publicRecord=r=>r&&!r.private&&!r.isPrivate&&!r.privateActivity&&!r.privateActivityId&&!r.hidden&&!r.camouflaged&&(!r.visibility||["public","visible","normal"].includes(r.visibility));
+export function morningSuggestions({rows=[],day,events=[],tasks=[]}={}){
+ const out=[],push=(id,text,reason,field="matters")=>{if(text&&out.length<4)out.push({id,text,reason,field})};
+ const earlier=rows.filter(r=>publicRecord(r)&&r.kind==="daily-review"&&r.day<day).sort((a,b)=>String(b.day).localeCompare(String(a.day))||String(b.createdAt).localeCompare(String(a.createdAt)));
+ const review=earlier.find(r=>r.period==="evening"&&r.answers?.grow?.trim());
+ if(review)push("reflection",review.answers.grow.trim().slice(0,300),"From your previous evening review");
+ const due=tasks.filter(t=>publicRecord(t)&&!t.done&&!t.scrapped&&!t.locationDetected&&!t.activityEvidence?.some(e=>e.source==="visit")&&typeof t.text==="string"&&t.text.trim()&&(t.scheduledDay===day||t.preferred===day||t.deadline===day||t.category==="now"&&t.assignedDay<=day)).sort((a,b)=>Number(b.deadline===day)-Number(a.deadline===day))[0];
+ if(due)push("task","Make time for "+due.text.trim().slice(0,200),"Planned or due task");
+ const timed=events.filter(e=>publicRecord(e)&&!e.plannerStatus&&typeof e.title==="string"&&e.title.trim()&&/^\d\d:\d\d$/.test(e.startTime||"")&&!e.schoolDay);
+ if(timed.length>=3)push("busy","Keep a short break between commitments.","Several timed events on your calendar","response");
+ const prior=earlier.find(r=>r.period==="morning"&&r.answers?.response?.trim());
+ if(prior)push("response",prior.answers.response.trim().slice(0,300),"Previous if–then plan","response");
+ if(!out.length)push("starter","Choose one meaningful thing to make time for today.","A starting point");
+ return out;
+}
