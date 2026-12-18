@@ -34,3 +34,5 @@ test("automatic records rotate without monopolising the session",()=>{
  for(let i=0;i<4;i++){const result=chooseAutomaticGroup(groups,cursor);visited.push(result.group);cursor=result.next;}
  assert.deepEqual(visited,["planner","health","habits","planner"]);assert.equal(chooseAutomaticGroup([],cursor).group,null);
 });
+
+test("expanded nutrition sync requires explicit consent and all collections linked",()=>{const m=new Map(),storage={getItem:k=>m.get(k)??null},account="a",groups={nutrition:["food","foodLogs","foodLibrary","drinkPresets","cronometer"]};m.set("friendshiptree_nutrition_sync_consent:a","1");for(const c of groups.nutrition)m.set("friendshiptree_record_sync_v1:a:"+c,JSON.stringify({seedId:"seed",head:null}));assert.deepEqual(eligibleRecordGroups({storage,account,groups}),[]);m.set("friendshiptree_nutrition_v2_sync_consent:a","1");assert.deepEqual(eligibleRecordGroups({storage,account,groups}),["nutrition"]);m.delete("friendshiptree_record_sync_v1:a:cronometer");assert.deepEqual(eligibleRecordGroups({storage,account,groups}),[]);});
