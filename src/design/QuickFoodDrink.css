@@ -67,3 +67,24 @@
 
 .ft-nutrition-dashboard{gap:9px}.ft-nutrition-energy{display:grid;gap:2px}.ft-nutrition-energy>strong{font-size:clamp(23px,5vw,30px);color:var(--fd-accent);font-variant-numeric:tabular-nums}.ft-nutrition-macro{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ft-nutrition-macro>svg{flex-shrink:0}.ft-nutrition-dashboard .ft-food-group-total>button{min-width:44px;flex-shrink:0}.ft-nutrition-dashboard .ft-food-group-total>b{font-size:13px}.ft-nutrition-dashboard .ft-food-group-total>span{min-width:0}.ft-nutrition-dashboard .ft-food-edit-row input[type=checkbox]{width:22px;height:22px;min-height:22px;flex:none;margin:0}
 .ft-recipe-compact-row{display:flex;align-items:center;gap:6px;min-width:0}.ft-recipe-compact-row>button:first-child{flex:1;display:flex;justify-content:flex-start;align-items:center;text-align:left;min-width:0}.ft-recipe-compact-row>button:first-child>span{display:grid;gap:2px;min-width:0;flex:1;overflow-wrap:anywhere}.ft-recipe-compact-row>button:last-child{flex:none}.ft-recipe-ingredient:not(.expanded){padding:3px 4px}.ft-recipe-match-options{display:flex;gap:6px;flex-wrap:wrap}.ft-recipe-match-options>button{flex:1}
+
+.ft-food-drink .ft-fd-window-header{position:sticky;top:0;z-index:3;background:var(--fd-bg);display:flex;align-items:flex-start;gap:8px;padding:6px 0 8px;min-width:0}
+.ft-fd-header-left{flex:1;min-width:0;display:grid;gap:5px}
+.ft-fd-header-left>strong{font-size:var(--ft-ui-body,16px);overflow-wrap:anywhere}
+.ft-fd-date-time,.ft-fd-header-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.ft-fd-date-chip,.ft-fd-time-chip{position:relative;display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;border:1px solid var(--fd-grid);border-radius:var(--ft-ui-radius,8px);min-height:32px;padding:2px 6px;box-sizing:border-box}
+.ft-fd-date-chip>input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.ft-fd-date-chip>input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.ft-food-drink .ft-fd-time-chip input{width:91px;padding:0;border:0;background:transparent;color:inherit;font-size:12px;color-scheme:light dark}
+.ft-food-drink .ft-fd-header-actions button{display:grid;place-items:center;width:44px;min-width:44px;min-height:44px;padding:0;flex:none}
+.ft-food-drink .ft-fd-confirm{color:#35ad70;border-color:#35ad70}
+.ft-food-drink .ft-fd-close{color:#dc6868;border-color:#dc6868}
+.ft-food-drink .ft-fd-category-tabs,.ft-food-drink .ft-fd-library-tabs{display:flex;align-items:stretch;flex-wrap:wrap;gap:3px;border-bottom:1px solid var(--fd-grid)}
+.ft-food-drink .ft-fd-category-tabs button,.ft-food-drink .ft-fd-library-tabs button{flex:1 1 auto;min-width:0;min-height:38px;padding:6px 7px;font-size:clamp(11px,3.2vw,13px);white-space:normal;overflow-wrap:anywhere;border-radius:var(--ft-ui-radius,8px) var(--ft-ui-radius,8px) 0 0;border-bottom:0}
+.ft-food-drink .ft-fd-side-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;justify-self:start;min-height:40px;padding:5px 10px;font-size:13px}
+.ft-food-drink input[type=checkbox]{appearance:none;-webkit-appearance:none;width:22px;height:22px;min-height:22px;flex:none;padding:0;margin:0;display:inline-grid;place-content:center;background:var(--fd-bg);border:1.5px solid var(--fd-muted);border-radius:4px;cursor:pointer}
+.ft-food-drink input[type=checkbox]:checked{background:var(--fd-accent);border-color:var(--fd-accent)}
+.ft-food-drink input[type=checkbox]:checked::after{content:"";width:6px;height:11px;transform:rotate(45deg);border:solid var(--fd-bg);border-width:0 2px 2px 0;margin-top:-2px}
+.ft-food-drink input[type=checkbox]:focus-visible{outline:2px solid var(--fd-accent);outline-offset:3px}
+.ft-fd-template{display:grid;gap:6px;border:1px solid var(--fd-grid);padding:8px;border-radius:var(--ft-ui-radius,8px)}
+.ft-fd-template[open]>small{display:block;margin:8px 0}.ft-fd-template summary{cursor:pointer}
