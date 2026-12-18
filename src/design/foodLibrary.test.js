@@ -135,3 +135,5 @@ test("nutrition dashboard and recipe editor compile and expose requested control
  const symptom=readFileSync(new URL("./SymptomDaily.jsx",import.meta.url),"utf8");
  assert.match(symptom,/function LockedSymptomPreview\(\)/);assert.match(symptom,/Unlock symptom records/);
 });
+
+test("saving a logged meal as a new preset retains estimate provenance",()=>{const log={id:"a",kind:"meal",note:"Beans",day:"2026-12-18",nutrition:{iron:3},recipeReference:{estimated:{iron:1},direct:{},partial:{}}};const p=presetFromLog(log,"new","Beans");const snap={...mealSnapshot(p,[],2),day:log.day};assert.equal(dashboardNutrition([snap],log.day).iron.value,6);assert.equal(dashboardNutrition([snap],log.day).iron.estimated,1);assert.equal(dashboardNutrition([snap],log.day,false).iron.value,null);});
