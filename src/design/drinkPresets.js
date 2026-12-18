@@ -101,3 +101,8 @@ export function foodEditorTime(time,day,now=new Date()){
  if(day===localDay(now))minute=Math.min(minute,Math.floor((now.getHours()*60+now.getMinutes())/10)*10);
  return [Math.floor(minute/60),minute%60].map(v=>String(v).padStart(2,"0")).join(":");
 }
+
+// A drag supplies an explicit consumption time; named meal sections require one.
+export function initialFoodEditorTime(initialTime,day,category,now=new Date()){
+ return foodEditorTime(initialTime||(["breakfast","lunch","dinner","snack"].includes(category)?"":localTime(now)),day,now);
+}

@@ -8,7 +8,7 @@ import DrinkIcon from "./DrinkIcon.jsx";
 import MealComposer from "./MealComposer.jsx";
 import FoodIcon from "./FoodIcon.jsx";
 import {mealSnapshot} from "./foodLibrary.js";
-import {DRINKS,SIZES,DRINK_PRESETS_KEY,DRINK_PRESETS_EVENT,readDrinkPresets,saveDrinkPreset,localDay,localTime,foodEditorTime,makeDrinkLog,makeFoodLog} from "./drinkPresets.js";
+import {DRINKS,SIZES,DRINK_PRESETS_KEY,DRINK_PRESETS_EVENT,readDrinkPresets,saveDrinkPreset,localDay,localTime,foodEditorTime,initialFoodEditorTime,makeDrinkLog,makeFoodLog} from "./drinkPresets.js";
 import {readQuickLogs,saveQuickLogs,mergeLogs,available,configureDrinkWidget} from "./quickLog.js";
 import {readCronometer,foodLibrary} from "./cronometerHistory.js";
 import "./QuickFoodDrink.css";
@@ -20,7 +20,7 @@ function PresetButton({kind,size,label,preset,palette,onLog,onEdit,disabled,favo
  return <button className="ft-drink-preset" type="button" disabled={disabled} aria-label={label+" "+SIZES[size]+", "+preset.ml+" ml"} style={{position:"relative"}} title={settings?"Tap or hold to customise":"Tap to log; hold to favourite"} onPointerDown={e=>{if(e.button!==0)return;held.current=false;origin.current=[e.clientX,e.clientY];clear();timer.current=setTimeout(()=>{held.current=true;gestureHaptic("activate");settings?onEdit():onFavourite()},500)}} onPointerMove={e=>{if(origin.current&&Math.hypot(e.clientX-origin.current[0],e.clientY-origin.current[1])>12)clear()}} onPointerUp={clear} onPointerLeave={clear} onPointerCancel={()=>{clear();held.current=false}} onContextMenu={e=>e.preventDefault()} onClick={()=>{if(!held.current)onLog();held.current=false}}><DrinkIcon kind={kind} size={size} palette={palette} width={50}/>{favourite&&<FavouriteStar/>}<small>{preset.ml} ml</small></button>;
 }
 export default function QuickFoodDrink({day,palette:p,initialOpen=false,initialTime="",initialMode,onClose,onDateChange,mealCategory}){
- const target=day||localDay(new Date()),[open,setOpen]=useState(initialOpen),[mode,setMode]=useState(()=>initialMode||(initialTime?"food":"drink")),[presets,setPresets]=useState(readDrinkPresets),[edit,setEdit]=useState(null),[status,setStatus]=useState(""),[error,setError]=useState(""),[last,setLast]=useState(null),[food,setFood]=useState(""),[foodKind,setFoodKind]=useState(mealCategory==="snack"?"snack":"meal"),[savedScale,setSavedScale]=useState("1"),[foodTime,setFoodTime]=useState(()=>foodEditorTime(initialTime||localTime(new Date()),target)),[search,setSearch]=useState(""),[settings,setSettings]=useState(false),[libraryTab,setLibraryTab]=useState("meals");
+ const target=day||localDay(new Date()),[open,setOpen]=useState(initialOpen),[mode,setMode]=useState(()=>initialMode||(initialTime?"food":"drink")),[presets,setPresets]=useState(readDrinkPresets),[edit,setEdit]=useState(null),[status,setStatus]=useState(""),[error,setError]=useState(""),[last,setLast]=useState(null),[food,setFood]=useState(""),[foodKind,setFoodKind]=useState(mealCategory==="snack"?"snack":"meal"),[savedScale,setSavedScale]=useState("1"),[foodTime,setFoodTime]=useState(()=>initialFoodEditorTime(initialTime,target,mealCategory)),[search,setSearch]=useState(""),[settings,setSettings]=useState(false),[libraryTab,setLibraryTab]=useState("meals");
  const [category,setCategory]=useState("mains"),[mealReady,setMealReady]=useState(false),mealFormId=useId();
  const libraryData=useFoodLibrary();
  const changeTime=time=>{const t=foodEditorTime(time,target);setFoodTime(t);setEdit(prev=>prev&&!prev.asPreset?{...prev,time:t}:prev)};
@@ -46,7 +46,7 @@ export default function QuickFoodDrink({day,palette:p,initialOpen=false,initialT
  <header className="ft-fd-window-header">
  <div className="ft-fd-header-left"><strong>{mealCategory?({breakfast:"Add breakfast",lunch:"Add lunch",dinner:"Add dinner",snack:"Add snack",drink:"Add drink",uncategorized:"Add food"})[mealCategory]||"Add food or drink":"Add food or drink"}</strong><div className="ft-fd-date-time">
  <label className="ft-fd-date-chip"><CalendarDays size={14}/><span>{dateLabel}</span>{onDateChange&&<input aria-label="Consumption date" type="date" value={target} max={localDay(new Date())} onChange={e=>changeDate(e.target.value)}/>}</label>
- <label className="ft-fd-time-chip"><Clock size={14}/><input aria-label="Consumption time" type="time" step="600" value={foodTime} onChange={e=>changeTime(e.target.value)}/></label>
+ <label className="ft-fd-time-chip"><Clock size={14}/><input title="Time actually consumed" aria-label="Consumption time" type="time" step="600" value={foodTime} onChange={e=>changeTime(e.target.value)}/></label>
  </div></div>
  <div className="ft-fd-header-actions">{mode==="food"&&<button type="submit" form={mealFormId} className="ft-fd-confirm" aria-label="Confirm meal" disabled={!mealReady||future||!foodTime}><Check size={22}/></button>}{onClose&&<button type="button" className="ft-fd-close" aria-label="Close" onClick={onClose}><X size={21}/></button>}</div>
  </header>

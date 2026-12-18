@@ -42,7 +42,7 @@ export function foodDiaryBlocks(entries){
  const sections=[...MEAL_SECTIONS,["uncategorized","Uncategorized",1439]];
  const blocks=sections.map(([id,label,fallback])=>{
   const items=entries.filter(x=>mealCategory(x.row)===id).sort((a,b)=>compareConsumption(a.row,b.row));
-  return {id:"section:"+id,category:id,label,items,position:items.length?(consumptionMinute(items[0].row)??fallback):fallback};
+  return {id:"section:"+id,category:id,label,items,position:id==="uncategorized"&&items.length?(consumptionMinute(items[0].row)??fallback):fallback};
  }).filter(b=>b.category!=="uncategorized"||b.items.length);
  for(const item of entries){
   const category=mealCategory(item.row);if(!["snack","drink"].includes(category))continue;
