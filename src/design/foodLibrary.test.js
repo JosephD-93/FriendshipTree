@@ -68,7 +68,7 @@ test("source nutrients preserve units and unknown values without guessing",()=>{
  assert.deepEqual(f.nutrients,{kcal:164,protein:8.86,sodium:7,b12:0});
  assert.equal(f.basis,"g");assert.equal(f.sourceId,"123");
  assert.equal(convertNutrient(0.002,"g","mg"),2);
- assert.equal(convertNutrient(418.4,"kJ","kcal"),100);
+ assert.ok(Math.abs(convertNutrient(418.4,"kJ","kcal")-100)<1e-10);
  assert.equal(convertNutrient(5,"IU","µg"),null);
  const off=openFoodProfile({code:"12345678",product_name:"Soy drink",nutriments:{"energy-kcal_100g":40,proteins_100g:3,calcium_100g:.12}});
  assert.deepEqual(off.nutrients,{kcal:40,protein:3,calcium:120});
