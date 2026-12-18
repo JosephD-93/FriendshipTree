@@ -17,7 +17,7 @@ export default function DailyReviewPanel({selectedDay=null,compact=false,tasks=[
  useEffect(()=>{const refresh=()=>setRecords(readReflections(localStorage));window.addEventListener(DAILY_REVIEW_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(DAILY_REVIEW_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);
  const day=selectedDay||ownDay;
  let goals=[],values=[];try{goals=readGoals(localStorage)}catch{}try{values=readValues(localStorage)}catch{}
- const suggestions=morningSuggestions({day,tasks,events,goals,values,rows:records});
+ const suggestions=morningSuggestions({day,tasks,events,goals,values,rows:records,limit:6});
  const latest=dailyReviews(records,day).find(row=>row.period===period);
  const intention=morningIntention(records,day),showMorningSummary=compact&&period==="morning"&&!!intention,showForm=!showMorningSummary||editingMorning;
  const changeDay=value=>{setDay(value);setAnswers({});setEditingMorning(false);setError("")};
