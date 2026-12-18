@@ -105,3 +105,13 @@
 .ft-food-diary-additions{display:flex;gap:7px}
 .ft-food-drink .ft-food-diary-additions button{display:flex;align-items:center;justify-content:center;gap:6px;flex:1}
 .ft-food-diary-additions svg{color:var(--fd-accent)}
+
+/* Pinned nutrition metrics stay in a compact horizontal band, including unknown values. */
+.ft-nutrition-rings{display:flex;align-items:center;gap:5px;overflow-x:auto;min-width:0;padding:2px 0 5px;scrollbar-width:thin}
+.ft-food-drink .ft-nutrition-ring{position:relative;display:grid;place-items:center;flex:0 0 clamp(72px,23%,106px);width:clamp(72px,23%,106px);aspect-ratio:1;min-height:0;min-width:0;border:0;background:transparent;padding:0;box-shadow:none}
+.ft-nutrition-ring>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ft-nutrition-ring-content{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:76%;text-align:center;line-height:1.12;min-width:0;overflow-wrap:anywhere}
+.ft-nutrition-ring-label{font-size:clamp(10px,2.8vw,12px);font-weight:500}
+.ft-nutrition-ring-content>b{font-size:clamp(11px,3.2vw,15px);font-variant-numeric:tabular-nums}
+.ft-nutrition-ring-content>small{font-size:9px}
+.ft-nutrition-macro-detail{display:grid;gap:3px}
