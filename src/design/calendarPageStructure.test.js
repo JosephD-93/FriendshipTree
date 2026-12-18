@@ -382,7 +382,8 @@ test("quick-add drag captures the pointer, rejects invalid drops and passes the 
  assert.match(dailyGridSource,/data-ft-quick-add-grid=\{day\}/);
  assert.match(watch,/addOnly\?initial\(day,initialStart\):null/);
  assert.match(watch,/initial\(d.day,d.start\)/);
- assert.match(food,/initialTime\|\|localTime/);
+ assert.match(food,/initialFoodEditorTime\(initialTime,target,mealCategory\)/);
+ assert.match(addMenuSource,/initialTime=\{dropTime\}/);
  assert.match(photo,/initialTime\?day\+"T"\+initialTime/);
  for(const code of [gesture,watch,food,photo,addMenuSource,dailyGridSource])parse(code,{sourceType:"module",plugins:["jsx"]});
 });
