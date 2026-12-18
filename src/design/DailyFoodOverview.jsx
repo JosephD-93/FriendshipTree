@@ -1,7 +1,7 @@
 import React,{useEffect,useState,useRef} from "react";
 import {Plus,X,Star,Check,ChevronDown,GripVertical,ChevronUp} from "lucide-react";
 import {createPortal} from "react-dom";
-import {designVariables} from "./DesignControls.jsx";
+import {designVariables} from "./appearance.js";
 import FoodIcon from "./FoodIcon.jsx";
 import RecipeBuilder from "./RecipeBuilder.jsx";
 import {changeFoodLogTime} from "./drinkPresets.js";
@@ -71,7 +71,7 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
  const renderRow=({row,legacy:isLegacy})=>isLegacy?<div className="ft-food-day-row" key={"diary:"+row.id}><small>{consumptionLabel(row)}</small><FoodIcon id={row.iconId||"meal"} palette={p} width={34}/><span className="ft-food-day-name"><b>{row.description}</b><small>Original food diary</small></span></div>:<React.Fragment key={row.id}><button type="button" className="ft-food-day-row" aria-expanded={editing===row.id} onClick={()=>setEditing(v=>v===row.id?null:row.id)}><small>{consumptionLabel(row)}</small><FoodIcon id={row.iconId||(["drink","alcohol","caffeine"].includes(row.kind)?"beverages":"meal")} drinkKey={row.drinkKey} drinkSize={row.drinkSize} palette={p} width={34}/><span className="ft-food-day-name"><b>{row.type||row.note||row.kind}</b>{row.type&&row.note&&<small>{row.note}</small>}{Number.isFinite(row.ml)&&<small>{row.ml} ml</small>}{["meal","snack"].includes(row.kind)&&!Object.hasOwn(row,"portions")&&!row.ingredients?.length&&<small>Portions not set</small>}</span><PortionChips values={logPortions(row)} palette={p} visible={library.visible}/><ChevronDown size={16}/></button>{editing===row.id&&<>{["meal","snack"].includes(row.kind)&&<label className="ft-food-edit-row"><span>Meal category</span><select aria-label="Meal category" value={mealCategory(row)} onChange={e=>categorize(row,e.target.value)}>{[["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["snack","Snack"],["uncategorized","Uncategorized"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>}{["meal","snack"].includes(row.kind)?<MealContributionEditor key={row.id} row={row} library={library} palette={p} onClose={()=>setEditing(null)} onSaved={setNotice}/>:<><ConsumptionTimeEditor key={"time:"+row.id} row={row} onSaved={setNotice}/><small>Drink quantities are shown above. Delete the entry in the timeline details.</small></>}</>}</React.Fragment>;
  return <section className="ft-food-drink ft-food-day" style={theme} aria-label="Daily food overview">
   <NutritionDashboard nutrients={nutrients} preferences={prefs} palette={p} onPreferences={nutritionPreferences=>changeFoodLibrary(d=>({...d,nutritionPreferences}))}/>
-  <div className="ft-food-day-heading"><div><strong>Food diary</strong><small style={{display:"block"}}>{rows.length+legacy.length} entries</small></div><button type="button" aria-label="Add food or drink" onClick={()=>setAdding("uncategorized")}><Plus size={24}/></button></div>
+  <div className="ft-food-day-heading"><div><strong>Food diary</strong><small style={{display:"block"}}>{rows.length+legacy.length} entries</small></div><button type="button" aria-label="Add food or drink" onClick={()=>openAdd("uncategorized")}><Plus size={24}/></button></div>
   <div className="ft-food-diary-blocks">
    {blocks.map((block,index)=><section key={block.id} data-food-diary-block={block.id} className={"ft-food-diary-block"+(dragTarget===block.id?" ft-food-diary-drop":"")}>
     {block.movable||block.category==="snack"||block.category==="drink"?<div className="ft-food-diary-movable">
