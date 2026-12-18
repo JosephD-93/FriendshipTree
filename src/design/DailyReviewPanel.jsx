@@ -1,9 +1,9 @@
 import React,{useState,useEffect} from "react";
-import {Compass} from "lucide-react";
-import {readGoals} from "./lifeSections.js";
-import {readValues} from "./personalValues.js";
+import {Compass,Gem,Mountain} from "lucide-react";
+import {readGoals,saveGoals,lifeSections,sectionId,withAssociatedSections} from "./lifeSections.js";
+import {readValues,saveValues,makeValue} from "./personalValues.js";
 import {readReflections} from "./reflectionEngine.js";
-import {DAILY_REVIEW_FIELDS,DAILY_REVIEW_EVENT,localReviewDay,dailyReviews,saveDailyReview,morningIntention,morningSuggestions} from "./dailyReview.js";
+import {DAILY_REVIEW_FIELDS,DAILY_REVIEW_EVENT,localReviewDay,dailyReviews,saveDailyReview,morningIntention,morningSuggestions,reviewContextItems} from "./dailyReview.js";
 // Use the app-wide appearance tokens, including in the compact calendar view.
 const reviewControl={
  background:"var(--ft-ui-surface, color-mix(in srgb, currentColor 8%, transparent))",
@@ -13,14 +13,44 @@ const reviewControl={
 };
 const reviewSelected={...reviewControl,background:"var(--ft-ui-accent, #397d83)",color:"var(--ft-ui-on-accent, #fff)",borderColor:"var(--ft-ui-accent, #397d83)"};
 const reviewField={...reviewControl,width:"100%",resize:"none",textAlign:"start",lineHeight:1.45};
+
+const contextHeading={display:"inline-flex",alignItems:"center",gap:7,verticalAlign:"middle"};
+const contextCard={border:"1px solid var(--ft-ui-grid, currentColor)",borderRadius:"var(--ft-ui-radius, 10px)",padding:8,minWidth:0};
+const starters={value:[["Curiosity","Ask questions and keep learning.","knowledge"],["Compassion","Listen and respond with kindness.","social"],["Integrity","Act consistently with what I believe.","purpose"],["Creativity","Make time to explore new ideas.","creativity"],["Growth","Practise a skill and learn from mistakes.","growth"],["Connection","Give people my full attention.","social"]],goal:[["Develop a skill","","growth"],["Make time for meaningful relationships","","social"],["Build a sustainable exercise routine","","health"],["Find a healthier work–life balance","","rest"],["Work towards a meaningful career milestone","","purpose"]]};
+function ReviewContext({kind,items,onSaved,onUse}){
+ const value=kind==="value",Icon=value?Gem:Mountain;
+ const [adding,setAdding]=useState(false),[title,setTitle]=useState(""),[intention,setIntention]=useState(""),[area,setArea]=useState(""),[error,setError]=useState("");
+ function save(e){e.preventDefault();try{
+  if(!title.trim()||!sectionId(area))throw Error("Choose a name and a life area");
+  if(value){const rows=readValues(localStorage);saveValues(localStorage,[...rows,makeValue({title,intention,areas:[area]})])}
+  else{const rows=readGoals(localStorage);const id=globalThis.crypto?.randomUUID?.()||"goal-"+Date.now()+"-"+Math.random();saveGoals(localStorage,[...rows,withAssociatedSections({id,title:title.trim().slice(0,200),dimensionId:area,done:false,createdAt:new Date().toISOString()},[area])])}
+  setTitle("");setIntention("");setArea("");setAdding(false);setError("");onSaved();window.dispatchEvent(new Event("ft-review-context-saved"));
+ }catch(e){setError(e.message||"Could not save")}}
+ return <details style={contextCard}><summary style={{cursor:"pointer",fontWeight:600}}><span style={contextHeading}><Icon size={20} aria-hidden="true"/>{value?"My values":"Long-term goals"} <small style={{fontWeight:400,color:"var(--ft-ui-muted, inherit)"}}>({items.length})</small></span></summary>
+ <div style={{display:"grid",gap:8,paddingTop:8}}>
+ {items.length?items.map(item=><div key={item.id} style={{display:"flex",alignItems:"center",gap:6}}><div style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}><strong>{item.title}</strong>{value&&item.intention&&<small style={{display:"block"}}>{item.intention}</small>}</div><button type="button" style={reviewControl} aria-label={"Use "+item.title+" in reflection"} onClick={()=>onUse(item)}>+</button></div>):<small>{value?"What matters to you, even when nobody is watching?":"What would you like to be different in a year or two?"}</small>}
+ {!adding?<button type="button" style={reviewControl} onClick={()=>setAdding(true)}>{value?"Discover or add a value":"Explore or add a goal"}</button>:<form onSubmit={save} style={{display:"grid",gap:7}}>
+ <small>Ideas to consider. Tap to edit; nothing is saved until you confirm.</small><div style={{display:"flex",flexWrap:"wrap",gap:5}}>{starters[kind].map(([name,action,section])=><button type="button" key={name} style={{...reviewControl,minHeight:36}} onClick={()=>{setTitle(name);setIntention(action);setArea(section)}}>{name}</button>)}</div>
+ <label>{value?"Value":"Goal"}<input style={reviewField} value={title} maxLength={value?100:200} onChange={e=>setTitle(e.target.value)} required/></label>
+ {value&&<label>How I want to live this value (optional)<textarea style={reviewField} rows={2} maxLength={500} value={intention} onChange={e=>setIntention(e.target.value)}/></label>}
+ <label>Life area<select style={reviewField} value={area} required onChange={e=>setArea(e.target.value)}><option value="">Select an area</option>{lifeSections.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+ <button style={reviewSelected} type="submit" disabled={!title.trim()||!area}>Save {value?"value":"goal"}</button><button style={reviewControl} type="button" onClick={()=>{setAdding(false);setError("")}}>Cancel</button>{error&&<small role="alert">{error}</small>}
+ </form>}
+ </div></details>
+}
+
 export default function DailyReviewPanel({selectedDay=null,compact=false,tasks=[],events=[]}){
  const [ownDay,setDay]=useState(()=>localReviewDay()),[period,setPeriod]=useState("morning"),[answers,setAnswers]=useState({}),[records,setRecords]=useState(()=>readReflections(localStorage)),[error,setError]=useState(""),[editingMorning,setEditingMorning]=useState(false);
  useEffect(()=>{const refresh=()=>setRecords(readReflections(localStorage));window.addEventListener(DAILY_REVIEW_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(DAILY_REVIEW_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);
+ const [,refreshContext]=useState(0);
+ useEffect(()=>{const refresh=()=>refreshContext(n=>n+1);window.addEventListener("ft-review-context-saved",refresh);window.addEventListener("storage",refresh);window.addEventListener("focus",refresh);return()=>{window.removeEventListener("ft-review-context-saved",refresh);window.removeEventListener("storage",refresh);window.removeEventListener("focus",refresh)}},[]);
  const day=selectedDay||ownDay;
  let goals=[],values=[];try{goals=readGoals(localStorage)}catch{}try{values=readValues(localStorage)}catch{}
  const suggestions=morningSuggestions({day,tasks,events,goals,values,rows:records,limit:6});
  const latest=dailyReviews(records,day).find(row=>row.period===period);
  const intention=morningIntention(records,day),showMorningSummary=compact&&period==="morning"&&!!intention,showForm=!showMorningSummary||editingMorning;
+ const context=reviewContextItems({goals,values});
+ const useContext=(item,kind)=>{const field=period==="morning"?"matters":"align",line=period==="morning"?(kind==="value"?(item.intention||"Live my value of "+item.title):"Take a step towards "+item.title):(kind==="value"?"How did I live "+item.title+" today?":"How did I move towards "+item.title+" today?");setAnswers(old=>{const base=showMorningSummary&&!editingMorning?Object.fromEntries(intention.fields.map(f=>[f.key,f.value])):old;return {...base,[field]:[...new Set([...(base[field]||"").split("\n").filter(Boolean),line])].join("\n").slice(0,1000)}});if(period==="morning")setEditingMorning(true)};
  const changeDay=value=>{setDay(value);setAnswers({});setEditingMorning(false);setError("")};
  const changePeriod=value=>{if(value===period)return;setPeriod(value);setAnswers({});setEditingMorning(false);setError("")};
  const save=e=>{e.preventDefault();try{const next=saveDailyReview(localStorage,{day,period,answers});setRecords(next);setAnswers({});setEditingMorning(false);setError("")}catch(err){setError(err.message||"Could not save reflection")}};
@@ -28,6 +58,9 @@ export default function DailyReviewPanel({selectedDay=null,compact=false,tasks=[
  <p style={{margin:0,color:"var(--ft-ui-muted, inherit)",fontSize:"var(--ft-ui-caption, 12px)",lineHeight:1.5}}>Optional reflections, not scores. Write as much or as little as you like. Previous entries remain in your history.</p>
  {!selectedDay&&<label>Date <input style={reviewField} type="date" value={day} onChange={e=>changeDay(e.target.value)}/></label>}
  <div role="group" aria-label="Reflection time" style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:8}}>{[["morning","Morning intention"],["evening","Evening review"]].map(([key,label])=><button key={key} type="button" style={{...(period===key?reviewSelected:reviewControl),whiteSpace:"normal",lineHeight:1.25}} aria-pressed={period===key} onClick={()=>changePeriod(key)}>{label}</button>)}</div>
+ {period==="evening"&&<details open style={contextCard}><summary style={{fontWeight:600,cursor:"pointer"}}><span style={contextHeading}><Compass size={20} aria-hidden="true"/>Today’s intentions</span></summary><div style={{display:"grid",gap:6,paddingTop:8}}>{intention?intention.fields.map(f=><div key={f.key}><small style={{color:"var(--ft-ui-muted, inherit)"}}>{f.label}</small><p style={{margin:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{f.value}</p></div>):<small>No morning intention recorded for this day.</small>}</div></details>}
+ <ReviewContext kind="value" items={context.values} onSaved={()=>refreshContext(n=>n+1)} onUse={item=>useContext(item,"value")}/>
+ <ReviewContext kind="goal" items={context.goals} onSaved={()=>refreshContext(n=>n+1)} onUse={item=>useContext(item,"goal")}/>
  {showMorningSummary&&<section aria-label="Saved morning intention" style={{display:"grid",gap:8}}>{intention.fields.map(({key,label,value})=><div key={key} style={{minWidth:0}}><small style={{color:"var(--ft-ui-muted, inherit)"}}>{label}</small><p style={{margin:"3px 0 0",whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{value}</p></div>)}{!editingMorning&&<button type="button" style={reviewControl} onClick={()=>{setAnswers(Object.fromEntries(intention.fields.map(f=>[f.key,f.value])));setEditingMorning(true);setError("")}}>Edit intention</button>}</section>}
  {period==="morning"&&suggestions.length>0&&<section aria-label="Suggestions for the day" style={{display:"grid",gap:6}}><strong>Suggestions for today</strong>{suggestions.map(s=><div key={s.id} style={{display:"flex",gap:6,alignItems:"center"}}><span style={{flex:1,minWidth:0}}>{s.text}<small style={{display:"block",color:"var(--ft-ui-muted, inherit)"}}>{s.reason}</small></span><button type="button" style={reviewControl} aria-label={"Use suggestion: "+s.text} onClick={()=>{setAnswers(old=>{const base=showMorningSummary&&!editingMorning?Object.fromEntries(intention.fields.map(f=>[f.key,f.value])):old;const field=s.field||"matters",lines=(base[field]||"").split("\n");return {...base,[field]:lines.includes(s.text)?base[field]:[base[field],s.text].filter(Boolean).join("\n").slice(0,1000)}});setEditingMorning(true)}}>+</button></div>)}</section>}
  {showForm&&<form onSubmit={save} style={{display:"grid",gap:8}}>{DAILY_REVIEW_FIELDS[period].map(([key,label])=><label key={key} style={{display:"grid",gap:4}}>{label}<textarea style={reviewField} rows={3} maxLength={1000} value={answers[key]||""} onChange={e=>setAnswers(old=>({...old,[key]:e.target.value}))}/></label>)}<button type="submit" style={{...reviewSelected,opacity:Object.values(answers).some(value=>value.trim())?1:.45}} disabled={!Object.values(answers).some(value=>value.trim())}>Save {period==="morning"?"intention":"review"}</button>{showMorningSummary&&editingMorning&&<button type="button" style={reviewControl} onClick={()=>{setEditingMorning(false);setAnswers({});setError("")}}>Cancel edit</button>}</form>}

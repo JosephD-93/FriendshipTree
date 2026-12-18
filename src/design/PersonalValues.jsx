@@ -1,12 +1,13 @@
-import React,{useState} from "react";
+import React,{useState,useEffect} from "react";
 import {lifeSections} from "./lifeSections.js";
 import {readValues,saveValues,makeValue,updateValue} from "./personalValues.js";
 export default function PersonalValues({dimensionId,palette:p}){
  const [values,setValues]=useState(()=>{try{return readValues(localStorage)}catch{return []}});
  const [title,setTitle]=useState(""),[intention,setIntention]=useState(""),[areas,setAreas]=useState([dimensionId]),[error,setError]=useState("");
  const [editing,setEditing]=useState(null);
+ useEffect(()=>{const refresh=()=>{try{setValues(readValues(localStorage))}catch{}};window.addEventListener("ft-review-context-saved",refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener("ft-review-context-saved",refresh);window.removeEventListener("storage",refresh)}},[]);
  const visible=values.filter(value=>value.areas.includes(dimensionId));
- const save=next=>{try{saveValues(localStorage,next);setValues(next);setError("")}catch(e){setError(e.message||"Could not save values")}};
+ const save=next=>{try{saveValues(localStorage,next);setValues(next);setError("");window.dispatchEvent(new Event("ft-review-context-saved"))}catch(e){setError(e.message||"Could not save values")}};
  const button={background:"transparent",border:"1px solid "+p.grid,color:p.text,borderRadius:9,padding:"6px 9px"};
  return <details><summary>Values &amp; intentions ({visible.length})</summary>
  <div style={{display:"grid",gap:8,paddingTop:8}}>

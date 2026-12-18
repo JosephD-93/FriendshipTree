@@ -49,3 +49,9 @@ export function morningSuggestions({day,today=localReviewDay(),tasks=[],goals=[]
  add("space","Leave some room for rest or an unexpected change","Flexible plan");
  return suggestions.slice(0,Math.max(0,limit));
 }
+
+// Read-only review context. Do not surface hidden records or completed goals.
+export function reviewContextItems({goals=[],values=[]}={}){
+ const visible=r=>r&&typeof r.title==="string"&&r.title.trim()&&!r.private&&!r.isPrivate&&!r.privateActivity&&!r.privateActivityId&&!r.hidden&&!r.camouflaged&&!r.scrapped&&(!r.visibility||["public","visible","normal"].includes(r.visibility));
+ return {values:values.filter(visible),goals:goals.filter(r=>visible(r)&&!r.done)};
+}

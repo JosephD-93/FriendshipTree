@@ -16,8 +16,9 @@ import {unusualContributionPrompts} from "./contextualReflections.js";
 import {readContributions,saveContributions,CONTRIBUTION_LEVELS} from "./contributionModel.js";
 export default function SectionActivities({dimensionId,tasks,setTasks,palette}){
  const [contributions,setContributions]=useState(()=>readContributions(localStorage)),[reflectionText,setReflectionText]=useState(""),[reflectionHistory,setReflectionHistory]=useState(()=>readReflections(localStorage)),[reflectionTopic,setReflectionTopic]=useState(null),[associated,setAssociated]=useState([]),[goals,setGoals]=useState(()=>{try{return readGoals(localStorage)}catch{return []}}),[title,setTitle]=useState(""),[editing,setEditing]=useState(null),[error,setError]=useState("");
+ useEffect(()=>{const refresh=()=>{try{setGoals(readGoals(localStorage))}catch{}};window.addEventListener("ft-review-context-saved",refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener("ft-review-context-saved",refresh);window.removeEventListener("storage",refresh)}},[]);
  const day=taskDay(),p=palette,items=sectionItems(tasks,dimensionId).filter(t=>!t.scrapped),mine=sectionItems(goals,dimensionId);
- function changeGoals(fn){try{const next=fn(readGoals(localStorage));saveGoals(localStorage,next);setGoals(next);setError("")}catch(e){setError(e.message||"Could not save goals")}}
+ function changeGoals(fn){try{const next=fn(readGoals(localStorage));saveGoals(localStorage,next);setGoals(next);setError("");window.dispatchEvent(new Event("ft-review-context-saved"))}catch(e){setError(e.message||"Could not save goals")}}
  const unusual=unusualContributionPrompts({records:contributions,area:dimensionId,history:reflectionHistory});
  const suggestions=[...unusual,...recommendReflections({activities:[...items,...mine],history:reflectionHistory,limit:5}).filter(prompt=>prompt.area===dimensionId)].slice(0,5);
  const selectedPrompt=suggestions.find(x=>x.id===reflectionTopic)||suggestions[0];
