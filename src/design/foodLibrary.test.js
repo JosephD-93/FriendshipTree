@@ -141,3 +141,17 @@ test("saving a logged meal as a new preset retains estimate provenance",()=>{con
 import {foodEditorTime} from "./drinkPresets.js";
 test("food time rounds to ten minutes without choosing a future time or crossing midnight",()=>{const now=new Date(2026,11,18,18,7);assert.equal(foodEditorTime("18:07","2026-12-18",now),"18:00");assert.equal(foodEditorTime("12:16","2026-12-18",now),"12:20");assert.equal(foodEditorTime("23:58","2026-12-17",now),"23:50");assert.equal(foodEditorTime("bad","2026-12-18",now),"");});
 test("food confirmation is at the top, category tabs and collection preview replace old controls",()=>{const food=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8"),meal=readFileSync(new URL("./MealComposer.jsx",import.meta.url),"utf8"),panel=readFileSync(new URL("./FoodLibraryPanel.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("./QuickFoodDrink.css",import.meta.url),"utf8");assert.match(food,/form=\{mealFormId\}/);assert.match(food,/aria-label="Food categories"/);assert.match(meal,/<form id=\{formId\}/);assert.doesNotMatch(meal,/width=\{36\} add/);assert.match(panel,/setCollection\(dailyDozen\(\)\)/);assert.match(css,/appearance:none;-webkit-appearance:none/);});
+
+import {foodDiaryBlocks,moveFoodDiaryBlock,mealCategory} from "./dailyFoodEntries.js";
+test("meal sections retain explicit categories and arrange standalone snacks and drinks by time",()=>{
+ const day="2026-12-18",rows=[{id:"b",day,kind:"meal",mealCategory:"breakfast",time:"08:00"},{id:"s",day,kind:"snack",time:"10:00"},{id:"d",day,kind:"drink",time:"14:00"},{id:"u",day,kind:"meal",time:"13:00"}];
+ const blocks=foodDiaryBlocks(rows.map(row=>({row,legacy:false})));
+ assert.equal(mealCategory(rows[3]),"uncategorized");assert.deepEqual(blocks.map(b=>b.id),["section:breakfast","entry:s","section:lunch","section:uncategorized","entry:d","section:dinner"]);
+ const updated=moveFoodDiaryBlock(rows,day,"d",blocks,"section:breakfast");assert.equal(updated.find(r=>r.id==="d").time,"14:00");
+ assert.equal(foodDiaryBlocks(updated.map(row=>({row,legacy:false})))[0].id,"entry:d");
+ assert.deepEqual(moveFoodDiaryBlock(rows,day,"b",blocks,"section:dinner"),rows);
+});
+test("food diary exposes category-specific selection and touch reorder handles",()=>{
+ const source=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8");parse(source,{sourceType:"module",plugins:["jsx"]});
+ assert.match(source,/mealCategory=\{adding\}/);assert.match(source,/onPointerDown=\{e=>startDrag\(e,block\)\}/);assert.match(source,/moveFoodDiaryBlock\(latest,day/);
+});
