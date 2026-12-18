@@ -402,3 +402,5 @@ test("bottom bar retains vertical primary row and horizontal sub-branches",()=>{
  const result=quickAddLayout(412,890,{left:0,right:412,top:820,bottom:890,width:412,height:70},{left:309,right:412,top:820,bottom:890,width:103,height:70});
  assert.equal(result.side,false);assert.equal(result.anchorStyle.bottom,78);assert.equal(result.anchorStyle.flexDirection,"column");assert.equal(result.rowStyle.flexDirection,"row-reverse");assert.ok(result.anchorStyle.maxHeight>5*54);
 });
+
+test("daily view ends after the selected date without a second-day preview",()=>{assert.doesNotMatch(source,/nextTimeline|setNextOpen/);assert.match(source,/className:"ft-daily-planner-timetable"\},Timeline\(\{date:day\}\)\)/);assert.match(dailyGridSource,/<DailyReviewPanel key=\{day\} selectedDay=\{day\} compact/);});
