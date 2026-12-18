@@ -30,3 +30,7 @@ test("day plan draws on real tasks, goals and values, excludes private and compl
 });
 
 test("earlier public review suggestions preserve their response field and omit private records",()=>{const day="2026-12-18";const rows=[{kind:"daily-review",day:"2026-12-17",period:"evening",answers:{grow:"Try a smaller step"}},{kind:"daily-review",day:"2026-12-17",period:"morning",privateActivityId:"private",answers:{response:"Private response"}},{kind:"daily-review",day:"2026-12-16",period:"morning",answers:{response:"Take a break"}}];const suggestions=morningSuggestions({day,today:day,rows,limit:6});assert.equal(suggestions.find(s=>s.id==="reflection").text,"Try a smaller step");assert.equal(suggestions.find(s=>s.id==="response").field,"response");assert.equal(suggestions.find(s=>s.id==="response").text,"Take a break");});
+
+import {readFileSync} from "node:fs";
+import {parse} from "@babel/parser";
+test("daily intention compass belongs to the existing expandable compact summary",()=>{const source=readFileSync(new URL("./DailyReviewPanel.jsx",import.meta.url),"utf8");parse(source,{sourceType:"module",plugins:["jsx"]});assert.match(source,/<summary[^>]*>\{compact\?<><span[^>]*><Compass size=\{23\}/);assert.match(source,/intention\?\.preview/);});
