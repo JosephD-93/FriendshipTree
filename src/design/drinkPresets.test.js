@@ -54,3 +54,5 @@ test("late logging uses consumption time; retiming preserves identity and nutrit
  assert.deepEqual(removeFoodLog([...moved,unrelated],"coffee",day),[unrelated]);
  assert.deepEqual(removeFoodLog(moved,"coffee","2026-12-16"),moved);
 });
+
+test("retiming clears manual diary order only when the actual time changes",()=>{const day="2026-12-17",now=new Date(2026,11,17,17,40),row={...makeDrinkLog({key:"coffee",size:1,day,time:"11:00",id:"coffee",draft:{ml:250},now}),diaryPosition:500};assert.equal(changeFoodLogTime([row],row.id,day,"11:00",now)[0].diaryPosition,500);const moved=changeFoodLogTime([row],row.id,day,"12:00",now)[0];assert.equal(Object.hasOwn(moved,"diaryPosition"),false);assert.equal(moved.ml,250);assert.equal(row.diaryPosition,500);});

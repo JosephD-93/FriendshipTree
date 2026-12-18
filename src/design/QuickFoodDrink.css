@@ -88,3 +88,20 @@
 .ft-food-drink input[type=checkbox]:focus-visible{outline:2px solid var(--fd-accent);outline-offset:3px}
 .ft-fd-template{display:grid;gap:6px;border:1px solid var(--fd-grid);padding:8px;border-radius:var(--ft-ui-radius,8px)}
 .ft-fd-template[open]>small{display:block;margin:8px 0}.ft-fd-template summary{cursor:pointer}
+
+.ft-food-diary-blocks{display:grid;gap:7px;min-width:0}
+.ft-food-diary-block{position:relative;border:1px solid var(--fd-grid);border-radius:var(--ft-ui-radius,10px);min-width:0;background:var(--fd-bg)}
+.ft-food-diary-section-header,.ft-food-diary-movable{display:flex;align-items:center;min-width:0;gap:3px}
+.ft-food-drink .ft-food-diary-section-header button,.ft-food-drink .ft-food-diary-grip{border:0;background:transparent}
+.ft-food-drink .ft-food-diary-plus{color:var(--fd-accent);display:grid;place-items:center;flex:none;min-width:44px}
+.ft-food-drink .ft-food-diary-title{display:flex;align-items:center;justify-content:space-between;gap:7px;flex:1;text-align:left;min-width:0;padding:8px}
+.ft-food-diary-title>span{display:grid;gap:2px}
+.ft-food-drink .ft-food-diary-grip{min-width:32px;width:32px;align-self:stretch;display:grid;place-items:center;padding:0;color:var(--fd-muted);touch-action:none;cursor:grab}
+.ft-food-diary-movable .ft-food-day-row{border:0;background:transparent}
+.ft-food-diary-order{display:grid;gap:3px;align-self:flex-start}
+.ft-food-drink .ft-food-diary-order button{min-width:32px;min-height:32px;display:grid;place-items:center;padding:0}
+.ft-food-diary-end{height:12px;border-radius:3px}
+.ft-food-diary-drop{box-shadow:0 -3px 0 var(--fd-accent)}
+.ft-food-diary-additions{display:flex;gap:7px}
+.ft-food-drink .ft-food-diary-additions button{display:flex;align-items:center;justify-content:center;gap:6px;flex:1}
+.ft-food-diary-additions svg{color:var(--fd-accent)}

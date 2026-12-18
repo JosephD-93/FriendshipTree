@@ -30,3 +30,34 @@ export function dailyFoodEntries(day,diary=[],logs=[]){
  }
  return rows.sort(compareConsumption);
 }
+
+// Explicit meal categories are independent of consumption time and recipe identity.
+export const MEAL_SECTIONS=[["breakfast","Breakfast",480],["lunch","Lunch",720],["dinner","Dinner",1080]];
+export const mealCategory=entry=>{
+ if(["drink","alcohol","caffeine"].includes(entry?.kind)||entry?.entryType==="drink")return "drink";
+ if(["breakfast","lunch","dinner","snack","uncategorized"].includes(entry?.mealCategory))return entry.mealCategory;
+ return entry?.kind==="snack"?"snack":"uncategorized";
+};
+export function foodDiaryBlocks(entries){
+ const sections=[...MEAL_SECTIONS,["uncategorized","Uncategorized",1439]];
+ const blocks=sections.map(([id,label,fallback])=>{
+  const items=entries.filter(x=>mealCategory(x.row)===id).sort((a,b)=>compareConsumption(a.row,b.row));
+  return {id:"section:"+id,category:id,label,items,position:items.length?(consumptionMinute(items[0].row)??fallback):fallback};
+ }).filter(b=>b.category!=="uncategorized"||b.items.length);
+ for(const item of entries){
+  const category=mealCategory(item.row);if(!["snack","drink"].includes(category))continue;
+  blocks.push({id:(item.legacy?"legacy:":"entry:")+item.row.id,category,items:[item],position:!item.legacy&&Number.isFinite(item.row.diaryPosition)?item.row.diaryPosition:consumptionMinute(item.row)??1439, movable:!item.legacy});
+ }
+ return blocks.sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id));
+}
+// Display order only: moving a snack or drink never fabricates a consumption timestamp.
+export function moveFoodDiaryBlock(rows,day,id,blocks,beforeId){
+ const source=blocks.find(b=>b.id==="entry:"+id&&b.movable);
+ if(!source||source.id===beforeId)return rows;
+ const rest=blocks.filter(b=>b.id!==source.id);
+ const index=beforeId===null?rest.length:rest.findIndex(b=>b.id===beforeId);
+ if(index<0)return rows;
+ const prev=rest[index-1]?.position,next=rest[index]?.position;
+ const position=prev===undefined?(next??0)-1:next===undefined?prev+1:prev===next?next-0.000001:(prev+next)/2;
+ return rows.map(r=>r.day===day&&String(r.id)===String(id)&&["snack","drink"].includes(mealCategory(r))?{...r,diaryPosition:position}:r);
+}

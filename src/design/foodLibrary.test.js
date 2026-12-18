@@ -131,7 +131,8 @@ test("confirmed equivalents fill only missing nutrients and remain marked after 
 test("nutrition dashboard and recipe editor compile and expose requested controls",()=>{
  for(const path of ["NutritionDashboard.jsx","RecipeBuilder.jsx","DailyFoodOverview.jsx","FoodLibraryPanel.jsx","QuickFoodDrink.jsx","SymptomDaily.jsx","HealthVaultAccess.jsx","DailyReviewPanel.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
  const overview=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8");
- assert.ok(overview.indexOf("<NutritionDashboard")<overview.indexOf("<strong>Meals, snacks"));
+ const dashboard=overview.indexOf("<NutritionDashboard"),diary=overview.indexOf("<strong>Food diary");
+ assert.ok(dashboard>=0&&diary>dashboard,"Nutrition dashboard must appear above the diary");
  const symptom=readFileSync(new URL("./SymptomDaily.jsx",import.meta.url),"utf8");
  assert.match(symptom,/function LockedSymptomPreview\(\)/);assert.match(symptom,/Unlock symptom records/);
 });
@@ -141,3 +142,17 @@ test("saving a logged meal as a new preset retains estimate provenance",()=>{con
 import {foodEditorTime} from "./drinkPresets.js";
 test("food time rounds to ten minutes without choosing a future time or crossing midnight",()=>{const now=new Date(2026,11,18,18,7);assert.equal(foodEditorTime("18:07","2026-12-18",now),"18:00");assert.equal(foodEditorTime("12:16","2026-12-18",now),"12:20");assert.equal(foodEditorTime("23:58","2026-12-17",now),"23:50");assert.equal(foodEditorTime("bad","2026-12-18",now),"");});
 test("food confirmation is at the top, category tabs and collection preview replace old controls",()=>{const food=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8"),meal=readFileSync(new URL("./MealComposer.jsx",import.meta.url),"utf8"),panel=readFileSync(new URL("./FoodLibraryPanel.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("./QuickFoodDrink.css",import.meta.url),"utf8");assert.match(food,/form=\{mealFormId\}/);assert.match(food,/aria-label="Food categories"/);assert.match(meal,/<form id=\{formId\}/);assert.doesNotMatch(meal,/width=\{36\} add/);assert.match(panel,/setCollection\(dailyDozen\(\)\)/);assert.match(css,/appearance:none;-webkit-appearance:none/);});
+
+import {foodDiaryBlocks,moveFoodDiaryBlock,mealCategory} from "./dailyFoodEntries.js";
+test("meal sections retain explicit categories and arrange standalone snacks and drinks by time",()=>{
+ const day="2026-12-18",rows=[{id:"b",day,kind:"meal",mealCategory:"breakfast",time:"08:00"},{id:"s",day,kind:"snack",time:"10:00"},{id:"d",day,kind:"drink",time:"14:00"},{id:"u",day,kind:"meal",time:"13:00"}];
+ const blocks=foodDiaryBlocks(rows.map(row=>({row,legacy:false})));
+ assert.equal(mealCategory(rows[3]),"uncategorized");assert.deepEqual(blocks.map(b=>b.id),["section:breakfast","entry:s","section:lunch","section:uncategorized","entry:d","section:dinner"]);
+ const updated=moveFoodDiaryBlock(rows,day,"d",blocks,"section:breakfast");assert.equal(updated.find(r=>r.id==="d").time,"14:00");
+ assert.equal(foodDiaryBlocks(updated.map(row=>({row,legacy:false})))[0].id,"entry:d");
+ assert.deepEqual(moveFoodDiaryBlock(rows,day,"b",blocks,"section:dinner"),rows);
+});
+test("food diary exposes category-specific selection and touch reorder handles",()=>{
+ const source=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8");parse(source,{sourceType:"module",plugins:["jsx"]});
+ assert.match(source,/mealCategory=\{adding\}/);assert.match(source,/onPointerDown=\{e=>startDrag\(e,block\)\}/);assert.match(source,/moveFoodDiaryBlock\(latest,day/);
+});
