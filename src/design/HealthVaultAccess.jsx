@@ -17,7 +17,7 @@ export default function HealthVaultAccess({onUnlock,busy=false,error="",preferDe
  useEffect(()=>{const clear=()=>{if(document.hidden&&!running.current){setSecret("");setRepeat("");setCode("");setConfirmed(false);setRisk(false)}};document.addEventListener("visibilitychange",clear);return()=>document.removeEventListener("visibilitychange",clear)},[]);
  const disabled=working||busy;
  async function run(fn){if(running.current||busy)return;running.current=true;setWorking(true);setNotice("");try{await fn()}catch(e){if(mounted.current){setNotice(e?.message||"Unable to unlock");setVault(read())}}finally{running.current=false;if(mounted.current)setWorking(false)}}
- async function fingerprint(){await run(async()=>{const r=await native.unlock(args(id));if(!mounted.current||document.hidden)return;const current=read();if(current?.config?.vaultId!==id)throw Error("Health records changed. Reopen the unlock panel.");await onUnlock(r.secret)})}
+ async function fingerprint(){await run(async()=>{const r=await native.unlock(args(id));if(!mounted.current||document.hidden)return;const current=read();if(current?.config?.vaultId!==id)throw Error("Health records changed. Reopen the unlock panel.");if(await onUnlock(r.secret))try{localStorage.setItem("ft_health_unlock_preference","fingerprint")}catch{}})}
  async function manual(e){e.preventDefault();await run(async()=>{
   // Preserve exact existing passwords; normalize only a recognised recovery-code format.
   const entered=existing?secret:method==="recovery"?(code||normalizeHealthCode(secret)):secret;let value=entered,v;
@@ -27,13 +27,13 @@ export default function HealthVaultAccess({onUnlock,busy=false,error="",preferDe
   if(enable&&biometric.available&&!biometric.enrolled){try{await native.enroll({...args(vid),secret:value});if(mounted.current)setBiometric({available:true,enrolled:true})}catch(e){if(mounted.current){setNotice("Records are safe. Fingerprint setup was not completed. Use your PIN, password or recovery code to try again.");setSecret("");setRepeat("");setCode("");setConfirmed(false);setRisk(false);setFallback(true)}return}}
   if(!mounted.current||document.hidden)return;
   const current=read();if(current?.config?.vaultId!==vid)throw Error("Health records changed. Reopen the unlock panel.");
-  if(await onUnlock(value)){if(mounted.current){setSecret("");setRepeat("");setCode("");setConfirmed(false);setRisk(false)}}
+  if(await onUnlock(value)){try{localStorage.setItem("ft_health_unlock_preference","manual")}catch{}if(mounted.current){setSecret("");setRepeat("");setCode("");setConfirmed(false);setRisk(false)}}
  })}
  // Only explicitly opened symptom access panels opt into the preferred
  // biometric prompt. The manual form remains an alternative to the same vault.
  useEffect(()=>{if(!preferDefault||!existing||!id||!biometric.enrolled||!biometric.available||autoAttempt.current)return;let preferred="fingerprint";try{preferred=localStorage.getItem("ft_health_unlock_preference")||"fingerprint"}catch{}autoAttempt.current=true;if(preferred==="fingerprint"&&!document.hidden)void fingerprint();else setFallback(true)},[preferDefault,existing,id,biometric.enrolled,biometric.available]);
- const chooseManual=()=>{setFallback(true);if(preferDefault)try{localStorage.setItem("ft_health_unlock_preference","manual")}catch{}};
- const chooseFingerprint=()=>{if(preferDefault)try{localStorage.setItem("ft_health_unlock_preference","fingerprint")}catch{}void fingerprint()};
+ const chooseManual=()=>{autoAttempt.current=true;setFallback(true)};
+ const chooseFingerprint=()=>{autoAttempt.current=true;void fingerprint()};
  async function forget(){await run(async()=>{if(!window.confirm("Remove fingerprint access on this device? You will need your PIN, password or recovery code."))return;await native.forget(args(id));if(mounted.current){setBiometric(b=>({...b,enrolled:false}));setFallback(true)}})}
  if(vault?.broken)return <p role="alert">Encrypted health records could not be read. Do not create a replacement vault.</p>;
  return <div className="ft-health-access">
