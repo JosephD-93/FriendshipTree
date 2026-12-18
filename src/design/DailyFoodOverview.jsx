@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from "react";
 import {Plus,X,Star,Check,ChevronDown} from "lucide-react";
 import FoodIcon from "./FoodIcon.jsx";
+import NutritionDashboard from "./NutritionDashboard.jsx";
 import QuickFoodDrink from "./QuickFoodDrink.jsx";
 import CronometerHistory from "./CronometerHistory.jsx";
 import {useFoodLibrary,changeFoodLibrary} from "./FoodLibraryPanel.jsx";
@@ -44,6 +45,7 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
  const totals=dayNutrition(foodLogs,day),imported=dailyNutrition(crono)[day];
  const theme={"--fd-bg":p.surface,"--fd-ink":p.text,"--fd-grid":p.grid,"--fd-muted":p.muted,"--fd-accent":p.accent};
  return <section className="ft-food-drink ft-food-day" style={theme} aria-label="Daily food overview">
+  <NutritionDashboard totals={totals} preferences={library.nutritionDisplay} onPreferences={nutritionDisplay=>changeFoodLibrary(d=>({...d,nutritionDisplay}))} palette={p}/>
   <div className="ft-food-day-heading"><div><strong>Meals, snacks &amp; drinks</strong><small style={{display:"block"}}>{rows.length+legacy.length} entries</small></div><button type="button" aria-label={adding?"Close add food":"Add food or drink"} aria-expanded={adding} onClick={()=>setAdding(v=>!v)}>{adding?<X size={22}/>:<Plus size={24}/>}</button></div>
   {adding&&<div className="ft-food-day-section"><QuickFoodDrink key={day} day={day} palette={p} initialOpen initialMode="food"/></div>}
   {!rows.length&&!legacy.length&&<small>No food or drink recorded for this day.</small>}
@@ -53,7 +55,7 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
   <section className="ft-food-day-section"><div className="ft-food-day-heading"><strong>Food-group portions</strong><select aria-label="Tracking collection" value={collectionId} onChange={e=>setCollectionId(e.target.value)}><option value="">All visible groups</option>{library.collections.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
   {GROUPS.filter(([id])=>active?Object.hasOwn(active.targets,id):library.visible.includes(id)).map(([id,label])=>{const n=progress[id]||0,target=active?.targets[id];return <div key={id} className="ft-food-group-total"><FoodIcon id={id} palette={p} width={28}/><span>{label}</span>{target>0&&<span className="ft-food-progress"><span style={{width:Math.min(100,n/target*100)+"%"}}/></span>}<b>{fmt(n)}{target>0?" / "+target:""}</b></div>})}
   <small>{active?.period==="week"?"Week to selected day. ":""}Known portions from local logs. Unclassified meals are not counted automatically.</small></section>
-  <section className="ft-food-day-section"><strong>Nutritional breakdown</strong><div className="ft-food-nutrient-grid">{NUTRIENT_FIELDS.slice(0,6).map(([id,label,unit])=><div key={id}><small>{label}</small><b>{Object.hasOwn(totals.amounts,id)?fmt(totals.amounts[id])+" "+unit:"—"}</b><small>{totals.counts[id]||0}/{totals.entries} entries</small></div>)}</div><details><summary>Vitamins, minerals and other nutrients</summary>{NUTRIENT_FIELDS.slice(6).map(([id,label,unit])=><div key={id} className="ft-food-group-total"><span>{label}</span><b>{Object.hasOwn(totals.amounts,id)?fmt(totals.amounts[id])+" "+unit:"—"}</b><small>{totals.counts[id]||0}/{totals.entries} entries</small></div>)}</details><small>Known amounts only; missing values are not zero. Imported and original diary totals are separate to prevent double counting.</small>
+  <section className="ft-food-day-section"><strong>Imported nutrition</strong>
   {legacy.some(r=>r.totals)&&<details><summary>Original diary nutrients</summary>{NUTRIENT_FIELDS.map(([id,label,unit])=>{const key=id==="kcal"?"calories":id,values=legacy.map(r=>r.totals?.[key]).filter(Number.isFinite);return values.length?<div key={id}>{label}: {fmt(values.reduce((a,b)=>a+b,0))} {unit}</div>:null})}</details>}
   {imported&&<details><summary>Cronometer · {imported.source}</summary>{Object.entries(imported.nutrients).map(([k,v])=><div key={k} className="ft-food-group-total"><span>{k}</span><b>{fmt(v)}</b></div>)}</details>}
   </section>
