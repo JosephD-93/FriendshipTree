@@ -22,9 +22,9 @@ export function morningIntention(rows,day){
 }
 
 // Suggest intentions, never silently schedule or complete work. Keep private items out.
-export function morningSuggestions({day,today=localReviewDay(),tasks=[],goals=[],values=[],events=[],limit=3}={}){
+export function morningSuggestions({day,today=localReviewDay(),tasks=[],goals=[],values=[],events=[],rows=[],limit=6}={}){
  if(!day||day<today)return [];
- const publicItem=r=>r&&r.private!==true&&r.isPrivate!==true&&!["hidden","private","alias","camouflaged"].includes(r.visibility)&&!r.scrapped;
+ const publicItem=r=>r&&!r.private&&!r.isPrivate&&!r.privateActivity&&!r.privateActivityId&&!r.hidden&&!r.camouflaged&&(!r.visibility||["public","visible","normal"].includes(r.visibility))&&!r.scrapped;
  const active=tasks.filter(t=>publicItem(t)&&!t.done&&!t.locationDetected&&!t.activityEvidence?.some(e=>e.source==="visit")&&t.category!=="shopping"&&t.category!=="inbox"&&t.category!=="sort");
  const timed=active.filter(t=>t.time&&t.scheduledDay===day);
  const due=active.filter(t=>!t.time&&(t.deadline&&t.deadline<=day||t.preferred===day||t.category==="now"&&(t.assignedDay||today)<=day)).sort((a,b)=>String(a.deadline||"9999").localeCompare(String(b.deadline||"9999")));
@@ -33,13 +33,17 @@ export function morningSuggestions({day,today=localReviewDay(),tasks=[],goals=[]
  const related=(a,b)=>areas(a).some(x=>areas(b).includes(x));
  const upcoming=planned.filter(e=>!e.schoolDay&&!e.allDay);
  const suggestions=[];
- const add=(id,text,reason)=>{if(text&&text.trim()&&!suggestions.some(s=>s.text===text))suggestions.push({id,text,reason})};
+ const add=(id,text,reason,field="matters")=>{if(typeof text==="string"&&text.trim()&&!suggestions.some(s=>s.text===text))suggestions.push({id,text,reason,field})};
  if(due.length)add("task:"+due[0].id,due[0].text,"Outstanding priority or due task");
  const relevantGoals=goals.filter(g=>publicItem(g)&&!g.done&&typeof g.title==="string"&&g.title.trim());
  const linked=relevantGoals.find(g=>[...timed,...due,...upcoming].some(t=>related(g,t)))||relevantGoals[0];
  if(linked)add("goal:"+linked.id,"Take a manageable step towards "+linked.title,"Active goal");
  const relatedValue=values.filter(v=>publicItem(v)&&v.title&&v.intention).find(v=>[...timed,...due,...upcoming,...(linked?[linked]:[])].some(t=>related(v,t)))||values.find(v=>publicItem(v)&&v.title&&v.intention);
  if(relatedValue)add("value:"+relatedValue.id,relatedValue.intention,"Personal value: "+relatedValue.title);
+ const earlier=rows.filter(r=>publicItem(r)&&r.kind==="daily-review"&&r.day<day).sort((a,b)=>String(b.day).localeCompare(String(a.day))||String(b.createdAt).localeCompare(String(a.createdAt)));
+ const reflection=earlier.find(r=>r.period==="evening"&&typeof r.answers?.grow==="string"&&r.answers.grow.trim());if(reflection)add("reflection",reflection.answers.grow.trim().slice(0,300),"Previous evening review");
+ const previous=earlier.find(r=>r.period==="morning"&&typeof r.answers?.response==="string"&&r.answers.response.trim());if(previous)add("response",previous.answers.response.trim().slice(0,300),"Previous if–then plan","response");
+ if(upcoming.filter(e=>/^\d\d:\d\d$/.test(e.startTime||"")).length>=3)add("busy","Keep a short break between commitments.","Several timed calendar events","response");
  if(timed.length)add("scheduled:"+timed[0].id,timed[0].text,"Already planned for this day");
  if(upcoming.length)add("event:"+upcoming[0].id,"Make time for "+upcoming[0].title,"Calendar activity");
  add("space","Leave some room for rest or an unexpected change","Flexible plan");
