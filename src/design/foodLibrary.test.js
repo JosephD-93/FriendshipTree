@@ -156,3 +156,12 @@ test("food diary exposes category-specific selection and touch reorder handles",
  const source=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8");parse(source,{sourceType:"module",plugins:["jsx"]});
  assert.match(source,/mealCategory=\{adding\}/);assert.match(source,/onPointerDown=\{e=>startDrag\(e,block\)\}/);assert.match(source,/moveFoodDiaryBlock\(latest,day/);
 });
+
+test("breakfast lunch and dinner stay in that order even when logged late",()=>{
+ const entries=[{id:"b",kind:"meal",mealCategory:"breakfast",time:"21:10"},{id:"l",kind:"meal",mealCategory:"lunch",time:"22:00"},{id:"d",kind:"meal",mealCategory:"dinner",time:"06:00"}].map(row=>({row,legacy:false}));
+ assert.deepEqual(foodDiaryBlocks(entries).map(b=>b.category),["breakfast","lunch","dinner"]);
+});
+test("pinned metrics have circular placeholders and diary times are inside details",()=>{
+ const dash=readFileSync(new URL("./NutritionDashboard.jsx",import.meta.url),"utf8"),overview=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8");
+ parse(dash,{sourceType:"module",plugins:["jsx"]});assert.match(dash,/prefs\.pins\.map/);assert.match(dash,/strokeDasharray=\{!known\|\|partial/);assert.match(dash,/aria-label="Choose pinned metrics"/);assert.doesNotMatch(dash,/Macro proportions need/);assert.doesNotMatch(overview,/<small>\{consumptionLabel\(row\)\}<\/small>/);assert.match(overview,/Meal consumption time/);
+});
