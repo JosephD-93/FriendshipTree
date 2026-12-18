@@ -20,3 +20,13 @@ test("timeline intention shows latest morning entry for selected day, not evenin
  const result=morningIntention(rows,"2026-12-17");assert.equal(result.id,"new");assert.equal(result.preview,"Go climbing");assert.deepEqual(result.fields.map(f=>f.key),["matters","response"]);assert.equal(morningIntention(rows,"2026-12-18"),null);
  assert.equal(morningIntention(rows.map(r=>r.id==="new"?{...r,visibility:"hidden"}:r),"2026-12-17"),null);
 });
+
+import {morningSuggestions} from "./dailyReview.js";
+test("morning suggestions use earlier visible reviews and planned tasks only",()=>{
+ const day="2026-12-18";
+ const rows=[{kind:"daily-review",period:"evening",day:"2026-12-17",answers:{grow:"Make time to exercise"}},{kind:"daily-review",period:"evening",day:"2026-12-17",private:true,answers:{grow:"Private detail"}},{kind:"daily-review",period:"evening",day:"2026-12-19",answers:{grow:"Future entry"}}];
+ const tasks=[{id:"a",text:"Mark coursework",deadline:day},{id:"b",text:"Private task",deadline:day,private:true},{id:"c",text:"Finished",deadline:day,done:true}];
+ const items=morningSuggestions({day,rows,tasks});
+ assert.ok(items.some(x=>x.text==="Make time to exercise"));assert.ok(items.some(x=>x.text==="Make time for Mark coursework"));assert.ok(!JSON.stringify(items).includes("Private"));assert.ok(!JSON.stringify(items).includes("Future"));
+ assert.equal(morningSuggestions({day})[0].id,"starter");
+});
