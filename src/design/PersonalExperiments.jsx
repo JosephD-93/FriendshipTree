@@ -1,9 +1,10 @@
-import React,{useState} from "react";
+import React,{useState,useEffect} from "react";
 import {localReviewDay} from "./dailyReview.js";
 import {readExperiments,saveExperiments,makeExperiment,addExperimentNote,closeExperiment} from "./personalExperiments.js";
 export default function PersonalExperiments(){
  const [rows,setRows]=useState(()=>readExperiments(localStorage)),[question,setQuestion]=useState(""),[change,setChange]=useState(""),[observation,setObservation]=useState(""),[notes,setNotes]=useState({}),[error,setError]=useState("");
- const persist=next=>{saveExperiments(localStorage,next);setRows(next);setError("")};
+ useEffect(()=>{const refresh=()=>setRows(readExperiments(localStorage));window.addEventListener("ft-personal-experiments-changed",refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener("ft-personal-experiments-changed",refresh);window.removeEventListener("storage",refresh)}},[]);
+ const persist=next=>{saveExperiments(localStorage,next);setRows(next);setError("");window.dispatchEvent(new Event("ft-personal-experiments-changed"))};
  const add=e=>{e.preventDefault();try{persist([...readExperiments(localStorage),makeExperiment({question,change,observation,startDay:localReviewDay()})]);setQuestion("");setChange("");setObservation("")}catch(err){setError(err.message)}};
  const note=(id)=>{try{persist(addExperimentNote(readExperiments(localStorage),id,{day:localReviewDay(),text:notes[id]}));setNotes(old=>({...old,[id]:""}))}catch(err){setError(err.message)}};
  return <details><summary>Personal experiments ({rows.filter(r=>r.status==="active").length} active)</summary><div style={{display:"grid",gap:10,padding:8}}>

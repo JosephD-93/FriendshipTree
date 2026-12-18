@@ -94,9 +94,10 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
       }catch{failures++;delay=nextSyncDelay({previous:delay,failures:failures-1});notBefore=Date.now()+delay;}finally{inFlight=false;schedule(delay);}
     };
     wake.current=()=>{dirty=true;if(!inFlight)schedule(SYNC_DELAY.edit);};
+    const nutritionChanged=()=>wake.current?.();const nutritionEvents=["ft-quick-log-changed","ft-food-library-changed","ft-drink-presets-changed","ft-cronometer-history-changed","ft:daily-review-saved","ft-review-context-saved","ft-personal-experiments-changed"];for(const event of nutritionEvents)window.addEventListener(event,nutritionChanged);
     const resume=()=>{if(document.hidden||navigator.onLine===false)clear();else if(!inFlight)schedule(SYNC_DELAY.resume);};
     schedule(SYNC_DELAY.resume);document.addEventListener("visibilitychange",resume);window.addEventListener("online",resume);window.addEventListener("offline",resume);
-    return()=>{active=false;clear();wake.current=null;document.removeEventListener("visibilitychange",resume);window.removeEventListener("online",resume);window.removeEventListener("offline",resume);};
+    return()=>{active=false;clear();wake.current=null;for(const event of nutritionEvents)window.removeEventListener(event,nutritionChanged);document.removeEventListener("visibilitychange",resume);window.removeEventListener("online",resume);window.removeEventListener("offline",resume);};
   },[id,enabled,ready,settingsOpen,recordsEnabled]);
   useEffect(()=>{wake.current?.();},[changeKey]);
   const toggle=()=>{
