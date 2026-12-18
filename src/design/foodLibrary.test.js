@@ -103,3 +103,28 @@ test("import only explicit mass and volume; leave household measures for confirm
  parse(builder,{sourceType:"module",plugins:["jsx"]});
  assert.match(builder,/Search USDA/);assert.match(builder,/Open Food Facts/);
 });
+
+import {NUTRITION_ROUNDING,roundNutrient,macroShares,nutrientDisplay} from "./nutritionDisplay.js";
+test("nutrition display uses agreed rounding without changing real macro proportions",()=>{
+ assert.deepEqual(NUTRITION_ROUNDING,{kcal:10,protein:2,carbs:5,fat:2,fiber:2,percent:2});
+ const amounts={protein:23.1,carbs:37.8,fat:11.3};const shares=macroShares(amounts);
+ assert.equal(roundNutrient(2137,"kcal"),2140);assert.equal(roundNutrient(23.1,"protein"),24);assert.equal(roundNutrient(37.8,"carbs"),40);assert.equal(roundNutrient(11.3,"fat"),12);assert.equal(roundNutrient(7.4,"fiber"),8);assert.equal(roundNutrient(31.2,"percent"),32);
+ assert.ok(Math.abs(shares.reduce((sum,r)=>sum+r.percent,0)-100)<1e-10);assert.equal(amounts.protein,23.1);assert.equal(macroShares({protein:10,carbs:12}),null);
+ assert.equal(nutrientDisplay(undefined,"protein","g"),"—");assert.equal(nutrientDisplay(23.1,"protein","g",{}, {estimated:true}),"≈ 24 g");
+ assert.equal(roundNutrient(23.1,"protein",{protein:5}),25);
+});
+test("confirmed equivalent fills only missing values, tracks estimated nutrients through serving and day totals",()=>{
+ const direct={id:"product",name:"Beans",basis:"g",nutrients:{protein:7,iron:0}};
+ const equivalent={id:"generic",name:"Cooked beans",basis:"g",nutrients:{protein:10,iron:3,fiber:6}};
+ const rows=[{name:"Beans",amount:200,unit:"g",profile:direct,equivalent}];
+ const result=calculateRecipe(rows,2);assert.deepEqual(result.perServing,{protein:7,fiber:6,iron:0});assert.deepEqual(result.estimated,{fiber:1});
+ const p=makeRecipePreset({id:"p",name:"Beans",icon:"meal",rows,servings:2});
+ const snapshot=mealSnapshot(p,[],0.5);assert.equal(snapshot.nutrition.fiber,3);assert.deepEqual(snapshot.nutritionEstimated,["fiber"]);
+ assert.deepEqual(dayNutrition([{...snapshot,day:"2026-12-18"}],"2026-12-18").estimated,{fiber:1});
+ assert.equal(calculateRecipe([{...rows[0],equivalent:{...equivalent,basis:"ml"}}],2).perServing.fiber,undefined);
+});
+test("updated dashboard and compact recipe editor parse",()=>{
+ for(const file of ["NutritionDashboard.jsx","DailyFoodOverview.jsx","RecipeBuilder.jsx","SymptomDaily.jsx","HealthVaultAccess.jsx","DailyReviewPanel.jsx"])parse(readFileSync(new URL("./"+file,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
+ const panel=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8");assert.ok(panel.indexOf("<NutritionDashboard")<panel.indexOf("Meals, snacks"));
+ const symptoms=readFileSync(new URL("./SymptomDaily.jsx",import.meta.url),"utf8");assert.match(symptoms,/function LockedSymptomRows\(\)/);assert.match(symptoms,/Unlock symptom records/);
+});
