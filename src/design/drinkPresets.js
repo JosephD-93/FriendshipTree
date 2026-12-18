@@ -90,3 +90,12 @@ export function changeFoodLogTime(rows,id,day,time,now=new Date()){
 export function removeFoodLog(rows,id,day){
  return rows.filter(r=>!(r.id===id&&r.day===day&&["meal","snack","drink","alcohol","caffeine"].includes(r.kind)));
 }
+
+// Snap the food editor to ten-minute slots without selecting a future time or crossing midnight.
+export function foodEditorTime(time,day,now=new Date()){
+ if(!/^\d{2}:\d{2}$/.test(time||""))return "";
+ const [h,m]=time.split(":").map(Number);if(h>23||m>59)return "";
+ let minute=Math.min(1430,Math.round((h*60+m)/10)*10);
+ if(day===localDay(now))minute=Math.min(minute,Math.floor((now.getHours()*60+now.getMinutes())/10)*10);
+ return [Math.floor(minute/60),minute%60].map(v=>String(v).padStart(2,"0")).join(":");
+}
