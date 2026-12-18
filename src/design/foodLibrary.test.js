@@ -131,7 +131,8 @@ test("confirmed equivalents fill only missing nutrients and remain marked after 
 test("nutrition dashboard and recipe editor compile and expose requested controls",()=>{
  for(const path of ["NutritionDashboard.jsx","RecipeBuilder.jsx","DailyFoodOverview.jsx","FoodLibraryPanel.jsx","QuickFoodDrink.jsx","SymptomDaily.jsx","HealthVaultAccess.jsx","DailyReviewPanel.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
  const overview=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8");
- assert.ok(overview.indexOf("<NutritionDashboard")<overview.indexOf("<strong>Meals, snacks"));
+ const dashboard=overview.indexOf("<NutritionDashboard"),diary=overview.indexOf("<strong>Food diary");
+ assert.ok(dashboard>=0&&diary>dashboard,"Nutrition dashboard must appear above the diary");
  const symptom=readFileSync(new URL("./SymptomDaily.jsx",import.meta.url),"utf8");
  assert.match(symptom,/function LockedSymptomPreview\(\)/);assert.match(symptom,/Unlock symptom records/);
 });
