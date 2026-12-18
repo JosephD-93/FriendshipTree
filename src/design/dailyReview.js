@@ -20,3 +20,28 @@ export function morningIntention(rows,day){
  const fields=DAILY_REVIEW_FIELDS.morning.flatMap(([key,label])=>typeof entry.answers?.[key]==="string"&&entry.answers[key].trim()?[{key,label,value:entry.answers[key].trim()}]:[]);
  return fields.length?{id:entry.id,fields,preview:fields.find(f=>f.key==="matters")?.value||"Intention recorded"}:null;
 }
+
+// Suggest intentions, never silently schedule or complete work. Keep private items out.
+export function morningSuggestions({day,today=localReviewDay(),tasks=[],goals=[],values=[],events=[],limit=3}={}){
+ if(!day||day<today)return [];
+ const publicItem=r=>r&&r.private!==true&&r.isPrivate!==true&&!["hidden","private","alias","camouflaged"].includes(r.visibility)&&!r.scrapped;
+ const active=tasks.filter(t=>publicItem(t)&&!t.done&&!t.locationDetected&&!t.activityEvidence?.some(e=>e.source==="visit")&&t.category!=="shopping"&&t.category!=="inbox"&&t.category!=="sort");
+ const timed=active.filter(t=>t.time&&t.scheduledDay===day);
+ const due=active.filter(t=>!t.time&&(t.deadline&&t.deadline<=day||t.preferred===day||t.category==="now"&&(t.assignedDay||today)<=day)).sort((a,b)=>String(a.deadline||"9999").localeCompare(String(b.deadline||"9999")));
+ const planned=events.filter(e=>publicItem(e)&&!e.done&&e.plannerStatus!=="confirmed"&&(e.date===day||!e.date)&&typeof e.title==="string"&&e.title.trim());
+ const areas=r=>[r.dimensionId,...(r.dimensionIds||[]),...(r.areas||[])].filter(Boolean);
+ const related=(a,b)=>areas(a).some(x=>areas(b).includes(x));
+ const upcoming=planned.filter(e=>!e.schoolDay&&!e.allDay);
+ const suggestions=[];
+ const add=(id,text,reason)=>{if(text&&text.trim()&&!suggestions.some(s=>s.text===text))suggestions.push({id,text,reason})};
+ if(due.length)add("task:"+due[0].id,due[0].text,"Outstanding priority or due task");
+ const relevantGoals=goals.filter(g=>publicItem(g)&&!g.done&&typeof g.title==="string"&&g.title.trim());
+ const linked=relevantGoals.find(g=>[...timed,...due,...upcoming].some(t=>related(g,t)))||relevantGoals[0];
+ if(linked)add("goal:"+linked.id,"Take a manageable step towards "+linked.title,"Active goal");
+ const relatedValue=values.filter(v=>publicItem(v)&&v.title&&v.intention).find(v=>[...timed,...due,...upcoming,...(linked?[linked]:[])].some(t=>related(v,t)))||values.find(v=>publicItem(v)&&v.title&&v.intention);
+ if(relatedValue)add("value:"+relatedValue.id,relatedValue.intention,"Personal value: "+relatedValue.title);
+ if(timed.length)add("scheduled:"+timed[0].id,timed[0].text,"Already planned for this day");
+ if(upcoming.length)add("event:"+upcoming[0].id,"Make time for "+upcoming[0].title,"Calendar activity");
+ add("space","Leave some room for rest or an unexpected change","Flexible plan");
+ return suggestions.slice(0,Math.max(0,limit));
+}
