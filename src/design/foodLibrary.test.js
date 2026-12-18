@@ -139,7 +139,7 @@ test("nutrition dashboard and recipe editor compile and expose requested control
 
 test("saving a logged meal as a new preset retains estimate provenance",()=>{const log={id:"a",kind:"meal",note:"Beans",day:"2026-12-18",nutrition:{iron:3},recipeReference:{estimated:{iron:1},direct:{},partial:{}}};const p=presetFromLog(log,"new","Beans");const snap={...mealSnapshot(p,[],2),day:log.day};assert.equal(dashboardNutrition([snap],log.day).iron.value,6);assert.equal(dashboardNutrition([snap],log.day).iron.estimated,1);assert.equal(dashboardNutrition([snap],log.day,false).iron.value,null);});
 
-import {foodEditorTime} from "./drinkPresets.js";
+import {foodEditorTime,initialFoodEditorTime} from "./drinkPresets.js";
 test("food time rounds to ten minutes without choosing a future time or crossing midnight",()=>{const now=new Date(2026,11,18,18,7);assert.equal(foodEditorTime("18:07","2026-12-18",now),"18:00");assert.equal(foodEditorTime("12:16","2026-12-18",now),"12:20");assert.equal(foodEditorTime("23:58","2026-12-17",now),"23:50");assert.equal(foodEditorTime("bad","2026-12-18",now),"");});
 test("food confirmation is at the top, category tabs and collection preview replace old controls",()=>{const food=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8"),meal=readFileSync(new URL("./MealComposer.jsx",import.meta.url),"utf8"),panel=readFileSync(new URL("./FoodLibraryPanel.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("./QuickFoodDrink.css",import.meta.url),"utf8");assert.match(food,/form=\{mealFormId\}/);assert.match(food,/aria-label="Food categories"/);assert.match(meal,/<form id=\{formId\}/);assert.doesNotMatch(meal,/width=\{36\} add/);assert.match(panel,/setCollection\(dailyDozen\(\)\)/);assert.match(css,/appearance:none;-webkit-appearance:none/);});
 
@@ -165,3 +165,5 @@ test("pinned metrics have circular placeholders and diary times are inside detai
  const dash=readFileSync(new URL("./NutritionDashboard.jsx",import.meta.url),"utf8"),overview=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8");
  parse(dash,{sourceType:"module",plugins:["jsx"]});assert.match(dash,/prefs\.pins\.map/);assert.match(dash,/strokeDasharray=\{!known\|\|partial/);assert.match(dash,/aria-label="Choose pinned metrics"/);assert.doesNotMatch(dash,/Macro proportions need/);assert.doesNotMatch(overview,/<small>\{consumptionLabel\(row\)\}<\/small>/);assert.match(overview,/Meal consumption time/);
 });
+
+test("food editor keeps drag time but does not assume a named meal was eaten at logging time",()=>{const now=new Date(2026,11,18,21,14),day="2026-12-18";assert.equal(initialFoodEditorTime("",day,"breakfast",now),"");assert.equal(initialFoodEditorTime("08:10",day,"breakfast",now),"08:10");assert.equal(initialFoodEditorTime("14:15",day,undefined,now),"14:20");assert.equal(initialFoodEditorTime("",day,"drink",now),"21:10");});
