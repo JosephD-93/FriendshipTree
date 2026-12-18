@@ -59,3 +59,47 @@ test("daily food panel opens overview with add, portion chips, editable contribu
  parse(panel,{sourceType:"module",plugins:["jsx"]});
  assert.match(controls,/<DailyFoodOverview/);assert.match(panel,/aria-label="Daily food overview"/);assert.match(panel,/<PortionChips/);assert.match(panel,/Save meal and new preset/);assert.match(panel,/dailyNutrition\(crono\)/);
 });
+
+import {convertNutrient,usdaProfile,openFoodProfile,calculateRecipe,parseIngredientLine,recipeFromStructuredData,makeRecipePreset} from "./recipeNutrition.js";
+test("source nutrients preserve units and unknown values without guessing",()=>{
+ const f=usdaProfile({fdcId:123,description:"Chickpeas, cooked",foodNutrients:[
+ {nutrient:{id:1008,unitName:"KCAL"},amount:164},{nutrient:{id:1003,unitName:"G"},amount:8.86},{nutrient:{id:1093,unitName:"MG"},amount:7},
+ {nutrient:{id:1178,unitName:"UG"},amount:0},{nutrient:{id:1109,unitName:"MG"},amount:null}]});
+ assert.deepEqual(f.nutrients,{kcal:164,protein:8.86,sodium:7,b12:0});
+ assert.equal(f.basis,"g");assert.equal(f.sourceId,"123");
+ assert.equal(convertNutrient(0.002,"g","mg"),2);
+ assert.ok(Math.abs(convertNutrient(418.4,"kJ","kcal")-100)<1e-10);
+ assert.equal(convertNutrient(5,"IU","µg"),null);
+ const off=openFoodProfile({code:"12345678",product_name:"Soy drink",nutriments:{"energy-kcal_100g":40,proteins_100g:3,calcium_100g:.12}});
+ assert.deepEqual(off.nutrients,{kcal:40,protein:3,calcium:120});
+ assert.equal(off.basis,null);
+});
+test("recipe total and serving scales exclude incomplete nutrients from daily totals",()=>{
+ const a={id:"a",name:"Chickpeas",basis:"g",source:"USDA FoodData Central",sourceId:"1",nutrients:{kcal:164,protein:8.86,iron:2.89}};
+ const b={id:"b",name:"Rice",basis:"g",source:"USDA FoodData Central",sourceId:"2",nutrients:{kcal:130,protein:2.7}};
+ const rows=[{name:"Chickpeas",amount:200,unit:"g",profile:a},{name:"Rice",amount:100,unit:"g",profile:b}];
+ const result=calculateRecipe(rows,2);assert.equal(result.perServing.kcal,229);
+ assert.ok(Math.abs(result.perServing.protein-10.21)<1e-8);
+ assert.equal(result.perServing.iron,undefined);assert.equal(result.partial.iron,2.89);
+ const preset=makeRecipePreset({id:"p",name:"Chickpeas and rice",icon:"curry",rows,servings:2,portions:{beans:1}});
+ const snap=mealSnapshot(preset,[],.5);
+ assert.equal(snap.nutrition.kcal,114.5);assert.deepEqual(snap.portions,{beans:.5});
+ assert.equal(snap.recipeReference.sources[0].amount,50);assert.equal(snap.recipeReference.servingsEaten,.5);
+ assert.equal(dayNutrition([{...snap,day:"2026-12-17"}],"2026-12-17").amounts.iron,undefined);
+ const mismatched=calculateRecipe([{...rows[0],unit:"ml"},rows[1]],2);assert.deepEqual(mismatched.missing,["Chickpeas"]);assert.equal(mismatched.perServing.kcal,undefined);
+ assert.throws(()=>calculateRecipe([{...rows[0],amount:""}],1));
+});
+test("import only explicit mass and volume; leave household measures for confirmation",()=>{
+ assert.equal(parseIngredientLine("200 g flour").amount,200);
+ assert.equal(parseIngredientLine("1/2 kg flour").amount,500);
+ assert.equal(parseIngredientLine("1 1/2 kg flour").amount,1500);
+ assert.equal(parseIngredientLine("1 tsp oregano").amount,"");
+ assert.equal(parseIngredientLine("1 cup flour").amount,"");
+ assert.equal(parseIngredientLine("250 ml milk").unit,"ml");
+ const recipe=recipeFromStructuredData({"@graph":[{"@type":"Recipe",name:"Pizza",recipeIngredient:["200 g flour","1 tsp oregano"],recipeYield:"2 servings"}]});
+ assert.equal(recipe.name,"Pizza");assert.equal(recipe.rows.length,2);assert.equal(recipe.yieldText,"2 servings");
+ assert.equal(recipeFromStructuredData({"@type":"Article"}),null);
+ const builder=readFileSync(new URL("./RecipeBuilder.jsx",import.meta.url),"utf8");
+ parse(builder,{sourceType:"module",plugins:["jsx"]});
+ assert.match(builder,/Search USDA/);assert.match(builder,/Open Food Facts/);
+});
