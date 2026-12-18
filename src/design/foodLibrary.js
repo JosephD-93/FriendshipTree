@@ -27,7 +27,9 @@ export function mealSnapshot(preset,ingredients,scale=1){
  const out={presetId:preset.id,iconId:preset.icon,ingredients:(preset.ingredients||[]).map(r=>{const item=ingredients.find(i=>i.id===r.id);if(!item||!positive(r.portions)||!positive(item.amount))throw Error("Check ingredient portions");return {id:item.id,name:item.name,group:item.group,amount:Number(item.amount)*Number(r.portions)*Number(scale),unit:item.unit,portions:Number(r.portions)*Number(scale),source:item.source||"manual",sourceKey:item.sourceKey||null}})};
  if(Object.hasOwn(preset,"portions"))out.portions=scaleValues(normalisePortions(preset.portions),scale);
  if(preset.nutrition)out.nutrition=scaleValues(normaliseNutrition(preset.nutrition),scale);
- if(preset.recipe)out.recipeReference={servingsEaten:Number(scale),recipeServings:preset.recipe.servings,sourceUrl:preset.recipe.sourceUrl||"",ingredientCount:preset.recipe.ingredientCount,coverage:{...preset.recipe.coverage},sources:preset.recipe.rows.map(r=>({name:r.name,amount:r.amount*Number(scale)/preset.recipe.servings,unit:r.unit,source:r.profile?.source||null,sourceId:r.profile?.sourceId||null,url:r.profile?.url||null}))};
+ if(Array.isArray(preset.nutritionEstimated))out.nutritionEstimated=[...preset.nutritionEstimated];
+ if(preset.recipe?.estimated&&Object.keys(preset.recipe.estimated).length)out.nutritionEstimated=Object.keys(preset.recipe.estimated).filter(id=>Object.hasOwn(out.nutrition||{},id));
+ if(preset.recipe)out.recipeReference={servingsEaten:Number(scale),recipeServings:preset.recipe.servings,sourceUrl:preset.recipe.sourceUrl||"",ingredientCount:preset.recipe.ingredientCount,coverage:{...preset.recipe.coverage},sources:preset.recipe.rows.map(r=>({name:r.name,amount:r.amount*Number(scale)/preset.recipe.servings,unit:r.unit,source:r.profile?.source||null,sourceId:r.profile?.sourceId||null,url:r.profile?.url||null,matchType:r.matchType||"direct",equivalent:r.equivalent?{source:r.equivalent.source,sourceId:r.equivalent.sourceId,url:r.equivalent.url}:null}))};
  if(Array.isArray(preset.components))out.components=preset.components.map(x=>({...x}));
  return out;
 }
@@ -40,7 +42,7 @@ export function logPortions(log){
 }
 export function groupTotals(logs,from,to){const totals={};for(const log of logs){if(log.day<from||log.day>to)continue;for(const [id,n] of Object.entries(logPortions(log)))totals[id]=(totals[id]||0)+n}return totals}
 export function logNutrition(log){return normaliseNutrition({kcal:log.kcal,...log.nutrition})}
-export function dayNutrition(logs,day){const amounts={},counts={};const rows=logs.filter(r=>r.day===day);for(const r of rows)for(const [id,n] of Object.entries(logNutrition(r))){amounts[id]=(amounts[id]||0)+n;counts[id]=(counts[id]||0)+1}return {amounts,counts,entries:rows.length}}
+export function dayNutrition(logs,day){const amounts={},counts={},estimated={};const rows=logs.filter(r=>r.day===day);for(const r of rows)for(const [id,n] of Object.entries(logNutrition(r))){amounts[id]=(amounts[id]||0)+n;counts[id]=(counts[id]||0)+1;if(r.nutritionEstimated?.includes(id))estimated[id]=(estimated[id]||0)+1}return {amounts,counts,entries:rows.length,...(Object.keys(estimated).length?{estimated}:{})}}
 export function reviseMealLog(rows,id,day,portions,nutrition){
  const row=rows.find(r=>r.id===id&&r.day===day&&["meal","snack"].includes(r.kind));
  if(!row)throw Error("Meal not found");
@@ -49,7 +51,7 @@ export function reviseMealLog(rows,id,day,portions,nutrition){
 }
 export function presetFromLog(log,id,name){
  if(!["meal","snack"].includes(log.kind)||!name?.trim()||!id)throw Error("Choose a name for the preset");
- return {id,name:name.trim().slice(0,200),icon:log.iconId||"meal",kind:log.kind,ingredients:[],portions:logPortions(log),nutrition:logNutrition(log),components:(log.components||[]).map(x=>({...x})),favourite:false};
+ return {id,name:name.trim().slice(0,200),icon:log.iconId||"meal",kind:log.kind,ingredients:[],portions:logPortions(log),nutrition:logNutrition(log),...(log.nutritionEstimated?{nutritionEstimated:log.nutritionEstimated}:{}),components:(log.components||[]).map(x=>({...x})),favourite:false};
 }
 export function collectionStart(day,period){if(period!=="week")return day;const d=new Date(day+"T12:00:00");d.setDate(d.getDate()-(d.getDay()+6)%7);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
 
