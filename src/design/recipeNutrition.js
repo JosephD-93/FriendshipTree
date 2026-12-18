@@ -35,14 +35,20 @@ export function openFoodProfile(product){
 export function calculateRecipe(rows,servings=1){
  const count=Number(servings);if(!Number.isFinite(count)||count<=0)throw Error("Enter a positive number of servings");
  if(!Array.isArray(rows)||!rows.length)throw Error("Add at least one ingredient");
- const totals={},coverage={},missing=[];
+ const totals={},coverage={},missing=[],estimated={},direct={};
  for(const row of rows){
   const amount=number(row.amount);if(amount===null||amount<=0||!["g","ml"].includes(row.unit))throw Error("Confirm the weight or volume for "+(row.name||"each ingredient"));
-  const profile=row.profile;if(!profile||profile.basis!==row.unit){missing.push(row.name);continue}
-  for(const [id] of RECIPE_FIELDS){const n=number(profile.nutrients?.[id]);if(n===null)continue;totals[id]=(totals[id]||0)+n*amount/100;coverage[id]=(coverage[id]||0)+1}
+  const profile=row.profile?.basis===row.unit?row.profile:null, fallback=row.equivalentProfile?.basis===row.unit?row.equivalentProfile:null;
+  if(!profile&&!fallback){missing.push(row.name);continue}
+  for(const [id] of RECIPE_FIELDS){
+   const primary=number(profile?.nutrients?.[id]),alternate=number(fallback?.nutrients?.[id]),n=primary??alternate;if(n===null)continue;
+   const v=n*amount/100,approx=primary===null||row.matchQuality==="equivalent";
+   totals[id]=(totals[id]||0)+v;coverage[id]=(coverage[id]||0)+1;
+   if(approx)estimated[id]=(estimated[id]||0)+1;else direct[id]=(direct[id]||0)+v;
+  }
  }
  const perServing={},partial={};for(const [id,v] of Object.entries(totals)){(coverage[id]===rows.length?perServing:partial)[id]=v/count}
- return {perServing,partial,coverage,missing,servings:count,ingredientCount:rows.length};
+ return {perServing,partial,coverage,missing,estimated,direct:Object.fromEntries(Object.entries(direct).map(([k,v])=>[k,v/count])),servings:count,ingredientCount:rows.length};
 }
 const fractions={"¼":0.25,"½":0.5,"¾":0.75,"⅓":1/3,"⅔":2/3,"⅛":0.125};
 const parseAmount=s=>{let total=0;for(const p of s.trim().split(/\s+/)){if(fractions[p])total+=fractions[p];else if(/^\d+\/\d+$/.test(p)){const [a,b]=p.split("/").map(Number);if(!b)return null;total+=a/b}else if(/^\d+(\.\d+)?$/.test(p))total+=Number(p);else return null}return total>0?total:null};
@@ -68,5 +74,5 @@ export function recipeFromStructuredData(data){
 export function makeRecipePreset({id,name,icon,kind="meal",rows,servings,portions={},sourceUrl=""}){
  if(!id||!name?.trim())throw Error("Name the recipe");
  const result=calculateRecipe(rows,servings);
- return {id,name:name.trim().slice(0,200),icon,kind,ingredients:[],portions,nutrition:result.perServing,recipe:{servings:result.servings,rows:rows.map(r=>({name:r.name,amount:Number(r.amount),unit:r.unit,original:r.original||"",profile:r.profile?{...r.profile,nutrients:{...r.profile.nutrients}}:null})),sourceUrl,coverage:result.coverage,ingredientCount:result.ingredientCount,partial:result.partial},favourite:false};
+ return {id,name:name.trim().slice(0,200),icon,kind,ingredients:[],portions,nutrition:result.perServing,recipe:{servings:result.servings,rows:rows.map(r=>({name:r.name,amount:Number(r.amount),unit:r.unit,original:r.original||"",profile:r.profile?{...r.profile,nutrients:{...r.profile.nutrients}}:null,matchQuality:r.matchQuality==="equivalent"?"equivalent":"direct",equivalentProfile:r.equivalentProfile?{...r.equivalentProfile,nutrients:{...r.equivalentProfile.nutrients}}:null})),sourceUrl,coverage:result.coverage,ingredientCount:result.ingredientCount,partial:result.partial,estimated:result.estimated,direct:result.direct},favourite:false};
 }

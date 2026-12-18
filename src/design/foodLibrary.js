@@ -27,7 +27,9 @@ export function mealSnapshot(preset,ingredients,scale=1){
  const out={presetId:preset.id,iconId:preset.icon,ingredients:(preset.ingredients||[]).map(r=>{const item=ingredients.find(i=>i.id===r.id);if(!item||!positive(r.portions)||!positive(item.amount))throw Error("Check ingredient portions");return {id:item.id,name:item.name,group:item.group,amount:Number(item.amount)*Number(r.portions)*Number(scale),unit:item.unit,portions:Number(r.portions)*Number(scale),source:item.source||"manual",sourceKey:item.sourceKey||null}})};
  if(Object.hasOwn(preset,"portions"))out.portions=scaleValues(normalisePortions(preset.portions),scale);
  if(preset.nutrition)out.nutrition=scaleValues(normaliseNutrition(preset.nutrition),scale);
- if(preset.recipe)out.recipeReference={servingsEaten:Number(scale),recipeServings:preset.recipe.servings,sourceUrl:preset.recipe.sourceUrl||"",ingredientCount:preset.recipe.ingredientCount,coverage:{...preset.recipe.coverage},sources:preset.recipe.rows.map(r=>({name:r.name,amount:r.amount*Number(scale)/preset.recipe.servings,unit:r.unit,source:r.profile?.source||null,sourceId:r.profile?.sourceId||null,url:r.profile?.url||null}))};
+ if(preset.nutritionProvenance&&!preset.recipe)out.recipeReference={partial:scaleValues(normaliseNutrition(preset.nutritionProvenance.partial),scale),estimated:{...preset.nutritionProvenance.estimated},direct:scaleValues(normaliseNutrition(preset.nutritionProvenance.direct),scale)};
+ if(preset.recipe)out.recipeSnapshot={...preset.recipe,rows:preset.recipe.rows.map(r=>({...r}))};
+ if(preset.recipe)out.recipeReference={partial:scaleValues(normaliseNutrition(preset.recipe.partial),scale),estimated:{...preset.recipe.estimated},direct:scaleValues(normaliseNutrition(preset.recipe.direct),scale),servingsEaten:Number(scale),recipeServings:preset.recipe.servings,sourceUrl:preset.recipe.sourceUrl||"",ingredientCount:preset.recipe.ingredientCount,coverage:{...preset.recipe.coverage},sources:preset.recipe.rows.map(r=>({name:r.name,amount:r.amount*Number(scale)/preset.recipe.servings,unit:r.unit,source:r.profile?.source||null,sourceId:r.profile?.sourceId||null,url:r.profile?.url||null,matchQuality:r.matchQuality||"direct",equivalentSource:r.equivalentProfile?.source||null,equivalentSourceId:r.equivalentProfile?.sourceId||null,equivalentUrl:r.equivalentProfile?.url||null}))};
  if(Array.isArray(preset.components))out.components=preset.components.map(x=>({...x}));
  return out;
 }
@@ -45,11 +47,12 @@ export function reviseMealLog(rows,id,day,portions,nutrition){
  const row=rows.find(r=>r.id===id&&r.day===day&&["meal","snack"].includes(r.kind));
  if(!row)throw Error("Meal not found");
  const next={...row,portions:normalisePortions(portions),nutrition:normaliseNutrition(nutrition)};
+ if(row.recipeReference){const ref={...row.recipeReference};for(const key of ["partial","estimated","direct"]){ref[key]={...ref[key]};for(const [id] of NUTRIENT_FIELDS)if(next.nutrition[id]!==logNutrition(row)[id])delete ref[key][id]}next.recipeReference=ref;}
  return rows.map(r=>r===row?next:r);
 }
 export function presetFromLog(log,id,name){
  if(!["meal","snack"].includes(log.kind)||!name?.trim()||!id)throw Error("Choose a name for the preset");
- return {id,name:name.trim().slice(0,200),icon:log.iconId||"meal",kind:log.kind,ingredients:[],portions:logPortions(log),nutrition:logNutrition(log),components:(log.components||[]).map(x=>({...x})),favourite:false};
+ return {id,name:name.trim().slice(0,200),icon:log.iconId||"meal",kind:log.kind,ingredients:[],portions:logPortions(log),nutrition:logNutrition(log),...(log.recipeReference?{nutritionProvenance:{partial:{...log.recipeReference.partial},estimated:{...log.recipeReference.estimated},direct:{...log.recipeReference.direct}}}:{}),components:(log.components||[]).map(x=>({...x})),favourite:false};
 }
 export function collectionStart(day,period){if(period!=="week")return day;const d=new Date(day+"T12:00:00");d.setDate(d.getDate()-(d.getDay()+6)%7);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")}
 

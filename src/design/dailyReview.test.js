@@ -20,3 +20,13 @@ test("timeline intention shows latest morning entry for selected day, not evenin
  const result=morningIntention(rows,"2026-12-17");assert.equal(result.id,"new");assert.equal(result.preview,"Go climbing");assert.deepEqual(result.fields.map(f=>f.key),["matters","response"]);assert.equal(morningIntention(rows,"2026-12-18"),null);
  assert.equal(morningIntention(rows.map(r=>r.id==="new"?{...r,visibility:"hidden"}:r),"2026-12-17"),null);
 });
+
+import {morningSuggestions} from "./dailyReview.js";
+test("day plan draws on real tasks, goals and values, excludes private and completed items",()=>{
+ const day="2026-12-18";
+ const suggestions=morningSuggestions({day,today:day,tasks:[{id:"private",category:"now",assignedDay:day,text:"Secret",visibility:"hidden"},{id:"completed",category:"now",assignedDay:day,text:"Done",done:true},{id:"a",category:"plan",deadline:day,text:"Prepare chemistry lesson",dimensionId:"knowledge"}],goals:[{id:"b",title:"Teach KS4 chemistry",dimensionId:"knowledge"}],values:[{id:"c",title:"Growth",intention:"Practise one new skill",areas:["knowledge"]}]});
+ assert.deepEqual(suggestions.map(s=>s.id),["task:a","goal:b","value:c"]);
+ assert.deepEqual(morningSuggestions({day:"2026-12-17",today:day}),[]);
+});
+
+test("earlier public review suggestions preserve their response field and omit private records",()=>{const day="2026-12-18";const rows=[{kind:"daily-review",day:"2026-12-17",period:"evening",answers:{grow:"Try a smaller step"}},{kind:"daily-review",day:"2026-12-17",period:"morning",privateActivityId:"private",answers:{response:"Private response"}},{kind:"daily-review",day:"2026-12-16",period:"morning",answers:{response:"Take a break"}}];const suggestions=morningSuggestions({day,today:day,rows,limit:6});assert.equal(suggestions.find(s=>s.id==="reflection").text,"Try a smaller step");assert.equal(suggestions.find(s=>s.id==="response").field,"response");assert.equal(suggestions.find(s=>s.id==="response").text,"Take a break");});

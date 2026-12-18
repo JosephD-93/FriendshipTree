@@ -103,3 +103,37 @@ test("import only explicit mass and volume; leave household measures for confirm
  parse(builder,{sourceType:"module",plugins:["jsx"]});
  assert.match(builder,/Search USDA/);assert.match(builder,/Open Food Facts/);
 });
+
+import {nutritionPreferences,roundNutrient,macroProportions,dashboardNutrition} from "./nutritionDisplay.js";
+test("agreed nutrition display rounding does not alter raw amounts",()=>{
+ const prefs=nutritionPreferences();
+ assert.deepEqual(prefs.rounding,{kcal:10,protein:2,carbs:5,fat:2,fiber:2,percent:2});
+ assert.deepEqual([["kcal",2137],["protein",101.5],["carbs",272.5],["fat",71.2],["fiber",31.1],["percent",19]].map(([k,v])=>roundNutrient(v,k,prefs.rounding)),[2140,102,275,72,32,20]);
+ assert.equal(roundNutrient(null,"kcal"),null);
+ assert.equal(nutritionPreferences({rounding:{kcal:7}}).rounding.kcal,10);
+ assert.equal(nutritionPreferences({pins:["fiber","invalid","fiber"]}).pins.length,1);
+ const macros=macroProportions({protein:{value:10},carbs:{value:20},fat:{value:10}});
+ assert.ok(Math.abs(macros[0].percent-100*40/210)<1e-10);
+});
+test("confirmed equivalents fill only missing nutrients and remain marked after scaling",()=>{
+ const direct={basis:"g",nutrients:{kcal:100,protein:0}},fallback={basis:"g",nutrients:{kcal:200,protein:9,iron:3}};
+ const rows=[{name:"Beans",amount:100,unit:"g",profile:direct,equivalentProfile:fallback}];
+ const calculation=calculateRecipe(rows,1);
+ assert.deepEqual(calculation.perServing,{kcal:100,protein:0,iron:3});
+ assert.deepEqual(calculation.estimated,{iron:1});
+ const preset=makeRecipePreset({id:"p",name:"Beans",icon:"meal",rows,servings:1});
+ const snap={...mealSnapshot(preset,[],.5),day:"2026-12-18"};
+ const all=dashboardNutrition([snap],snap.day,true),known=dashboardNutrition([snap],snap.day,false);
+ assert.equal(all.iron.value,1.5);assert.equal(all.iron.estimated,1);assert.equal(known.iron.value,null);assert.equal(known.kcal.value,50);
+ const partial=dashboardNutrition([{day:snap.day,recipeReference:{partial:{fiber:2}}}],snap.day);
+ assert.equal(partial.fiber.value,2);assert.equal(partial.fiber.partial,true);
+});
+test("nutrition dashboard and recipe editor compile and expose requested controls",()=>{
+ for(const path of ["NutritionDashboard.jsx","RecipeBuilder.jsx","DailyFoodOverview.jsx","FoodLibraryPanel.jsx","QuickFoodDrink.jsx","SymptomDaily.jsx","HealthVaultAccess.jsx","DailyReviewPanel.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
+ const overview=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8");
+ assert.ok(overview.indexOf("<NutritionDashboard")<overview.indexOf("<strong>Meals, snacks"));
+ const symptom=readFileSync(new URL("./SymptomDaily.jsx",import.meta.url),"utf8");
+ assert.match(symptom,/function LockedSymptomPreview\(\)/);assert.match(symptom,/Unlock symptom records/);
+});
+
+test("saving a logged meal as a new preset retains estimate provenance",()=>{const log={id:"a",kind:"meal",note:"Beans",day:"2026-12-18",nutrition:{iron:3},recipeReference:{estimated:{iron:1},direct:{},partial:{}}};const p=presetFromLog(log,"new","Beans");const snap={...mealSnapshot(p,[],2),day:log.day};assert.equal(dashboardNutrition([snap],log.day).iron.value,6);assert.equal(dashboardNutrition([snap],log.day).iron.estimated,1);assert.equal(dashboardNutrition([snap],log.day,false).iron.value,null);});
