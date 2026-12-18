@@ -22,7 +22,7 @@ export function morningIntention(rows,day){
 }
 
 // Suggest intentions, never silently schedule or complete work. Keep private items out.
-export function morningSuggestions({day,today=localReviewDay(),tasks=[],goals=[],values=[],events=[],rows=[],limit=6}={}){
+export function morningSuggestions({day,today=localReviewDay(),tasks=[],goals=[],values=[],events=[],rows=[],limit=3}={}){
  if(!day||day<today)return [];
  const publicItem=r=>r&&!r.private&&!r.isPrivate&&!r.privateActivity&&!r.privateActivityId&&!r.hidden&&!r.camouflaged&&(!r.visibility||["public","visible","normal"].includes(r.visibility))&&!r.scrapped;
  const active=tasks.filter(t=>publicItem(t)&&!t.done&&!t.locationDetected&&!t.activityEvidence?.some(e=>e.source==="visit")&&t.category!=="shopping"&&t.category!=="inbox"&&t.category!=="sort");
