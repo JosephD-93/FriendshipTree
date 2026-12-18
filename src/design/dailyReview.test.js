@@ -28,3 +28,5 @@ test("day plan draws on real tasks, goals and values, excludes private and compl
  assert.deepEqual(suggestions.map(s=>s.id),["task:a","goal:b","value:c"]);
  assert.deepEqual(morningSuggestions({day:"2026-12-17",today:day}),[]);
 });
+
+test("earlier public review suggestions preserve their response field and omit private records",()=>{const day="2026-12-18";const rows=[{kind:"daily-review",day:"2026-12-17",period:"evening",answers:{grow:"Try a smaller step"}},{kind:"daily-review",day:"2026-12-17",period:"morning",privateActivityId:"private",answers:{response:"Private response"}},{kind:"daily-review",day:"2026-12-16",period:"morning",answers:{response:"Take a break"}}];const suggestions=morningSuggestions({day,today:day,rows,limit:6});assert.equal(suggestions.find(s=>s.id==="reflection").text,"Try a smaller step");assert.equal(suggestions.find(s=>s.id==="response").field,"response");assert.equal(suggestions.find(s=>s.id==="response").text,"Take a break");});
