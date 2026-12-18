@@ -117,3 +117,44 @@ test("reflection and contribution collections are syncable by stable record ID",
   assert.deepEqual(decoded.records,rows);
  }
 });
+
+import {NUTRITION_SYNC,nutritionSyncRows,decodeNutritionRows,nutritionSyncValue} from "./nutritionRecordSync.js";
+const nutritionStorage=(values={})=>({getItem:key=>Object.hasOwn(values,key)?JSON.stringify(values[key]):null});
+const foodRow=(id,extra={})=>({id,kind:"meal",day:"2026-12-18",time:"08:10",timestamp:1797581400000,mealCategory:"breakfast",note:"Toast",...extra});
+function nutritionPlan(collection,local,remote,base=null){
+ const entries=base===null?[{id:"r",value:{...wrap(remote),collection}}]:[{id:"b",value:{...wrap(base),collection}},{id:"r",value:{...wrap(remote,"b"),collection}}];
+ return planCollection({collection,local,journal:decodeCollection(entries,"seed",collection),baseHead:base===null?null:"b"});
+}
+test("all new nutrition stores are included in live exchange, not only backups",()=>{
+ for(const [collection,key] of Object.entries(NUTRITION_SYNC)){assert.ok(GROUP_COLLECTIONS.nutrition.includes(collection));assert.equal(STORAGE_KEYS[collection],key);}
+});
+test("first linking unions meals and drinks, preserves time, category and reorder and excludes private or unrelated logs",()=>{
+ const phone=foodRow("a",{nutrition:{protein:12},recipeSnapshot:{rows:[]}}),tablet=foodRow("b",{kind:"drink",diaryPosition:650,ml:250}),privateRow=foodRow("private",{private:true}),symptom=foodRow("symptom",{kind:"symptom"});
+ const s=nutritionStorage({ft_quick_log_v1:[phone,privateRow,symptom]});
+ const local=nutritionSyncRows(s,"foodLogs");assert.deepEqual(local,[phone]);
+ const plan=nutritionPlan("foodLogs",local,[tablet]);assert.equal(plan.ok,true);
+ assert.deepEqual(plan.records,[phone,tablet]);const applied=nutritionSyncValue(s,"foodLogs",plan.records);
+ assert.deepEqual(applied.sort((a,b)=>a.id.localeCompare(b.id)),[phone,tablet,privateRow,symptom]);
+ assert.throws(()=>nutritionSyncValue(s,"foodLogs",[foodRow("private")]),/overlaps/);
+ assert.throws(()=>decodeNutritionRows("foodLogs",[privateRow]),/Invalid/);
+ const moved={...phone,time:"09:00",timestamp:1797584400000};const deletion=nutritionPlan("foodLogs",[phone,tablet],[moved],[phone]);assert.equal(deletion.ok,true);assert.deepEqual(deletion.records,[moved,tablet]);
+ assert.equal(nutritionPlan("foodLogs",[{...phone,note:"A"}],[{...phone,note:"B"}],[phone]).ok,false);
+});
+test("library records merge independently without replacing recipes, ingredients or explicit preferences",()=>{
+ const phone=nutritionStorage({ft_food_library_v1:{ingredients:[{id:"i",name:"Avocado",amount:100}],presets:[{id:"p",name:"Toast",recipe:{rows:[]},favourite:true}],collections:[{id:"c",name:"Fruit",targets:{fruit:5}}],nutritionPreferences:{pins:["protein","fiber"],rounding:{protein:5},estimates:false}}});
+ const tablet=nutritionStorage({ft_food_library_v1:{ingredients:[{id:"j",name:"Bread",amount:40}],drinkFavourites:["coffee:1"],nutritionProfiles:{usda123:{id:"usda123",nutrients:{kcal:10}}}}});
+ const local=nutritionSyncRows(phone,"foodLibrary"),remote=nutritionSyncRows(tablet,"foodLibrary");
+ const merged=nutritionPlan("foodLibrary",local,remote);assert.equal(merged.ok,true);
+ const lib=nutritionSyncValue(phone,"foodLibrary",merged.records);
+ assert.equal(lib.ingredients.length,2);assert.equal(lib.presets[0].favourite,true);assert.equal(lib.collections[0].targets.fruit,5);assert.deepEqual(lib.drinkFavourites,["coffee:1"]);assert.deepEqual(lib.nutritionPreferences.pins,["protein","fiber"]);assert.equal(lib.nutritionPreferences.rounding.protein,5);assert.equal(lib.nutritionPreferences.estimates,false);
+ assert.deepEqual(nutritionSyncRows(nutritionStorage({ft_food_library_v1:lib}),"foodLibrary"),merged.records);
+ const removed=nutritionPlan("foodLibrary",merged.records.filter(r=>r.type!=="presets"),merged.records,merged.records);assert.equal(removed.ok,true);assert.equal(decodeNutritionRows("foodLibrary",removed.records).presets.length,0);
+});
+test("drink slots and imported Cronometer entries merge independently and retain defaults",()=>{
+ const a=nutritionStorage({ft_drink_presets_v1:{coffee:[{ml:175,mg:80}]}});
+ const b=nutritionStorage({ft_drink_presets_v1:{tea:[{ml:180}]}});
+ const plan=nutritionPlan("drinkPresets",nutritionSyncRows(a,"drinkPresets"),nutritionSyncRows(b,"drinkPresets"));assert.equal(plan.ok,true);
+ const drinks=decodeNutritionRows("drinkPresets",plan.records);assert.equal(drinks.coffee[0].ml,175);assert.equal(drinks.tea[0].ml,180);assert.equal(drinks.water[0].ml,250);
+ const crono=nutritionStorage({ft_cronometer_history_v1:{foods:[{id:"food-1",name:"Toast",day:"2026-12-18"}],days:{"2026-12-18":{total:{"energy (kcal)":1200}}},aliases:{toast:"My toast"},threshold:1000}});
+ const rows=nutritionSyncRows(crono,"cronometer"),d=decodeNutritionRows("cronometer",rows);assert.equal(d.foods.length,1);assert.equal(d.days["2026-12-18"].total["energy (kcal)"],1200);assert.equal(d.aliases.toast,"My toast");assert.equal(d.threshold,1000);
+});
