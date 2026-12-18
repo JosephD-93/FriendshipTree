@@ -33,7 +33,7 @@ test("earlier public review suggestions preserve their response field and omit p
 
 import {readFileSync} from "node:fs";
 import {parse} from "@babel/parser";
-test("daily intention compass belongs to the existing expandable compact summary",()=>{const source=readFileSync(new URL("./DailyReviewPanel.jsx",import.meta.url),"utf8");parse(source,{sourceType:"module",plugins:["jsx"]});assert.match(source,/<summary[^>]*>\{compact\?<><span[^>]*><DirectionIcon size=\{23\}/);assert.match(source,/intention\?\.preview/);});
+test("daily intention and review are side-by-side expandable controls",()=>{const source=readFileSync(new URL("./DailyReviewPanel.jsx",import.meta.url),"utf8");parse(source,{sourceType:"module",plugins:["jsx"]});assert.match(source,/aria-label="Daily intentions and review"/);assert.match(source,/aria-expanded=\{compactOpen===key\}/);assert.match(source,/intention\?\.preview/);assert.match(source,/\{compactOpen&&<section/);assert.match(source,/drafts\.current\[period\]=\{answers,editingMorning\}/);});
 
 import {reviewContextItems} from "./dailyReview.js";
 test("review context shows only public values and active goals",()=>{const value={id:"v",title:"Curiosity",intention:"Keep learning",areas:["knowledge"]};const goal={id:"g",title:"Build a new skill",done:false};assert.deepEqual(reviewContextItems({values:[value,{id:"x",title:"Hidden",privateActivityId:"secret"}],goals:[goal,{id:"d",title:"Finished",done:true},{id:"h",title:"Hidden",visibility:"private"}]}),{values:[value],goals:[goal]});assert.deepEqual(reviewContextItems(),{values:[],goals:[]});});
