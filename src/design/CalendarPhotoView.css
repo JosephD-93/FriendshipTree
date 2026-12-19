@@ -44,8 +44,8 @@
 
 /* A stronger, theme-matched frame on journal photos and viewing posters. */
 .ft-cal-photo-tile,.ft-month-collage img,.ft-calendar-month-photo-cell img.ft-month-photo{border:3px solid var(--cp-grid,var(--cal-grid,#77917f));box-sizing:border-box}
-.ft-cal-photo-tile.ft-watch-poster-tile img{object-fit:contain;border-radius:5px;background:var(--cp-bg,#192e26)}
-.ft-cal-photo-tile.ft-watch-poster-tile{aspect-ratio:2/3}
+.ft-cal-photo-tile.ft-watch-poster-tile img{object-fit:cover;object-position:center;border-radius:inherit;background:var(--cp-bg,#192e26)}
+.ft-cal-photo-tile.ft-watch-poster-tile{aspect-ratio:16/9}
 
 
 .ft-cal-photo-tile,.ft-calendar-month-photo-cell img.ft-month-photo,.ft-month-collage img{border-radius:var(--ft-ui-radius,10px)}

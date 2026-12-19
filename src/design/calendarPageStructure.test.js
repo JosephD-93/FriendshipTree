@@ -199,7 +199,8 @@ test("daily photo previews fill their frames, full-size images stay uncropped, a
  const css=readFileSync(new URL("./CalendarPhotoView.css",import.meta.url),"utf8"),dailyCss=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8"),adventure=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");
  assert.match(css,/\.ft-daily-time-grid \.ft-cal-photo-rail \.ft-cal-photo-tile:not\(\.ft-watch-poster-tile\) img\{object-fit:cover;object-position:center/);
  assert.match(css,/\.ft-cal-photo-overlay>img\{[^}]*object-fit:contain/);
- assert.match(css,/\.ft-cal-photo-tile\.ft-watch-poster-tile img\{object-fit:contain/);
+ assert.match(css,/\.ft-cal-photo-tile\.ft-watch-poster-tile img\{object-fit:cover/);
+ assert.match(css,/\.ft-cal-photo-tile\.ft-watch-poster-tile\{aspect-ratio:16\/9/);
  assert.doesNotMatch(css,/max-width:calc\(100cqw - 10px\)/);
  assert.match(dailyCss,/\.ft-daily-location-stay>span\{[^}]*transform:rotate\(180deg\)/);
  assert.match(adventure,/<strong>Unidentified<\/strong>/);
