@@ -115,3 +115,31 @@
 .ft-nutrition-ring-content>b{font-size:clamp(11px,3.2vw,15px);font-variant-numeric:tabular-nums}
 .ft-nutrition-ring-content>small{font-size:9px}
 .ft-nutrition-macro-detail{display:grid;gap:3px}
+
+/* Main meals: stable heading, compact dish list, meal-level nutrition and portion footer. */
+.ft-nutrition-actions{display:flex;gap:4px}
+.ft-food-drink .ft-nutrition-actions button{display:grid;place-items:center;min-width:38px;min-height:38px;padding:4px}
+.ft-food-diary-toolbar{justify-content:flex-end}
+.ft-food-drink .ft-food-diary-toolbar button{color:var(--fd-accent);border-color:var(--fd-accent)}
+.ft-food-diary-add-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.ft-main-meal{min-width:0;border:1px solid transparent;border-radius:inherit}
+.ft-main-meal.is-open{border-color:var(--fd-accent)}
+.ft-food-drink .ft-main-meal-heading{border:0;background:transparent;display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:7px 10px;min-width:0}
+.ft-main-meal-heading strong{font-size:var(--ft-ui-body,17px);flex:1}
+.ft-main-meal-heading small{font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ft-main-meal-arrow{display:grid;place-items:center;flex:0 0 20px;color:var(--fd-accent)}
+.ft-main-meal-body{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:0 9px 3px 15px;align-items:center}
+.ft-main-meal-items{min-width:0;display:grid;gap:0}
+.ft-food-drink .ft-main-meal-entry{border:0;background:transparent;min-height:var(--ft-ui-touch,48px);min-width:0;display:grid;gap:3px;padding:3px 0;text-align:left}
+.ft-main-meal-entry>span{display:flex;align-items:center;gap:6px;font-size:13px;min-width:0;overflow-wrap:anywhere}
+.ft-main-meal-entry svg{flex-shrink:0}
+.ft-main-meal-nutrients{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-width:145px}
+.ft-main-meal-nutrients>span{display:grid;gap:1px;text-align:center;border:1px solid var(--fd-grid);border-radius:var(--ft-ui-radius,8px);padding:3px 5px;min-width:0}
+.ft-main-meal-nutrients>span small{font-size:10px}
+.ft-main-meal-nutrients>span b{font-size:12px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ft-main-meal-nutrients>.ft-meal-energy{grid-column:1/-1}
+.ft-main-meal-footer{display:flex;gap:5px;align-items:center;padding:0 7px 5px 0;min-width:0}
+.ft-food-drink .ft-main-meal-collapse{border:0;background:transparent;color:var(--fd-accent);display:grid;place-items:center;min-width:38px;min-height:38px;flex-shrink:0}
+.ft-main-meal-footer .ft-food-portion-chips{max-width:none;justify-content:flex-start;flex:1}
+.ft-main-meal-footer .ft-food-portion-chip{padding:2px 3px}
+@media(max-width:330px){.ft-main-meal-body{padding-left:7px;gap:4px}.ft-main-meal-nutrients{max-width:105px}.ft-main-meal-nutrients>span{padding:2px}}
