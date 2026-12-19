@@ -78,7 +78,17 @@ export function bestEstimateDay({day,stays=[],journeys=[],places=[],points=[],wa
  const added=[];
  for(let i=1;i<ss.length;i++){
   const a=ss[i-1],b=ss[i],start=a.end,end=b.start,gap=end-start,range={start,end};
-  if(!anchor(a)||!anchor(b)||gap<=0||gap>120||end>limit||blocked(range)||js.some(j=>overlaps(j,range))||payments.some(p=>minute(p.t)>=start&&minute(p.t)<end))continue;
+  if(!anchor(a)||!anchor(b)||gap<=0||gap>120||end>limit||blocked(range)||payments.some(p=>minute(p.t)>=start&&minute(p.t)<end))continue;
+  const inGap=js.filter(j=>overlaps(j,range));
+  if(inGap.length){
+   // A single compatible observed journey can be connected to both place anchors.
+   // Keep its real distance and GPS points; only the missing times are estimated.
+   const j=inGap[0];
+   if(inGap.length===1&&a.placeId!==b.placeId&&!locked(j)&&j.start>=start&&j.end<=end&&j.start-start<=20&&end-j.end<=20&&(j.start>start||j.end<end)&&(!j.from||sameName(j.from,a.name))&&(!j.to||sameName(j.to,b.name))){
+    js=js.map(r=>r!==j?r:{...j,id:day+":estimated-journey:"+start+":"+end,start,end,from:a.name,to:b.name,name:a.name+" → "+b.name,bestEstimate:true,averageSpeed:null,estimatedGapMinutes:(j.estimatedGapMinutes||0)+j.start-start+end-j.end,recognitionReason:"Observed travel connected to adjacent location anchors; missing times estimated"});
+   }
+   continue;
+  }
   if(a.placeId===b.placeId){
    if(gap>90||!(a.walletEvidence||b.walletEvidence)||motion.some(m=>["car","vehicle","cycling","running","train","bus"].includes(m.mode)&&m.start<at(day,end)&&m.end>at(day,start)))continue;
    const place=places.find(p=>p.id===a.placeId)||a;
