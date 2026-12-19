@@ -45,7 +45,7 @@ export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness
  const section=(title,children)=><section className="ft-sleep-insight-section" style={{borderColor:p.grid,background:p.surface}}><strong>{title}</strong>{children}</section>;
  const delta=Number.isFinite(avg)&&Number.isFinite(main.mins)?Math.round(main.mins-avg):null;
  return <div className="ft-sleep-insights">
- <HealthDashboard day={day} sleep={dashboardSleep} segments={dashboardSegments} vitals={dashboardVitals} history={dashboardHistory} readiness={readiness} estimated={dashboardEstimated} onRefreshVitals={onRefresh} busyVitals={busy} externalSettings sourceControl={<GoogleHealthHistory day={day} auto controlsOnly compact/>}/>
+ <HealthDashboard day={day} sleep={dashboardSleep} segments={dashboardSegments} vitals={dashboardVitals} history={dashboardHistory} readiness={readiness} estimated={dashboardEstimated} onRefreshVitals={onRefresh} busyVitals={busy} externalSettings awakeInStagePlot sourceControl={<GoogleHealthHistory day={day} auto controlsOnly compact/>}/>
  <MorningCheckIn day={day} events={events}/>
  <div className="ft-pa-footer"><PrivateActivities day={day} icon/></div>
  <SleepArchitectureAnalysis day={day} sleep={dashboardSleep} segments={dashboardSegments} archive={archive} google={google} source={useGoogle?"Google Health":"Health Connect"} days={prefs.days} estimated={dashboardEstimated} tasks={tasks} events={events}/>

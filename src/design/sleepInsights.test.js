@@ -102,3 +102,24 @@ test("duration targets are validated; efficiency requires recorded sleep informa
  assert.equal(inlineSleepEfficiency({},[],{minutes:420,awake:60},null),87.5);
  assert.equal(inlineSleepEfficiency({},[],{minutes:420},null),null);
 });
+
+import {overnightAwake} from "./healthDashboardModel.js";
+import {stagePlot,stageValuePosition,stageValueStatus,stageChartPrefs} from "./sleepArchitectureAnalysis.js";
+test("overnight awake excludes settling, final waking and unknown gaps; clips the 30 minute boundary",()=>{
+ const s=(a,b,state)=>({start:a*60000,end:b*60000,state});
+ const timeline=[s(0,10,"awake"),s(10,35,"light"),s(35,45,"awake"),s(45,100,"deep"),s(100,110,"unknown"),s(110,120,"awake"),s(120,190,"rem"),s(190,200,"awake")];
+ const a=overnightAwake(timeline);assert.equal(a.minutes,15);assert.equal(a.observedMinutes,140);assert.equal(a.count,2);assert.equal(a.percent,100*15/140);
+ assert.equal(overnightAwake([s(0,10,"awake"),s(10,200,"light"),s(200,210,"awake")]).minutes,0);
+ assert.equal(overnightAwake([s(0,20,"light")]),null);
+ assert.equal(sleepCycles([s(0,10,"awake"),s(10,200,"light"),s(200,210,"awake")]).awakenings,0);
+});
+test("centred stage chart shares a median origin and never clips current values or reference limits",()=>{
+ const night={percentages:{light:75,deep:5,rem:20},summary:{minutes:{light:300,deep:20,rem:80}}};
+ const personal={ranges:{light:{lo:50,hi:65,median:58},deep:{lo:14,hi:23,median:19},rem:{lo:20,hi:28,median:23}}};
+ const centred=stagePlot(night,personal,"centred",true);assert.equal(centred.mode,"centred");
+ for(const row of centred.rows){assert.equal(stageValuePosition(row.usual.median,row,centred),.5);for(const v of [row.value,row.lo,row.hi,row.usual.lo,row.usual.hi])assert.ok(stageValuePosition(v,row,centred)>=0&&stageValuePosition(v,row,centred)<=1);}
+ assert.equal(stageValueStatus(centred.rows[0]),"above");assert.equal(stageValueStatus(centred.rows[1]),"below");assert.equal(stageValueStatus(centred.rows[2]),"usual");
+ assert.equal(stagePlot(night,null,"centred").mode,"absolute");assert.equal(stagePlot(night,personal,"absolute").max,80);
+ assert.equal(stagePlot({...night,percentages:{light:92,deep:3,rem:5}},personal,"absolute").max,100);
+ assert.deepEqual(stageChartPrefs({getItem:()=>null}),{mode:"centred",grid:true,population:true});
+});
