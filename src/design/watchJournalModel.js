@@ -13,7 +13,10 @@ export function watchEntry(draft,previous,now=Date.now()){
  if(draft.log){
   const day=clean(draft.day,10),start=clean(draft.start,5),minutes=Number(draft.minutes)||0;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!Number.isFinite(Date.parse(day+"T"+start))||day>new Date(now).toLocaleDateString("sv-SE")||!Number.isInteger(minutes)||minutes<1||minutes>1440)throw Error("Choose a valid viewing date, start time and minutes watched.");
-  const episode=kind==="series"?clean(draft.episode,80):"",id=day+"T"+start+":"+episode;
+  const episode=kind==="series"?clean(draft.episode,80):"",baseId=day+"T"+start+":"+episode;
+  const matching=entry.sessions.find(s=>s.day===day&&s.start===start&&s.episode===episode);
+  let id=matching?.id||baseId;
+  if(!matching){let suffix=1;while(entry.sessions.some(s=>s.id===id))id=baseId+"#"+suffix++;}
   const selected=watchEpisodeSelection(entry.episodes,episode,draft.episodeCount),last=selected.at(-1);
   const row={id,day,start,minutes,episode,comment:clean(draft.sessionComment,5000),...(kind==="series"&&selected.length?{lastEpisode:last.label,episodeCount:selected.length,...(draft.useEpisodeImage&&selected[0].image?{episodeImage:selected[0].image}:{})}:{})};
   entry.sessions=[...entry.sessions.filter(s=>s.id!==id),row].sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));

@@ -91,3 +91,13 @@ test("correcting a series episode changes progression without adding a viewing",
  assert.equal(changed.sessions[0].id,row.sessions[0].id);
  assert.equal(nextWatchEpisode(changed).episode.label,"S2 E1 · Return");
 });
+
+test("logging again at the original time does not overwrite a moved viewing",()=>{
+ const original=watchEntry(draft,null,now);
+ const moved=editWatchSession(original,original.sessions[0].id,{start:"20:30"},now);
+ const logged=watchEntry(draft,moved,now);
+ assert.equal(logged.sessions.length,2);
+ assert.equal(new Set(logged.sessions.map(s=>s.id)).size,2);
+ assert.equal(logged.sessions.find(s=>s.id===original.sessions[0].id).start,"20:30");
+ assert.equal(watchEntry(draft,logged,now).sessions.length,2);
+});
