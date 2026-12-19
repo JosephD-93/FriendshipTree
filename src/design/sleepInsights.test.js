@@ -134,3 +134,23 @@ test("compact cycle bars retain a shared time scale and include tiny and unknown
  assert.equal(cyclePlot([{minutes:20,complete:false,segments:[s(0,20,"light")]}]).median,null);
  assert.deepEqual(cycleChartPrefs({getItem:()=>null}),{grid:true,median:true,labels:true});
 });
+
+import {workoutWindows,confirmedExerciseWindows,mergeExerciseWindows} from "./healthDashboardModel.js";
+test("exercise heart chart uses native and cached workout windows without duplicate readings",()=>{
+ const day="2026-12-18",start=Date.parse(day+"T00:00:00"),end=start+86400000;
+ const samples=[{startDate:day+"T15:15:00",value:120},{startDate:day+"T15:30:00",value:150},{startDate:day+"T16:30:00",value:70}];
+ const cache=workoutWindows([{date:day+"T15:00:00",duration:60}],"cache");
+ const native=[{startDate:day+"T15:00:00",endDate:day+"T16:00:00"}];
+ const sleep=[{start:day+"T00:00:00",end:day+"T07:00:00"}];
+ let result=groupHeart(samples,sleep,native,start,end,cache);
+ assert.equal(result.exercise.n,2);assert.equal(result.exercise.median,135);assert.equal(result.exerciseSessions,1);assert.equal(result.day.n,1);
+ result=groupHeart(samples,sleep,null,start,end,cache);assert.equal(result.exercise.n,2);assert.equal(result.day,null);assert.equal(result.workoutCoverage,false);
+ assert.equal(groupHeart([],sleep,native,start,end).exerciseSessions,1);
+ assert.equal(workoutWindows([{startDate:day+"T15:00:00",duration:3600}])[0].end,cache[0].end);
+});
+test("only confirmed exercise activities provide extra exercise windows",()=>{
+ const event={date:"2026-12-18",startTime:"15:00",endTime:"16:00",title:"Climbing"};
+ const rows=confirmedExerciseWindows([{...event,plannerStatus:"planned"},{...event,plannerStatus:"completed"},{...event,title:"Chemistry lesson",plannerStatus:"completed"},{...event,plannerStatus:"completed",allDay:true}]);
+ assert.equal(rows.length,1);assert.equal(rows[0].end-rows[0].start,3600000);
+ assert.equal(mergeExerciseWindows(rows,rows).length,1);
+});
