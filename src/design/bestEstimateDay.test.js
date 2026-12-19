@@ -38,3 +38,9 @@ test("gap travel mode uses actual motion evidence, never an invented distance",(
  assert.equal(out.journeys[0].mode,"train");assert.equal(out.journeys[0].distance,null);
  assert.equal(run({stays:[stay(home,40,70),stay(hall,300,320)]}).journeys.length,0);
 });
+
+test("partial GPS journey connects to adjacent stops without inventing measured distance",()=>{
+ const j={id:"partial",journey:true,start:80,end:90,mode:"car",distance:900,points:[]};
+ const out=run({stays:[stay(home,40,70),stay(hall,100,120)],journeys:[j]});
+ assert.equal(out.journeys.length,1);assert.deepEqual([out.journeys[0].start,out.journeys[0].end,out.journeys[0].distance,out.journeys[0].estimatedGapMinutes],[70,100,900,20]);assert.equal(out.journeys[0].from,"Home");assert.equal(out.journeys[0].to,"Albert Hall");
+});
