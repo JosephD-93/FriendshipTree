@@ -159,3 +159,8 @@
 .ft-task-drag-notice{position:fixed;bottom:calc(76px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:14999;display:flex;align-items:center;gap:10px;max-width:calc(100% - 20px);box-sizing:border-box;padding:7px 10px;border:1px solid var(--task-grid);border-radius:var(--ft-ui-radius,10px);background:var(--task-bg);color:var(--task-text);box-shadow:0 4px 14px #0004;font-size:13px}
 .ft-task-drag-notice button{font:inherit;color:inherit;background:transparent;border:0;padding:8px;white-space:nowrap}
 @media(max-height:420px){.ft-task-drop-panel{bottom:55px;padding:6px}.ft-task-drop-grid button{min-height:36px;padding:3px}.ft-task-drop-heading{padding-bottom:3px}}
+
+/* Empty overview groups remain available for adding a new item. */
+.ft-section-activities .ft-section-group>summary{cursor:pointer;padding:6px 8px;border:1px solid var(--task-grid);border-radius:var(--ft-ui-radius,10px);background:var(--task-surface)}
+.ft-section-activities .ft-section-group[data-empty=true]:not([open])>summary,.ft-section-activities .ft-routines-card[data-empty=true]:not([open])>summary{color:var(--task-muted);background:var(--task-bg)}
+.ft-section-activities .ft-routines-card[data-empty=true]:not([open]) .ft-routines-category-tab{color:var(--task-muted);border-color:var(--task-grid);background:transparent}

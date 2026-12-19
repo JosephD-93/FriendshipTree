@@ -1,7 +1,7 @@
 import React,{useState,useEffect} from "react";
 import {lifeSections} from "./lifeSections.js";
 import {readValues,saveValues,makeValue,updateValue} from "./personalValues.js";
-export default function PersonalValues({dimensionId,palette:p}){
+export default function PersonalValues({dimensionId,palette:p,showCounts=true}){
  const [values,setValues]=useState(()=>{try{return readValues(localStorage)}catch{return []}});
  const [title,setTitle]=useState(""),[intention,setIntention]=useState(""),[areas,setAreas]=useState([dimensionId]),[error,setError]=useState("");
  const [editing,setEditing]=useState(null);
@@ -9,7 +9,7 @@ export default function PersonalValues({dimensionId,palette:p}){
  const visible=values.filter(value=>value.areas.includes(dimensionId));
  const save=next=>{try{saveValues(localStorage,next);setValues(next);setError("");window.dispatchEvent(new Event("ft-review-context-saved"))}catch(e){setError(e.message||"Could not save values")}};
  const button={background:"transparent",border:"1px solid "+p.grid,color:p.text,borderRadius:9,padding:"6px 9px"};
- return <details><summary>Values &amp; intentions ({visible.length})</summary>
+ return <details className="ft-section-group" data-empty={visible.length===0}><summary>Values &amp; intentions{showCounts?" ("+visible.length+")":""}</summary>
  <div style={{display:"grid",gap:8,paddingTop:8}}>
  <small style={{color:p.muted}}>What matters to you, and how you want to act on it. These aren't scores or targets.</small>
  {visible.map(value=><div key={value.id} style={{border:"1px solid "+p.grid,borderRadius:10,padding:8,display:"grid",gap:5}}>
