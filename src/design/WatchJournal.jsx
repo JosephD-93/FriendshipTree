@@ -1,8 +1,8 @@
 import React,{useState,useRef} from "react";
-import {Film,Search,Check,X,Loader2,ExternalLink} from "lucide-react";
+import {Film,Search,Check,X,Loader2,ExternalLink,Trash2,RefreshCw} from "lucide-react";
 import {Browser} from "@capacitor/browser";
 import {useWatchJournal} from "./useWatchJournal.js";
-import {saveWatchEntry,deleteWatchEntry,deleteWatchSession} from "./watchJournalStorage.js";
+import {saveWatchEntry,deleteWatchEntry,deleteWatchSession,updateWatchSession} from "./watchJournalStorage.js";
 import {searchWatchTitles,completeWatchMetadata,watchEpisodes,localPoster} from "./watchMetadata.js";
 import {safeWebUrl,nextWatchEpisode,episodePosition,watchEpisodeSelection} from "./watchJournalModel.js";
 import "./WatchJournal.css";
@@ -52,4 +52,29 @@ export default function WatchJournal({day,palette,onSaved,addOnly=false,initialS
  {busy&&<small role="status"><Loader2 className="ft-watch-spinner" size={16}/> Working…</small>}{notice&&<small role="status">{notice}</small>}{loadError&&<small role="alert">{loadError}</small>}
  {!addOnly&&<>{loading?<small>Loading your library…</small>:!visible.length?<small>No titles in this category yet.</small>:visible.map(e=><article key={e.id} className="ft-watch-entry">{e.poster&&<img src={e.poster} alt="" loading="lazy"/>}<div><strong>{e.title}</strong><small>{e.kind==="series"?"Series":"Film"}{e.year?" · "+e.year:""}{e.director?" · "+e.director:""}{e.runtime?" · "+e.runtime+" min":""} · {names[e.status]}</small>{e.comments&&<p>{e.comments}</p>}<div className="ft-watch-filters"><button type="button" disabled={busy} onClick={()=>begin(e,true)}>Log viewing</button><button type="button" disabled={busy} onClick={()=>begin(e,false)}>Edit</button></div><details><summary>{e.sessions.length} viewing records</summary>{e.sessions.map(s=><div className="ft-watch-session" key={s.id}><small>{s.day} · {s.start} · {s.minutes} min {s.episode}</small>{s.comment&&<small>{s.comment}</small>}<button type="button" disabled={busy} onClick={()=>{if(window.confirm("Remove this viewing record?"))perform(()=>deleteWatchSession(e.id,s.id))}}>Remove viewing</button></div>)}<button type="button" disabled={busy} onClick={()=>{if(window.confirm("Delete this title and its viewing records?"))perform(()=>deleteWatchEntry(e.id))}}>Delete title</button></details></div></article>)}</>}
  <small>Watch journal data and selected posters are stored separately on this device, not in your personal photo library. Online source images may need internet access. Viewing history, episode metadata and online poster URLs sync via Drive when watch-journal sync is enabled; uploaded poster files remain local. Episode data: TVmaze (CC BY-SA).</small></section>
+}
+
+ // The calendar edits the individual viewing, never the shared series title or
+ // another session. Both the calendar and the library use the same journal store.
+export function WatchSessionEditor({entry,session,palette:p,onClose}){
+ const [draft,setDraft]=useState(()=>({day:session.day,start:session.start,minutes:session.minutes,episode:session.episode||"",episodeCount:session.episodeCount||1,useEpisodeImage:!!session.episodeImage,sessionComment:session.comment||"",episodes:entry.episodes||[]})),[busy,setBusy]=useState(false),[error,setError]=useState(""),lock=useRef(false);
+ const update=(k,v)=>setDraft(d=>({...d,[k]:v}));
+ const run=async fn=>{if(lock.current)return;lock.current=true;setBusy(true);setError("");try{await fn()}catch(e){setError(e.message||"Could not update viewing.")}finally{lock.current=false;setBusy(false)}};
+ const episodes=draft.episodes,selected=watchEpisodeSelection(episodes,draft.episode)[0],isSeries=entry.kind==="series";
+ const choose=(label,count=1)=>setDraft(d=>{const rows=watchEpisodeSelection(d.episodes,label,count),total=rows.every(x=>x.runtime)?rows.reduce((sum,x)=>sum+x.runtime,0):0;return {...d,episode:label,episodeCount:rows.length||1,minutes:total||d.minutes};});
+ const poster=draft.useEpisodeImage?(selected?.image||session.episodeImage||entry.poster):entry.poster;
+ const save=()=>run(async()=>{await updateWatchSession(entry.id,session.id,draft);onClose()});
+ return <div className="ft-watch-journal ft-watch-session-editor" style={{"--watch-bg":p.frame,"--watch-surface":p.frame,"--watch-text":p.text,"--watch-grid":p.grid,"--watch-accent":p.accent,"--watch-muted":p.muted}}>
+ <header className="ft-daily-actions-head"><strong>{entry.title}</strong><div className="ft-watch-filters"><button className="ft-watch-confirm" type="button" aria-label="Confirm viewing changes" disabled={busy} onClick={save}><Check size={20}/></button><button className="ft-watch-cancel" type="button" aria-label="Cancel viewing changes" disabled={busy} onClick={onClose}><X size={20}/></button></div></header>
+ <div className="ft-watch-session-summary">{poster&&<img src={poster} alt="" />}<div><strong>{isSeries?(selected?.name||draft.episode||"TV series"):entry.title}</strong><small>{[isSeries?"Series":"Film",entry.year,entry.director].filter(Boolean).join(" · ")}</small></div></div>
+ <div className="ft-watch-session-time"><label>Date<input type="date" value={draft.day} max={today()} disabled={busy} onChange={e=>update("day",e.target.value)}/></label><label>Start<input type="time" value={draft.start} disabled={busy} onChange={e=>update("start",e.target.value)}/></label><label>Minutes<input type="number" min="1" max="1440" value={draft.minutes} disabled={busy} onChange={e=>update("minutes",e.target.value)}/></label></div>
+ {isSeries&&<><div className="ft-watch-filters"><label>Season / episode<input value={draft.episode} disabled={busy} onChange={e=>setDraft(d=>({...d,episode:e.target.value,episodeCount:1}))} placeholder="S1 E1"/></label>{entry.providerId?.startsWith("tvmaze:")&&<button type="button" aria-label="Refresh TVmaze episode details" title="Refresh episode details" disabled={busy} onClick={()=>run(async()=>{const rows=await watchEpisodes(entry.providerId);setDraft(d=>({...d,episodes:rows}));})}><RefreshCw size={18}/></button>}</div>
+ {episodes.length>0&&<label>Episode<select value={selected?.label||""} disabled={busy} onChange={e=>{if(e.target.value)choose(e.target.value)}}><option value="">Choose an episode</option>{episodes.map(ep=><option key={ep.label} value={ep.label}>{ep.label}</option>)}</select></label>}
+ {selected&&<><label>Episodes watched<input type="number" min="1" max={Math.min(100,episodes.length-episodes.findIndex(ep=>ep.label===selected.label))} value={draft.episodeCount} disabled={busy} onChange={e=>choose(selected.label,e.target.value)}/></label>{selected.image&&<label className="ft-watch-check"><input type="checkbox" checked={draft.useEpisodeImage} disabled={busy} onChange={e=>update("useEpisodeImage",e.target.checked)}/> Use episode thumbnail</label>}{selected.summary&&<details><summary>Synopsis (spoilers)</summary><p>{selected.summary}</p></details>}</>}
+ </>}
+ <label>Viewing notes<textarea rows={2} value={draft.sessionComment} disabled={busy} onChange={e=>update("sessionComment",e.target.value)}/></label>
+ {(entry.comments||entry.credit||entry.source)&&<details><summary>Title details</summary>{entry.comments&&<p>{entry.comments}</p>}{entry.credit&&<small>Source: {entry.credit}</small>}{safeWebUrl(entry.source)&&<button type="button" disabled={busy} onClick={()=>run(()=>openLink(entry.source))}>Open source <ExternalLink size={14}/></button>}</details>}
+ {busy&&<small role="status"><Loader2 className="ft-watch-spinner" size={16}/> Working…</small>}{error&&<small role="alert">{error}</small>}
+ <div className="ft-watch-session-footer"><button type="button" className="ft-watch-delete" aria-label="Remove this viewing" disabled={busy} onClick={()=>{if(window.confirm("Remove this viewing only? The title and other viewings will stay in your library."))run(async()=>{await deleteWatchSession(entry.id,session.id);onClose()})}}><Trash2 size={17}/></button></div>
+ </div>;
 }
