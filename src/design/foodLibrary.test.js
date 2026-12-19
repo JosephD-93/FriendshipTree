@@ -131,7 +131,7 @@ test("confirmed equivalents fill only missing nutrients and remain marked after 
 test("nutrition dashboard and recipe editor compile and expose requested controls",()=>{
  for(const path of ["NutritionDashboard.jsx","RecipeBuilder.jsx","DailyFoodOverview.jsx","FoodLibraryPanel.jsx","QuickFoodDrink.jsx","SymptomDaily.jsx","HealthVaultAccess.jsx","DailyReviewPanel.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
  const overview=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8");
- const dashboard=overview.indexOf("<NutritionDashboard"),diary=overview.indexOf("<strong>Food diary");
+ const dashboard=overview.indexOf("<NutritionDashboard"),diary=overview.indexOf('aria-label="Food diary"');
  assert.ok(dashboard>=0&&diary>dashboard,"Nutrition dashboard must appear above the diary");
  const symptom=readFileSync(new URL("./SymptomDaily.jsx",import.meta.url),"utf8");
  assert.match(symptom,/function LockedSymptomPreview\(\)/);assert.match(symptom,/Unlock symptom records/);
@@ -167,3 +167,14 @@ test("pinned metrics have circular placeholders and diary times are inside detai
 });
 
 test("food editor keeps drag time but does not assume a named meal was eaten at logging time",()=>{const now=new Date(2026,11,18,21,14),day="2026-12-18";assert.equal(initialFoodEditorTime("",day,"breakfast",now),"");assert.equal(initialFoodEditorTime("08:10",day,"breakfast",now),"08:10");assert.equal(initialFoodEditorTime("14:15",day,undefined,now),"14:20");assert.equal(initialFoodEditorTime("",day,"drink",now),"21:10");});
+
+test("meal cards use components, known rounded nutrition and separate settings; import is hidden",()=>{
+ const overview=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8"),dash=readFileSync(new URL("./NutritionDashboard.jsx",import.meta.url),"utf8");
+ assert.match(overview,/row\.components\?\.length/);
+ assert.match(overview,/nutritionText\(n\.value,id,n\.unit,prefs\.rounding\)/);
+ assert.match(overview,/expanded\[block\.category\]!==false/);
+ assert.match(overview,/<NutritionSettings/);
+ assert.doesNotMatch(overview,/<CronometerHistory/);
+ assert.match(dash,/export function NutritionSettings/);
+ assert.match(dash,/aria-label="Choose pinned metrics" onClick=\{onSettings\}/);
+});
