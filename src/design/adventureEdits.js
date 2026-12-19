@@ -2,12 +2,14 @@ import {JOURNEY_MODES,saveJourneyCorrection} from "./adventureModel.js";
 import {distanceMetres,readArray} from "./locationHistory.js";
 export const ADVENTURE_EDITS_KEY="ft_adventure_edits_v1",ADVENTURE_EDITS_EVENT="ft-adventure-edits-changed";
 export function readAdventureEdits(storage){return readArray(storage,ADVENTURE_EDITS_KEY)}
+const coverage=e=>({start:Math.min(e.start,e.originalStart??e.start),end:Math.max(e.end,e.originalEnd??e.end)});
 export function saveAdventureEdit(edits,edit){
+ const range=coverage(edit);
  if(!edit.day||!Number.isInteger(edit.start)||!Number.isInteger(edit.end)||edit.start<0||edit.end>1440||edit.start>=edit.end||!["stay","journey"].includes(edit.kind))throw Error("Invalid record range.");
  if(edit.kind==="journey"&&!Object.hasOwn(JOURNEY_MODES,edit.mode))throw Error("Choose a transport method.");
  if(edit.kind==="stay"&&!String(edit.name||"").trim())throw Error("Choose or name a location.");
- if(edits.some(e=>e.day===edit.day&&e.id!==edit.id&&e.start<edit.end&&e.end>edit.start&&(e.start<edit.start||e.end>edit.end)))throw Error("Include the entire previously corrected record when joining.");
- return [...edits.filter(e=>e.id!==edit.id&&!(e.day===edit.day&&e.start>=edit.start&&e.end<=edit.end)),edit];
+ if(edits.some(e=>e.day===edit.day&&e.id!==edit.id&&coverage(e).start<range.end&&coverage(e).end>range.start&&(coverage(e).start<range.start||coverage(e).end>range.end)))throw Error("Include the entire previously corrected record when joining.");
+ return [...edits.filter(e=>e.id!==edit.id&&!(e.day===edit.day&&coverage(e).start>=range.start&&coverage(e).end<=range.end)),edit];
 }
 export function undoAdventureEdit(edits,id){
  const edit=edits.find(e=>e.id===id);
@@ -16,21 +18,21 @@ export function undoAdventureEdit(edits,id){
 export function applyAdventureEdits(day,stays,journeys,edits,places=[],points=[]){
  let rows=[...stays,...journeys];
  for(const e of edits.filter(e=>e.day===day).sort((a,b)=>a.start-b.start)){
-  const covered=rows.filter(r=>r.start<e.end&&r.end>e.start);
+  const range=coverage(e),covered=rows.filter(r=>r.start<range.end&&r.end>range.start);
   rows=rows.flatMap(r=>{
-   if(r.end<=e.start||r.start>=e.end)return [r];
+   if(r.end<=range.start||r.start>=range.end)return [r];
    const clip=(start,end)=>{
     const p=(r.points||[]).filter(p=>{const d=new Date(p.t),m=d.getHours()*60+d.getMinutes();return m>=start&&m<=end});
     return {...r,id:r.id+":clip:"+start+":"+end,start,end,fragments:(r.fragments||[]).map(f=>({...f,start:Math.max(start,f.start),end:Math.min(end,f.end)})).filter(f=>f.end>f.start),...(r.journey?{points:p,distance:null,averageSpeed:null}:{}),suggestions:(r.suggestions||[]).filter(x=>x.start>=start&&x.end<=end)};
    };
-   return [...(r.start<e.start?[clip(r.start,e.start)]:[]),...(r.end>e.end?[clip(e.end,r.end)]:[])];
+   return [...(r.start<range.start?[clip(r.start,range.start)]:[]),...(r.end>range.end?[clip(range.end,r.end)]:[])];
   });
   const base={id:e.id,day,start:e.start,end:e.end,manualEdit:true,finished:true,logged:[],suggestions:[],overlapping:[],fragments:covered.flatMap(r=>r.fragments||[]),corrected:true};
   if(e.kind==="journey"){
    const recorded=covered.filter(r=>r.journey&&r.start>=e.start&&r.end<=e.end);
    const ps=points.filter(p=>{const d=new Date(p.t),m=d.getHours()*60+d.getMinutes();return m>=e.start&&m<=e.end});
    const distance=recorded.some(r=>Number.isFinite(r.distance))?recorded.reduce((n,r)=>n+(r.distance||0),0):null;
-   rows.push({...base,journey:true,mode:e.mode,name:e.from&&e.to?e.from+" → "+e.to:JOURNEY_MODES[e.mode],from:e.from,to:e.to,points:ps,distance,averageSpeed:null});
+   rows.push({...base,journey:true,mode:e.mode,name:e.from&&e.to?e.from+" → "+e.to:JOURNEY_MODES[e.mode],from:e.from,to:e.to,railService:e.railService,points:ps,distance,averageSpeed:null});
   }else{
    const place=places.find(p=>p.id===e.placeId&&p.status==="recognised"),original=covered.find(r=>!r.journey&&r.placeId===e.placeId);
    rows.push({...base,placeId:place?.id||e.referenceId||e.id,name:e.name,title:e.name,status:"recognised",lat:place?.lat??e.referenceLat??original?.lat,lng:place?.lng??e.referenceLng??original?.lng,radius:place?.radius,boundary:place?.boundary,dimensionId:place?.dimensionId,manualReview:true,logged:e.sameLocation?[...new Map(covered.filter(r=>!r.journey).flatMap(r=>r.logged||[]).map(r=>[r.id,r])).values()]:original?.logged||[],suggestions:original?.suggestions||[]});
@@ -41,8 +43,12 @@ export function applyAdventureEdits(day,stays,journeys,edits,places=[],points=[]
 }
 export function makeAdventureEdit(day,rows,draft,edits){
  if(!rows.length)throw Error("Select a record.");
- const start=Math.min(...rows.map(r=>r.start)),end=Math.max(...rows.map(r=>r.end)),previous=edits.filter(e=>e.day===day&&e.start>=start&&e.end<=end);
- return {id:"edited:"+day+":"+start+":"+end,day,start,end,kind:draft.kind,mode:draft.mode,from:String(draft.from||"").trim().slice(0,100),to:String(draft.to||"").trim().slice(0,100),name:String(draft.name||"").trim().slice(0,100),placeId:draft.placeId||"",previous};
+ const oldStart=Math.min(...rows.map(r=>r.start)),oldEnd=Math.max(...rows.map(r=>r.end));
+ const start=draft.kind==="journey"&&Number.isInteger(draft.start)?draft.start:oldStart,end=draft.kind==="journey"&&Number.isInteger(draft.end)?draft.end:oldEnd;
+ const prior=edits.filter(e=>rows.some(r=>r.id===e.id)),originalStart=Math.min(oldStart,...prior.map(e=>coverage(e).start)),originalEnd=Math.max(oldEnd,...prior.map(e=>coverage(e).end));
+ if(start>=oldEnd||end<=oldStart)throw Error("Corrected times must overlap the selected journey.");
+ const range={start:Math.min(start,originalStart),end:Math.max(end,originalEnd)},previous=edits.filter(e=>e.day===day&&coverage(e).start>=range.start&&coverage(e).end<=range.end);
+ return {id:"edited:"+day+":"+start+":"+end,day,start,end,...(start!==originalStart||end!==originalEnd?{originalStart,originalEnd}:{}),...(draft.railService?{railService:draft.railService}:{}),kind:draft.kind,mode:draft.mode,from:String(draft.from||"").trim().slice(0,100),to:String(draft.to||"").trim().slice(0,100),name:String(draft.name||"").trim().slice(0,100),placeId:draft.placeId||"",previous};
 }
 export function journeyEndpoints(j,stays,places){
  const nameAt=(p)=>{if(!p)return "";const near=places.filter(s=>s.status==="recognised"&&distanceMetres(s,p)<=Math.max(75,Number(s.radius)||75)+35);return near.length===1?near[0].name:""};
