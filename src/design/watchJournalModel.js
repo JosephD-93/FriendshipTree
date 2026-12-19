@@ -13,7 +13,10 @@ export function watchEntry(draft,previous,now=Date.now()){
  if(draft.log){
   const day=clean(draft.day,10),start=clean(draft.start,5),minutes=Number(draft.minutes)||0;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!Number.isFinite(Date.parse(day+"T"+start))||day>new Date(now).toLocaleDateString("sv-SE")||!Number.isInteger(minutes)||minutes<1||minutes>1440)throw Error("Choose a valid viewing date, start time and minutes watched.");
-  const episode=kind==="series"?clean(draft.episode,80):"",id=day+"T"+start+":"+episode;
+  const episode=kind==="series"?clean(draft.episode,80):"",baseId=day+"T"+start+":"+episode;
+  const matching=entry.sessions.find(s=>s.day===day&&s.start===start&&s.episode===episode);
+  let id=matching?.id||baseId;
+  if(!matching){let suffix=1;while(entry.sessions.some(s=>s.id===id))id=baseId+"#"+suffix++;}
   const selected=watchEpisodeSelection(entry.episodes,episode,draft.episodeCount),last=selected.at(-1);
   const row={id,day,start,minutes,episode,comment:clean(draft.sessionComment,5000),...(kind==="series"&&selected.length?{lastEpisode:last.label,episodeCount:selected.length,...(draft.useEpisodeImage&&selected[0].image?{episodeImage:selected[0].image}:{})}:{})};
   entry.sessions=[...entry.sessions.filter(s=>s.id!==id),row].sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
@@ -69,4 +72,23 @@ export function watchEpisodeSelection(rows,label,count=1){
  const episodes=normaliseEpisodes(rows),pos=episodePosition(label),index=episodes.findIndex(e=>e.season===pos?.season&&e.number===pos?.number);
  if(index<0)return [];
  return episodes.slice(index,index+Math.max(1,Math.min(100,Math.trunc(Number(count)||1))));
+}
+
+ // Edit the existing journal record atomically. Keep its identity when the time or
+ // episode changes, so the calendar and sync do not see a second viewing.
+export function editWatchSession(entry,sessionId,changes,now=Date.now()){
+ const previous=entry?.sessions?.find(s=>s.id===sessionId);
+ if(!previous)throw Error("This viewing no longer exists. Reopen the calendar.");
+ const episodes=normaliseEpisodes(changes.episodes??entry.episodes);
+ const draft={...entry,episodes,log:true,day:changes.day??previous.day,start:changes.start??previous.start,minutes:changes.minutes??previous.minutes,episode:changes.episode??previous.episode,episodeCount:changes.episodeCount??previous.episodeCount??1,useEpisodeImage:changes.useEpisodeImage??Boolean(previous.episodeImage),sessionComment:changes.sessionComment??previous.comment};
+ if(entry.kind==="series"&&!String(draft.episode||"").trim())throw Error("Enter the season and episode.");
+ const candidate=watchEntry(draft,{...entry,sessions:[]},now),row=candidate.sessions[0];
+ if(entry.sessions.some(s=>s.id!==sessionId&&s.day===row.day&&s.start===row.start&&s.episode===row.episode))throw Error("A matching viewing already exists.");
+ // Preserve offline multi-episode records if the episode selection has not changed.
+ if(entry.kind==="series"&&!watchEpisodeSelection(episodes,draft.episode).length&&draft.episode===previous.episode&&Number(draft.episodeCount)===(previous.episodeCount??1)){
+  if(previous.lastEpisode)row.lastEpisode=previous.lastEpisode;
+  if(previous.episodeCount)row.episodeCount=previous.episodeCount;
+  if(draft.useEpisodeImage&&previous.episodeImage)row.episodeImage=previous.episodeImage;
+ }
+ return {...entry,...(entry.kind==="series"?{episodes}:{}),updated:now,sessions:entry.sessions.map(s=>s.id===sessionId?{...row,id:sessionId}:s).sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start))};
 }

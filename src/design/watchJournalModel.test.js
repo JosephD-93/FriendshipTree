@@ -69,3 +69,35 @@ test("manual legacy sessions continue without a network catalogue",()=>{
  const item=watchEntry({...draft,kind:"series",episode:"S3 E7"},null,now);
  assert.equal(nextWatchEpisode(item).episode.label,"S3 E8");
 });
+
+import {editWatchSession} from "./watchJournalModel.js";
+test("editing a calendar viewing preserves its identity, other sessions and title metadata",()=>{
+ const first=watchEntry({...draft,poster:"https://example.com/title.jpg"},null,now);
+ const two=watchEntry({...draft,day:"2026-12-08",poster:first.poster},first,now);
+ const old=two.sessions[0],edited=editWatchSession(two,old.id,{day:"2026-12-08",start:"20:15",minutes:45,sessionComment:"Revised"},now);
+ assert.equal(edited.sessions.length,2);
+ assert.equal(edited.sessions.find(s=>s.id===old.id).start,"20:15");
+ assert.equal(edited.sessions.find(s=>s.id===old.id).comment,"Revised");
+ assert.equal(edited.poster,first.poster);
+ assert.equal(watchTaskCards([edited],"2026-12-07","red").length,0);
+ assert.equal(watchTaskCards([edited],"2026-12-08","red").length,2);
+ assert.throws(()=>editWatchSession(two,old.id,{day:"2026-12-08",start:"19:00"},now));
+ assert.throws(()=>editWatchSession(two,"missing",{minutes:10},now));
+});
+test("correcting a series episode changes progression without adding a viewing",()=>{
+ const row=watchEntry({...draft,kind:"series",episodes:catalogue,episode:"S1 E1 · Pilot"},null,now);
+ const changed=editWatchSession(row,row.sessions[0].id,{episode:"S1 E2 · Second",episodeCount:1,minutes:23},now);
+ assert.equal(changed.sessions.length,1);
+ assert.equal(changed.sessions[0].id,row.sessions[0].id);
+ assert.equal(nextWatchEpisode(changed).episode.label,"S2 E1 · Return");
+});
+
+test("logging again at the original time does not overwrite a moved viewing",()=>{
+ const original=watchEntry(draft,null,now);
+ const moved=editWatchSession(original,original.sessions[0].id,{start:"20:30"},now);
+ const logged=watchEntry(draft,moved,now);
+ assert.equal(logged.sessions.length,2);
+ assert.equal(new Set(logged.sessions.map(s=>s.id)).size,2);
+ assert.equal(logged.sessions.find(s=>s.id===original.sessions[0].id).start,"20:30");
+ assert.equal(watchEntry(draft,logged,now).sessions.length,2);
+});
