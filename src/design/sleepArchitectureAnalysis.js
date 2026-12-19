@@ -69,3 +69,17 @@ export function stagePlot(night,personal,mode="centred",population=true){
 }
 export function stageValuePosition(value,row,plot){return (value-(plot.mode==="centred"?row.usual.median:0)-plot.min)/(plot.max-plot.min);}
 export function stageValueStatus(row){return !row.usual?"unknown":row.value<row.usual.lo?"below":row.value>row.usual.hi?"above":"usual";}
+
+export const CYCLE_CHART_KEY="ft_sleep_cycle_chart_v1";
+export function cycleChartPrefs(storage){try{const p=JSON.parse(storage.getItem(CYCLE_CHART_KEY)||"{}");return {grid:p.grid!==false,median:p.median!==false,labels:p.labels!==false};}catch{return {grid:true,median:true,labels:true};}}
+export function cyclePlot(cycles=[]){
+ const validCycles=cycles.filter(c=>Number.isFinite(c.minutes)&&c.minutes>0);
+ const {max,median:mid}=cycleBarScale(validCycles),median=validCycles.some(c=>c.complete)?mid:null;
+ const step=max<=60?15:max<=180?30:max<=360?60:120;
+ const ticks=Array.from({length:Math.floor(max/step)+1},(_,i)=>i*step);
+ const rows=validCycles.map((c,i)=>{const parts=cycleComposition(c);const observed=Object.values(parts).reduce((a,b)=>a+b,0);
+  if(c.minutes>observed+1e-6)parts.unknown=c.minutes-observed;
+  let offset=0;const segments=Object.entries(parts).filter(([,n])=>Number.isFinite(n)&&n>0).map(([key,minutes])=>{const start=offset;offset+=minutes;return {key,minutes,start,end:offset};});
+  return {...c,index:i+1,segments};});
+ return {rows,max,median,ticks};
+}

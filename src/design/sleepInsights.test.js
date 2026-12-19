@@ -123,3 +123,14 @@ test("centred stage chart shares a median origin and never clips current values 
  assert.equal(stagePlot({...night,percentages:{light:92,deep:3,rem:5}},personal,"absolute").max,100);
  assert.deepEqual(stageChartPrefs({getItem:()=>null}),{mode:"centred",grid:true,population:true});
 });
+
+import {cyclePlot,cycleChartPrefs} from "./sleepArchitectureAnalysis.js";
+test("compact cycle bars retain a shared time scale and include tiny and unknown segments",()=>{
+ const s=(a,b,state)=>({start:a*60000,end:b*60000,state});
+ const a=cyclePlot([{start:0,minutes:90,complete:true,segments:[s(0,50,"light"),s(50,51,"deep"),s(51,90,"rem")]},{start:90*60000,minutes:150,complete:false,segments:[s(90,160,"light"),s(160,230,"rem")]}]);
+ assert.equal(a.max,150);assert.equal(a.median,90);
+ assert.equal(a.rows[0].segments.find(s=>s.key==="deep").minutes,1);
+ assert.equal(a.rows[1].segments.at(-1).key,"unknown");assert.equal(a.rows[1].segments.at(-1).end,150);
+ assert.equal(cyclePlot([{minutes:20,complete:false,segments:[s(0,20,"light")]}]).median,null);
+ assert.deepEqual(cycleChartPrefs({getItem:()=>null}),{grid:true,median:true,labels:true});
+});
