@@ -45,3 +45,27 @@ test("viewing bar uses compact duration, director and year without start/end lab
 
 import {watchSyncRows,validateWatchSyncRows,restoreWatchPoster} from "./watchJournalModel.js";
 test("journal sync preserves metadata and excludes embedded poster bytes",()=>{const row={id:"film:x",title:"X",kind:"film",poster:"data:image/png;base64,AAAA",sessions:[{id:"a",day:"2026-01-01",start:"10:00",minutes:20}]};const [packet]=watchSyncRows([row]);assert.equal(packet.poster,"");assert.deepEqual(packet.sessions,row.sessions);assert.deepEqual(validateWatchSyncRows([packet]),[packet]);assert.equal(restoreWatchPoster(packet,row).poster,row.poster);assert.throws(()=>validateWatchSyncRows([row]));});
+
+import {normaliseEpisodes,nextWatchEpisode,watchEpisodeSelection} from "./watchJournalModel.js";
+const catalogue=normaliseEpisodes([{season:1,number:1,name:"Pilot",runtime:22},{season:1,number:2,name:"Second",runtime:23,image:"https://example.com/episode.jpg"},{season:2,number:1,name:"Return",runtime:24},{season:1,number:null,name:"Special"}]);
+test("episode continuation rolls over seasons, ignores specials and recognises completion",()=>{
+ assert.equal(catalogue.length,3);
+ assert.equal(nextWatchEpisode(null,catalogue).episode.label,"S1 E1 · Pilot");
+ const first=watchEntry({...draft,kind:"series",episodes:catalogue,episode:"S1 E2 · Second"},null,now);
+ assert.equal(nextWatchEpisode(first).episode.label,"S2 E1 · Return");
+ const second=watchEntry({...draft,kind:"series",episode:"S2 E1 · Return",day:"2026-12-08"},first,now);
+ assert.equal(nextWatchEpisode(second).finished,true);
+});
+test("multi episode history, thumbnail choice and cached metadata survive sync",()=>{
+ const item=watchEntry({...draft,kind:"series",episodes:catalogue,episode:"S1 E2 · Second",episodeCount:2,useEpisodeImage:true},null,now);
+ assert.equal(item.sessions[0].lastEpisode,"S2 E1 · Return");
+ assert.equal(item.sessions[0].episodeCount,2);
+ assert.equal(watchPhotos([item],draft.day)[0].dataUrl,"https://example.com/episode.jpg");
+ assert.equal(nextWatchEpisode(item).finished,true);
+ assert.deepEqual(watchSyncRows([item])[0].episodes,catalogue);
+ assert.equal(watchEpisodeSelection(catalogue,"S1 E2",2).length,2);
+});
+test("manual legacy sessions continue without a network catalogue",()=>{
+ const item=watchEntry({...draft,kind:"series",episode:"S3 E7"},null,now);
+ assert.equal(nextWatchEpisode(item).episode.label,"S3 E8");
+});
