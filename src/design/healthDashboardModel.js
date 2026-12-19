@@ -35,15 +35,16 @@ export function sleepCycles(timeline=[]){
  return {cycles,count:valid.length,median:quantile(valid,.5),cv:valid.length>1?100*Math.sqrt(valid.reduce((a,b)=>a+(b-avg)**2,0)/valid.length)/avg:null,deepLatency:latency("deep"),remLatency:latency("rem"),awakenings:overnightAwake(timeline)?.count??null,transitions:timeline.slice(1).filter((s,i)=>specific.has(s.state)&&specific.has(timeline[i].state)&&s.start===timeline[i].end&&s.state!==timeline[i].state).length};
 }
 export function googleSegments(sleep){return (sleep?.segments||[]).map(s=>({start:s.start,end:s.end,state:s.state}));}
-export function groupHeart(samples,sleepIntervals,workouts,dayStart,dayEnd){
+export function groupHeart(samples,sleepIntervals,workouts,dayStart,dayEnd,fallbackWorkouts=[]){
  const groups={sleep:[],day:[],exercise:[]},seen=new Set(),points=[];
- const windows=(items)=>items.map(s=>[Date.parse(s.startDate||s.start),Date.parse(s.endDate||s.end)]).filter(([a,b])=>b>a);
- const sw=windows(sleepIntervals),ww=workouts===null?null:windows(workouts);
- for(const s of samples||[]){const t=Date.parse(s.startDate||s.start),v=s.value;if(!Number.isFinite(t)||!Number.isFinite(v)||v<=0||seen.has(t+":"+v))continue;seen.add(t+":"+v);points.push({t,v});if(sw.some(([a,b])=>t>=a&&t<b))groups.sleep.push(v);else if(t>=dayStart&&t<dayEnd&&ww){if(ww.some(([a,b])=>t>=a&&t<b))groups.exercise.push(v);else if(sw.length)groups.day.push(v);}}
+ const windows=(items)=>items.map(s=>[stamp(s.startDate??s.start),stamp(s.endDate??s.end)]).filter(([a,b])=>b>a);
+ const sw=windows(sleepIntervals||[]),ww=mergeExerciseWindows(workoutWindows(workouts),workoutWindows(fallbackWorkouts)).map(w=>[w.start,w.end]);
+ const nativeCoverage=workouts!==null;
+ for(const s of samples||[]){const t=stamp(s.startDate??s.start),v=Number(s.value);if(!Number.isFinite(t)||!Number.isFinite(v)||v<=0||seen.has(t+":"+v))continue;seen.add(t+":"+v);points.push({t,v});if(sw.some(([a,b])=>t>=a&&t<b))groups.sleep.push(v);else if(t>=dayStart&&t<dayEnd){if(ww.some(([a,b])=>t>=a&&t<b))groups.exercise.push(v);else if(nativeCoverage&&sw.length)groups.day.push(v);}}
  // Recovery only when observations are close to exercise end and +60 seconds.
  const near=(t)=>points.reduce((best,p)=>Math.abs(p.t-t)<=10000&&(!best||Math.abs(p.t-t)<Math.abs(best.t-t))?p:best,null);
  const recoveries=(ww||[]).filter(([,e])=>e>=dayStart&&e<dayEnd).map(([,e])=>{const a=near(e),b=near(e+60000);return a&&b&&b.t>a.t?a.v-b.v:null;}).filter(Number.isFinite);
- return {...Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,distribution(v)])),hrr:quantile(recoveries,.5),recoveryCount:recoveries.length};
+ return {...Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,distribution(v)])),hrr:quantile(recoveries,.5),recoveryCount:recoveries.length,exerciseSessions:ww.filter(([a,b])=>a<dayEnd&&b>dayStart).length,workoutCoverage:nativeCoverage};
 }
 
 export const NIGHT_CURVATURE=88;
@@ -144,4 +145,32 @@ export function overnightAwake(timeline=[]){
   if(s.state==="awake"){awake+=duration;count++;}
  }
  return observed>0?{minutes:awake,percent:100*awake/observed,observedMinutes:observed,count}:null;
+}
+
+const exerciseTitle=/\b(gym|workout|exercise|climbing|bouldering|running|jogging|cycling|swimming|strength training|weightlifting|weight training|resistance training|football|basketball|tennis|badminton|hiking|walking|yoga|pilates|dance|dancing|aerobics|rowing|boxing|cardio|run|swim|walk)\b/i;
+const validDay=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s);
+const validTime=s=>typeof s==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+const stamp=v=>typeof v==="number"&&Number.isFinite(v)?v:Date.parse(v);
+export function workoutWindows(records=[],kind="native"){
+ return (Array.isArray(records)?records:[]).flatMap(w=>{
+  const start=stamp(w.startDate??w.start??w.date),explicitEnd=stamp(w.endDate??w.end);
+  const duration=kind==="cache"?Number(w.duration)*60000:Number(w.duration)*1000;
+  const end=explicitEnd>start?explicitEnd:Number.isFinite(duration)&&duration>0?start+duration:NaN;
+  return Number.isFinite(start)&&end>start?[{start,end}]:[];
+ });
+}
+export function confirmedExerciseWindows(events=[]){
+ return (Array.isArray(events)?events:[]).flatMap(e=>{
+  if(e.plannerStatus!=="completed"||e.scrapped||e.allDay||e.schoolDay||!validDay(e.date)||!validTime(e.startTime)||!validTime(e.endTime))return [];
+  const evidence=Array.isArray(e.activityEvidence)&&e.activityEvidence.some(x=>String(x?.sourceId||"").startsWith("workout:"));
+  const typed=[e.title,e.activityType,e.workoutType].filter(v=>typeof v==="string").join(" ");
+  if(!evidence&&!exerciseTitle.test(typed))return [];
+  const start=Date.parse(e.date+"T"+e.startTime+":00"),end=Date.parse(e.date+"T"+e.endTime+":00");
+  return end>start?[{start,end}]:[];
+ });
+}
+export function mergeExerciseWindows(...lists){
+ const rows=lists.flat().filter(w=>Number.isFinite(w?.start)&&Number.isFinite(w?.end)&&w.end>w.start).sort((a,b)=>a.start-b.start||a.end-b.end),merged=[];
+ for(const row of rows){const last=merged.at(-1);if(last&&row.start<=last.end)last.end=Math.max(last.end,row.end);else merged.push({...row});}
+ return merged;
 }
