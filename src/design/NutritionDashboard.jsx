@@ -1,30 +1,40 @@
 import React,{useState} from "react";
-import {ChevronDown,ChevronUp,Pin,Settings2,Plus} from "lucide-react";
+import {ChevronDown,ChevronUp,Pin,Settings2,Plus,X} from "lucide-react";
 import {nutritionPreferences,nutritionText,macroProportions,ROUNDING_OPTIONS} from "./nutritionDisplay.js";
 import {NUTRIENT_FIELDS} from "./foodLibrary.js";
 const colours=["#77BDA0","#D4B578","#B18DC9"];
 const names={protein:"Protein",carbs:"Carbs",fat:"Fat"};
-export default function NutritionDashboard({nutrients,preferences,onPreferences,palette:p}){
- const prefs=nutritionPreferences(preferences),[expanded,setExpanded]=useState(false),[settings,setSettings]=useState(false);
- const patch=next=>onPreferences({...prefs,...next});
- const toggle=id=>patch({pins:prefs.pins.includes(id)?prefs.pins.filter(x=>x!==id):[...prefs.pins,id]});
+export default function NutritionDashboard({nutrients,preferences,onSettings,palette:p}){
+ const prefs=nutritionPreferences(preferences),[expanded,setExpanded]=useState(false);
  const value=n=>n?.value==null?"—":(n.estimated?"≈ ":"")+nutritionText(n.value,n.id,n.unit,prefs.rounding);
  const detail=n=>n?.value==null?"Unknown":(n.partial?"Partial · ":"")+(n.estimated?"Includes estimates · ":"")+n.complete+"/"+n.entries+" complete entries";
  const macro=macroProportions(nutrients);
  return <section className="ft-food-day-section ft-nutrition-dashboard" aria-label="Daily nutrition">
- <div className="ft-food-day-heading"><strong>Daily nutrition</strong><button type="button" aria-label="Expand nutrition" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<ChevronUp size={20}/>:<ChevronDown size={20}/>}</button></div>
+ <div className="ft-food-day-heading"><span/><div className="ft-nutrition-actions"><button type="button" aria-label="Food settings" onClick={onSettings}><Settings2 size={18}/></button><button type="button" aria-label="Expand nutrition" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?<ChevronUp size={20}/>:<ChevronDown size={20}/>}</button></div></div>
  <div className="ft-nutrition-rings" aria-label="Pinned nutrition metrics">
  {prefs.pins.map(id=>{const n=nutrients[id],isMacro=id==="macro",known=isMacro?!!macro:n?.value!=null,label=isMacro?"Macros":id==="kcal"?"Energy":n?.label||id,partial=isMacro?macro?.some(m=>m.partial||m.estimated):n?.partial||n?.estimated;return <button type="button" key={id} className="ft-nutrition-ring" aria-label={label+", "+(known?(isMacro?"Macronutrient proportions":value(n)):"No data")} title={known?(isMacro?"Macronutrient proportions":detail(n)):"No data recorded"} onClick={()=>setExpanded(true)}>
  <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke={known?p.accent:p.muted} strokeWidth="3" strokeDasharray={!known||partial?"3 5":undefined} opacity={known?1:.65}/>{isMacro&&macro&&macro.map((m,i)=><circle key={m.id} cx="50" cy="50" r="44" fill="none" stroke={colours[i]} strokeWidth="5" pathLength="100" strokeDasharray={m.percent+" "+(100-m.percent)} strokeDashoffset={-macro.slice(0,i).reduce((s,x)=>s+x.percent,0)} transform="rotate(-90 50 50)"/>)}</svg>
  <span className="ft-nutrition-ring-content"><span className="ft-nutrition-ring-label">{label}</span>{known&&!isMacro&&<b>{value(n)}</b>}{known&&isMacro&&<small>Energy %</small>}{known&&partial&&<small>Partial / est.</small>}</span>
  </button>})}
- <button type="button" className="ft-nutrition-ring ft-nutrition-add-pin" aria-label="Choose pinned metrics" onClick={()=>setExpanded(v=>!v)}><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke={p.muted} strokeWidth="2.5" strokeDasharray="3 5" opacity=".65"/></svg><span className="ft-nutrition-ring-content"><Plus size={23}/></span></button>
+ <button type="button" className="ft-nutrition-ring ft-nutrition-add-pin" aria-label="Choose pinned metrics" onClick={onSettings}><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke={p.muted} strokeWidth="2.5" strokeDasharray="3 5" opacity=".65"/></svg><span className="ft-nutrition-ring-content"><Plus size={23}/></span></button>
  </div>
- {expanded&&<>{macro&&<div className="ft-nutrition-macro-detail">{macro.map((m,i)=><div key={m.id} className="ft-food-group-total"><i style={{background:colours[i],width:9,height:9,borderRadius:9,flexShrink:0}}/><span>{names[m.id]} · {value(nutrients[m.id])}</span><b>{nutritionText(m.percent,"percent","%",prefs.rounding)}</b></div>)}</div>}<div className="ft-food-day-heading"><strong>Nutritional details</strong><button type="button" aria-label="Nutrition display settings" aria-expanded={settings} onClick={()=>setSettings(v=>!v)}><Settings2 size={20}/></button></div>
- <div className="ft-food-group-total"><span>Macronutrient pie</span><button type="button" title="Pin macronutrients" aria-label="Pin macronutrient pie" aria-pressed={prefs.pins.includes("macro")} onClick={()=>toggle("macro")}><Pin size={17} fill={prefs.pins.includes("macro")?p.accent:"none"}/></button></div>
- {NUTRIENT_FIELDS.map(([id,label])=>{const n=nutrients[id];return <div key={id} className="ft-food-group-total"><span>{label}<small style={{display:"block"}}>{detail(n)}{n.value!=null?" · "+Number(n.value.toPrecision(8))+" "+n.unit+" unrounded":""}</small></span><b>{value(n)}</b><button type="button" aria-label={"Pin "+label} aria-pressed={prefs.pins.includes(id)} onClick={()=>toggle(id)}><Pin size={17} fill={prefs.pins.includes(id)?p.accent:"none"}/></button></div>})}
- <label className="ft-food-edit-row"><input type="checkbox" checked={prefs.estimates} onChange={e=>patch({estimates:e.target.checked})}/><span>Include confirmed equivalent-food estimates</span></label>
- {settings&&<div className="ft-food-day-section"><strong>Display rounding</strong>{Object.entries(ROUNDING_OPTIONS).map(([id,options])=><label key={id} className="ft-food-edit-row"><span>{id==="percent"?"Macro percentages":NUTRIENT_FIELDS.find(f=>f[0]===id)?.[1]}</span><select aria-label={"Rounding "+id} value={prefs.rounding[id]} onChange={e=>patch({rounding:{...prefs.rounding,[id]:Number(e.target.value)}})}>{options.map(n=><option key={n} value={n}>{n} {id==="kcal"?"kcal":id==="percent"?"%":"g"}</option>)}</select></label>)}</div>}
+ {expanded&&<>{macro&&<div className="ft-nutrition-macro-detail">{macro.map((m,i)=><div key={m.id} className="ft-food-group-total"><i style={{background:colours[i],width:9,height:9,borderRadius:9,flexShrink:0}}/><span>{names[m.id]} · {value(nutrients[m.id])}</span><b>{nutritionText(m.percent,"percent","%",prefs.rounding)}</b></div>)}</div>}<div className="ft-food-day-heading"><strong>Nutritional details</strong></div>
+ {NUTRIENT_FIELDS.map(([id,label])=>{const n=nutrients[id];return <div key={id} className="ft-food-group-total"><span>{label}<small style={{display:"block"}}>{detail(n)}</small></span><b>{value(n)}</b></div>})}
  <small>Rounded for display only. Pie uses unrounded 4/4/9 energy proportions. Percentages are independently rounded and may not total exactly 100%. Missing values are not zero.</small></>}
+ </section>
+}
+
+export function NutritionSettings({preferences,onPreferences,onClose,palette:p}){
+ const prefs=nutritionPreferences(preferences);
+ const patch=next=>onPreferences({...prefs,...next});
+ const toggle=id=>patch({pins:prefs.pins.includes(id)?prefs.pins.filter(x=>x!==id):[...prefs.pins,id]});
+ return <section className="ft-food-day-section" aria-label="Food settings">
+  <div className="ft-food-day-heading"><strong>Food settings</strong><button type="button" aria-label="Close food settings" onClick={onClose}><X size={20}/></button></div>
+  <strong>Favourite metrics</strong>
+  {[["macro","Macros"],...NUTRIENT_FIELDS].map(([id,label])=><div key={id} className="ft-food-group-total"><span>{label}</span><button type="button" aria-label={"Pin "+label} aria-pressed={prefs.pins.includes(id)} onClick={()=>toggle(id)}><Pin size={17} fill={prefs.pins.includes(id)?p.accent:"none"}/></button></div>)}
+  <strong>Display rounding</strong>
+  {Object.entries(ROUNDING_OPTIONS).map(([id,options])=><label key={id} className="ft-food-edit-row"><span>{id==="percent"?"Macro percentages":NUTRIENT_FIELDS.find(f=>f[0]===id)?.[1]}</span><select aria-label={"Rounding "+id} value={prefs.rounding[id]} onChange={e=>patch({rounding:{...prefs.rounding,[id]:Number(e.target.value)}})}>{options.map(n=><option key={n} value={n}>{n} {id==="kcal"?"kcal":id==="percent"?"%":"g"}</option>)}</select></label>)}
+  <label className="ft-food-edit-row"><input type="checkbox" checked={prefs.estimates} onChange={e=>patch({estimates:e.target.checked})}/><span>Include confirmed equivalent-food estimates</span></label>
+  <small>Rounding affects display only; saved values are unchanged.</small>
  </section>
 }
