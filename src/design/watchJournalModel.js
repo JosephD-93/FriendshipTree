@@ -9,18 +9,19 @@ export function watchEntry(draft,previous,now=Date.now()){
  const source=safeWebUrl(draft.source),poster=String(draft.poster||"");
  if(poster&&!/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(poster)&&!safeWebUrl(poster))throw Error("Choose a valid poster.");
  if(poster.length>700000)throw Error("Poster is too large.");
- const entry={id:previous?.id||watchTitleId(kind,title,year,draft.providerId),title,kind,year,director:clean(draft.director??previous?.director),runtime,source,poster,providerId:clean(draft.providerId),credit:clean(draft.credit),comments:clean(draft.comments,10000),status:["want","watching","watched"].includes(draft.status)?draft.status:"want",sessions:previous?.sessions||[],updated:now};
+ const entry={id:previous?.id||watchTitleId(kind,title,year,draft.providerId),title,kind,year,director:clean(draft.director??previous?.director),runtime,source,poster,providerId:clean(draft.providerId),credit:clean(draft.credit),comments:clean(draft.comments,10000),status:["want","watching","watched"].includes(draft.status)?draft.status:"want",sessions:previous?.sessions||[],...(kind==="series"?{episodes:normaliseEpisodes(draft.episodes??previous?.episodes)}:{}),updated:now};
  if(draft.log){
   const day=clean(draft.day,10),start=clean(draft.start,5),minutes=Number(draft.minutes)||0;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!Number.isFinite(Date.parse(day+"T"+start))||day>new Date(now).toLocaleDateString("sv-SE")||!Number.isInteger(minutes)||minutes<1||minutes>1440)throw Error("Choose a valid viewing date, start time and minutes watched.");
   const episode=kind==="series"?clean(draft.episode,80):"",id=day+"T"+start+":"+episode;
-  const row={id,day,start,minutes,episode,comment:clean(draft.sessionComment,5000)};
+  const selected=watchEpisodeSelection(entry.episodes,episode,draft.episodeCount),last=selected.at(-1);
+  const row={id,day,start,minutes,episode,comment:clean(draft.sessionComment,5000),...(kind==="series"&&selected.length?{lastEpisode:last.label,episodeCount:selected.length,...(draft.useEpisodeImage&&selected[0].image?{episodeImage:selected[0].image}:{})}:{})};
   entry.sessions=[...entry.sessions.filter(s=>s.id!==id),row].sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
  }
  return entry;
 }
 const placeholder="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140"><rect width="100" height="140" rx="10" fill="#344b40"/><rect x="18" y="40" width="64" height="48" rx="5" stroke="#b5c8ba" fill="none" stroke-width="3"/><path d="M42 50L62 64L42 78Z" fill="#b5c8ba"/></svg>');
-export function watchPhotos(entries,day){return entries.flatMap(e=>(e.sessions||[]).filter(s=>s.day===day).map(s=>({key:"watch:"+e.id+":"+s.id,sourceType:"watch-journal",captureDate:s.day+"T"+s.start,dataUrl:e.poster||placeholder,displayThumbnail:e.poster||placeholder,mediaTitle:e.title,mediaEpisode:s.episode,mediaMinutes:s.minutes,mediaComment:s.comment||e.comments,mediaSource:e.source,mediaCredit:e.credit})))}
+export function watchPhotos(entries,day){return entries.flatMap(e=>(e.sessions||[]).filter(s=>s.day===day).map(s=>({key:"watch:"+e.id+":"+s.id,sourceType:"watch-journal",captureDate:s.day+"T"+s.start,dataUrl:safeWebUrl(s.episodeImage)||e.poster||placeholder,displayThumbnail:safeWebUrl(s.episodeImage)||e.poster||placeholder,mediaTitle:e.title,mediaEpisode:s.episode+(s.episodeCount>1?" → "+s.lastEpisode:""),mediaMinutes:s.minutes,mediaComment:s.comment||e.comments,mediaSource:e.source,mediaCredit:e.credit})))}
 export function wikidataRuntime(entity){
  const claims=entity?.claims?.P2047||[],values=claims.filter(c=>c.rank!=="deprecated").map(c=>c.mainsnak?.datavalue?.value).filter(Boolean);
  const minutes=values.map(v=>{const q=String(v.unit).split("/").at(-1),n=Number(v.amount);return q==="Q7727"?n:q==="Q11574"?n/60:q==="Q25235"?n*60:NaN}).filter(n=>n>0&&n<=1440);
@@ -39,7 +40,7 @@ export function watchTaskCards(entries,day,color){
   if(!first&&!continued)return [];
   const from=first?start:0,to=first?Math.min(end,1440):Math.min(end-1440,1440);
   const photo=watchPhotos([{...entry,sessions:[session]}],session.day)[0];
-  return [{id:"watch-task:"+entry.id+":"+session.id+":"+day,kind:"watch-task",start:from,end:to,title:entry.title,detail:[entry.director,entry.year,session.episode].filter(Boolean).join(" · "),durationLabel:"("+Math.round(session.minutes/10)*10+")",continuation:continued?"Continued":end>1440?"Continues tomorrow":"",color,completed:true,dimensionId:"rest",watchEntry:entry,watchSession:session,watchPoster:photo}];
+  return [{id:"watch-task:"+entry.id+":"+session.id+":"+day,kind:"watch-task",start:from,end:to,title:entry.title,detail:[entry.director,entry.year,session.episode+(session.episodeCount>1?" → "+session.lastEpisode:"")].filter(Boolean).join(" · "),durationLabel:"("+Math.round(session.minutes/10)*10+")",continuation:continued?"Continued":end>1440?"Continues tomorrow":"",color,completed:true,dimensionId:"rest",watchEntry:entry,watchSession:session,watchPoster:photo}];
  }));
 }
 
@@ -47,3 +48,25 @@ export function watchTaskCards(entries,day,color){
 export function watchSyncRows(rows){return rows.map(r=>({...r,poster:safeWebUrl(r.poster)})).sort((a,b)=>String(a.id).localeCompare(String(b.id)));}
 export function validateWatchSyncRows(rows){for(const r of rows){if(!r||typeof r.id!=="string"||!r.id||typeof r.title!=="string"||!r.title.trim()||!["film","series"].includes(r.kind)||!Array.isArray(r.sessions)||typeof r.poster!=="string"||r.poster&&!safeWebUrl(r.poster)||r.sessions.some(s=>!s||typeof s.id!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(s.day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.start)||!Number.isInteger(s.minutes)||s.minutes<1||s.minutes>1440))throw Error("Invalid watch journal record");}return rows;}
 export function restoreWatchPoster(row,previous){return {...row,poster:row.poster||(/^data:image\/(?:jpeg|png|webp);base64,/i.test(previous?.poster||"")?previous.poster:"")};}
+
+ // Numbered regular episodes only; specials are not assumed to be part of the sequence.
+export function episodePosition(label){const match=String(label||"").match(/^S(\d+)\s*E(\d+)/i);return match?{season:Number(match[1]),number:Number(match[2])}:null;}
+export function normaliseEpisodes(rows){const seen=new Set();return (Array.isArray(rows)?rows:[]).flatMap(r=>{
+ const season=Number(r.season),number=Number(r.number);if(!Number.isInteger(season)||season<1||!Number.isInteger(number)||number<1)return [];
+ const key=season+":"+number;if(seen.has(key))return [];seen.add(key);
+ const name=clean(r.name,180),runtime=Number(r.runtime);return [{season,number,name,label:"S"+season+" E"+number+(name?" · "+name:""),runtime:Number.isInteger(runtime)&&runtime>0&&runtime<=1440?runtime:0,image:safeWebUrl(r.image),summary:clean(r.summary,4000)}];
+ }).sort((a,b)=>a.season-b.season||a.number-b.number).slice(0,3000);}
+export function nextWatchEpisode(entry,rows=entry?.episodes||[]){
+ const episodes=normaliseEpisodes(rows),sessions=[...(entry?.sessions||[])].sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start));
+ const last=sessions.map(s=>episodePosition(s.lastEpisode||s.episode)).filter(Boolean).at(-1);
+ if(!last)return {episode:episodes[0]||{season:1,number:1,label:"S1 E1",runtime:0},finished:false};
+ const next=episodes.find(e=>e.season>last.season||e.season===last.season&&e.number>last.number);
+ if(next)return {episode:next,finished:false};
+ if(episodes.some(e=>e.season===last.season&&e.number===last.number))return {episode:null,finished:true};
+ return {episode:{season:last.season,number:last.number+1,label:"S"+last.season+" E"+(last.number+1),runtime:0},finished:false};
+}
+export function watchEpisodeSelection(rows,label,count=1){
+ const episodes=normaliseEpisodes(rows),pos=episodePosition(label),index=episodes.findIndex(e=>e.season===pos?.season&&e.number===pos?.number);
+ if(index<0)return [];
+ return episodes.slice(index,index+Math.max(1,Math.min(100,Math.trunc(Number(count)||1))));
+}

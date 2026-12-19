@@ -5,3 +5,5 @@
 .ft-watch-journal button,.ft-watch-journal input,.ft-watch-journal select,.ft-watch-journal textarea{border-radius:var(--ft-ui-radius,10px);padding:var(--ft-ui-space,8px)}
 .ft-watch-journal button{min-height:var(--ft-ui-touch,44px)}
 .ft-watch-journal button:focus-visible{outline:2px solid var(--watch-accent,currentColor);outline-offset:2px}
+
+.ft-watch-continue{display:grid;gap:var(--ft-ui-space,8px)}.ft-watch-continue .ft-watch-result img,.ft-watch-episode img{width:92px;aspect-ratio:16/9;object-fit:cover;border-radius:var(--ft-ui-radius,10px);flex-shrink:0}.ft-watch-episode{display:flex;align-items:center;gap:8px}.ft-watch-episode>div{display:grid;gap:4px}.ft-watch-journal .ft-watch-confirm{color:#48b86d;border-color:#48b86d}.ft-watch-editor header .ft-watch-filters{flex-wrap:nowrap}
