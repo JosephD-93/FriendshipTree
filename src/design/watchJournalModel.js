@@ -101,5 +101,5 @@ export function watchVisualBounds(card,at,cut=0,gridHeight=Infinity){
  const top=visualStart+1,barHeight=Math.max(18,visualEnd-visualStart-2),centre=top+barHeight/2;
  const posterHeight=132*9/16,half=posterHeight/2;
  const anchor=Math.max(half,Math.min(gridHeight-half,centre));
- return {visualStart:Math.min(visualStart,anchor-half),visualEnd:Math.max(top+barHeight,anchor+half),posterShift:anchor-centre};
+ return {visualStart:Math.min(visualStart,anchor-half),visualEnd:Math.max(visualEnd,top+barHeight,anchor+half),posterShift:anchor-centre};
 }
