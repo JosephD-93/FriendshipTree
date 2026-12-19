@@ -41,7 +41,7 @@ test("Adventure editor keeps save and cancel outside the scrollable form and dis
  assert.match(editor,/onSubmit=\{e=>\{e\.preventDefault\(\);if\(valid\)onSave\(draft\)\}\}/);
  assert.match(viewer,/onClickCapture=\{e=>\{if\(!sheetOpen/);
  assert.match(viewer,/e\.target\.closest\("\.ft-adventure-editor-sheet"\)/);
- assert.match(viewer,/persistEdits\(saveAdventureEdit\(edits,edit\)\);closeEditor\(\)/);
+ assert.match(viewer,/const next=saveAdventureEdit\(edits,edit\)/);assert.match(viewer,/if\(newPlace\)writeLocations\(PLACES_KEY,\[\.\.\.priorPlaces,newPlace\]\)/);assert.match(viewer,/persistEdits\(next\)/);assert.match(editor,/Create new location/);
  assert.match(style,/\.ft-adventure-sheet-heading\{[^}]*flex-shrink:0/);
 });
 

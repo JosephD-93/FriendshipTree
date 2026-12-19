@@ -1,5 +1,5 @@
 import {JOURNEY_MODES,saveJourneyCorrection} from "./adventureModel.js";
-import {distanceMetres,readArray} from "./locationHistory.js";
+import {distanceMetres,readArray,parseCoords} from "./locationHistory.js";
 export const ADVENTURE_EDITS_KEY="ft_adventure_edits_v1",ADVENTURE_EDITS_EVENT="ft-adventure-edits-changed";
 export function readAdventureEdits(storage){return readArray(storage,ADVENTURE_EDITS_KEY)}
 const coverage=e=>({start:Math.min(e.start,e.originalStart??e.start),end:Math.max(e.end,e.originalEnd??e.end)});
@@ -49,6 +49,22 @@ export function makeAdventureEdit(day,rows,draft,edits){
  if(start>=oldEnd||end<=oldStart)throw Error("Corrected times must overlap the selected journey.");
  const range={start:Math.min(start,originalStart),end:Math.max(end,originalEnd)},previous=edits.filter(e=>e.day===day&&coverage(e).start>=range.start&&coverage(e).end<=range.end);
  return {id:"edited:"+day+":"+start+":"+end,day,start,end,...(start!==originalStart||end!==originalEnd?{originalStart,originalEnd}:{}),...(draft.railService?{railService:draft.railService}:{}),kind:draft.kind,mode:draft.mode,from:String(draft.from||"").trim().slice(0,100),to:String(draft.to||"").trim().slice(0,100),name:String(draft.name||"").trim().slice(0,100),placeId:draft.placeId||"",previous};
+}
+// Do not infer a pin from a gap, journey, ambiguous stay or a combined range.
+export function newAdventurePlaceCoordinates(record,rows){
+ if(rows.length!==1||record.gap||record.journey||record.ambiguous||!Number.isFinite(record.lat)||!Number.isFinite(record.lng))return "";
+ const coordinates=record.lat.toFixed(6)+", "+record.lng.toFixed(6);
+ return parseCoords(coordinates)?coordinates:"";
+}
+export function prepareNewAdventurePlace(draft,places,id){
+ if(draft.kind!=="stay"||!draft.createPlace)throw Error("Choose a new location for this stay.");
+ const name=String(draft.name||"").trim().slice(0,100),raw=String(draft.placeCoordinates||"").trim(),coords=raw?parseCoords(raw):null;
+ if(!name)throw Error("Enter a location name.");
+ if(raw&&!coords)throw Error("Enter valid latitude, longitude.");
+ const existing=places.find(p=>p.status==="recognised"&&String(p.name).trim().toLowerCase()===name.toLowerCase()&&(!coords||!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||distanceMetres(p,coords)<=50));
+ if(existing)throw Error("This location already exists. Select it from Saved location.");
+ if(!id||places.some(p=>p.id===id))throw Error("Could not create a unique place. Try again.");
+ return {id,name,status:"recognised",radius:50,aliases:[],...(coords||{})};
 }
 export function journeyEndpoints(j,stays,places){
  const nameAt=(p)=>{if(!p)return "";const near=places.filter(s=>s.status==="recognised"&&distanceMetres(s,p)<=Math.max(75,Number(s.radius)||75)+35);return near.length===1?near[0].name:""};

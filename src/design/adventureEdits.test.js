@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {makeAdventureEdit,saveAdventureEdit,applyAdventureEdits,undoAdventureEdit,resolveAdventureSelection,sameLocationSelection,applySameLocationSelection,canReferenceLocation,journeySelectionRange,journeySelectionDraft,applySameJourneySelection} from "./adventureEdits.js";
+import {newAdventurePlaceCoordinates,prepareNewAdventurePlace,makeAdventureEdit,saveAdventureEdit,applyAdventureEdits,undoAdventureEdit,resolveAdventureSelection,sameLocationSelection,applySameLocationSelection,canReferenceLocation,journeySelectionRange,journeySelectionDraft,applySameJourneySelection} from "./adventureEdits.js";
 const day="2026-12-07",j={id:"j",day,start:10,end:20,journey:true,mode:"vehicle",distance:200,points:[]},k={...j,id:"k",start:25,end:35,distance:400};
 test("join gaps without inventing distance; undo restores source fragments",()=>{const e=makeAdventureEdit(day,[j,{start:20,end:25,gap:true},k],{kind:"journey",mode:"car",from:"Home",to:"Work"},[]),edits=saveAdventureEdit([],e),r=applyAdventureEdits(day,[],[j,k],edits);assert.equal(r.journeys.length,1);assert.equal(r.journeys[0].distance,600);assert.equal(r.journeys[0].name,"Home → Work");assert.equal(r.journeys[0].end,35);assert.equal(applyAdventureEdits(day,[],[j,k],undoAdventureEdit(edits,e.id)).journeys.length,2);assert.equal(j.mode,"vehicle")});
 test("a named gap is a manual stay and never changes a saved place",()=>{const e=makeAdventureEdit(day,[{start:20,end:25,gap:true}],{kind:"stay",name:"Shop"},[]);const r=applyAdventureEdits(day,[],[],saveAdventureEdit([],e));assert.equal(r.stays[0].name,"Shop");assert.equal(r.stays[0].manualEdit,true)});
@@ -76,4 +76,20 @@ test("confirmed combined GPS journeys provide a training profile and undo remove
  const edit=applySameJourneySelection(day,[a,b],[a,b],{mode:"car",from:"Home",to:"Work"},[],now)[0];
  assert.equal(edit.learning.mode,"car");assert.equal(edit.learning.profile.distance,1800);assert.equal(edit.learning.profile.minutes,20);assert.deepEqual(undoAdventureEdit([edit],edit.id),[]);
  const overlapping={...b,start:489};assert.equal(applySameJourneySelection(day,[a,overlapping],[a,overlapping],{mode:"car"},[],now)[0].learning,undefined);
+});
+
+
+test("new named gap is saved as a reusable place without an invented pin",()=>{
+ const gap={id:"missing",gap:true,start:20,end:25},draft={kind:"stay",createPlace:true,name:" Albert Hall ",placeCoordinates:""};
+ const p=prepareNewAdventurePlace(draft,[],"place:hall");assert.equal(p.name,"Albert Hall");assert.equal(p.status,"recognised");assert.equal(p.lat,undefined);
+ const e=makeAdventureEdit(day,[gap],{...draft,placeId:p.id},[]),out=applyAdventureEdits(day,[],[],saveAdventureEdit([],e),[p]);
+ assert.equal(out.stays[0].placeId,p.id);assert.equal(out.stays[0].name,p.name);assert.equal(out.stays[0].lat,undefined);assert.equal(out.stays[0].finished,true);
+ assert.throws(()=>prepareNewAdventurePlace(draft,[p],"place:duplicate"),/already exists/);
+ assert.throws(()=>prepareNewAdventurePlace({...draft,name:" "},[],"place:empty"),/name/);
+ assert.throws(()=>prepareNewAdventurePlace({...draft,placeCoordinates:"99, 20"},[],"place:invalid"),/latitude/);
+});
+test("new place coordinates are suggested only for a single unambiguous stay and can be corrected",()=>{
+ const row={lat:53.4,lng:-2.2,start:20,end:25};assert.equal(newAdventurePlaceCoordinates(row,[row]),"53.400000, -2.200000");
+ assert.equal(newAdventurePlaceCoordinates({...row,ambiguous:true},[row]),"");assert.equal(newAdventurePlaceCoordinates({...row,gap:true},[row]),"");assert.equal(newAdventurePlaceCoordinates(row,[row,row]),"");
+ const p=prepareNewAdventurePlace({kind:"stay",createPlace:true,name:"Hall",placeCoordinates:"53.5, -2.3"},[],"place:hall");assert.equal(p.lat,53.5);assert.equal(p.lng,-2.3);
 });
