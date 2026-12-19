@@ -27,7 +27,7 @@ import {resolveSupportedJourneys} from "./recognitionEvidence.js";
 import RecognitionEvidencePanel from "./RecognitionEvidencePanel.jsx";
 import RecordEvidenceDetails from "./RecordEvidenceDetails.jsx";
 import {applyTravelEvidence} from "./travelEvidence.js";
-import {ADVENTURE_EDITS_KEY,ADVENTURE_EDITS_EVENT,readAdventureEdits,saveAdventureEdit,undoAdventureEdit,makeAdventureEdit,applyAdventureEdits,journeyEndpoints,resolveAdventureSelection,sameLocationSelection,canReferenceLocation,applySameLocationSelection,journeySelectionDraft,applySameJourneySelection} from "./adventureEdits.js";
+import {ADVENTURE_EDITS_KEY,ADVENTURE_EDITS_EVENT,readAdventureEdits,saveAdventureEdit,undoAdventureEdit,makeAdventureEdit,prepareNewAdventurePlace,applyAdventureEdits,journeyEndpoints,resolveAdventureSelection,sameLocationSelection,canReferenceLocation,applySameLocationSelection,journeySelectionDraft,applySameJourneySelection} from "./adventureEdits.js";
 import LocationEvidenceDetails from "./LocationEvidenceDetails.jsx";
 import {locationVisitDetails,STAY_REVIEW_KEY,PLACES_KEY,getPlaces,writeLocations,makeStayReview,readEffectiveVisits} from "./locationHistory.js";
 import {useStreetRegions} from "./StreetRegions.jsx";
@@ -132,11 +132,15 @@ function AdventureViewerContent({day,palette,onClose,tasks=[],setTasks,events=[]
  },[activeId,sheetOpen]);
  useEffect(()=>{if(mapReview)document.querySelector(".ft-adventure-dialog .ft-map-plot")?.scrollIntoView({block:"start"});},[mapReview]);
  const saveRecord=draft=>{try{const rows=selectedRows;if(!selectedRow||!rows.length)throw Error("This record changed. Close the editor and select it again.");const now=new Date(),today=now.toLocaleDateString("sv-SE");if(day>today||day===today&&Math.max(...rows.map(r=>r.end))>now.getHours()*60+now.getMinutes())throw Error("Only completed time ranges can be confirmed.");
- const edit=makeAdventureEdit(day,rows,draft,edits);
+ const priorPlaces=getPlaces(localStorage),newPlace=draft.kind==="stay"&&draft.createPlace?prepareNewAdventurePlace(draft,priorPlaces,"place:"+(globalThis.crypto?.randomUUID?.()||Date.now())):null;
+ const edit=makeAdventureEdit(day,rows,newPlace?{...draft,name:newPlace.name,placeId:newPlace.id}:draft,edits);
  if(day===today&&edit.end>now.getHours()*60+now.getMinutes())throw Error("Only completed time ranges can be confirmed.");
  if(timelineRows.some(r=>r.journey&&!rows.some(s=>s.id===r.id)&&r.start<edit.end&&r.end>edit.start))throw Error("The corrected times overlap another journey. Review that record first.");
  if(rows.length===1&&selectedJourney&&!selectedJourney.manualEdit&&draft.kind==="journey"){const training=saveJourneyCorrection([],selectedJourney,draft.mode);edit.learning=training[0];}
- persistEdits(saveAdventureEdit(edits,edit));closeEditor();setNotice("Record saved. Original evidence retained.");
+ const next=saveAdventureEdit(edits,edit);
+ if(newPlace)writeLocations(PLACES_KEY,[...priorPlaces,newPlace]);
+ try{persistEdits(next)}catch(e){if(newPlace)writeLocations(PLACES_KEY,priorPlaces);throw e;}
+ closeEditor();setNotice(newPlace?"Location saved and assigned. Original evidence retained.":"Record saved. Original evidence retained.");
  }catch(e){setNotice(e.message)}};
  const undoRecord=()=>{try{persistEdits(undoAdventureEdit(edits,activeId));selectStay("");setNotice("Original records restored.")}catch(e){setNotice(e.message)}};
  const toggleJoin=()=>{setKnownOnly(false);setJoining(v=>!v);setJoinEnd("")};
