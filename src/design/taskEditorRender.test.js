@@ -31,3 +31,11 @@ test("opening a journal photo renders the actual face tagger with grouped people
  const mod={exports:{}};new Function("require","module","exports",result.outputFiles[0].text)(require,mod,mod.exports);
  const html=mod.exports.render();assert.match(html,/Tag people/);assert.match(html,/Friends/);assert.match(html,/Tagged Alex/);assert.match(html,/Stack/);assert.match(html,/15:04/);
 });
+
+test("compact daily reflection controls render only their titles, without secondary wording",()=>{
+ const result=buildSync({stdin:{contents:`
+ import React from "react";import {renderToStaticMarkup} from "react-dom/server";import DailyReviewPanel from "./DailyReviewPanel.jsx";
+ export function render(){globalThis.localStorage={getItem:()=>null,setItem:()=>{}};try{return renderToStaticMarkup(React.createElement(DailyReviewPanel,{selectedDay:"2026-12-20",compact:true}));}finally{delete globalThis.localStorage;}}
+ `,resolveDir:fileURLToPath(new URL(".",import.meta.url)),loader:"jsx"},bundle:true,write:false,platform:"node",format:"cjs",external:["react","react-dom","react-dom/server"],loader:{".css":"empty"},logLevel:"silent"});
+ const mod={exports:{}};new Function("require","module","exports",result.outputFiles[0].text)(require,mod,mod.exports);const html=mod.exports.render();assert.match(html,/>Intentions<\/strong>/);assert.match(html,/>Review<\/strong>/);assert.doesNotMatch(html,/Set intention|Reflect on today|Review saved|<small/);assert.equal((html.match(/aria-expanded="false"/g)||[]).length,2);
+});
