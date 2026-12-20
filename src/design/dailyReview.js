@@ -3,12 +3,13 @@ export const DAILY_REVIEW_EVENT="ft:daily-review-saved";
 export const DAILY_REVIEW_FIELDS={morning:[["matters","What matters today?"],["obstacle","What might get in the way?"],["response","If that happens, then I will…"]],evening:[["appreciate","Appreciate"],["feel","Feel"],["reflect","Reflect"],["understand","Understand"],["align","Align"],["grow","Grow"]]};
 export function localReviewDay(now=new Date()){const p=n=>String(n).padStart(2,"0");return now.getFullYear()+"-"+p(now.getMonth()+1)+"-"+p(now.getDate());}
 export function dailyReviews(rows,day){return (Array.isArray(rows)?rows:[]).filter(r=>r?.kind==="daily-review"&&r.day===day&&Object.hasOwn(DAILY_REVIEW_FIELDS,r.period)).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));}
-export function saveDailyReview(storage,{day,period,answers},now=new Date()){
+export function saveDailyReview(storage,{day,period,answers,contextLinks=[]},now=new Date()){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Object.hasOwn(DAILY_REVIEW_FIELDS,period))throw Error("Invalid daily review");
  const allowed=DAILY_REVIEW_FIELDS[period].map(([key])=>key),clean=Object.fromEntries(allowed.map(key=>[key,String(answers?.[key]||"").trim().slice(0,1000)]).filter(([,value])=>value));
  if(!Object.keys(clean).length)throw Error("Write at least one thought");
  const existing=dailyReviews(readReflections(storage),day).find(r=>r.period===period);
- const result=saveReflection(storage,{kind:"daily-review",day,period,answers:clean,createdAt:now.toISOString(),supersedes:existing?.id||null});
+ const links=Array.isArray(contextLinks)?contextLinks.filter(r=>r&&["goal","value"].includes(r.kind)&&typeof r.id==="string"&&r.id.length>0&&r.id.length<=200).filter((r,i,a)=>a.findIndex(q=>q.kind===r.kind&&q.id===r.id)===i).slice(0,50).map(({kind,id})=>({kind,id})):[];
+ const result=saveReflection(storage,{kind:"daily-review",day,period,answers:clean,...(links.length?{contextLinks:links}:{}),createdAt:now.toISOString(),supersedes:existing?.id||null});
  if(typeof window!=="undefined"&&typeof window.dispatchEvent==="function")window.dispatchEvent(new Event(DAILY_REVIEW_EVENT));
  return result;
 }
