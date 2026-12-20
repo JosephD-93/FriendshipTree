@@ -1,12 +1,12 @@
 import React,{useState,useLayoutEffect} from "react";
 import {createPortal} from "react-dom";
 import {quickAddLayout,QUICK_ADD_TILE} from "./quickAddLayout.js";
-import {CalendarDays,ListTodo,Users,HeartPulse,UserRound,ShoppingBasket,Camera,Apple,BookOpen,ContactRound,Activity,X,ChevronRight} from "lucide-react";
+import {CalendarDays,ListTodo,Users,HeartPulse,UserRound,ShoppingBasket,Camera,Apple,BookOpen,ContactRound,Activity,X,ChevronRight,Dumbbell} from "lucide-react";
 const groups=[
  {id:"calendar",label:"Calendar",icon:CalendarDays,colour:"accent",items:[["event","Event",CalendarDays],["food","Food or drink",Apple],["photo","Photo journal",Camera],["work","Work timetable",BookOpen]]},
  {id:"tasks",label:"Tasks",icon:ListTodo,colour:"routine",items:[["task","Task",ListTodo],["shopping","Shopping",ShoppingBasket]]},
  {id:"social",label:"Social",icon:Users,colour:"social",items:[["person","Add person",UserRound],["group","Add group",Users],["contacts","From contacts",ContactRound]]},
- {id:"health",label:"Health",icon:HeartPulse,colour:"health",items:[["tracker","Health tracker",Activity],["quick-health","Quick health log",HeartPulse]]}
+ {id:"health",label:"Health",icon:HeartPulse,colour:"health",items:[["workout","Start workout",Dumbbell],["tracker","Health tracker",Activity],["quick-health","Quick health log",HeartPulse]]}
 ];
 const ADD_LAYOUT_KEY="ft_vertical_add_menu";
 export function readVerticalAdd(){try{return localStorage.getItem(ADD_LAYOUT_KEY)!=="false"}catch{return true}}

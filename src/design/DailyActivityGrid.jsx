@@ -280,7 +280,7 @@ export default function DailyActivityGrid({day,palette:p,now,events=[],locationT
  const pressDown=e=>{if(activity||e.button!==0||!e.isPrimary||e.target.closest("[data-activity]"))return;cancelPress();if(inside(inverse(e.clientY-e.currentTarget.getBoundingClientRect().top)))return;const current={id:e.pointerId,x:e.clientX,y:e.clientY,start:slot(e.currentTarget,e.clientY),held:false};press.current=current;current.timer=setTimeout(()=>{if(press.current!==current)return;current.held=true;openActivity(current.start,current.y>window.innerHeight/2)},450);};
  const pressMove=e=>{const current=press.current;if(current?.id===e.pointerId&&!current.held&&Math.hypot(e.clientX-current.x,e.clientY-current.y)>12)cancelPress()};
  const pressUp=e=>{const current=press.current;if(current?.id!==e.pointerId)return;cancelPress();if(!current.held)setSelection(current.start)};
- const workoutMatches=journalWorkoutCards(day,healthData?.workouts||[],events),workouts=workoutMatches.cards.map(w=>({...w,color:p.health||p.accent,workout:w}));
+ const workoutMatches=useMemo(()=>journalWorkoutCards(day,healthData?.workouts||[],events),[day,healthData?.workouts,events]),workouts=workoutMatches.cards.map(w=>({...w,color:p.health||p.accent,workout:w}));
  const foodEntries=dailyFoodEntries(day,foodDiaryEntries,quickFoodLogs);
  const foodDetail=foodEntries.find(entry=>entry.id===foodDetailId);
  useEffect(()=>{setFoodEditTime(foodDetail?.time||"");setFoodError("");setConfirmFoodDelete(false)},[foodDetailId,foodDetail?.time]);
