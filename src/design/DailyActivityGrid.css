@@ -262,3 +262,6 @@
 
 /* Reserve space for the value above the tallest bar without clipping. */
 .ft-swim-length-scroll{padding-top:16px}.ft-swim-chart-axis{margin-top:16px}.ft-swim-length-chart button{box-sizing:border-box}
+
+/* Exact tick alignment with the plot, including zero and the upper bound. */
+.ft-swim-chart{grid-template-columns:38px minmax(0,1fr)}.ft-swim-chart-axis{position:relative;display:block;padding:0}.ft-swim-chart-axis>span{position:absolute;right:0;transform:translateY(50%);line-height:12px;white-space:nowrap}.ft-swim-length-fill{min-height:0}
