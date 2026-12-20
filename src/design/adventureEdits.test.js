@@ -114,3 +114,5 @@ test("split estimated journey retains external endpoints, never invents internal
  assert.equal(applyAdventureEdits(day,[],[trip],split).journeys.length,2);
  assert.throws(()=>splitAdventureRecord(day,trip,220,[],+new Date(day+"T01:00:00")));
 });
+
+test("explicit mixed selection retains internal movement, and undo restores travel",()=>{const a={...main,id:"a",start:200,end:210},b={...main,id:"b",start:220,end:230},move={...trip,id:"move",start:210,end:220};const rows=[a,move,b];const edits=applySameLocationSelection(day,rows,rows,[work,home],[],now);const out=applyAdventureEdits(day,[a,b],[move],edits,[work,home]);assert.equal(out.stays.length,1);assert.equal(out.stays[0].end,230);assert.equal(out.journeys.length,0);assert.deepEqual(out.stays[0].internalMovement,[{id:"move",start:210,end:220,mode:move.mode}]);assert.equal(applyAdventureEdits(day,[a,b],[move],undoAdventureEdit(edits,edits[0].id),[work,home]).journeys.length,1);assert.throws(()=>applySameLocationSelection(day,rows,[a,move],[work,home],[],now));});

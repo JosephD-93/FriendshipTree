@@ -1,6 +1,6 @@
 // File facts are kept separate from the image payload. Do not infer a capture
 // date from the import time, a crop's MIME, or a file's modification time.
-export const FILE_METADATA_FIELDS=["originalFilename","originalMime","originalLastModified","importedAt","originalSizeBytes"];
+export const FILE_METADATA_FIELDS=["originalFilename","originalMime","originalLastModified","importedAt","originalSizeBytes","journalTimeSource","originalCaptureDate"];
 export function photoFileMetadata(record={}){
   const result={};
   for(const field of FILE_METADATA_FIELDS){
