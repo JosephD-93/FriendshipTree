@@ -155,3 +155,10 @@
 .ft-adventure-dialog .ft-adventure-record.multi-selected .ft-adventure-zone-select{border:2px solid var(--lac-accent);border-radius:8px;background:var(--lac-field);padding:4px 6px}
 .ft-adventure-dialog .ft-adventure-record.multi-selected .ft-adventure-edit-icon{color:var(--lac-accent);stroke-width:3}
 .ft-adventure-dialog .ft-adventure-record.multi-reference .ft-adventure-reference-label{color:var(--lac-accent);font-weight:700}
+
+/* Semantic travel colours and a 30% overlap for internal movement. */
+.ft-adventure-dialog .ft-adventure-zone-select[data-state=journey] .ft-adventure-zone-bar{background:#996363;border-color:#996363;opacity:.85}
+.ft-adventure-dialog .ft-adventure-zone-select[data-state=journey][data-confirmation=confirmed] .ft-adventure-zone-bar{background:#ef5350;border-color:#ef5350;opacity:1}
+.ft-adventure-dialog .ft-adventure-zone-select:not([data-state=journey]):not([data-state=gap])[data-confirmation=confirmed] .ft-adventure-zone-bar{background:#36a66e;border-color:#36a66e}
+.ft-adventure-zone-bar{position:relative;overflow:visible}.ft-adventure-internal-movement{position:absolute;left:calc(100% - 2.4px);width:8px;border-radius:4px;background:#df625c;box-shadow:0 0 0 1px var(--lac-bg);pointer-events:none}
+.ft-adventure-corner-actions>button.ft-adventure-corner-save{color:#dca84a}.ft-adventure-corner-actions>button.ft-adventure-corner-save.is-confirmed{color:#36c875}

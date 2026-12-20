@@ -244,3 +244,8 @@
 
 .ft-daily-food-marker{width:24px;height:24px;flex:0 0 24px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font:inherit;font-size:10px;padding:0;box-shadow:0 1px 6px #0002;cursor:pointer;touch-action:pan-y}
 .ft-daily-food-lane{min-width:0;box-sizing:border-box}
+
+.ft-daily-location-stay{border-color:#718676;background:color-mix(in srgb,#718676 15%,transparent);overflow:visible;width:auto}
+.ft-daily-location-stay[data-confirmation=confirmed]{border-color:#36a66e;background:color-mix(in srgb,#36a66e 18%,transparent)}
+.ft-daily-location-stay:has(.ft-daily-internal-movement){margin-right:5px;max-width:calc(100% - 9px)}
+.ft-daily-internal-movement{position:absolute;left:calc(100% - 2.4px);width:8px;border-radius:4px;background:#df625c;box-shadow:0 0 0 1px var(--location-grid);pointer-events:none;z-index:1}
