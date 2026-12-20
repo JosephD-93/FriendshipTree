@@ -394,7 +394,7 @@ test("quick-add drag captures the pointer, rejects invalid drops and passes the 
  assert.match(watch,/initial\(d.day,d.start\)/);
  assert.match(food,/initialFoodEditorTime\(initialTime,target,mealCategory\)/);
  assert.match(addMenuSource,/initialTime=\{dropTime\}/);
- assert.match(photo,/journalPhotoTimeChoices\(day,capture,fallback,initialTime,/);
+ assert.match(photo,/journalPhotoTimeChoices\(day,details\.captureOffset&&captureLocal\?localStamp\(captureLocal\):capture,fallback,initialTime,/);
  assert.match(photo,/choices\.find\(c=>c\.source==="selected-time"\)\|\|choices\.find\(c=>c\.source==="capture"\)/);
  assert.match(photo,/stamp:preferred\?\.stamp/);
  for(const code of [gesture,watch,food,photo,addMenuSource,dailyGridSource])parse(code,{sourceType:"module",plugins:["jsx"]});

@@ -1,9 +1,10 @@
+import {mergePhotoEdits,samePhotoEdits,hasPhotoEdits,photoEditPacket,validatePhotoEditPacket} from "./photoEditState.js";
 import {readVersionedJson} from "./driveVersionCache.js";
 import {listDriveFiles} from "./driveDownload.js";
 import {verifyDriveAccount} from "./migrationPreview.js";
 import {getLinkedStackJournal,reserve} from "./stackDriveSync.js";
 import {withSyncLock} from "./syncLock.js";
-import {scanLocal,makePhotoRef,validateRef,verifyBlob,allocatePhotoKey,recordFromRef,addLocalPhoto,readLocalPhoto} from "./photoLibraryCore.js";
+import {scanLocal,makePhotoRef,validateRef,verifyBlob,allocatePhotoKey,recordFromRef,addLocalPhoto,readLocalPhoto,mergeLocalPhotoEdits} from "./photoLibraryCore.js";
 const API="https://www.googleapis.com/drive/v3/files",folderName="Photo Library v1",folderMime="application/vnd.google-apps.folder";
 const q=s=>"'"+String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'";
 const blobName=id=>"photo-blob-"+id+".json",refName=id=>"photo-ref-"+id+".json";
@@ -17,8 +18,8 @@ async function findFolder(request,parent,create=false){
   return files[0]?.id||null;
 }
 async function remoteInventory(request,folder,progress,storage,account,full=false){
-  const names=new Map(),refs=new Map();
-  if(!folder)return {names,refs};
+  const names=new Map(),refs=new Map(),edits=new Map();
+  if(!folder)return {names,refs,edits};
   const files=await listDriveFiles(request,q(folder)+" in parents and trashed=false");
   if(files.length>20000)throw Error("Photo library exceeds pilot listing limit");
   for(const f of files){if(!f.name?.startsWith("photo-"))continue;if(!names.has(f.name))names.set(f.name,[]);names.get(f.name).push(f.id);}
@@ -31,9 +32,11 @@ async function remoteInventory(request,folder,progress,storage,account,full=fals
   for(const {value:ref} of result.entries){
     const prior=refs.get(ref.refId);
     if(prior&&(prior.mime!==ref.mime||prior.bytes!==ref.bytes||JSON.stringify(prior.meta)!==JSON.stringify(ref.meta)))throw Error("Conflicting cloud photo reference metadata; neither version changed");
-    refs.set(ref.refId,ref);
+    refs.set(ref.refId,ref);if(hasPhotoEdits(ref.meta?.photoEdits))edits.set(ref.refId,mergePhotoEdits(edits.get(ref.refId),ref.meta.photoEdits));
   }
-  return {names,refs,reused:result.reused,fetched:result.fetched};
+  const revisions=await readVersionedJson({request,storage,account,folder,kind:"photo-edits",files:files.filter(f=>f.name?.startsWith("photo-edit-")),full,validate:(v,file)=>validatePhotoEditPacket(v,file.name)});
+  for(const {value:r} of revisions.entries)if(refs.get(r.refId)?.store==="gallery")edits.set(r.refId,mergePhotoEdits(edits.get(r.refId),r.edits));
+  return {names,refs,edits,reused:result.reused+revisions.reused,fetched:result.fetched+revisions.fetched};
 }
 async function readVerifiedBlob(request,remote,ref){
   const ids=remote.names.get(blobName(ref.blobId))||[];
@@ -77,7 +80,8 @@ function describe(local,remote,owners,stores){
   const remoteRefs=[...remote.refs.values()].filter(r=>selected(r,stores));
   const upload=[...local.refs.values()].filter(({ref})=>!remote.refs.has(ref.refId)||!remote.names.has(blobName(ref.blobId)));
   const download=remoteRefs.filter(r=>owners.has(r.owner)&&!local.refs.has(r.refId));
-  return {localReused:local.reused||0,localChecked:local.hashed||0,cloudReused:remote.reused||0,cloudFetched:remote.fetched||0,localRefs:local.refs.size,localUnique:new Set([...local.refs.values()].map(x=>x.ref.blobId)).size,cloudRefs:remoteRefs.length,cloudUnique:new Set(remoteRefs.map(r=>r.blobId)).size,upload,download,missingOwners:remoteRefs.filter(r=>!owners.has(r.owner)).length,retainedDetails:local.retained||[],issues:local.issues.length,issueDetails:local.issues.map(({store,key,message})=>({store,key:String(key),message})),uploadBytes:[...new Map(upload.filter(x=>!remote.names.has(blobName(x.ref.blobId))).map(x=>[x.ref.blobId,x.ref.bytes])).values()].reduce((a,b)=>a+b,0),downloadBytes:[...new Map(download.map(r=>[r.blobId,r.bytes])).values()].reduce((a,b)=>a+b,0)};
+  const editUpload=[],editDownload=[];for(const {ref,key} of local.refs.values()){if(ref.store!=="gallery"||!remote.refs.has(ref.refId))continue;const localState=ref.meta?.photoEdits,cloudState=remote.edits.get(ref.refId),merged=mergePhotoEdits(localState,cloudState);if(!samePhotoEdits(merged,cloudState))editUpload.push({ref,key,edits:merged});if(!samePhotoEdits(merged,localState))editDownload.push({ref,key,edits:merged});}
+  return {localReused:local.reused||0,localChecked:local.hashed||0,cloudReused:remote.reused||0,cloudFetched:remote.fetched||0,localRefs:local.refs.size,localUnique:new Set([...local.refs.values()].map(x=>x.ref.blobId)).size,cloudRefs:remoteRefs.length,cloudUnique:new Set(remoteRefs.map(r=>r.blobId)).size,upload,download,editUpload,editDownload,missingOwners:remoteRefs.filter(r=>!owners.has(r.owner)).length,retainedDetails:local.retained||[],issues:local.issues.length,issueDetails:local.issues.map(({store,key,message})=>({store,key:String(key),message})),uploadBytes:[...new Map(upload.filter(x=>!remote.names.has(blobName(x.ref.blobId))).map(x=>[x.ref.blobId,x.ref.bytes])).values()].reduce((a,b)=>a+b,0),downloadBytes:[...new Map(download.map(r=>[r.blobId,r.bytes])).values()].reduce((a,b)=>a+b,0)};
 }
 export async function exchangePhotos(args){return withSyncLock(args.account,()=>run(args));}
 async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=>false,assertSafe=()=>{},progress=()=>{},onTransfer=()=>{},uploadNamed,onDownloaded=()=>{}}){
@@ -93,7 +97,7 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
   if(!await confirm(preview,mode))return {preview,cancelled:true};
   storage.setItem(pendingKey(account),JSON.stringify({mode,stores:[...stores],startedAt:new Date().toISOString()}));
   await verify();
-  let uploaded=0,blobsUploaded=0,downloaded=0,uploadBytes=0,downloadBytes=0,uploadDone=0,downloadDone=0;
+  let uploaded=0,blobsUploaded=0,downloaded=0,metadataUploaded=0,metadataDownloaded=0,uploadBytes=0,downloadBytes=0,uploadDone=0,downloadDone=0;
   const uploadTotal=mode==="download"?0:preview.upload.length,downloadTotal=mode==="upload"?0:preview.download.length;
   const totalUploadBytes=mode==="download"?0:preview.uploadBytes,totalDownloadBytes=mode==="upload"?0:preview.downloadBytes;
   const downloadedBlobs=new Set();
@@ -113,11 +117,12 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
       verified.add(ref.blobId+"|"+ref.mime);
       if(!remote.refs.has(ref.refId)){
         await writeNamed({request,storage,account,folder,name:refName(ref.refId),value:ref,validate:async v=>{const checked=await validateRef(v);if(checked.refId!==ref.refId||checked.mime!==ref.mime||checked.bytes!==ref.bytes)throw Error("Shared reference differs");},remote,uploadNamed});
-        remote.refs.set(ref.refId,ref);uploaded++;
+        remote.refs.set(ref.refId,ref);if(hasPhotoEdits(ref.meta?.photoEdits))remote.edits.set(ref.refId,ref.meta.photoEdits);uploaded++;
       }
       uploadDone++;report();
     }
   }
+  if((mode==="upload"||mode==="both")&&preview.editUpload.length){for(const {ref,key,edits} of preview.editUpload){await verify();if(!new Set(getOwners()).has(ref.owner))throw Error("Photo owner changed; retry");const current=await readLocalPhoto(db,"gallery",key);const currentRef=current&&await makePhotoRef("gallery",current,owners);if(currentRef?.refId!==ref.refId||!samePhotoEdits(currentRef.meta?.photoEdits,ref.meta?.photoEdits))throw Error("Photo tags changed during exchange; retry");const packet=await photoEditPacket(ref.refId,edits);progress("Uploading photo tag and detail corrections");if(await writeNamed({request,storage,account,folder,name:packet.name,value:packet.value,validate:v=>validatePhotoEditPacket(v,packet.name),remote,uploadNamed}))metadataUploaded++;remote.edits.set(ref.refId,edits);}}
   if(mode==="download"||mode==="both"){
     // Only download references included in the confirmed preview. A later
     // exchange can review newly published files.
@@ -141,15 +146,16 @@ async function run({request,storage,account,db,getOwners,stores,mode,confirm=()=
         local.keys.photos.add(ref.owner+"_photo_0");onDownloaded();
       }
       const key=allocatePhotoKey(ref,local.keys[ref.store]);
-      await addLocalPhoto(db,ref.store,recordFromRef(ref,key,dataUrl));
-      local.keys[ref.store].add(key);local.refs.set(ref.refId,{ref,key});downloaded++;onDownloaded();
+      const incoming=ref.store==="gallery"&&hasPhotoEdits(remote.edits.get(ref.refId))?{...ref,meta:{...ref.meta,photoEdits:remote.edits.get(ref.refId)}}:ref;await addLocalPhoto(db,ref.store,recordFromRef(incoming,key,dataUrl));
+      local.keys[ref.store].add(key);local.refs.set(ref.refId,{ref:incoming,key});downloaded++;onDownloaded();
       if(!downloadedBlobs.has(ref.blobId)){downloadedBlobs.add(ref.blobId);downloadBytes+=ref.bytes;}
       downloadDone++;report();
     }
   }
+  if(mode==="download"||mode==="both"){for(const {ref,key} of preview.editDownload){await verify();if(!new Set(getOwners()).has(ref.owner))throw Error("Photo owner changed; retry");progress("Applying photo tag and detail corrections");const current=await readLocalPhoto(db,"gallery",key);if(!current||(await makePhotoRef("gallery",current,owners))?.refId!==ref.refId)throw Error("Photo changed during exchange; retry");const cloud=remote.edits.get(ref.refId);if(await mergeLocalPhotoEdits(db,key,ref,cloud)){metadataDownloaded++;onDownloaded();}const updated=await readLocalPhoto(db,"gallery",key);local.refs.set(ref.refId,{key,ref:await makePhotoRef("gallery",updated,owners)});}}
   const lastSync=new Date().toISOString();storage.setItem("friendshiptree_photo_last_v1:"+account,lastSync);
   clearPendingPhotoExchange(storage,account);
-  return {preview:describe(local,remote,owners,stores),uploaded,blobsUploaded,downloaded,lastSync};
+  return {preview:describe(local,remote,owners,stores),uploaded,blobsUploaded,downloaded,metadataUploaded,metadataDownloaded,lastSync};
 }
 
 
