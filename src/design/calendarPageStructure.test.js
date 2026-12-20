@@ -438,3 +438,6 @@ test("photo time choices preserve the explicit timeline drop time independently 
  assert.equal(choices.find(c=>c.source==="file-modified").stamp,"2026-12-19T10:42");
  assert.equal(photoTimeChoicesForDrag("2026-12-18","","2026-12-19T10:42","20:15",[])[0].stamp,"2026-12-18T20:15");
 });
+
+import postcss from "postcss";
+test("journey and daily stylesheets parse as valid CSS before production build",()=>{for(const path of ["./DailyActivityGrid.css","./AdventureReview.css","./JourneyArrow.css"]){const content=readFileSync(new URL(path,import.meta.url),"utf8");assert.doesNotThrow(()=>postcss.parse(content),path);}});
