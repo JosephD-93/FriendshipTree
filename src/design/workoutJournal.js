@@ -1,8 +1,9 @@
 import {weekMinutes} from "./calendarWeek.js";
+import {swimType} from "./swimmingJournal.js";
 import {groupHeart} from "./healthDashboardModel.js";
 import {recoveryReadings} from "./assessmentHeartImport.js";
 const finite=Number.isFinite,stamp=v=>typeof v==="number"?v:Date.parse(v);
-const typeOf=v=>String(v||"").toLowerCase().replace(/[_-]/g," ").trim();
+const typeOf=v=>String(v||"").replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase().replace(/[_-]/g," ").trim();
 const groups=[["swim",/\b(swim|swimming|pool swim|open water swimming)\b/],["run",/\b(run|running|jog|jogging)\b/],["cycle",/\b(cycling|cycle|biking|bike ride)\b/],["walk",/\b(walk|walking)\b/],["climb",/\b(climbing|bouldering)\b/],["strength",/\b(strength training|weight training|weightlifting|resistance training)\b/],["yoga",/\byoga\b/]];
 function activityType(v){const s=typeOf(v),matches=groups.filter(([,re])=>re.test(s));return matches.length===1?matches[0][0]:null;}
 const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
@@ -14,7 +15,7 @@ export function journalWorkoutCards(day,records=[],events=[]){
  for(const w of records||[]){if(!publicEvent(w))continue;const startMs=stamp(w.date??w.startDate??w.start),explicit=stamp(w.endDate??w.end),endMs=explicit>startMs?explicit:startMs+Number(w.duration)*60000;if(!finite(startMs)||!finite(endMs)||endMs<=startMs||endMs-startMs>48*3600000||startMs>=+next||endMs<=dayStart)continue;
   const id="workout:"+(w.date??w.startDate??w.start)+":"+w.type;if(seen.has(id))continue;seen.add(id);
   const d=new Date(Math.max(dayStart,startMs)),end=new Date(Math.min(+next,endMs)),start=d.getHours()*60+d.getMinutes(),finish=+end===+next?1440:end.getHours()*60+end.getMinutes()+end.getSeconds()/60;
-  const name=String(w.type||"Workout").replaceAll("_"," ").trim();workouts.push({id,kind:"workout",start,end:Math.min(1440,Math.max(start+1,finish)),startMs,endMs,approximateEnd:!(explicit>startMs),title:name,detail:Math.round((endMs-startMs)/60000)+" min · Health Connect",calories:typeof w.calories==="number"&&w.calories>0?w.calories:null,workoutType:activityType(name)});
+  const name=swimType(w.type)?"Swimming":String(w.type||"Workout").replace(/([a-z])([A-Z])/g,"$1 $2").replaceAll("_"," ").trim();workouts.push({id,kind:"workout",start,end:Math.min(1440,Math.max(start+1,finish)),startMs,endMs,approximateEnd:!(explicit>startMs),title:name,detail:Math.round((endMs-startMs)/60000)+" min · Health Connect",calories:typeof w.calories==="number"&&w.calories>0?w.calories:null,distanceMeters:typeof w.distanceMeters==="number"&&w.distanceMeters>0?w.distanceMeters:null,swimLengths:w.swimLengths,swimRests:w.swimRests,workoutType:activityType(name)});
  }
  const eligible=events.filter(e=>publicEvent(e)&&(!e.date||e.date===day)&&weekMinutes(e.startTime)!==null&&weekMinutes(e.endTime)!==null&&weekMinutes(e.endTime)>weekMinutes(e.startTime));
  const candidates=new Map(),counts=new Map();
