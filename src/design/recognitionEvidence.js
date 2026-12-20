@@ -26,6 +26,7 @@ export function recognitionSummary({stays=[],journeys=[],edits=[],day,now=Date.n
   const reasons=[];
   if(r.manualEdit||r.manualReview||r.corrected)reasons.push("Explicit correction");
   if(r.wifiEvidence)reasons.push("Linked Wi-Fi");
+  if(r.walletEvidence)reasons.push("Merchant payment notification");
   if(r.siteContinuity)reasons.push("Same-place continuity");
   if(r.schoolEvidence)reasons.push("Matches linked school timetable (supporting evidence)");
   if(r.learned)reasons.push("Matched previously confirmed journeys");
@@ -34,7 +35,7 @@ export function recognitionSummary({stays=[],journeys=[],edits=[],day,now=Date.n
   if(r.journey&&r.points?.length)reasons.push("Recorded GPS movement");
   if(!r.journey&&r.fragments?.length)reasons.push("Recorded location fragments");
   const conflict=rows.some(o=>o.id!==r.id&&overlap(o,r));
-  const review=conflict||r.ambiguous||r.reviewOnly||(r.journey?["unknown","vehicle"].includes(r.mode):r.status!=="recognised");
+  const review=conflict||r.bestEstimate||r.ambiguous||r.reviewOnly||(r.journey?["unknown","vehicle"].includes(r.mode):r.status!=="recognised");
   entries.push({id:r.id,start:r.start,end:r.end,name:r.name||"Unidentified",review:!!review,reasons:[...new Set([...reasons,...(conflict?["Overlapping records — review required"]:[])])],recordedMinutes:r.recordedMinutes,estimatedGapMinutes:r.estimatedGapMinutes});
  }
  return {entries,review:entries.filter(r=>r.review).length,combined:rows.filter(r=>r.recognitionParts?.length>1||r.siteContinuity).length,learned:rows.filter(r=>r.learned).length,corrections:edits.filter(e=>e.day===day).length};
@@ -59,6 +60,6 @@ export function recognitionSummary({stays=[],journeys=[],edits=[],day,now=Date.n
   const a=new Date(day+"T00:00:00"),b=new Date(a);a.setMinutes(record.start);b.setMinutes(record.end);
   const related=observations.filter(o=>o.source!=="wallet"&&o.startMs<+b&&o.endMs>+a&&(record.journey?o.source==="bluetooth"||o.source==="motion"||o.source==="fit":o.source==="wifi"||o.source==="motion"||o.source==="fit"));
   const rows=related.map(o=>({label:o.label,start:o.start,end:o.end,relationship:o.source==="wifi"?o.placeId===record.placeId?"Matching saved place":"Different or unidentified place":o.source==="bluetooth"&&record.carBookended?"Supports car continuity; connection gap inferred":o.source==="bluetooth"&&record.carCoverage?"Supports car classification":"Overlapping observation, not proof"}));
-  if(!record.journey)for(const p of payments.filter(p=>p.stayId===record.id))rows.push({label:"Wallet: "+p.merchant,start:p.minute,end:p.minute,relationship:p.supported?"GPS and saved place agree":"Nearby in time; not proof of visit"});
+  if(!record.journey)for(const p of payments.filter(p=>p.stayId===record.id))rows.push({label:"Wallet: "+p.merchant,start:p.minute,end:p.minute,relationship:p.supported?"GPS and saved place agree":record.walletEvidence?"Payment used to estimate this stay; not proof of exact location or duration":"Nearby in time; not proof of visit"});
   return rows;
  }

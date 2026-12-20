@@ -3,6 +3,7 @@ export function reviewState(r){
  if(r.gap)return "unidentified";
  if(r.ambiguous||r.reviewOnly)return "uncertain";
  if(r.manualEdit||r.manualReview||r.corrected)return "confirmed";
+ if(r.bestEstimate)return "uncertain";
  if(r.journey)return ["unknown","vehicle"].includes(r.mode)?"uncertain":"inferred";
  return r.status==="recognised"?"inferred":"unidentified";
 }
@@ -10,6 +11,7 @@ export const needsReview=r=>!r.gap&&r.finished!==false&&["uncertain","unidentifi
 export function recordSources(r){
  const ids=new Set(),e=String(r.evidence||"");
  if(r.points?.length||["device-location","inferred-route"].includes(r.source)||r.fragments?.some(f=>["device-location","inferred-route"].includes(f.source)))ids.add("gps");
+ if(r.walletEvidence)ids.add("wallet");
  if(r.wifiEvidence||r.fragments?.some(f=>f.source==="wifi-connection"))ids.add("wifi");
  if(r.carBookended||r.carCoverage>0||/bluetooth/i.test(e))ids.add("bluetooth");
  if(/Android activity recognition|Activity recognition/.test(e))ids.add("motion");

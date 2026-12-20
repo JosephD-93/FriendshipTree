@@ -38,16 +38,18 @@ public class RailHistoryPlugin extends Plugin {
  }
  @PluginMethod public void status(PluginCall call){worker.execute(()->{try{JSObject r=new JSObject();r.put("configured",!read().isEmpty());call.resolve(r);}catch(Exception e){call.reject("Stored key unavailable. Clear it and enter a new key.");}});}
  @PluginMethod public void clear(PluginCall call){worker.execute(()->{try{file().delete();KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);ks.deleteEntry(ALIAS);call.resolve();}catch(Exception e){call.reject("Could not clear saved rail key.");}});}
- @PluginMethod public void test(PluginCall call){
+ @PluginMethod public void test(PluginCall call){query(call,false);}
+ @PluginMethod public void search(PluginCall call){query(call,true);}
+ private void query(PluginCall call,boolean search){
   worker.execute(()->{
    HttpURLConnection conn=null;
    try{
-    String token=call.getString("key","").trim();boolean replacing=!token.isEmpty();if(!replacing)token=read();
+    String token=search?"":call.getString("key","").trim();boolean replacing=!token.isEmpty();if(!replacing)token=read();
     if(!token.matches("[A-Za-z0-9._~+/=\\-]{8,512}")){call.reject("Enter the HSP consumer key from your active subscription.");return;}
     String from=call.getString("from","").trim().toUpperCase(java.util.Locale.ROOT),to=call.getString("to","").trim().toUpperCase(java.util.Locale.ROOT);
     String date=call.getString("date",""),start=call.getString("start",""),end=call.getString("end","");
     if(!from.matches("[A-Z]{3}")||!to.matches("[A-Z]{3}")||from.equals(to)||!start.matches("([01][0-9]|2[0-3]):[0-5][0-9]")||!end.matches("([01][0-9]|2[0-3]):[0-5][0-9]")||start.compareTo(end)>=0){call.reject("Enter two different three-letter station codes and a same-day time window.");return;}
-    LocalDate day=LocalDate.parse(date),today=LocalDate.now(java.time.ZoneId.of("Europe/London"));if(!day.isBefore(today)||day.isBefore(today.minusYears(1))){call.reject("Choose a historical date within the last year, before today.");return;}
+    LocalDate day=LocalDate.parse(date),today=LocalDate.now(java.time.ZoneId.of("Europe/London"));if(day.isAfter(today)||(!search&&!day.isBefore(today))||day.isBefore(today.minusYears(1))){call.reject("Choose a historical date within the last year, before today.");return;}
     String days=day.getDayOfWeek().getValue()==6?"SATURDAY":day.getDayOfWeek().getValue()==7?"SUNDAY":"WEEKDAY";
     JSONObject body=new JSONObject().put("from_loc",from).put("to_loc",to).put("from_time",start.replace(":","")).put("to_time",end.replace(":","")).put("from_date",date).put("to_date",date).put("days",days).put("toc_filter",new JSONArray()).put("tolerance",new JSONArray().put("0"));
     conn=(HttpURLConnection)new URL(ENDPOINT).openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(45000);conn.setRequestMethod("POST");conn.setRequestProperty("Content-Type","application/json");conn.setRequestProperty("Accept","application/json");conn.setRequestProperty("x-apikey",token);conn.setDoOutput(true);
@@ -58,10 +60,21 @@ public class RailHistoryPlugin extends Plugin {
     if(status!=200){call.reject("Rail data service returned HTTP "+status+". No key was saved.");return;}
     ByteArrayOutputStream buffer=new ByteArrayOutputStream();try(InputStream in=conn.getInputStream()){byte[] chunk=new byte[8192];int n;while((n=in.read(chunk))!=-1){if(buffer.size()+n>2*1024*1024)throw new IOException("Response too large");buffer.write(chunk,0,n);}}
     JSONObject data=new JSONObject(buffer.toString("UTF-8"));JSONArray services=data.optJSONArray("Services");if(services==null){call.reject("Unexpected HSP response. No key was saved.");return;}
-    if(replacing)save(token);JSObject result=new JSObject();result.put("services",services.length());result.put("configured",true);call.resolve(result);
+    if(replacing)save(token);JSObject result=new JSObject();result.put("services",services.length());if(search)result.put("groups",services);result.put("configured",true);call.resolve(result);
    }catch(java.net.SocketTimeoutException e){call.reject("Rail service timed out. Try a shorter window or try again later.");}
    catch(Exception e){call.reject("Could not connect to HSP. Check the date, internet connection and subscription.");}
    finally{if(conn!=null)conn.disconnect();}
   });
+ }
+ @PluginMethod public void details(PluginCall call){
+  worker.execute(()->{HttpURLConnection conn=null;try{
+   String rid=call.getString("rid","");if(!rid.matches("[A-Za-z0-9]{1,16}")){call.reject("Invalid rail service identifier.");return;}
+   String token=read();if(token.isEmpty()){call.reject("Set up your rail key first.");return;}
+   conn=(HttpURLConnection)new URL(ENDPOINT.replace("serviceMetrics","serviceDetails")).openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(20000);conn.setRequestMethod("POST");conn.setRequestProperty("Content-Type","application/json");conn.setRequestProperty("Accept","application/json");conn.setRequestProperty("x-apikey",token);conn.setDoOutput(true);
+   byte[] bytes=new JSONObject().put("rid",rid).toString().getBytes(StandardCharsets.UTF_8);conn.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=conn.getOutputStream()){out.write(bytes);}
+   int status=conn.getResponseCode();if(status!=200){call.reject("Rail details returned HTTP "+status);return;}
+   ByteArrayOutputStream buffer=new ByteArrayOutputStream();try(InputStream in=conn.getInputStream()){byte[] chunk=new byte[8192];int n;while((n=in.read(chunk))!=-1){if(buffer.size()+n>2*1024*1024)throw new IOException("Response too large");buffer.write(chunk,0,n);}}
+   JSObject result=new JSObject();result.put("details",new JSONObject(buffer.toString("UTF-8")));call.resolve(result);
+  }catch(Exception e){call.reject("Could not retrieve actual rail times.");}finally{if(conn!=null)conn.disconnect();}});
  }
 }

@@ -41,7 +41,7 @@ test("Adventure editor keeps save and cancel outside the scrollable form and dis
  assert.match(editor,/onSubmit=\{e=>\{e\.preventDefault\(\);if\(valid\)onSave\(draft\)\}\}/);
  assert.match(viewer,/onClickCapture=\{e=>\{if\(!sheetOpen/);
  assert.match(viewer,/e\.target\.closest\("\.ft-adventure-editor-sheet"\)/);
- assert.match(viewer,/persistEdits\(saveAdventureEdit\(edits,edit\)\);closeEditor\(\)/);
+ assert.match(viewer,/const next=saveAdventureEdit\(edits,edit\)/);assert.match(viewer,/if\(newPlace\)writeLocations\(PLACES_KEY,\[\.\.\.priorPlaces,newPlace\]\)/);assert.match(viewer,/persistEdits\(next\)/);assert.match(editor,/Create new location/);
  assert.match(style,/\.ft-adventure-sheet-heading\{[^}]*flex-shrink:0/);
 });
 
@@ -157,3 +157,12 @@ test("Adventure owns one portal across calendar entry points and old cleanup can
 import {readRouteStyle,nextRouteStyle} from "./minimalAdventureMap.js";
 test("Adventure map and review have distinct keys and map remains mounted",()=>{const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.ok(view.includes('<Plot key={"map:"+day}'));assert.ok(view.includes('<DailyReviewCentre key={"review:"+day}'));assert.equal(readRouteStyle({getItem:()=>null}),"cartoon");assert.equal(nextRouteStyle("cartoon"),"detailed");assert.equal(nextRouteStyle("detailed"),"smoothed");assert.equal(nextRouteStyle("smoothed"),"cartoon");});
 test("three route styles retain GPS gaps",()=>{const markers=[{id:"a",lat:0,lng:0},{id:"b",lat:0,lng:100}],xy=p=>[p.lng,p.lat],links=[{id:"j",from:"a",to:"b",runs:[[{lat:0,lng:0},{lat:8,lng:20},{lat:20,lng:40}],[{lat:15,lng:55},{lat:0,lng:100}]]}];const shapes=["detailed","smoothed","cartoon"].map(style=>routeGeometry(links,markers,xy,{style})[0]);for(const s of shapes){assert.ok(s.pieces.some(p=>p.dashed));assert.ok(s.pieces.some(p=>!p.dashed));assert.ok(s.arrows.length>0);}assert.notDeepEqual(shapes[0].pieces,shapes[2].pieces);});
+
+test("long-press selection survives duplicate Android click and context menu events",()=>{
+ const viewer=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8"),editor=readFileSync(new URL("./JourneyRecordEditor.jsx",import.meta.url),"utf8");
+ assert.match(viewer,/if\(old\[0\]\?\.id===row\.id\)return old/);
+ assert.match(viewer,/if\(suppressed\?\.id===row\.id\)return/);
+ assert.match(viewer,/if\(suppressClick\.current\?\.id===m\.id\)return/);
+ assert.match(editor,/Unmerge \/ restore original records/);
+ assert.match(editor,/Confirm split/);
+});
