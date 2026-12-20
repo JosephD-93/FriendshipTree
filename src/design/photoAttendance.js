@@ -27,3 +27,15 @@ export function photoAttendanceCards(cards,photos,people){
  }
  return [...cards.map(c=>updates.has(c.id)?{...c,event:{...c.event,peopleIds:[...new Set([...(c.event.peopleIds||c.event.nodeIds||[]),...updates.get(c.id)])]},photoAttendance:true}:c),...observations];
 }
+
+// Read-only people and group projection of the saved Stack, preserving dimensions and cells.
+export function photoStackSections(nodes=[],links=[],positions={}){
+ const byId=new Map(nodes.map(n=>[n.id,n])),adj=new Map(),included=new Set(),sections=[];
+ for(const l of links){if(!adj.has(l.source))adj.set(l.source,[]);if(!adj.has(l.target))adj.set(l.target,[]);adj.get(l.source).push(l.target);adj.get(l.target).push(l.source);}
+ const dims=[["social","Relationships"],["health","Health"],["knowledge","Knowledge"],["creativity","Creativity & Play"],["growth","Growth"]];
+ for(const [id,label] of dims){const found=new Set(),queue=[...adj.get("flower_"+id)||[]];for(let i=0;i<queue.length;i++){const key=queue[i],n=byId.get(key);if(found.has(key)||!n||n.type==="flower"||n.hidden)continue;found.add(key);queue.push(...adj.get(key)||[]);}
+ const members=nodes.filter(n=>(isTagPerson(n)||n.type==="hub")&&(found.has(n.id)||positions[id+":"+n.id]));if(!members.some(isTagPerson))continue;
+ const scoped=Object.fromEntries(members.flatMap(p=>positions[id+":"+p.id]?[["social:"+p.id,positions[id+":"+p.id]]]:[])),cells=photoStackCells(members,scoped);for(const n of members)if(isTagPerson(n))included.add(n.id);
+ const ids=new Set(members.map(n=>n.id));sections.push({id,label,cells,links:links.filter(l=>ids.has(l.source)&&ids.has(l.target))});}
+ const rest=nodes.filter(n=>isTagPerson(n)&&!included.has(n.id));if(rest.length)sections.push({id:"other",label:"Other people",cells:photoStackCells(rest),links:[]});return sections;
+}
