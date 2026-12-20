@@ -405,3 +405,15 @@ test("bottom bar retains vertical primary row and horizontal sub-branches",()=>{
 });
 
 test("daily view ends after the selected date without a second-day preview",()=>{assert.doesNotMatch(source,/nextTimeline|setNextOpen/);assert.match(source,/className:"ft-daily-planner-timetable"\},Timeline\(\{date:day\}\)\)/);assert.match(dailyGridSource,/<DailyReviewPanel key=\{day\} selectedDay=\{day\} compact/);});
+
+test("map quick-add opens once on click, suppresses post-drag clicks and guards backdrop dismissal",()=>{
+ const nav=source.slice(source.indexOf('"data-ft-add-tab":isAddTab'),source.indexOf('"data-ft-add-tab":isAddTab')+3900);
+ assert.match(nav,/onClick:e=>\{if\(tab.action\)\{if\(isAddTab&&suppressBottomAddClick.current/);
+ assert.match(nav,/tab.action\(\)/);
+ assert.match(nav,/if\(d\?\.moved\)\{suppressBottomAddClick.current=true/);
+ assert.doesNotMatch(nav,/else\{setShowAddMenu\(p=>!p\)\}/);
+ assert.match(nav,/onPointerCancel:isAddTab/);
+ const menu=readFileSync(new URL("./AddBranchMenu.jsx",import.meta.url),"utf8");
+ assert.match(menu,/backdropPress.current\|\|e.detail===0/);
+ assert.equal((menu.match(/aria-label="Close add menu" \{\.\.\.backdrop\}/g)||[]).length,2);
+});
