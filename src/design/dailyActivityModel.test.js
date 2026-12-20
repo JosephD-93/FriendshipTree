@@ -149,3 +149,7 @@ test("daily sleep card keeps recorded sleep visible and interactive while health
  assert.match(card,/\{hasSleep&&<span[^]*?<SleepBars/);
  assert.doesNotMatch(card,/!sleepBusy&&hasSleep/);
 });
+
+import {cleanFaceTags,setFaceTag,tagPeopleGroups,photoStackCells,photoAttendanceCards} from "./photoAttendance.js";
+test("photo tagging filters groups, uses saved stack cells and moves a face without duplication",()=>{const people=[{id:"hub",type:"hub",label:"Friends"},{id:"flower",type:"flower"},{id:"a",type:"friend",primaryGroup:"hub"},{id:"b",label:"B"}];assert.deepEqual(tagPeopleGroups(people).map(g=>g.people.map(p=>p.id)),[["a"],["b"]]);assert.deepEqual(photoStackCells([people[2]],{"social:a":{row:3,col:2}}).map(c=>[c.row,c.col]),[[3,2]]);const first=setFaceTag([],"a",.4,.5);assert.deepEqual(setFaceTag(first,"a",.6,.7),[{personId:"a",x:.6,y:.7}]);assert.deepEqual(cleanFaceTags(first,["b"]),[]);});
+test("photo attendees link only to an unambiguous event; unmatched photos stay at the observed time",()=>{const people=[{id:"a",type:"friend"},{id:"b",type:"friend"}],photo={key:"p",sourceType:"daily-journal",date:"2026-12-18T15:04",taggedNodeIds:["a","hub","a"]},card={id:"e",start:900,end:960,event:{peopleIds:["b"]}};const matched=photoAttendanceCards([card],[photo],people);assert.deepEqual(matched[0].event.peopleIds,["b","a"]);assert.deepEqual(card.event.peopleIds,["b"]);const ambiguous=photoAttendanceCards([card,{...card,id:"f"}],[photo],people);assert.equal(ambiguous.at(-1).start,904);assert.deepEqual(ambiguous.at(-1).event.peopleIds,["a"]);});

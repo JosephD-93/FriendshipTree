@@ -242,3 +242,6 @@
 .ft-daily-location-stay.suggested[data-confirmation=inferred]{border-color:#648577;color:inherit}
 
 .ft-daily-journey>.ft-journey-arrow{height:100%;width:22px;max-width:100%}
+
+.ft-daily-attendee-stack{pointer-events:auto;border:0;background:transparent;padding:0;touch-action:manipulation;cursor:pointer;color:inherit}
+.ft-daily-attendee-stack[aria-expanded=false] .ft-daily-attendee{border-color:#86d5a4}
