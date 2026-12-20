@@ -1,3 +1,4 @@
+import {exerciseTimeHistogram} from "./heartZones.js";
 // Display settings and conservative, descriptive health statistics.
 export const HEALTH_PREF_KEY="ft_health_display_v1";
 export const GROUPS=[
@@ -44,7 +45,7 @@ export function groupHeart(samples,sleepIntervals,workouts,dayStart,dayEnd,fallb
  // Recovery only when observations are close to exercise end and +60 seconds.
  const near=(t)=>points.reduce((best,p)=>Math.abs(p.t-t)<=10000&&(!best||Math.abs(p.t-t)<Math.abs(best.t-t))?p:best,null);
  const recoveries=(ww||[]).filter(([,e])=>e>=dayStart&&e+60000<=dayEnd).map(([,e])=>{const a=near(e),b=near(e+60000);return a&&b&&b.t>a.t?a.v-b.v:null;}).filter(Number.isFinite);
- const sessions=ww.filter(([a,b])=>a<dayEnd&&b>dayStart).map(([start,end])=>{const a=Math.max(start,dayStart),b=Math.min(end,dayEnd),observed=points.filter(p=>p.t>=a&&p.t<b&&!sw.some(([x,y])=>p.t>=x&&p.t<y)),range=distribution(observed.map(p=>p.v)),first=observed.length?Math.min(...observed.map(p=>p.t)):null,last=observed.length?Math.max(...observed.map(p=>p.t)):null,atEnd=end<=dayEnd?near(end):null,after=end+60000<=dayEnd?near(end+60000):null;return {start:a,end:b,range,first,last,recovery:atEnd&&after&&after.t>atEnd.t?atEnd.v-after.v:null}});
+ const sessions=ww.filter(([a,b])=>a<dayEnd&&b>dayStart).map(([start,end])=>{const a=Math.max(start,dayStart),b=Math.min(end,dayEnd),observed=points.filter(p=>p.t>=a&&p.t<b&&!sw.some(([x,y])=>p.t>=x&&p.t<y)),range=distribution(observed.map(p=>p.v)),first=observed.length?Math.min(...observed.map(p=>p.t)):null,last=observed.length?Math.max(...observed.map(p=>p.t)):null,atEnd=end<=dayEnd?near(end):null,after=end+60000<=dayEnd?near(end+60000):null;return {start:a,end:b,range,first,last,zoneHistogram:exerciseTimeHistogram(observed,a,b),recovery:atEnd&&after&&after.t>atEnd.t?atEnd.v-after.v:null}});
  return {...Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,distribution(v)])),hrr:quantile(recoveries,.5),recoveryCount:recoveries.length,exerciseSessions:sessions.length,sessions,workoutCoverage:nativeCoverage,sleepCoverage:sw.length>0};
 }
 
