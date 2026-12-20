@@ -76,11 +76,10 @@ export default function DailyReviewPanel({selectedDay=null,compact=false,tasks=[
  {error&&<small role="alert">{error}</small>}
  </div>;
  if(compact){
-  const review=dailyReviews(records,day).find(row=>row.period==="evening");
-  const controls=[["morning","Intention",intention?.preview||"Set intention"],["evening","Review",review?"Review saved":"Reflect on today"]];
+  const controls=[["morning","Intentions"],["evening","Review"]];
   return <div style={{display:"grid",gap:6,color:"var(--ft-ui-text, inherit)",fontSize:"var(--ft-ui-body, 14px)"}}>
    <div role="group" aria-label="Daily intentions and review" style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:6}}>
-   {controls.map(([key,label,preview])=><button type="button" key={key} aria-expanded={compactOpen===key} onClick={()=>toggleCompact(key)} style={{...(compactOpen===key?reviewSelected:reviewControl),display:"flex",alignItems:"center",gap:7,textAlign:"start",overflow:"hidden",minHeight:48}}><DirectionIcon review={key==="evening"} size={26}/><span style={{display:"grid",gap:2,minWidth:0,flex:1}}><strong>{label}</strong><small style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",opacity:.8,fontSize:"var(--ft-ui-caption, 12px)"}}>{preview}</small></span><span aria-hidden="true">{compactOpen===key?"⌃":"⌄"}</span></button>)}
+   {controls.map(([key,label])=><button type="button" key={key} aria-expanded={compactOpen===key} onClick={()=>toggleCompact(key)} style={{...(compactOpen===key?reviewSelected:reviewControl),display:"flex",alignItems:"center",gap:7,textAlign:"start",overflow:"hidden",minHeight:"var(--ft-ui-touch, 44px)"}}><DirectionIcon review={key==="evening"} size={26}/><strong style={{minWidth:0,flex:1}}>{label}</strong><span aria-hidden="true">{compactOpen===key?"⌃":"⌄"}</span></button>)}
    </div>
    {compactOpen&&<section aria-label={compactOpen==="morning"?"Morning intention":"Evening review"} style={{...contextCard,padding:0}}>{body}</section>}
   </div>
