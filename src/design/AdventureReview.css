@@ -156,9 +156,15 @@
 .ft-adventure-dialog .ft-adventure-record.multi-selected .ft-adventure-edit-icon{color:var(--lac-accent);stroke-width:3}
 .ft-adventure-dialog .ft-adventure-record.multi-reference .ft-adventure-reference-label{color:var(--lac-accent);font-weight:700}
 
-/* Semantic travel colours and a 30% overlap for internal movement. */
-.ft-adventure-dialog .ft-adventure-zone-select[data-state=journey] .ft-adventure-zone-bar{background:#996363;border-color:#996363;opacity:.85}
-.ft-adventure-dialog .ft-adventure-zone-select[data-state=journey][data-confirmation=confirmed] .ft-adventure-zone-bar{background:#ef5350;border-color:#ef5350;opacity:1}
+/* Theme-neutral travel, green stays and a 30% overlap for internal movement. */
+.ft-adventure-dialog .ft-adventure-zone-select[data-state=journey] .ft-adventure-zone-bar{background:color-mix(in srgb,var(--lac-text) 46%,var(--lac-bg));border-color:color-mix(in srgb,var(--lac-text) 46%,var(--lac-bg));opacity:1}
+.ft-adventure-dialog .ft-adventure-zone-select[data-state=journey][data-confirmation=confirmed] .ft-adventure-zone-bar{background:var(--lac-text);border-color:var(--lac-text);opacity:1}
 .ft-adventure-dialog .ft-adventure-zone-select:not([data-state=journey]):not([data-state=gap])[data-confirmation=confirmed] .ft-adventure-zone-bar{background:#36a66e;border-color:#36a66e}
-.ft-adventure-zone-bar{position:relative;overflow:visible}.ft-adventure-internal-movement{position:absolute;left:calc(100% - 2.4px);width:8px;border-radius:4px;background:#df625c;box-shadow:0 0 0 1px var(--lac-bg);pointer-events:none}
+.ft-adventure-zone-bar{position:relative;overflow:visible}.ft-adventure-internal-movement{position:absolute;left:calc(100% - 2.4px);width:8px;border-radius:4px;background:var(--lac-text);box-shadow:0 0 0 1px var(--lac-bg);pointer-events:none}
 .ft-adventure-corner-actions>button.ft-adventure-corner-save{color:#dca84a}.ft-adventure-corner-actions>button.ft-adventure-corner-save.is-confirmed{color:#36c875}
+
+/* Keep type (stay/travel) separate from confidence. Gaps never imply either type. */
+.ft-adventure-dialog .ft-adventure-zone-select:not([data-state=journey]):not([data-state=gap])[data-confirmation=inferred] .ft-adventure-zone-bar{background:#648577;border-color:#648577;opacity:.9}
+.ft-adventure-dialog .ft-adventure-zone-select:not([data-state=journey]):not([data-state=gap])[data-confirmation=uncertain] .ft-adventure-zone-bar,.ft-adventure-dialog .ft-adventure-zone-select:not([data-state=journey]):not([data-state=gap])[data-confirmation=unidentified] .ft-adventure-zone-bar{background:transparent;border:2px dashed #648577;opacity:1}
+.ft-adventure-dialog .ft-adventure-zone-select[data-state=gap] .ft-adventure-zone-bar{background:transparent;border:1px dotted var(--lac-muted);opacity:.65}
+.ft-adventure-corner-actions>button.ft-adventure-corner-save.is-confirmed:disabled{opacity:1;color:#36c875}

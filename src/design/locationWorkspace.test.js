@@ -166,3 +166,20 @@ test("long-press selection survives duplicate Android click and context menu eve
  assert.match(editor,/Unmerge \/ restore original records/);
  assert.match(editor,/Confirm split/);
 });
+
+test("Journey Tidier uses one corner confirmation control and closes saved social interactions",()=>{
+ const viewer=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8"),editor=readFileSync(new URL("./JourneyRecordEditor.jsx",import.meta.url),"utf8"),social=readFileSync(new URL("./AdventureEvidence.jsx",import.meta.url),"utf8");
+ assert.match(viewer,/selectedRow&&draftStatus\?\.key===editorKey&&<button type="submit"/);
+ assert.match(viewer,/!draftStatus\.dirty&&reviewState\(selectedRow\)==="confirmed"/);
+ assert.doesNotMatch(editor,/className="ft-adventure-confirm-current"/);
+ assert.match(social,/setConfirmed\(true\);onClose\(\)/);
+ for(const source of [viewer,editor,social])parse(source,{sourceType:"module",plugins:["jsx"]});
+});
+test("travel and internal movement use the theme foreground while uncertain stops stay green",()=>{
+ const css=readFileSync(new URL("./AdventureReview.css",import.meta.url),"utf8"),daily=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");
+ assert.match(css,/\[data-state=journey\]\[data-confirmation=confirmed\] \.ft-adventure-zone-bar\{background:var\(--lac-text\)/);
+ assert.match(css,/\.ft-adventure-internal-movement\{[^}]*left:calc\(100% - 2\.4px\)[^}]*background:var\(--lac-text\)/);
+ assert.match(css,/border:2px dashed #648577/);
+ assert.match(css,/\[data-state=gap\] \.ft-adventure-zone-bar\{background:transparent;border:1px dotted/);
+ assert.match(daily,/\.ft-daily-internal-movement\{[^}]*background:var\(--location-travel\)/);
+});
