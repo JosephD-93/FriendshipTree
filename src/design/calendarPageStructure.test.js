@@ -384,7 +384,9 @@ test("quick-add drag captures the pointer, rejects invalid drops and passes the 
  assert.match(watch,/initial\(d.day,d.start\)/);
  assert.match(food,/initialFoodEditorTime\(initialTime,target,mealCategory\)/);
  assert.match(addMenuSource,/initialTime=\{dropTime\}/);
- assert.match(photo,/initialTime\?day\+"T"\+initialTime/);
+ assert.match(photo,/journalPhotoTimeChoices\(day,capture,fallback,initialTime,/);
+ assert.match(photo,/choices\.find\(c=>c\.source==="selected-time"\)\|\|choices\.find\(c=>c\.source==="capture"\)/);
+ assert.match(photo,/stamp:preferred\?\.stamp/);
  for(const code of [gesture,watch,food,photo,addMenuSource,dailyGridSource])parse(code,{sourceType:"module",plugins:["jsx"]});
 });
 
@@ -416,4 +418,13 @@ test("map quick-add opens once on click, suppresses post-drag clicks and guards 
  const menu=readFileSync(new URL("./AddBranchMenu.jsx",import.meta.url),"utf8");
  assert.match(menu,/backdropPress.current\|\|e.detail===0/);
  assert.equal((menu.match(/aria-label="Close add menu" \{\.\.\.backdrop\}/g)||[]).length,2);
+});
+
+import {journalPhotoTimeChoices as photoTimeChoicesForDrag} from "./calendarPhotoModel.js";
+test("photo time choices preserve the explicit timeline drop time independently of capture and file dates",()=>{
+ const choices=photoTimeChoicesForDrag("2026-12-18","2026-12-17T15:00:00","2026-12-19T10:42","20:15",[]);
+ assert.equal(choices.find(c=>c.source==="selected-time").stamp,"2026-12-18T20:15");
+ assert.equal(choices.find(c=>c.source==="capture").stamp,"2026-12-17T15:00");
+ assert.equal(choices.find(c=>c.source==="file-modified").stamp,"2026-12-19T10:42");
+ assert.equal(photoTimeChoicesForDrag("2026-12-18","","2026-12-19T10:42","20:15",[])[0].stamp,"2026-12-18T20:15");
 });
