@@ -150,3 +150,8 @@
 .ft-adventure-dialog .ft-adventure-map-toggles button svg{width:var(--ft-ui-icon-large,24px);height:var(--ft-ui-icon-large,24px)}
 .ft-adventure-dialog .ft-adventure-editor-sheet{border-radius:var(--ft-ui-panel-radius,20px)}
 .ft-adventure-dialog .ft-map-minimal-toolbar button{font-size:var(--ft-ui-caption,12px)}
+
+/* Visible selected state independent of the record's evidence colour. */
+.ft-adventure-dialog .ft-adventure-record.multi-selected .ft-adventure-zone-select{border:2px solid var(--lac-accent);border-radius:8px;background:var(--lac-field);padding:4px 6px}
+.ft-adventure-dialog .ft-adventure-record.multi-selected .ft-adventure-edit-icon{color:var(--lac-accent);stroke-width:3}
+.ft-adventure-dialog .ft-adventure-record.multi-reference .ft-adventure-reference-label{color:var(--lac-accent);font-weight:700}
