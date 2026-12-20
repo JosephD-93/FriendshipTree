@@ -16,7 +16,7 @@ export function socialOpportunities({people=[],selectedIds=[],events={},tasks=[]
    const groupRows=[];
    for(const s of daySegments(group,date,own)){
     const rank=opportunity(s);if(!["confirmed","typical","join"].includes(rank))continue;
-    const a=Math.max(s.start,date===today?nowMinute:0,420),b=Math.min(s.end,1380);if(b<=a)continue;
+    const a=Math.max(s.start,date===today?nowMinute:0),b=Math.min(s.end,1439);if(b<=a)continue;
     const join=s.states.find(x=>x.kind==="join"),certainty=s.states.every(x=>x.certainty==="confirmed")?"confirmed":"typical",title=join?cleanText(join.title)||"Joinable activity":"",key=group.map(p=>p.id).sort().join(":");
     const prev=groupRows.at(-1);if(prev&&prev.end===a&&prev.rank===rank&&prev.certainty===certainty&&prev.activity===title){prev.end=b;continue;}
     groupRows.push({id:date+":"+key+":"+a,date,start:a,end:b,rank,certainty,activity:title,people:group,personIds:group.map(p=>p.id)});
@@ -26,4 +26,4 @@ export function socialOpportunities({people=[],selectedIds=[],events={},tasks=[]
  }
  return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start||Number(b.certainty==="confirmed")-Number(a.certainty==="confirmed")||b.end-b.start-(a.end-a.start)).slice(0,limit);
 }
-export function opportunityDraft(row){const names=row.people.map(p=>p.label||"Friend").join(", ");return {title:row.activity||"Time with "+names,peopleIds:row.personIds,notes:"Suggested from recorded "+row.certainty+" availability. Check with everyone before treating this as a commitment.",dimensionId:"social",activityKind:"join"};}
+export function opportunityDraft(row){const names=row.people.map(p=>p.label||"Friend").join(", ");return {title:row.activity||"Time with "+names,peopleIds:row.personIds,notes:"Suggested from recorded "+row.certainty+" availability. Check with everyone before treating this as a commitment.",dimensionId:"social"};}

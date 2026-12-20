@@ -25,5 +25,5 @@ export function questionSuggestions({day,period,field,tasks=[],events=[],goals=[
   if(["appreciate","feel","reflect","understand"].includes(field))for(const e of activity)add("What did I notice about "+String(e.title).slice(0,120)+"?","Recorded completed or confirmed activity");
   if(field==="align"||field==="grow"){for(const v of context.values.slice(0,2))add("How did I live my value of "+v.title+"?","Personal value",{kind:"value",id:v.id});for(const g of context.goals.slice(0,2))add("What did I do towards "+g.title+", and what could come next?","Active goal",{kind:"goal",id:g.id});}
  }
- return {generic:general,personal:personal.slice(0,5)};
+ return {generic:general,personal:personal.slice(0,8)};
 }
