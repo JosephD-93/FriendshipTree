@@ -4,11 +4,13 @@ export async function photoNetworkAllowed({wifiOnly=true,online=true,readNetwork
   if(!wifiOnly)return true;
   try{const state=await readNetwork();return state?.wifi===true&&state?.validated===true;}catch{return false;}
 }
-export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRecords,allowPhotos,report=()=>{},selected=["people","maps","photos"],onStage=()=>{},onDone=()=>{}}){
-  const chosen=new Set(selected);
+export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRecords,allowPhotos,report=()=>{},selected=["people",...(syncLocations?["maps"]:[]),"photos"],onStage=()=>{},onDone=()=>{}}){
+  const chosen=new Set(selected),supported=new Set(["people","planner","wellbeing","health","nutrition","habits","adventure","journals","preferences","privateCalendar","maps","photos"]);
+  if([...chosen].some(id=>!supported.has(id)))return {ok:false,message:"Unknown synchronisation category. Update the app and retry."};
+  if(chosen.has("people")&&typeof syncData!=="function"||chosen.has("maps")&&typeof syncLocations!=="function"||chosen.has("photos")&&(typeof syncPhotos!=="function"||typeof allowPhotos!=="function")||[...chosen].some(id=>!["people","maps","photos"].includes(id))&&typeof syncRecords!=="function")return {ok:false,message:"A selected synchronisation category is unavailable. Nothing transferred."};
   if(!chosen.size)return {ok:false,message:"Select at least one sync category."};
   let data={ok:true};
-  if(chosen.has("people")){onStage("people");report("Synchronising data…");data=await syncData();}
+  if(chosen.has("people")){onStage("people");report("Synchronising data…");try{data=await syncData()}catch(e){return {ok:false,message:e?.message||"People sync incomplete."}}}
   if(!data?.ok)return {ok:false,message:data?.message||"Data sync could not start."};
   if(chosen.has("people"))onDone("people");
   let recordSent=0,recordReceived=0,recordGroups=0,recordSkipped=0;const recordErrors=[];
@@ -19,6 +21,7 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
     report("Synchronising locations and offline maps…");
     try{location=await syncLocations()}catch(e){return {ok:false,dataSynced:chosen.has("people"),message:"Location sync incomplete: "+(e?.message||String(e))}}
   }
+  if(chosen.has("maps")&&(!location||location.ok===false))return {ok:false,dataSynced:chosen.has("people")||recordGroups>0,dataSent:recordSent+(data.stackResult?.sent||0)+(data.detailResult?.sent||0),dataReceived:recordReceived+(data.stackResult?.received||0)+(data.detailResult?.received||0),message:"Location sync incomplete: "+(location?.message||"No completion receipt returned.")};
   if(location&&!location.disabled&&!location.bulkDeferred)onDone("maps");
   const dataSent=recordSent+(data.stackResult?.sent||0)+(data.detailResult?.sent||0)+(location?.sent||0);
   const dataReceived=recordReceived+(data.stackResult?.received||0)+(data.detailResult?.received||0)+(location?.received||0);
@@ -27,9 +30,10 @@ export async function runCombinedSync({syncData,syncLocations,syncPhotos,syncRec
   const note=location?.bulkDeferred?" Location history and maps waiting for Wi-Fi.":location?.disabled?" Location exchange not enabled.":"";
   if(!chosen.has("photos"))return {...base,ok:!recordErrors.length,message:(dataSent+dataReceived===0&&!recordErrors.length?"Up to date — no changes to transfer.":"Selected data exchange checked.")+note+errorNote};
   onStage("photos");
-  if(!await allowPhotos())return {...base,ok:!recordErrors.length,photosDeferred:true,message:(chosen.has("people")||location?"Selected data checked. ":"")+"Photos waiting for Wi-Fi."+note+errorNote};
+  let allowed;try{allowed=await allowPhotos()}catch(e){return {...base,ok:false,message:"Could not verify photo network policy: "+(e?.message||String(e))+errorNote};}
+  if(!allowed)return {...base,ok:!recordErrors.length,photosDeferred:true,message:(chosen.has("people")||location?"Selected data checked. ":"")+"Photos waiting for Wi-Fi."+note+errorNote};
   report("Synchronising photos…");
-  const photos=await syncPhotos();
+  let photos;try{photos=await syncPhotos()}catch(e){return {...base,ok:false,message:"Photo sync incomplete: "+(e?.message||String(e))+errorNote};}
   if(!photos?.ok)return {...base,ok:false,message:(chosen.has("people")||location?"Selected data checked. ":"")+note+" "+(photos?.message||"Photo sync incomplete; retry.")+errorNote};
   const issues=photos.issues||0,missingOwners=photos.missingOwners||0,uploaded=photos.uploaded||0,downloaded=photos.downloaded||0;
   if(!issues&&!missingOwners)onDone("photos");
