@@ -179,15 +179,15 @@ function DailyActivityEditor({draft,setDraft,person,appearance,onAppearance,pale
  return wide?content:createPortal(<div className={"ft-daily-activity-floating"+(draft.floatTop?" above":"")}>{content}</div>,document.body);
 }
 function DailyAttendeeRail({groups,people,at,cut,height,scale,palette}){
- const byId=new Map(people.map(p=>[p.id,p]));const [collapsed,setCollapsed]=useState({});const toggle=id=>setCollapsed(prev=>({...prev,[id]:!prev[id]}));
+ const byId=new Map(people.map(p=>[p.id,p]));const [collapsed,setCollapsed]=useState({}),lastTap=useRef(null);const toggle=id=>setCollapsed(prev=>({...prev,[id]:!prev[id]}));const tap=(e,id)=>{e.stopPropagation();if(e.detail===0){toggle(id);return}const now=Date.now();if(lastTap.current?.id===id&&now-lastTap.current.time<400){lastTap.current=null;toggle(id)}else lastTap.current={id,time:now};};
  return <aside className="ft-daily-attendee-rail" aria-label="People in activities" style={{height,background:palette.background}}>
  {groups.map(group=>{
    const attendees=group.ids.map(id=>byId.get(id)).filter(Boolean);
-   const top=at(Math.max(cut,group.start)),h=Math.max(14,at(group.end)-at(Math.max(cut,group.start)));
-   const size=Math.min(24,Math.max(12,h-2));
-   const capacity=Math.max(1,Math.min(4,Math.floor((h-2)/Math.max(10,size-6))));
+   const top=at(Math.max(cut,group.start)),h=Math.max(group.photoAttendance?32:14,at(group.end)-at(Math.max(cut,group.start)));
+   const size=group.photoAttendance&&!collapsed[group.id]?15:Math.min(24,Math.max(12,h-2));
+   const capacity=group.photoAttendance?4:Math.max(1,Math.min(4,Math.floor((h-2)/Math.max(10,size-6))));
    const shown=collapsed[group.id]?[]:attendees.length>capacity?attendees.slice(0,Math.max(0,capacity-1)):attendees;
-   return <button type="button" key={group.id} className="ft-daily-attendee-stack" onDoubleClick={e=>{e.stopPropagation();toggle(group.id)}} onClick={e=>{e.stopPropagation();if(e.detail===0)toggle(group.id)}} aria-expanded={!collapsed[group.id]} style={{top,height:h,"--ft-face-size":size+"px"}} title={attendees.map(p=>p.label||p.id).join(", ")} aria-label={attendees.map(p=>p.label||p.id).join(", ")}>
+   return <button type="button" key={group.id} className={"ft-daily-attendee-stack"+(group.photoAttendance&&!collapsed[group.id]?" photo-clump":"")} onClick={e=>tap(e,group.id)} aria-expanded={!collapsed[group.id]} style={{top,height:h,"--ft-face-size":size+"px"}} title={attendees.map(p=>p.label||p.id).join(", ")} aria-label={attendees.map(p=>p.label||p.id).join(", ")}>
      {shown.map(p=><span className="ft-daily-attendee" key={p.id} title={p.label}>{p.img?<img src={displayPhoto(p.img)} alt={p.label||"Attendee"}/>:<span>{(p.label||"?").slice(0,1)}</span>}</span>)}
      {shown.length<attendees.length&&<span className="ft-daily-attendee">{collapsed[group.id]?attendees.length:"+"+(attendees.length-shown.length)}</span>}
    </button>;
