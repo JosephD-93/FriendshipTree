@@ -6,6 +6,7 @@ import {hydrateDrinkPresets} from './design/drinkPresets.js';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 
 import App from './App.jsx';
+import {useExerciseControlsImport} from './design/exerciseControls.js';
 import {ProtectedSymptomShortcut} from './design/SymptomDaily.jsx';
 import {installLocationRecorder} from './design/locationRecorder.js';
 import {installLocationInference} from './design/locationInferenceStore.js';
@@ -44,6 +45,7 @@ function setPlannerPageIsolation(planner,enabled){
 }
 
 function FriendshipTreeRoot(){
+  useExerciseControlsImport();
   const [wellbeingOpen,setWellbeingOpen]=useState(false);
   const [showWellbeingShortcut,setShowWellbeingShortcut]=useState(()=>{try{return localStorage.getItem("ft_wellbeing_shortcut_v1")==="true"}catch{return false}});
   const changeWellbeingShortcut=enabled=>{setShowWellbeingShortcut(enabled);if(!enabled)setWellbeingOpen(false);try{localStorage.setItem("ft_wellbeing_shortcut_v1",String(enabled))}catch{}};
