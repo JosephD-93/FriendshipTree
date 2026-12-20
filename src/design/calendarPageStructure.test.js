@@ -207,15 +207,25 @@ test("daily photo previews fill their frames, full-size images stay uncropped, a
 
 test("Adventure multi-select exposes journey merge alongside same-location corrections",()=>{const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/onPointerDown=\{e=>holdRow\(e,m\)\}/);assert.match(view,/applySameJourneySelection\(day,timelineRows,multi,journeyDraft/);assert.match(view,/journeyMulti\?confirmSameJourney:confirmSameLocation/);assert.match(view,/Same journey/);assert.match(view,/range.includesStay&&!window.confirm/);});
 
-test("daily journey rail uses centred fixed-size icons or lines according to available height",()=>{
- assert.match(dailyGridSource,/showIcon=h>=20,showSegments=showIcon&&h>=40/);
- assert.match(dailyGridSource,/ft-daily-journey-line full/);
- assert.match(dailyGridSource,/ft-daily-journey-line upper/);
- assert.match(dailyGridSource,/ft-daily-journey-line lower/);
- assert.match(dailyGridSource,/size=\{16\} className="ft-daily-journey-icon"/);
- const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");
+import {WALKING_STEPS,RUNNING_STEPS,journeyArrowLayout} from "./journeyArrowModel.js";
+test("daily journey rail uses shared downward arrows with fixed-size central mode icons",()=>{
+ assert.match(dailyGridSource,/<JourneyArrow mode=\{j.mode\} height=\{h\}\/>/);
+ const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8"),arrow=readFileSync(new URL("./JourneyArrow.jsx",import.meta.url),"utf8"),arrowCss=readFileSync(new URL("./JourneyArrow.css",import.meta.url),"utf8");
  assert.match(css,/\.ft-daily-location-stay\{border-width:3px/);
- assert.match(css,/\.ft-daily-journey-line\{position:absolute;left:50%/);
+ assert.match(arrow,/<JourneyModeIcon mode=\{mode\} size=\{18\}/);
+ assert.match(arrowCss,/\.ft-journey-mode-icon\{[^}]*top:50%/);
+ assert.match(arrowCss,/\.ft-journey-arrowhead\{[^}]*bottom:0/);
+ assert.deepEqual(journeyArrowLayout("walking",35),{showIcon:false,short:false});
+ assert.deepEqual(journeyArrowLayout("walking",36),{showIcon:true,short:false});
+ assert.deepEqual(journeyArrowLayout("unknown",80),{showIcon:false,short:false});
+ assert.deepEqual(journeyArrowLayout("train",5),{showIcon:false,short:true});
+ assert.deepEqual(WALKING_STEPS.map(s=>s.y),[12,12]);
+ assert.deepEqual(WALKING_STEPS.map(s=>s.angle),[0,0]);
+ assert.equal(RUNNING_STEPS.length,3);
+ assert.equal(RUNNING_STEPS[0].x,RUNNING_STEPS[2].x);
+ assert.notEqual(RUNNING_STEPS[0].x,RUNNING_STEPS[1].x);
+ assert.ok(RUNNING_STEPS[0].y<RUNNING_STEPS[1].y&&RUNNING_STEPS[1].y<RUNNING_STEPS[2].y);
+ parse(arrow,{sourceType:"module",plugins:["jsx"]});
 });
 
 import {sampleTemplates,validateTemplate,applySchoolDays,schoolDates,updateSchoolDay} from "./schoolDayModel.js";

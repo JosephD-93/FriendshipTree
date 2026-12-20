@@ -1,3 +1,4 @@
+import {JourneyModeIcon} from "./JourneyArrow.jsx";
 import React,{useState,useEffect} from "react";
 import {Footprints,Bike,CarFront,Bus,TrainFront,Route,Activity,Link2,Scissors,Undo2} from "lucide-react";
 import {JOURNEY_MODES} from "./adventureModel.js";
@@ -6,7 +7,6 @@ import {weekTime} from "./calendarWeek.js";
 import RailJourneyImport from "./RailJourneyImport.jsx";
 import {parseCoords} from "./locationHistory.js";
 import {railMinute,railTime} from "./railJourneyModel.js";
-const icons={walking:Footprints,running:Activity,cycling:Bike,car:CarFront,bus:Bus,train:TrainFront,vehicle:Route,unknown:Route};
 export default function JourneyRecordEditor({day,points=[],record,rows,stays,places,onSave,onClose,onJoin,onUndo,onSplit,joining,formId,editorKey,onDraftStatus}){
  const j=record.journey,combined=rows.length>1,ends=journeyEndpoints(combined?{...record,from:"",to:"",start:Math.min(...rows.map(r=>r.start)),end:Math.max(...rows.map(r=>r.end)),points:rows.flatMap(r=>r.points||[])}:record,stays,places);
  const [initial]=useState(()=>({kind:j?"journey":record.gap?"journey":"stay",mode:j?record.mode:"unknown",name:record.gap?"":record.name||"",placeId:record.placeId||"",createPlace:false,placeCoordinates:newAdventurePlaceCoordinates(record,rows),start:Math.min(...rows.map(r=>r.start)),end:Math.max(...rows.map(r=>r.end)),...ends}));
@@ -20,7 +20,7 @@ export default function JourneyRecordEditor({day,points=[],record,rows,stays,pla
  {(record.gap||combined)&&<div className="ft-location-row">{["journey","stay"].map(k=><button type="button" key={k} aria-pressed={draft.kind===k} onClick={()=>update("kind",k)}>{k==="journey"?"One journey":"One stay"}</button>)}</div>}
  {draft.kind==="journey"?<>
  <small>{record.corrected?"Confirmed":record.source==="google-maps-timeline"?"Imported Google Maps classification":record.learned?"Suggested from previous confirmations":record.evidence?"Suggested · "+record.evidence:"How did you travel?"}</small>
- <div className="ft-journey-mode-grid">{Object.entries(JOURNEY_MODES).map(([mode,label])=>{const Icon=icons[mode]||Route;return <button type="button" key={mode} aria-pressed={draft.mode===mode} onClick={()=>update("mode",mode)}><Icon size={22}/><span>{label}</span></button>})}</div>
+ <div className="ft-journey-mode-grid">{Object.entries(JOURNEY_MODES).map(([mode,label])=>{return <button type="button" key={mode} aria-pressed={draft.mode===mode} onClick={()=>update("mode",mode)}><JourneyModeIcon mode={mode} size={22}/><span>{label}</span></button>})}</div>
  <div className="ft-journey-endpoints"><label>From<input value={draft.from||""} onChange={e=>update("from",e.target.value)} placeholder="Unknown"/></label><label>To<input value={draft.to||""} onChange={e=>update("to",e.target.value)} placeholder="Unknown"/></label></div>
  {!combined&&<div className="ft-journey-endpoints"><label>Departure<input type="time" value={draft.start===null?"":railTime(draft.start)} onChange={e=>update("start",railMinute(e.target.value))}/></label><label>Arrival<input type="time" value={draft.end===null?"":railTime(draft.end)} onChange={e=>update("end",railMinute(e.target.value))}/></label></div>}
  {draft.mode==="train"&&!combined&&<RailJourneyImport day={day} record={record} stays={stays} points={points} from={draft.from} to={draft.to} start={draft.start??initial.start} end={draft.end??initial.end} onSelect={c=>setDraft(d=>({...d,from:c.from,to:c.to,start:c.start,end:c.end,railService:{rid:c.rid,toc:c.toc,fromCode:c.fromCode,toCode:c.toCode,actual:true}}))}/>}

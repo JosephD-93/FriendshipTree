@@ -1,0 +1,8 @@
+.ft-journey-arrow{position:relative;display:block;box-sizing:border-box;width:22px;height:100%;min-height:0;pointer-events:none;color:inherit;overflow:hidden}
+.ft-journey-stem{position:absolute;left:50%;transform:translateX(-50%);width:4px;border-radius:3px;background:currentColor}
+.ft-journey-stem.full{top:0;bottom:6px}
+.ft-journey-stem.upper{top:0;bottom:calc(50% + 10px)}
+.ft-journey-stem.lower{top:calc(50% + 10px);bottom:6px}
+.ft-journey-mode-icon{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;max-width:100%;display:block}
+.ft-journey-arrowhead{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:14px;height:10px;max-width:100%;max-height:100%;display:block}
+.ft-journey-arrow.short .ft-journey-stem{display:none}
