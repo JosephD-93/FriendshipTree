@@ -50,6 +50,26 @@ export function makeAdventureEdit(day,rows,draft,edits){
  const range={start:Math.min(start,originalStart),end:Math.max(end,originalEnd)},previous=edits.filter(e=>e.day===day&&coverage(e).start>=range.start&&coverage(e).end<=range.end);
  return {id:"edited:"+day+":"+start+":"+end,day,start,end,...(start!==originalStart||end!==originalEnd?{originalStart,originalEnd}:{}),...(draft.railService?{railService:draft.railService}:{}),kind:draft.kind,mode:draft.mode,from:String(draft.from||"").trim().slice(0,100),to:String(draft.to||"").trim().slice(0,100),name:String(draft.name||"").trim().slice(0,100),placeId:draft.placeId||"",previous};
 }
+// Split is an explicit correction of the boundary, retaining the current label
+// in each part. Undo on either part restores the evidence for that interval.
+export function splitAdventureRecord(day,row,minute,edits,now=Date.now()){
+ if(!row||row.gap||row.ambiguous||row.reviewOnly||!Number.isInteger(minute)||minute<=row.start||minute>=row.end)throw Error("Choose a split time strictly inside the record.");
+ const finish=new Date(day+"T00:00:00");finish.setMinutes(row.end);
+ if(+finish>now)throw Error("Only completed records can be split.");
+ const original=edits.find(e=>e.id===row.id&&e.day===day);
+ if(row.manualEdit&&!original)throw Error("This correction changed. Select it again.");
+ if(original&&(coverage(original).start!==row.start||coverage(original).end!==row.end))throw Error("Restore the original records first because this correction changed its original time range.");
+ const rest=edits.filter(e=>e!==original),previous=original?.previous||[];
+ if(previous.some(e=>coverage(e).start<minute&&coverage(e).end>minute))throw Error("Restore the original records first; an earlier correction crosses the split time.");
+ if(rest.some(e=>e.day===day&&coverage(e).start<row.end&&coverage(e).end>row.start))throw Error("Another correction overlaps this record. Review it first.");
+ const kind=row.journey?"journey":"stay";
+ const make=(start,end,first)=>({
+  id:"edited:"+day+":"+start+":"+end,day,start,end,kind,
+  ...(row.journey?{mode:row.mode,from:first?row.from||"":"",to:first?"":row.to||""}:{name:row.name,placeId:original?.placeId||row.placeId||"",referenceId:row.placeId,referenceLat:row.lat,referenceLng:row.lng}),
+  previous:previous.filter(e=>coverage(e).start>=start&&coverage(e).end<=end)
+ });
+ return saveAdventureEdit(saveAdventureEdit(rest,make(row.start,minute,true)),make(minute,row.end,false));
+}
 // Do not infer a pin from a gap, journey, ambiguous stay or a combined range.
 export function newAdventurePlaceCoordinates(record,rows){
  if(rows.length!==1||record.gap||record.journey||record.ambiguous||!Number.isFinite(record.lat)||!Number.isFinite(record.lng))return "";

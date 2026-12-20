@@ -1,3 +1,4 @@
+import {splitAdventureRecord} from "./adventureEdits.js";
 import test from "node:test";import assert from "node:assert/strict";
 import {newAdventurePlaceCoordinates,prepareNewAdventurePlace,makeAdventureEdit,saveAdventureEdit,applyAdventureEdits,undoAdventureEdit,resolveAdventureSelection,sameLocationSelection,applySameLocationSelection,canReferenceLocation,journeySelectionRange,journeySelectionDraft,applySameJourneySelection} from "./adventureEdits.js";
 const day="2026-12-07",j={id:"j",day,start:10,end:20,journey:true,mode:"vehicle",distance:200,points:[]},k={...j,id:"k",start:25,end:35,distance:400};
@@ -92,4 +93,24 @@ test("new place coordinates are suggested only for a single unambiguous stay and
  const row={lat:53.4,lng:-2.2,start:20,end:25};assert.equal(newAdventurePlaceCoordinates(row,[row]),"53.400000, -2.200000");
  assert.equal(newAdventurePlaceCoordinates({...row,ambiguous:true},[row]),"");assert.equal(newAdventurePlaceCoordinates({...row,gap:true},[row]),"");assert.equal(newAdventurePlaceCoordinates(row,[row,row]),"");
  const p=prepareNewAdventurePlace({kind:"stay",createPlace:true,name:"Hall",placeCoordinates:"53.5, -2.3"},[],"place:hall");assert.equal(p.lat,53.5);assert.equal(p.lng,-2.3);
+});
+
+
+test("split a merged stay into editable pieces and restore original evidence for one piece",()=>{
+ const source=[stay("first",100,110,work),stay("second",110,120,home)];
+ const edit=makeAdventureEdit(day,source,{kind:"stay",name:"Work",placeId:work.id},[]),edits=saveAdventureEdit([],edit);
+ const [merged]=applyAdventureEdits(day,source,[],edits,[work,home]).stays;
+ const split=splitAdventureRecord(day,merged,110,edits,now);
+ assert.deepEqual(split.map(e=>[e.start,e.end]),[[100,110],[110,120]]);
+ assert.equal(applyAdventureEdits(day,source,[],split,[work,home]).stays.length,2);
+ const restored=applyAdventureEdits(day,source,[],undoAdventureEdit(split,split[1].id),[work,home]).stays;
+ assert.equal(restored[0].name,"Work");assert.equal(restored[1].name,"Home");
+ assert.throws(()=>splitAdventureRecord(day,merged,100,edits,now));
+});
+test("split estimated journey retains external endpoints, never invents internal endpoints",()=>{
+ const trip={id:"estimated",journey:true,mode:"train",start:200,end:240,from:"A",to:"B",bestEstimate:true};
+ const split=splitAdventureRecord(day,trip,220,[],now);
+ assert.deepEqual(split.map(e=>[e.from,e.to]),[["A",""],["","B"]]);
+ assert.equal(applyAdventureEdits(day,[],[trip],split).journeys.length,2);
+ assert.throws(()=>splitAdventureRecord(day,trip,220,[],+new Date(day+"T01:00:00")));
 });
