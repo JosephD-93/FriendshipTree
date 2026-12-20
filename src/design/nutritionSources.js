@@ -40,3 +40,6 @@ export async function importRecipeURL(value){
  for(const m of matches){try{const recipe=recipeFromStructuredData(JSON.parse(m[1].trim()));if(recipe)return {...recipe,sourceUrl:url.href}}catch{}}
  throw Error("No structured recipe found. Copy and paste the ingredient list instead.");
 }
+
+// Legacy full-text endpoint; explicit user search only, with barcode lookup as fallback.
+export async function searchPackagedFoods(query){const term=String(query||"").trim().slice(0,100);if(!term)throw Error("Enter a product name");const params=new URLSearchParams({search_terms:term,search_simple:"1",action:"process",json:"1",page_size:"12",fields:"code,product_name,brands,nutriments,nutrition_data_per"});const data=await get("https://uk.openfoodfacts.org/cgi/search.pl?"+params);return (Array.isArray(data.products)?data.products:[]).map(openFoodProfile).filter(Boolean);}

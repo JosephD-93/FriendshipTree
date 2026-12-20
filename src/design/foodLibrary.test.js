@@ -178,3 +178,8 @@ test("meal cards use components, known rounded nutrition and separate settings; 
  assert.match(dash,/export function NutritionSettings/);
  assert.match(dash,/aria-label="Choose pinned metrics" onClick=\{onSettings\}/);
 });
+
+import {savedIngredientMatches,savedIngredientPortions,labelNutritionProfile} from "./recipeNutrition.js";
+test("saved ingredient matches require unique exact names or aliases and compatible units",()=>{const p={id:"a",name:"Chickpeas, cooked",aliases:["Chickpeas"],basis:"g",nutrients:{protein:8}},row={id:"x",name:"Chickpeas",unit:"g"};assert.equal(savedIngredientMatches([row],{a:p})[0].matchQuality,"equivalent");assert.deepEqual(savedIngredientMatches([row],{a:p,b:{...p,id:"b"}}),[]);assert.deepEqual(savedIngredientMatches([{...row,unit:"ml"}],{a:p}),[]);assert.deepEqual(savedIngredientMatches([{...row,profile:p}],{a:p}),[]);});
+test("reused portions are measured recipe amounts per serving, not unit guesses",()=>{const r={name:"Toast",unit:"g",profile:{id:"a"}},presets=[{name:"Breakfast",recipe:{servings:2,rows:[{...r,amount:100}]}},{name:"Other",recipe:{servings:1,rows:[{...r,unit:"ml",amount:50}]}}];assert.deepEqual(savedIngredientPortions(r,presets),[{amount:50,unit:"g",source:"Breakfast"}]);});
+test("manual package label retains missing nutrients and explicit basis",()=>{const p=labelNutritionProfile({id:"a",name:"Oat drink",basis:"ml",nutrients:{kcal:45,protein:0,fiber:""}});assert.deepEqual(p.nutrients,{kcal:45,protein:0});assert.equal(calculateRecipe([{name:p.name,amount:250,unit:"ml",profile:p}],1).perServing.kcal,112.5);assert.equal(calculateRecipe([{name:p.name,amount:250,unit:"g",profile:p}],1).missing.length,1);assert.throws(()=>labelNutritionProfile({id:"b",name:"Food",basis:"g",nutrients:{kcal:-1}}));});

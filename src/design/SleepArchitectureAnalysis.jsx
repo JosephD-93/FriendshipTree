@@ -6,7 +6,7 @@ import {architectureNight,architectureHistory,personalStageRanges,cyclePlot,cycl
 const min=n=>Math.round(n/5)*5+" min",pct=n=>Math.round(n)+"%",dur=n=>Math.floor(Math.round(n)/60)+"h "+Math.round(n)%60+"m";
 export default function SleepArchitectureAnalysis({day,sleep,segments,archive,google,source,days,estimated,tasks=[],events=[]}){
  const night=estimated?null:architectureNight(sleep,segments),history=architectureHistory(day,archive,google,source,days),personal=personalStageRanges(night,history),patterns=activitySleepPatterns(history,tasks,events);
- const measured=night?.summary||(!estimated&&sleep?.start&&sleep?.end?stageSummary(segments,{bedtime:sleep.start,waketime:sleep.end}):null),awake=displayPrefs(localStorage).visible.awake?overnightAwake(measured?.timeline):null;
+ const measured=night?.summary||(!estimated&&sleep?.start&&sleep?.end?stageSummary(segments,{bedtime:sleep.start,waketime:sleep.end}):null),prefs=displayPrefs(localStorage),awake=prefs.visible.awake?overnightAwake(measured?.timeline,prefs.minimumAwakeMinutes):null;
  return <section className="ft-hd-card ft-architecture-analysis"><header><strong>Sleep patterns & health</strong></header><small>Wearable estimates, not clinical measurements. Trends matter more than a single night's stages.</small>
  {night?<><details open><summary>Stage composition</summary><StageComposition night={night} personal={personal} awake={awake}/></details>
  <details><summary>Estimated cycles · {night.cycles.count} complete</summary><CycleComposition cycles={night.cycles.cycles}/></details></>:<><small>Reliable stage coverage not available for this night. No stage percentages or cycle interpretations calculated.</small><AwakePercentage awake={awake}/></>}
@@ -18,7 +18,7 @@ export default function SleepArchitectureAnalysis({day,sleep,segments,archive,go
 function AwakePercentage({awake}){
  if(!awake||!(awake.minutes>0))return null;
  const percentage=awake.percent<.1?"<0.1%":(Math.round(awake.percent*10)/10)+"%";
- return <div className="ft-stage-awake" title="Awake time after the first 30 minutes of recorded sleep and before the last sleep stage ends, as a percentage of observed time. Unknown gaps excluded."><span><i/>Awake</span><b>{percentage} · {Math.max(1,Math.round(awake.minutes))}m</b></div>;
+ return <div className="ft-stage-awake" title="Awake time after the first 30 minutes of recorded sleep and before the last sleep stage ends, as a percentage of observed time. The display setting can exclude awake episodes shorter than 30 minutes. Unknown gaps excluded."><span><i/>Awake</span><b>{percentage} · {Math.max(1,Math.round(awake.minutes))}m</b></div>;
 }
 function StageComposition({night,personal,awake}){
  const [prefs,setPrefs]=useState(()=>stageChartPrefs(localStorage)),[info,setInfo]=useState(false);
