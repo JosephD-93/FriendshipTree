@@ -1,3 +1,4 @@
+import {applyPhotoLocationEvidence} from "./photoLocationEvidence.js";
 import {distanceMetres} from "./locationHistory.js";
 import {calendarDateKey} from "./calendarWeek.js";
 import {JOURNEY_MODES} from "./adventureModel.js";
@@ -30,12 +31,12 @@ function modeForGap(day,start,end,motion){
 }
 const anchor=r=>!r.journey&&!r.ambiguous&&!r.reviewOnly&&(known(r)||r.walletEvidence)&&!!r.placeId;
 // Display-layer only: no new GPS, merchant links, saved places, or manual corrections.
-export function bestEstimateDay({day,stays=[],journeys=[],places=[],points=[],wallet=[],motion=[],edits=[],reviews=[],now=Date.now()}){
+export function bestEstimateDay({day,stays=[],journeys=[],places=[],points=[],wallet=[],photos=[],motion=[],edits=[],reviews=[],now=Date.now()}){
  const protectedRows=[...edits,...reviews].filter(r=>r.day===day).map(r=>({...r,start:Math.min(r.start,r.originalStart??r.start),end:Math.max(r.end,r.originalEnd??r.end)}));
  const limit=now>=at(day,1440)?1440:now<at(day,0)?0:minute(now);
  const payments=wallet.filter(p=>Number.isFinite(p.t)&&p.t<now&&calendarDateKey(new Date(p.t))===day&&typeof p.merchant==="string"&&normal(p.merchant)).sort((a,b)=>a.t-b.t);
  const blocked=r=>protectedRows.some(p=>overlaps(p,r));
- let ss=ordered(stays),js=ordered(journeys);
+ let ss=applyPhotoLocationEvidence({day,photos,places,points,stays:ordered(stays),journeys,blocked,limit}),js=ordered(journeys);
  for(const p of payments){
   const m=minute(p.t),instant={start:m,end:m+1};
   if(m>=limit||blocked(instant)||js.some(j=>overlaps(j,instant)))continue;

@@ -1,5 +1,5 @@
 // A capture date is preferred; a journal date is an explicit fallback, never an inferred EXIF timestamp.
-export function photoTimestamp(photo){const value=(photo.sourceType==="daily-journal"&&photo.journalTimeSource?photo.date:"")||photo.captureDate||photo.takenAt||photo.dateTaken||(photo.sourceType==="daily-journal"?photo.date:"");const d=new Date(value);return value&&!Number.isNaN(d.getTime())?d:null}
+export function photoTimestamp(photo){const value=(photo.journalTimeSource?photo.date:"")||photo.captureDate||photo.takenAt||photo.dateTaken||(photo.sourceType==="daily-journal"?photo.date:"");const d=new Date(value);return value&&!Number.isNaN(d.getTime())?d:null}
 export function localStamp(d){const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())}
 export function photoDay(photo){const d=photoTimestamp(photo);return d?localStamp(d).slice(0,10):null}
 export function photoMinute(photo){const d=photoTimestamp(photo);return d?d.getHours()*60+d.getMinutes():null}
