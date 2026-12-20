@@ -17,8 +17,8 @@ import {readHistoricalSocial,historicalSessions,HISTORICAL_SOCIAL_EVENT} from ".
 import {weekTime} from "./calendarWeek.js";
 const comm=registerPlugin("CommunicationHistory");
 const native=registerPlugin("WalletEvidence"),rail=registerPlugin("RailHistory"),phoneSleep=registerPlugin("PhoneSleep");
-const icons={photo:Camera,gps:MapPin,wifi:Wifi,bluetooth:Bluetooth,motion:Footprints,wallet:Wallet,social:MessageCircle,phone:Phone,health:HeartPulse,fit:History,history:History,rail:TrainFront,usage:Smartphone};
-const titles={photo:"Original photo GPS",gps:"Location",wifi:"Wi-Fi",bluetooth:"Car Bluetooth",motion:"Movement",wallet:"Payments",social:"Social apps",phone:"Phone / SMS",health:"Health",fit:"Fit history",history:"History",rail:"Rail",usage:"Phone use"};
+const icons={journal:MessageSquare,photo:Camera,gps:MapPin,wifi:Wifi,bluetooth:Bluetooth,motion:Footprints,wallet:Wallet,social:MessageCircle,phone:Phone,health:HeartPulse,fit:History,history:History,rail:TrainFront,usage:Smartphone};
+const titles={journal:"Journal or evening review",photo:"Original photo GPS",gps:"Location",wifi:"Wi-Fi",bluetooth:"Car Bluetooth",motion:"Movement",wallet:"Payments",social:"Social apps",phone:"Phone / SMS",health:"Health",fit:"Fit history",history:"History",rail:"Rail",usage:"Phone use"};
 const available=name=>Capacitor.getPlatform()==="android"&&Capacitor.isPluginAvailable(name);
 const read=()=>{try{return JSON.parse(localStorage.getItem(SOCIAL_REVIEW_KEY)||"{}")||{}}catch{return {}}};
 const withTimeout=async f=>{let timer;try{return await Promise.race([Promise.resolve().then(f),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Source timed out")),8000)})])}finally{clearTimeout(timer)}};

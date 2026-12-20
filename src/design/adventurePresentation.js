@@ -13,6 +13,7 @@ export function recordSources(r){
  if(r.points?.length||["device-location","inferred-route"].includes(r.source)||r.fragments?.some(f=>["device-location","inferred-route"].includes(f.source)))ids.add("gps");
  if(r.walletEvidence)ids.add("wallet");
  if(r.photoEvidence)ids.add("photo");
+ if(r.journalEvidence)ids.add("journal");
  if(r.wifiEvidence||r.fragments?.some(f=>f.source==="wifi-connection"))ids.add("wifi");
  if(r.carBookended||r.carCoverage>0||/bluetooth/i.test(e))ids.add("bluetooth");
  if(/Android activity recognition|Activity recognition/.test(e))ids.add("motion");

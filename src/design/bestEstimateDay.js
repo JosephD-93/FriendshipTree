@@ -1,3 +1,4 @@
+import {applyJournalLocationEvidence} from "./journalLocationEvidence.js";
 import {applyPhotoLocationEvidence} from "./photoLocationEvidence.js";
 import {distanceMetres} from "./locationHistory.js";
 import {calendarDateKey} from "./calendarWeek.js";
@@ -29,9 +30,9 @@ function modeForGap(day,start,end,motion){
  for(const m of motion){if(!Object.hasOwn(JOURNEY_MODES,m.mode)||m.mode==="unknown")continue;const overlap=Math.max(0,Math.min(at(day,end),m.end)-Math.max(at(day,start),m.start));scores.set(m.mode,(scores.get(m.mode)||0)+overlap);}
  const ranked=[...scores].sort((a,b)=>b[1]-a[1]);return ranked[0]?.[1]>=(end-start)*30000&&(!ranked[1]||ranked[0][1]>ranked[1][1]*1.5)?ranked[0][0]:"unknown";
 }
-const anchor=r=>!r.journey&&!r.ambiguous&&!r.reviewOnly&&(known(r)||r.walletEvidence)&&!!r.placeId;
+const anchor=r=>!r.journey&&!r.ambiguous&&!r.reviewOnly&&(!r.journalEvidence||r.walletEvidence||r.photoEvidence||r.fragments?.length||!r.bestEstimate)&&(known(r)||r.walletEvidence)&&!!r.placeId;
 // Display-layer only: no new GPS, merchant links, saved places, or manual corrections.
-export function bestEstimateDay({day,stays=[],journeys=[],places=[],points=[],wallet=[],photos=[],motion=[],edits=[],reviews=[],now=Date.now()}){
+export function bestEstimateDay({day,stays=[],journeys=[],places=[],points=[],wallet=[],photos=[],journalStatements=[],motion=[],edits=[],reviews=[],now=Date.now()}){
  const protectedRows=[...edits,...reviews].filter(r=>r.day===day).map(r=>({...r,start:Math.min(r.start,r.originalStart??r.start),end:Math.max(r.end,r.originalEnd??r.end)}));
  const limit=now>=at(day,1440)?1440:now<at(day,0)?0:minute(now);
  const payments=wallet.filter(p=>Number.isFinite(p.t)&&p.t<now&&calendarDateKey(new Date(p.t))===day&&typeof p.merchant==="string"&&normal(p.merchant)).sort((a,b)=>a.t-b.t);
@@ -62,6 +63,7 @@ export function bestEstimateDay({day,stays=[],journeys=[],places=[],points=[],wa
   if(stay)ss=ss.flatMap(s=>s!==stay?[s]:[...(s.start<start?[clip(s,s.start,start)]:[]),...(s.end>end?[clip(s,end,s.end)]:[])]);
   ss=ordered([...ss,{...baseFields,...coords,id:day+":wallet:"+m+":"+id,day,start,end,placeId:id,name,title:name,status:place?"recognised":"unknown",walletEvidence:true,recognitionReason:agrees?"Payment and approximate GPS support this stay":place?"Payment matches a saved merchant; duration estimated":"Merchant notification; location and duration estimated",fragments:stay?.fragments||[]}]);
  }
+ ss=applyJournalLocationEvidence({day,stays:ss,journeys:js,statements:journalStatements,points,blocked,limit});
  // Connect matching compatible journey fragments across missing GPS (max 20 min).
  const joined=[];
  for(const j of js){
