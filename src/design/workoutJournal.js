@@ -4,20 +4,20 @@ import {groupHeart} from "./healthDashboardModel.js";
 import {recoveryReadings} from "./assessmentHeartImport.js";
 const finite=Number.isFinite,stamp=v=>typeof v==="number"?v:Date.parse(v);
 const typeOf=v=>String(v||"").replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase().replace(/[_-]/g," ").trim();
-const groups=[["swim",/\b(swim|swimming|pool swim|open water swimming)\b/],["run",/\b(run|running|jog|jogging)\b/],["cycle",/\b(cycling|cycle|biking|bike ride)\b/],["walk",/\b(walk|walking)\b/],["climb",/\b(climbing|bouldering)\b/],["strength",/\b(strength training|weight training|weightlifting|resistance training)\b/],["yoga",/\byoga\b/]];
-function activityType(v){const s=typeOf(v),matches=groups.filter(([,re])=>re.test(s));return matches.length===1?matches[0][0]:null;}
+const groups=[["swim",/\b(swim|swimming|pool swim|open water swimming)\b/],["run",/\b(run|running|jog|jogging)\b/],["cycle",/\b(cycling|cycle|biking|bike ride)\b/],["walk",/\b(walk|walking)\b/],["climb",/\b(climb|climbing|bouldering|rock climb)\b/],["strength",/\b(gym|strength training|weight training|weightlifting|weight lifting|resistance training|weights)\b/],["yoga",/\byoga\b/]];
+export function activityType(v){const s=typeOf(v),matches=groups.filter(([,re])=>re.test(s));return matches.length===1?matches[0][0]:null;}
 const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
-const publicEvent=e=>e&&!e.scrapped&&e.plannerStatus!=="scrapped"&&!e.allDay&&!e.schoolDay&&!e.private&&!e.isPrivate&&!e.privateActivity&&!e.privateActivityId&&!e.hidden&&!e.camouflaged&&!e.secret&&(!e.visibility||["public","normal","visible"].includes(e.visibility));
+export const publicExerciseEvent=e=>e&&!e.scrapped&&e.plannerStatus!=="scrapped"&&!e.allDay&&!e.schoolDay&&!e.private&&!e.isPrivate&&!e.privateActivity&&!e.privateActivityId&&!e.hidden&&!e.camouflaged&&!e.secret&&(!e.visibility||["public","normal","visible"].includes(e.visibility));
 export function journalWorkoutCards(day,records=[],events=[]){
  const workouts=[],seen=new Set();
  const dayStart=+new Date(day+"T00:00:00"),next=new Date(dayStart);next.setDate(next.getDate()+1);
  if(!finite(dayStart))return {cards:[],byEvent:new Map()};
- for(const w of records||[]){if(!publicEvent(w))continue;const startMs=stamp(w.date??w.startDate??w.start),explicit=stamp(w.endDate??w.end),endMs=explicit>startMs?explicit:startMs+Number(w.duration)*60000;if(!finite(startMs)||!finite(endMs)||endMs<=startMs||endMs-startMs>48*3600000||startMs>=+next||endMs<=dayStart)continue;
+ for(const w of records||[]){if(!publicExerciseEvent(w))continue;const startMs=stamp(w.date??w.startDate??w.start),explicit=stamp(w.endDate??w.end),endMs=explicit>startMs?explicit:startMs+Number(w.duration)*60000;if(!finite(startMs)||!finite(endMs)||endMs<=startMs||endMs-startMs>48*3600000||startMs>=+next||endMs<=dayStart)continue;
   const id="workout:"+(w.date??w.startDate??w.start)+":"+w.type;if(seen.has(id))continue;seen.add(id);
   const d=new Date(Math.max(dayStart,startMs)),end=new Date(Math.min(+next,endMs)),start=d.getHours()*60+d.getMinutes(),finish=+end===+next?1440:end.getHours()*60+end.getMinutes()+end.getSeconds()/60;
   const name=swimType(w.type)?"Swimming":String(w.type||"Workout").replace(/([a-z])([A-Z])/g,"$1 $2").replaceAll("_"," ").trim();workouts.push({id,kind:"workout",start,end:Math.min(1440,Math.max(start+1,finish)),startMs,endMs,approximateEnd:!(explicit>startMs),title:name,detail:Math.round((endMs-startMs)/60000)+" min · Health Connect",calories:typeof w.calories==="number"&&w.calories>0?w.calories:null,distanceMeters:typeof w.distanceMeters==="number"&&w.distanceMeters>0?w.distanceMeters:null,swimLengths:w.swimLengths,swimRests:w.swimRests,workoutType:activityType(name)});
  }
- const eligible=events.filter(e=>publicEvent(e)&&(!e.date||e.date===day)&&weekMinutes(e.startTime)!==null&&weekMinutes(e.endTime)!==null&&weekMinutes(e.endTime)>weekMinutes(e.startTime));
+ const eligible=events.filter(e=>publicExerciseEvent(e)&&(!e.date||e.date===day)&&weekMinutes(e.startTime)!==null&&weekMinutes(e.endTime)!==null&&weekMinutes(e.endTime)>weekMinutes(e.startTime));
  const candidates=new Map(),counts=new Map();
  for(const w of workouts){
   const explicit=eligible.filter(e=>e.activityEvidence?.some(x=>x.sourceId===w.id));

@@ -13,6 +13,7 @@ import StateOfMind,{MoodFace,useMoodEntries} from "./StateOfMind.jsx";
 import BodyComposition from "./BodyComposition.jsx";
 import {readBody,BODY_EVENT} from "./bodyComposition.js";
 import GoogleHealthHistory from "./GoogleHealthHistory.jsx";
+import ExerciseOverview from "./ExerciseOverview.jsx";
 import {designVariables} from "./appearance.js";
 import "./DailyActivityGrid.css";
 
@@ -45,8 +46,8 @@ export default function StackHealthOverview({palette:p,healthData,healthLoading,
  <button type="button" onClick={()=>setOpen("sleep")} style={{...tile,gridColumn:"1/-1"}}><span style={heading}><Moon size={15}/>Sleep{main?.estimated&&!googleMain?"*":""} &amp; recovery</span><SleepBars main={main&&!main.estimated?main:googleMain||main} readiness={readiness} palette={p}/></button>
  <button type="button" onClick={()=>setOpen("mood")} style={tile}><span style={heading}>{mood?<MoodFace value={mood.mood} size={19}/>:<Smile size={17}/>}Mood</span><small style={{color:p.muted}}>{mood?"Logged today":"No entry today"}</small></button>
  <button type="button" onClick={()=>setOpen("body")} style={tile}><span style={heading}><Scale size={16}/>Body composition</span><small style={{color:p.muted}}>{latest?latest.values.weight.toFixed(1)+" kg":"No measurement"}</small></button>
- <button type="button" onClick={onOpenHealth} style={{...tile,gridColumn:"1/-1",flexDirection:"row"}}><HeartPulse size={18}/> Health records</button>
- </section>{open&&<HealthDetail title={open==="sleep"?"Sleep & recovery":open==="mood"?"State of Mind":"Body composition"} palette={p} onClose={()=>setOpen(null)}>
+ <button type="button" onClick={onOpenHealth} style={{...tile,flexDirection:"row"}}><HeartPulse size={16}/> Health records</button><button type="button" onClick={()=>setOpen("exercise")} style={tile}>Exercise overview</button>
+ </section>{open==="exercise"&&<ExerciseOverview day={day} healthData={healthData} events={events} palette={p} onClose={()=>setOpen(null)}/>}{open&&open!=="exercise"&&<HealthDetail title={open==="sleep"?"Sleep & recovery":open==="mood"?"State of Mind":"Body composition"} palette={p} onClose={()=>setOpen(null)}>
  {open==="sleep"?(main?<SleepInsights day={day} main={main} blocks={blocks} segments={segments} archive={measured.archive} vitals={recovery.vitals} readiness={readiness} busy={recovery.busy||measured.busy} status={recovery.status||measured.status} onRefresh={()=>recovery.refresh({interactive:true})} onHistory={async()=>{const archive=await measured.refresh({interactive:true,history:true});await recovery.refresh({interactive:true,history:true,archiveOverride:archive})}} palette={p} tasks={tasks} events={events}/>:<><p>No overnight sleep record is available from Health Connect or phone history for today.</p><GoogleHealthHistory day={day}/><button type="button" style={tile} disabled={healthLoading||measured.busy} onClick={async()=>{await onRefreshHealth?.();await measured.refresh({interactive:true});await phone.refresh({interactive:true})}}>Refresh sleep sources</button></>):open==="mood"?<StateOfMind/>:<BodyComposition/>}
  </HealthDetail>}</>;
 }
