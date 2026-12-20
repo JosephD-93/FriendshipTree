@@ -1,5 +1,5 @@
 import React,{useState,useEffect} from "react";
-import {Footprints,Bike,CarFront,Bus,TrainFront,Route,Activity,Link2} from "lucide-react";
+import {Footprints,Bike,CarFront,Bus,TrainFront,Route,Activity,Link2,Scissors,Undo2} from "lucide-react";
 import {JOURNEY_MODES} from "./adventureModel.js";
 import {journeyEndpoints,newAdventurePlaceCoordinates} from "./adventureEdits.js";
 import {weekTime} from "./calendarWeek.js";
@@ -7,10 +7,10 @@ import RailJourneyImport from "./RailJourneyImport.jsx";
 import {parseCoords} from "./locationHistory.js";
 import {railMinute,railTime} from "./railJourneyModel.js";
 const icons={walking:Footprints,running:Activity,cycling:Bike,car:CarFront,bus:Bus,train:TrainFront,vehicle:Route,unknown:Route};
-export default function JourneyRecordEditor({day,points=[],record,rows,stays,places,onSave,onClose,onJoin,onUndo,joining,formId,editorKey,onDraftStatus}){
+export default function JourneyRecordEditor({day,points=[],record,rows,stays,places,onSave,onClose,onJoin,onUndo,onSplit,joining,formId,editorKey,onDraftStatus}){
  const j=record.journey,combined=rows.length>1,ends=journeyEndpoints(combined?{...record,from:"",to:"",start:Math.min(...rows.map(r=>r.start)),end:Math.max(...rows.map(r=>r.end)),points:rows.flatMap(r=>r.points||[])}:record,stays,places);
  const [initial]=useState(()=>({kind:j?"journey":record.gap?"journey":"stay",mode:j?record.mode:"unknown",name:record.gap?"":record.name||"",placeId:record.placeId||"",createPlace:false,placeCoordinates:newAdventurePlaceCoordinates(record,rows),start:Math.min(...rows.map(r=>r.start)),end:Math.max(...rows.map(r=>r.end)),...ends}));
- const [draft,setDraft]=useState(initial);
+ const [draft,setDraft]=useState(initial),[splitOpen,setSplitOpen]=useState(false),[splitMinute,setSplitMinute]=useState(()=>Math.floor((record.start+record.end)/2));
  const dirty=Object.keys(initial).some(k=>draft[k]!==initial[k]),valid=draft.kind==="journey"?Number.isInteger(draft.start)&&Number.isInteger(draft.end)&&draft.start>=0&&draft.end<=1440&&draft.start<draft.end:!!draft.name.trim()&&(!draft.createPlace||!draft.placeCoordinates.trim()||!!parseCoords(draft.placeCoordinates));
  useEffect(()=>{onDraftStatus?.({key:editorKey,dirty:dirty||combined,valid})},[editorKey,dirty,combined,valid,onDraftStatus]);
  const update=(key,value)=>setDraft(d=>({...d,[key]:value,...(["from","to","start","end","mode"].includes(key)?{railService:null}:{})}));
@@ -27,7 +27,8 @@ export default function JourneyRecordEditor({day,points=[],record,rows,stays,pla
  </>:<><label>Saved location<select value={draft.createPlace?"__new_place__":draft.placeId} onChange={e=>{const creating=e.target.value==="__new_place__",p=places.find(p=>p.id===e.target.value);setDraft(d=>({...d,createPlace:creating,placeId:creating?"":e.target.value,name:creating&&(!d.name||record.gap||record.status!=="recognised")?"":p?.name||d.name}))}}><option value="">This record only</option><option value="__new_place__">＋ Create new location</option>{places.filter(p=>p.status==="recognised").map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label>{draft.createPlace?"New location name":"Location name on this record"}<input maxLength={100} value={draft.name} onChange={e=>update("name",e.target.value)} placeholder="e.g. Albert Hall"/></label>{draft.createPlace?<><label>Map coordinates (optional)<input value={draft.placeCoordinates} onChange={e=>update("placeCoordinates",e.target.value)} placeholder="Latitude, longitude"/></label><small>{draft.placeCoordinates.trim()&&!parseCoords(draft.placeCoordinates)?"Enter valid latitude, longitude.":draft.placeCoordinates.trim()?"Check the pin coordinates before saving.":"No pin yet. Save the named location now and add a pin later in Locations."}</small><small>Confirm with the green tick to save this place for future visits and assign this stay.</small></>:<small>Does not rename the saved location everywhere.</small>}</>}
  {combined&&rows.some(r=>!r.journey&&!r.gap)&&<small>Includes location stays. Only confirm if the entire selected interval belongs together.</small>}
  {!combined&&<button type="button" onClick={onJoin}><Link2 size={16}/> {joining?"Cancel joining":"Join with another record"}</button>}
- {record.manualEdit&&!combined&&<button type="button" onClick={onUndo}>Undo correction</button>}
+ {record.manualEdit&&!combined&&<button type="button" onClick={onUndo}><Undo2 size={16}/> Unmerge / restore original records</button>}
+ {!combined&&!record.gap&&!record.ambiguous&&!record.reviewOnly&&record.end-record.start>=2&&<><button type="button" aria-expanded={splitOpen} onClick={()=>setSplitOpen(v=>!v)}><Scissors size={16}/> Split at a time</button>{splitOpen&&<div className="ft-location-edit"><label>Split time<input type="time" value={splitMinute===null?"":railTime(splitMinute)} onChange={e=>setSplitMinute(railMinute(e.target.value))}/></label><small>Both parts keep their current location or transport type initially. Edit either part afterwards, or restore its original evidence.</small>{Number.isInteger(splitMinute)&&splitMinute>record.start&&splitMinute<record.end&&<small>{weekTime(record.start)}–{weekTime(splitMinute)} · {weekTime(splitMinute)}–{weekTime(record.end)}</small>}<button type="button" disabled={!Number.isInteger(splitMinute)||splitMinute<=record.start||splitMinute>=record.end} onClick={()=>onSplit(splitMinute)}>Confirm split</button></div>}</>}
  {j&&!combined&&<details><summary>Recorded details</summary><small>{Number.isFinite(record.distance)?(record.distance/1000).toFixed(2)+" km observed":"Distance unavailable"}{Number.isFinite(record.averageSpeed)?" · "+record.averageSpeed.toFixed(1)+" km/h":""}</small><small>Original evidence retained. Imported distances are Google Maps estimates; missing GPS sections are not reconstructed.</small></details>}
  </form>;
 }
