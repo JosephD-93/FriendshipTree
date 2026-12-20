@@ -199,7 +199,8 @@ test("daily photo previews fill their frames, full-size images stay uncropped, a
  const css=readFileSync(new URL("./CalendarPhotoView.css",import.meta.url),"utf8"),dailyCss=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8"),adventure=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");
  assert.match(css,/\.ft-daily-time-grid \.ft-cal-photo-rail \.ft-cal-photo-tile:not\(\.ft-watch-poster-tile\) img\{object-fit:cover;object-position:center/);
  assert.match(css,/\.ft-cal-photo-overlay>img\{[^}]*object-fit:contain/);
- assert.match(css,/\.ft-cal-photo-tile\.ft-watch-poster-tile img\{object-fit:contain/);
+ assert.match(css,/\.ft-cal-photo-tile\.ft-watch-poster-tile img\{object-fit:cover/);
+ assert.match(css,/\.ft-cal-photo-tile\.ft-watch-poster-tile\{aspect-ratio:16\/9/);
  assert.doesNotMatch(css,/max-width:calc\(100cqw - 10px\)/);
  assert.match(dailyCss,/\.ft-daily-location-stay>span\{[^}]*transform:rotate\(180deg\)/);
  assert.match(adventure,/<strong>Unidentified<\/strong>/);
@@ -441,3 +442,6 @@ test("photo time choices preserve the explicit timeline drop time independently 
 
 import postcss from "postcss";
 test("journey and daily stylesheets parse as valid CSS before production build",()=>{for(const path of ["./DailyActivityGrid.css","./AdventureReview.css","./JourneyArrow.css"]){const content=readFileSync(new URL(path,import.meta.url),"utf8");assert.doesNotThrow(()=>postcss.parse(content),path);}});
+
+test("daily location editor receives the same photo and journal evidence as the full Journey Tidier",()=>{assert.match(dailyGridSource,/initialJourneyId=\{journeySelection\} healthData=\{healthData\} photos=\{attendancePhotos\} journalNotes=\{journalNotes\}/);assert.match(dailyGridSource,/photoAttendanceCards\(placed,attendancePhotos,people\)/);});
+test("landscape viewing art reserves visual space independently of the timed bar",()=>{assert.match(dailyGridSource,/watchVisualBounds\(c,at,cut,height\)/);assert.match(dailyGridSource,/--watch-poster-shift/);const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/\.ft-daily-watch-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);assert.match(css,/\.ft-watch-condensed-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);});
