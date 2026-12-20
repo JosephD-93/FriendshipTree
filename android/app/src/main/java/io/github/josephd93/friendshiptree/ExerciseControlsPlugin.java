@@ -1,0 +1,19 @@
+package io.github.josephd93.friendshiptree;
+import android.Manifest;
+import android.os.Build;
+import com.getcapacitor.*;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import org.json.*;
+@CapacitorPlugin(name="ExerciseControls",permissions={@Permission(alias="notifications",strings={Manifest.permission.POST_NOTIFICATIONS})})
+public class ExerciseControlsPlugin extends Plugin {
+ @PluginMethod public void status(PluginCall call){try{JSONObject s=ExerciseControls.state(getContext());JSObject out=new JSObject();out.put("active",ExerciseControls.active(s));out.put("type",s.optString("type"));out.put("sessionKeys",ExerciseControls.active(s)?ExerciseControls.row(s).getJSONArray("sessionKeys"):new JSONArray());out.put("count",s.optInt("count"));out.put("notifications",ExerciseControls.canNotify(getContext()));call.resolve(out);}catch(Exception e){call.reject("Unable to read workout controls",e);}}
+ @PluginMethod public void start(PluginCall call){if(Build.VERSION.SDK_INT>=33&&getPermissionState("notifications")!=PermissionState.GRANTED){requestPermissionForAlias("notifications",call,"notificationResult");return;}startNow(call);}
+ @PermissionCallback private void notificationResult(PluginCall call){startNow(call);}
+ private void startNow(PluginCall call){try{JSObject config=call.getObject("config");if(config==null)throw new Exception("Missing workout configuration");ExerciseControls.start(getContext(),config);status(call);}catch(Exception e){call.reject(e.getMessage(),e);}}
+ @PluginMethod public void show(PluginCall call){try{ExerciseControls.show(getContext());status(call);}catch(Exception e){call.reject(e.getMessage(),e);}}
+ @PluginMethod public void finish(PluginCall call){try{ExerciseControls.finish(getContext());call.resolve();}catch(Exception e){call.reject(e.getMessage(),e);}}
+ @PluginMethod public void read(PluginCall call){try{JSObject out=new JSObject();out.put("entries",ExerciseControls.queue(getContext()));call.resolve(out);}catch(Exception e){call.reject("Unable to read queued workout entries",e);}}
+ @PluginMethod public void acknowledge(PluginCall call){try{JSONArray ids=call.getArray("ids");if(ids==null)throw new Exception("Missing IDs");ExerciseControls.acknowledge(getContext(),ids);call.resolve();}catch(Exception e){call.reject("Unable to acknowledge workout entries",e);}}
+}
