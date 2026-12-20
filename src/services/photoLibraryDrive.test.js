@@ -8,6 +8,7 @@ function fakeDB(initial={}){
   return {stores,transaction(store){const tx={objectStore:()=>({
     getAllKeys:()=>{const r={};queueMicrotask(()=>{r.result=[...stores[store].keys()];r.onsuccess();});return r;},
     get:key=>{const r={};queueMicrotask(()=>{r.result=structuredClone(stores[store].get(key));r.onsuccess();});return r;},
+    put:record=>{const key=store==="photos"?record.nodeId:record.key;queueMicrotask(()=>{stores[store].set(key,structuredClone(record));tx.oncomplete();});},
     add:record=>{const key=store==="photos"?record.nodeId:record.key;queueMicrotask(()=>{if(stores[store].has(key)){tx.error=Error("occupied");tx.onabort();return;}stores[store].set(key,structuredClone(record));tx.oncomplete();});}
   })};return tx;}};
 }
@@ -141,3 +142,7 @@ test("native migration does not publish a changed or failed source snapshot",asy
   await assert.rejects(migrateNativePhotos({db,native}),/Photo changed/);
   assert.equal(native.commits.length,0);
 });
+
+import {editPhotoRecord} from "./photoEditState.js";
+test("existing gallery photo tags, removals and corrected time sync without retransmitting image bytes",async()=>{const r=remote(),phone=client(r,fakeDB({gallery:[{key:"g",nodeId:"a",dataUrl:one,taggedNodeIds:["b"]}]})),tab=client(r,fakeDB());await phone.exchange("upload");await tab.exchange("download");phone.db.stores.gallery.set("g",editPhotoRecord(phone.db.stores.gallery.get("g"),["b"],[{personId:"b",x:.3,y:.4}],{date:"2026-12-18T20:00",journalTimeSource:"manual"},100));const u=await phone.exchange("both");assert.equal(u.metadataUploaded,1);assert.equal(u.blobsUploaded,0);const d=await tab.exchange("both");assert.equal(d.metadataDownloaded,1);assert.deepEqual(tab.db.stores.gallery.get("g").faceTags,[{personId:"b",x:.3,y:.4}]);assert.equal(tab.db.stores.gallery.get("g").date,"2026-12-18T20:00");tab.db.stores.gallery.set("g",editPhotoRecord(tab.db.stores.gallery.get("g"),[],[],null,200));await tab.exchange("both");await phone.exchange("both");assert.deepEqual(phone.db.stores.gallery.get("g").taggedNodeIds,[]);assert.equal(phone.db.stores.gallery.get("g").dataUrl,one);assert.equal((await phone.exchange("both")).metadataUploaded,0);assert.equal([...r.files.values()].filter(f=>f.name.startsWith("photo-blob-")).length,1);});
+test("concurrent tags for different people merge without overwriting either face",async()=>{const r=remote(),phone=client(r,fakeDB({gallery:[{key:"g",nodeId:"a",dataUrl:one,taggedNodeIds:[]}]})),tab=client(r,fakeDB());await phone.exchange("upload");await tab.exchange("download");phone.db.stores.gallery.set("g",editPhotoRecord(phone.db.stores.gallery.get("g"),["a"],[{personId:"a",x:.2,y:.4}],null,100));tab.db.stores.gallery.set("g",editPhotoRecord(tab.db.stores.gallery.get("g"),["b"],[{personId:"b",x:.8,y:.4}],null,110));await phone.exchange("both");await tab.exchange("both");await phone.exchange("both");assert.deepEqual(phone.db.stores.gallery.get("g").taggedNodeIds.slice().sort(),["a","b"]);assert.deepEqual(tab.db.stores.gallery.get("g").taggedNodeIds.slice().sort(),["a","b"]);});

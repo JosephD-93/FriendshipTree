@@ -208,15 +208,25 @@ test("daily photo previews fill their frames, full-size images stay uncropped, a
 
 test("Adventure multi-select exposes journey merge alongside same-location corrections",()=>{const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/onPointerDown=\{e=>holdRow\(e,m\)\}/);assert.match(view,/applySameJourneySelection\(day,timelineRows,multi,journeyDraft/);assert.match(view,/journeyMulti\?confirmSameJourney:confirmSameLocation/);assert.match(view,/Same journey/);assert.match(view,/range.includesStay&&!window.confirm/);});
 
-test("daily journey rail uses centred fixed-size icons or lines according to available height",()=>{
- assert.match(dailyGridSource,/showIcon=h>=20,showSegments=showIcon&&h>=40/);
- assert.match(dailyGridSource,/ft-daily-journey-line full/);
- assert.match(dailyGridSource,/ft-daily-journey-line upper/);
- assert.match(dailyGridSource,/ft-daily-journey-line lower/);
- assert.match(dailyGridSource,/size=\{16\} className="ft-daily-journey-icon"/);
- const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");
+import {WALKING_STEPS,RUNNING_STEPS,journeyArrowLayout} from "./journeyArrowModel.js";
+test("daily journey rail uses shared downward arrows with fixed-size central mode icons",()=>{
+ assert.match(dailyGridSource,/<JourneyArrow mode=\{j.mode\} height=\{h\}\/>/);
+ const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8"),arrow=readFileSync(new URL("./JourneyArrow.jsx",import.meta.url),"utf8"),arrowCss=readFileSync(new URL("./JourneyArrow.css",import.meta.url),"utf8");
  assert.match(css,/\.ft-daily-location-stay\{border-width:3px/);
- assert.match(css,/\.ft-daily-journey-line\{position:absolute;left:50%/);
+ assert.match(arrow,/<JourneyModeIcon mode=\{mode\} size=\{18\}/);
+ assert.match(arrowCss,/\.ft-journey-mode-icon\{[^}]*top:50%/);
+ assert.match(arrowCss,/\.ft-journey-arrowhead\{[^}]*bottom:0/);
+ assert.deepEqual(journeyArrowLayout("walking",35),{showIcon:false,short:false});
+ assert.deepEqual(journeyArrowLayout("walking",36),{showIcon:true,short:false});
+ assert.deepEqual(journeyArrowLayout("unknown",80),{showIcon:false,short:false});
+ assert.deepEqual(journeyArrowLayout("train",5),{showIcon:false,short:true});
+ assert.deepEqual(WALKING_STEPS.map(s=>s.y),[12,12]);
+ assert.deepEqual(WALKING_STEPS.map(s=>s.angle),[0,0]);
+ assert.equal(RUNNING_STEPS.length,3);
+ assert.equal(RUNNING_STEPS[0].x,RUNNING_STEPS[2].x);
+ assert.notEqual(RUNNING_STEPS[0].x,RUNNING_STEPS[1].x);
+ assert.ok(RUNNING_STEPS[0].y<RUNNING_STEPS[1].y&&RUNNING_STEPS[1].y<RUNNING_STEPS[2].y);
+ parse(arrow,{sourceType:"module",plugins:["jsx"]});
 });
 
 import {sampleTemplates,validateTemplate,applySchoolDays,schoolDates,updateSchoolDay} from "./schoolDayModel.js";
@@ -385,7 +395,9 @@ test("quick-add drag captures the pointer, rejects invalid drops and passes the 
  assert.match(watch,/initial\(d.day,d.start\)/);
  assert.match(food,/initialFoodEditorTime\(initialTime,target,mealCategory\)/);
  assert.match(addMenuSource,/initialTime=\{dropTime\}/);
- assert.match(photo,/initialTime\?day\+"T"\+initialTime/);
+ assert.match(photo,/journalPhotoTimeChoices\(day,details\.captureOffset&&captureLocal\?localStamp\(captureLocal\):capture,fallback,initialTime,/);
+ assert.match(photo,/choices\.find\(c=>c\.source==="selected-time"\)\|\|choices\.find\(c=>c\.source==="capture"\)/);
+ assert.match(photo,/stamp:preferred\?\.stamp/);
  for(const code of [gesture,watch,food,photo,addMenuSource,dailyGridSource])parse(code,{sourceType:"module",plugins:["jsx"]});
 });
 
@@ -406,3 +418,30 @@ test("bottom bar retains vertical primary row and horizontal sub-branches",()=>{
 });
 
 test("daily view ends after the selected date without a second-day preview",()=>{assert.doesNotMatch(source,/nextTimeline|setNextOpen/);assert.match(source,/className:"ft-daily-planner-timetable"\},Timeline\(\{date:day\}\)\)/);assert.match(dailyGridSource,/<DailyReviewPanel key=\{day\} selectedDay=\{day\} compact/);});
+
+test("map quick-add opens once on click, suppresses post-drag clicks and guards backdrop dismissal",()=>{
+ const nav=source.slice(source.indexOf('"data-ft-add-tab":isAddTab'),source.indexOf('"data-ft-add-tab":isAddTab')+3900);
+ assert.match(nav,/onClick:e=>\{if\(tab.action\)\{if\(isAddTab&&suppressBottomAddClick.current/);
+ assert.match(nav,/tab.action\(\)/);
+ assert.match(nav,/if\(d\?\.moved\)\{suppressBottomAddClick.current=true/);
+ assert.doesNotMatch(nav,/else\{setShowAddMenu\(p=>!p\)\}/);
+ assert.match(nav,/onPointerCancel:isAddTab/);
+ const menu=readFileSync(new URL("./AddBranchMenu.jsx",import.meta.url),"utf8");
+ assert.match(menu,/backdropPress.current\|\|e.detail===0/);
+ assert.equal((menu.match(/aria-label="Close add menu" \{\.\.\.backdrop\}/g)||[]).length,2);
+});
+
+import {journalPhotoTimeChoices as photoTimeChoicesForDrag} from "./calendarPhotoModel.js";
+test("photo time choices preserve the explicit timeline drop time independently of capture and file dates",()=>{
+ const choices=photoTimeChoicesForDrag("2026-12-18","2026-12-17T15:00:00","2026-12-19T10:42","20:15",[]);
+ assert.equal(choices.find(c=>c.source==="selected-time").stamp,"2026-12-18T20:15");
+ assert.equal(choices.find(c=>c.source==="capture").stamp,"2026-12-17T15:00");
+ assert.equal(choices.find(c=>c.source==="file-modified").stamp,"2026-12-19T10:42");
+ assert.equal(photoTimeChoicesForDrag("2026-12-18","","2026-12-19T10:42","20:15",[])[0].stamp,"2026-12-18T20:15");
+});
+
+import postcss from "postcss";
+test("journey and daily stylesheets parse as valid CSS before production build",()=>{for(const path of ["./DailyActivityGrid.css","./AdventureReview.css","./JourneyArrow.css"]){const content=readFileSync(new URL(path,import.meta.url),"utf8");assert.doesNotThrow(()=>postcss.parse(content),path);}});
+
+test("daily location editor receives the same photo and journal evidence as the full Journey Tidier",()=>{assert.match(dailyGridSource,/initialJourneyId=\{journeySelection\} healthData=\{healthData\} photos=\{attendancePhotos\} journalNotes=\{journalNotes\}/);assert.match(dailyGridSource,/photoAttendanceCards\(placed,attendancePhotos,people\)/);});
+test("landscape viewing art reserves visual space independently of the timed bar",()=>{assert.match(dailyGridSource,/watchVisualBounds\(c,at,cut,height\)/);assert.match(dailyGridSource,/--watch-poster-shift/);const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/\.ft-daily-watch-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);assert.match(css,/\.ft-watch-condensed-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);});

@@ -103,13 +103,4 @@ test("logging again at the original time does not overwrite a moved viewing",()=
 });
 
 import {watchVisualBounds} from "./watchJournalModel.js";
-test("short series and long films reserve landscape artwork without changing actual viewing times",()=>{
- const at=m=>m*52/60;
- const episode={kind:"watch-task",start:60,end:80},film={kind:"watch-task",start:60,end:180};
- const a=watchVisualBounds(episode,at,0,1248),b=watchVisualBounds(film,at,0,1248);
- assert.ok(a.visualEnd-a.visualStart>=132*9/16);assert.equal(a.posterShift,0);
- assert.equal(episode.end-episode.start,20);assert.equal(film.end-film.start,120);
- assert.ok(b.visualEnd-b.visualStart>=104);
- const edge=watchVisualBounds({kind:"watch-task",start:0,end:20},at,0,1248);assert.ok(edge.visualStart>=0);assert.ok(edge.posterShift>0);
- assert.deepEqual(watchVisualBounds({kind:"event",start:60,end:80},at),{visualStart:at(60),visualEnd:at(80),posterShift:0});
-});
+test("short and long viewings reserve landscape artwork without changing logged times",()=>{const at=m=>m*52/60,episode={kind:"watch-task",start:60,end:80},film={kind:"watch-task",start:60,end:180};const a=watchVisualBounds(episode,at,0,1248),b=watchVisualBounds(film,at,0,1248);assert.ok(a.visualEnd-a.visualStart>=74.25-1e-8);assert.equal(a.posterShift,0);assert.equal(episode.end-episode.start,20);assert.equal(film.end-film.start,120);assert.ok(b.visualEnd-b.visualStart>=104-1e-8);assert.ok(watchVisualBounds({kind:"watch-task",start:0,end:20},at,0,1248).posterShift>0);assert.ok(watchVisualBounds({kind:"watch-task",start:1420,end:1440},at,0,1248).posterShift<0);assert.deepEqual(watchVisualBounds({kind:"event",start:60,end:80},at),{visualStart:at(60),visualEnd:at(80),posterShift:0});});

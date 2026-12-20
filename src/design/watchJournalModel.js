@@ -93,13 +93,5 @@ export function editWatchSession(entry,sessionId,changes,now=Date.now()){
  return {...entry,...(entry.kind==="series"?{episodes}:{}),updated:now,sessions:entry.sessions.map(s=>s.id===sessionId?{...row,id:sessionId}:s).sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start))};
 }
 
- // Reserve the largest possible landscape thumbnail in the lane allocator,
- // without changing the actual viewing start/end or the timed activity height.
-export function watchVisualBounds(card,at,cut=0,gridHeight=Infinity){
- const visualStart=at(Math.max(cut,card.start)),visualEnd=at(card.end);
- if(card.kind!=="watch-task")return {visualStart,visualEnd,posterShift:0};
- const top=visualStart+1,barHeight=Math.max(18,visualEnd-visualStart-2),centre=top+barHeight/2;
- const posterHeight=132*9/16,half=posterHeight/2;
- const anchor=Math.max(half,Math.min(gridHeight-half,centre));
- return {visualStart:Math.min(visualStart,anchor-half),visualEnd:Math.max(visualEnd,top+barHeight,anchor+half),posterShift:anchor-centre};
-}
+// Allocate artwork space without modifying the viewing duration or record.
+export function watchVisualBounds(card,at,cut=0,gridHeight=Infinity){const visualStart=at(Math.max(cut,card.start)),visualEnd=at(card.end);if(card.kind!=="watch-task")return {visualStart,visualEnd,posterShift:0};const top=visualStart+1,barHeight=Math.max(18,visualEnd-visualStart-2),centre=top+barHeight/2,half=132*9/32,anchor=Math.max(half,Math.min(gridHeight-half,centre));return {visualStart:Math.min(visualStart,anchor-half),visualEnd:Math.max(visualEnd,top+barHeight,anchor+half),posterShift:anchor-centre};}

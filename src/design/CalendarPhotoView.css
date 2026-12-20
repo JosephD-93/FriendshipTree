@@ -52,3 +52,44 @@
 .ft-photo-settings{border-radius:var(--ft-ui-card-radius,14px)}
 .ft-photo-placement button,.ft-cal-photo-toggle{border-radius:var(--ft-ui-radius,10px)}
 .ft-photo-settings label,.ft-photo-placement button{font-size:var(--ft-ui-caption,12px)}
+
+.ft-face-tag-view{width:min(100%,540px);display:flex;flex-direction:column;align-items:center;gap:8px;min-height:0;color:var(--cp-text,#eef3ef)}
+.ft-face-tag-image{position:relative;max-width:100%;width:fit-content;line-height:0}
+.ft-face-tag-image>img{display:block;width:auto;height:auto;max-width:100%;max-height:42dvh;object-fit:contain;border-radius:12px}
+.ft-face-tag-image.choosing{cursor:crosshair}
+.ft-face-marker{position:absolute;transform:translate(-50%,-50%);width:clamp(23px,9%,52px);aspect-ratio:1;border:2px solid #75de99;background:#61ce8020;border-radius:50%;padding:0;color:white;box-shadow:0 0 0 1px #122218}
+.ft-face-marker.selected{border-color:#e9b64d;background:#e9b64d30}
+.ft-face-marker>span{position:absolute;left:50%;top:100%;transform:translateX(-50%);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2;font-size:10px;padding:2px 4px;background:#173925;border-radius:4px}
+.ft-photo-tag-time{font-size:18px;font-variant-numeric:tabular-nums}
+.ft-face-picker{width:100%;max-height:none;display:flex;flex-direction:column;gap:8px;overflow:visible;background:var(--cp-surface,#20382b);border-color:var(--cp-grid,#587260)}
+.ft-face-picker header{display:flex;justify-content:space-between;align-items:center;gap:6px;touch-action:pan-y;flex-wrap:wrap}
+.ft-face-picker header>div{display:flex;gap:4px}
+.ft-face-picker button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:8px}
+.ft-face-picker header button{padding:5px;display:flex;gap:4px;align-items:center}
+.ft-face-picker header button[aria-pressed=true]{border-color:#86d5a4;background:#86d5a41c}
+.ft-face-picker input{width:100%;box-sizing:border-box;border:1px solid var(--cp-grid,#587260);background:var(--cp-bg,#182a20);border-radius:8px;color:inherit;padding:7px 9px;font:inherit}
+.ft-face-picker-scroll{overflow:auto;max-height:29dvh;min-height:82px;touch-action:pan-y;overscroll-behavior:contain}
+.ft-face-picker-scroll section{padding:5px 0}
+.ft-face-picker-scroll section>b{font-size:12px;opacity:.75}
+.ft-photo-person-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.ft-photo-person{min-width:0;display:flex;align-items:center;gap:7px;text-align:left;padding:4px;min-height:44px}
+.ft-photo-person>i,.ft-photo-tagged-list i{position:relative;display:grid;place-items:center;width:35px;height:35px;flex:none;border-radius:50%;background:#476453;font-style:normal}
+.ft-photo-person i img,.ft-photo-tagged-list i img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.ft-photo-person>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.ft-photo-person[aria-pressed=true]{border-color:#e9b64d;background:#e9b64d22}
+.ft-photo-person[data-tagged=true]>i{outline:2px solid #86d5a4}
+.ft-photo-person-check{position:absolute;right:-3px;bottom:-3px;color:#163c25;background:#86d5a4;border-radius:50%}
+.ft-photo-stack-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:67px;gap:3px;padding:4px}
+.ft-photo-stack-grid .ft-photo-person{flex-direction:column;justify-content:center;gap:2px;text-align:center}
+.ft-photo-stack-grid .ft-photo-person>i{width:40px;height:40px}
+.ft-photo-tagged-list{display:flex;gap:4px;overflow-x:auto;min-height:27px}
+.ft-photo-tagged-list button{display:flex;align-items:center;gap:4px;flex:none;font-size:11px;border-color:var(--cp-grid,#587260);padding:3px}
+.ft-photo-tagged-list i{width:22px;height:22px}
+.ft-face-picker small{color:inherit;font-size:11px}
+.ft-face-picker small button{border-color:var(--cp-grid,#587260);padding:3px}
+
+.ft-photo-tag-time{display:flex;align-items:center;gap:8px}.ft-photo-tag-time button,.ft-photo-details-editor button{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--cp-grid,#587260);background:var(--cp-surface,#20382b);color:inherit;border-radius:8px;padding:6px}.ft-photo-details-editor{width:100%;box-sizing:border-box;display:grid;gap:7px;padding:10px;border:1px solid var(--cp-grid,#587260);border-radius:10px;background:var(--cp-surface,#20382b)}.ft-photo-details-editor label{display:grid;gap:4px}.ft-photo-details-editor label:has(input[type=checkbox]){display:flex;align-items:center}.ft-photo-details-editor input[type=datetime-local]{min-width:0;background:var(--cp-bg,#182a20);color:inherit;border:1px solid var(--cp-grid,#587260);border-radius:8px;padding:6px}.ft-photo-stack-tools{display:flex;align-items:center;gap:6px}.ft-face-picker-scroll.stack-pan{touch-action:pan-x pan-y;overflow:auto}.ft-photo-stack-grid{min-width:100%;box-sizing:border-box;padding-right:12%}
+
+.ft-photo-stack-sections{min-width:100%;box-sizing:border-box}.ft-photo-stack-sections>section{padding:6px 0;border-bottom:1px solid var(--cp-grid,#587260)}.ft-photo-stack-plane{position:relative}.ft-photo-stack-plane>svg{position:absolute;inset:0;pointer-events:none}.ft-photo-stack-plane .ft-photo-person{flex-direction:column;justify-content:center;gap:2px;padding:0;text-align:center;background:var(--cp-bg,#182a20);border-color:var(--cp-grid,#587260);border-radius:10px;min-height:0}.ft-photo-stack-plane .ft-photo-person[aria-pressed=true]{border-color:#e9b64d}.ft-photo-stack-plane .ft-photo-person>i{width:var(--photo-stack-face);height:var(--photo-stack-face)}.ft-photo-stack-plane .ft-photo-person>span{max-width:100%;font-size:10px}.ft-photo-stack-hub{display:grid;place-items:center;text-align:center;border:1px dashed var(--cp-grid,#587260);border-radius:10px;font-size:10px;padding:2px;box-sizing:border-box;background:var(--cp-surface,#20382b)}
+
+.ft-photo-time-suggestions{display:grid;gap:5px}.ft-photo-time-suggestions>button{display:grid;gap:2px;text-align:left;width:100%;margin-top:5px}.ft-photo-time-suggestions small{display:block;opacity:.8}.ft-photo-time-suggestions summary{cursor:pointer}
