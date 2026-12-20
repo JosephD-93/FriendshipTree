@@ -1,0 +1,19 @@
+import React from "react";
+import {ArrowDown,Bike,CarFront,Bus,TrainFront} from "lucide-react";
+import {WALKING_STEPS,RUNNING_STEPS,journeyArrowLayout} from "./journeyArrowModel.js";
+import "./JourneyArrow.css";
+const transport={cycling:Bike,car:CarFront,vehicle:CarFront,bus:Bus,train:TrainFront};
+export function JourneyModeIcon({mode,size=18,className=""}){
+ if(mode==="walking"||mode==="running"){
+  const running=mode==="running",steps=running?RUNNING_STEPS:WALKING_STEPS;
+  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">{steps.map((step,i)=><g key={i} transform={`translate(${step.x} ${step.y}) rotate(${step.angle}) scale(${running?.72:1})`}><rect x="-2.1" y="-5.6" width="4.2" height="4.2" rx="1.5"/><path d="M-2.7 0 Q-3.3 2.8 -2.5 4.7 Q0 7 2.5 4.7 Q3.3 2.8 2.7 0 Z"/></g>)}</svg>;
+ }
+ const Icon=transport[mode]||ArrowDown;return <Icon size={size} className={className} aria-hidden="true" strokeWidth={1.8}/>;
+}
+export function JourneyArrow({mode="unknown",height}){
+ const {showIcon,short}=journeyArrowLayout(mode,height);
+ return <span className={"ft-journey-arrow"+(showIcon?" has-mode":"")+(short?" short":"")} aria-hidden="true">
+  {showIcon?<><span className="ft-journey-stem upper"/><JourneyModeIcon mode={mode} size={18} className="ft-journey-mode-icon"/><span className="ft-journey-stem lower"/></>:<span className="ft-journey-stem full"/>}
+  <svg className="ft-journey-arrowhead" viewBox="0 0 14 10" width="14" height="10" fill="currentColor" aria-hidden="true" focusable="false"><path d="M2 1.5 H12 Q13.5 1.5 12.6 2.8 L8.1 8.8 Q7 10 5.9 8.8 L1.4 2.8 Q.5 1.5 2 1.5 Z"/></svg>
+ </span>;
+}
