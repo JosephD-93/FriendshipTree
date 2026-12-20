@@ -58,6 +58,11 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void authorizeSwim(PluginCall call) {
+        authorizeScopes(call, Collections.singletonList(new Scope("https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly")));
+    }
+
+    @PluginMethod
     public void clearHealthToken(PluginCall call) {
         String token = call.getString("token");
         if (token == null || token.isEmpty()) { call.reject("Missing token"); return; }
