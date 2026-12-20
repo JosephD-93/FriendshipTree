@@ -35,3 +35,9 @@ Static coverage review for the current workout release. This is a source audit, 
 | Local runtime | Active notification/widget config, rest clock and pending native queue stay on originating device; only committed set records and reusable routine presets exchange | Finish and relaunch, permission denied, offline queue, no-op sync; native queue is not an ordinary backup until imported |
 
 Independent edits/deletions, compatible swim observation union, conflicting intervals and source identity have regression coverage. Exercise record civil date no longer depends on the receiving device's timezone. A backup is not proof of sync; real-device testing remains necessary. Retain original records before any migration; no automatic vault reconciliation or destructive repair.
+
+### Additional findings
+- New collections require initial manual Health sync on each installation: the existing automatic group policy deliberately waits for collection linking and consent. Do not describe this as an automatic migration.
+- Food/drink and mood native import now share an awaited persistence operation; sync cannot skip a concurrently running importer and report success. Invalid queued rows remain unacknowledged, and corrupt prior quick logs are not overwritten. Local collection validation now precedes reconciliation.
+- Non-food quick-log kinds such as urine, thirst, energy, fatigue, soreness, stress, bowel and free-text entries are not covered by the nutrition projection. Do not silently expand the ordinary exchange to these potentially sensitive records. Protected symptoms and medication remain in the encrypted health vault; separate encrypted sync is necessary. This is an outstanding coverage decision, not a successful all-data sync claim.
+- Active native workout queue is intentionally not a cross-device live session. Synchronize saved entries after import, not two simultaneous control surfaces across different devices.

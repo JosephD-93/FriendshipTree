@@ -14,3 +14,5 @@ Scope: app shell shared design tokens, calendar quick-add and workout/health dia
 | Motion | Exercise dialogs honour reduced-motion system setting | Verify animations remain useful on other screens and large font is usable |
 
 Cross-device exchange changes are documented in the sync audit. Both builds and on-device checks must pass before claiming release quality. The ordinary backup does not include unimported native workout queue or encrypted health vault. Native notification rest clock is elapsed time versus target, not an exact alarm.
+
+Additional static changes: the calendar clock refreshes at the next minute boundary and stops polling while hidden; weekly event sorting and attendee lookups reuse memoized date/people indices instead of repeating scans on clock ticks. No device performance measurements have been made.

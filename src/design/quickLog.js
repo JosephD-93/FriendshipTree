@@ -13,22 +13,25 @@ export function readQuickLogs(storage=localStorage){try{const a=JSON.parse(stora
 export function saveQuickLogs(rows,storage=localStorage){const before=storage.getItem(QUICK_LOG_KEY),raw=JSON.stringify(rows);storage.setItem(QUICK_LOG_KEY,raw);markBackupMutation(QUICK_LOG_KEY,before,raw,storage);if(typeof window!=="undefined")window.dispatchEvent(new Event(QUICK_LOG_EVENT))}
 export function validLog(r){return typeof r?.id==="string"&&r.id.length>0&&validKinds.has(r.kind)&&/^\d{4}-\d{2}-\d{2}$/.test(r.day)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)&&Number.isFinite(r.timestamp)}
 export function mergeLogs(existing,incoming){const map=new Map(existing.filter(validLog).map(r=>[r.id,r]));for(const r of incoming.filter(validLog))if(!map.has(r.id))map.set(r.id,r);return [...map.values()].sort((a,b)=>b.timestamp-a.timestamp)}
-let draining=false;
-export async function drainQuickLogs(){
- if(!available()||draining)return;
- draining=true;
- try{
-  const {entries}=await native.read();if(!Array.isArray(entries))return;
+let draining=null;
+export function drainQuickLogs({strict=false}={}){
+ if(!available())return Promise.resolve();
+ if(!draining)draining=(async()=>{
+  const {entries}=await native.read();if(!Array.isArray(entries))throw Error("Invalid quick-log queue");
+  if(!entries.length)return;
   const ids=[],others=[];
   for(const r of entries.filter(validLog)){
    if(r.kind==="mood"){
     if(!readMood(localStorage).some(m=>m.id===r.id))saveMood(localStorage,{id:r.id,kind:"moment",day:r.day,time:r.time,mood:r.rating,note:r.note});
+    if(!readMood(localStorage).some(m=>m.id===r.id))throw Error("Mood log write not verified");
     window.dispatchEvent(new Event(MOOD_EVENT));ids.push(r.id);
-   }else{others.push(r);ids.push(r.id);}
+   }else others.push(r);
   }
-  if(others.length)saveQuickLogs(mergeLogs(readQuickLogs(),others));
+  if(others.length){const raw=localStorage.getItem(QUICK_LOG_KEY),prior=raw===null?[]:JSON.parse(raw);if(!Array.isArray(prior)||!prior.every(validLog))throw Error("Existing quick logs require review; queue retained");saveQuickLogs(mergeLogs(prior,others));const verified=new Set(readQuickLogs().map(r=>r.id));if(others.some(r=>!verified.has(r.id)))throw Error("Quick-log write not verified");ids.push(...others.map(r=>r.id));}
   if(ids.length)await native.acknowledge({ids});
- }catch(e){console.warn("Quick Log import retained for retry",e)}finally{draining=false}
+  if(entries.some(r=>!validLog(r)))throw Error("Some native quick logs need review; retained for retry");
+ })().finally(()=>{draining=null});
+ return strict?draining:draining.catch(e=>console.warn("Quick Log import retained for retry",e));
 }
 export function useQuickLogImport(){
  useEffect(()=>{syncWidgetHaptics();let gone=false,listener;const resume=()=>{if(document.visibilityState!=="hidden")void drainQuickLogs()};resume();document.addEventListener("visibilitychange",resume);window.addEventListener("focus",resume);const timer=setInterval(resume,15000);

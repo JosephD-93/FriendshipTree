@@ -39,7 +39,7 @@ export default function CalendarAddMenu({day,onClose,onEvent,onTaskSave,onShoppi
  const backToMenu=()=>{setTask(null);setKind(null);setDropTime("");setSymptomShortcut(null);setError("")};
  const submitShopping=async(e,next=false)=>{e.preventDefault();if(!date||!shoppingTexts.length||busy)return;setBusy(true);try{await onShopping(date,shoppingTexts);if(next){setRows([{name:"",amount:""}]);setBusy(false)}else onClose()}catch(e){setError(e.message||"Shopping items could not be saved");setBusy(false)}};
  const submit=async e=>{e.preventDefault();if(!text.trim())return;await onText(kind,date,text.trim());onClose()};
- const select=id=>{if(id==="workout"){window.dispatchEvent(new Event("ft-start-workout"));onClose();return;}if(id==="event"){if(date){onEvent(date);onClose()}}else if(id==="task")startTask();else setKind(id)};
+ const select=id=>{if(id==="workout"){window.dispatchEvent(new Event("ft-start-workout"));onClose();return;}if(id==="event"){if(date){onEvent(date);onClose()}}else if(id==="task"){startTask()}else setKind(id)};
  const {drag,handlers,tap}=useCalendarQuickAddDrag((id,target)=>{
   if(favourites.some(x=>x.id===id)){logFavourite(id,target.day,target.time);return}
   if(id==="event"){target.grid.dispatchEvent(new CustomEvent(QUICK_ADD_EVENT,{detail:target}));onClose();return}
