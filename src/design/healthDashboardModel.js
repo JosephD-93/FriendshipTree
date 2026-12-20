@@ -7,7 +7,7 @@ export const GROUPS=[
 export const recommended=Object.fromEntries(GROUPS.flatMap(([,items])=>items.map(([k,,v])=>[k,v])));
 export const allMetrics=Object.fromEntries(Object.keys(recommended).map(k=>[k,true]));
 export const cycleColors=["#ed7777","#eda35d","#e6d56b","#70c998","#72a8f0","#8276d7","#bf8ad9"];
-export function displayPrefs(storage){try{const a=JSON.parse(storage.getItem(HEALTH_PREF_KEY)||"{}");return {visible:{...recommended,...a.visible,...(a.version===2?{}:{cycles:false,cycleCount:false,cycleMedian:false,cycleCV:false,deepLatency:false,remLatency:false})},smooth:a.smooth===true,nightCurve:a.nightCurve!==false,nightCurvature:NIGHT_CURVATURE,full:a.full===true,baseline:a.baseline!==false};}catch{return {visible:{...recommended},smooth:false,nightCurve:true,nightCurvature:NIGHT_CURVATURE,full:false,baseline:true};}}
+export function displayPrefs(storage){try{const a=JSON.parse(storage.getItem(HEALTH_PREF_KEY)||"{}");return {visible:{...recommended,...a.visible,...(a.version===2?{}:{cycles:false,cycleCount:false,cycleMedian:false,cycleCV:false,deepLatency:false,remLatency:false})},smooth:a.smooth===true,nightCurve:a.nightCurve!==false,nightCurvature:NIGHT_CURVATURE,minimumAwakeMinutes:a.minimumAwakeMinutes===0?0:30,full:a.full===true,baseline:a.baseline!==false};}catch{return {visible:{...recommended},smooth:false,nightCurve:true,nightCurvature:NIGHT_CURVATURE,minimumAwakeMinutes:30,full:false,baseline:true};}}
 export const quantile=(values,p)=>{const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return null;const i=(a.length-1)*p,j=Math.floor(i);return a[j]+(a[Math.min(j+1,a.length-1)]-a[j])*(i-j);};
 export function distribution(values){const a=values.filter(v=>Number.isFinite(v)&&v>0);if(!a.length)return null;return {n:a.length,min:Math.min(...a),max:Math.max(...a),p10:quantile(a,.1),p90:quantile(a,.9),median:quantile(a,.5)};}
 const MIN=60000;
@@ -39,12 +39,13 @@ export function groupHeart(samples,sleepIntervals,workouts,dayStart,dayEnd,fallb
  const groups={sleep:[],day:[],exercise:[]},seen=new Set(),points=[];
  const windows=(items)=>items.map(s=>[stamp(s.startDate??s.start),stamp(s.endDate??s.end)]).filter(([a,b])=>b>a);
  const sw=windows(sleepIntervals||[]),ww=mergeExerciseWindows(workoutWindows(workouts),workoutWindows(fallbackWorkouts)).map(w=>[w.start,w.end]);
- const nativeCoverage=workouts!==null;
+ const nativeCoverage=Array.isArray(workouts);
  for(const s of samples||[]){const t=stamp(s.startDate??s.start),v=Number(s.value);if(!Number.isFinite(t)||!Number.isFinite(v)||v<=0||seen.has(t+":"+v))continue;seen.add(t+":"+v);points.push({t,v});if(sw.some(([a,b])=>t>=a&&t<b))groups.sleep.push(v);else if(t>=dayStart&&t<dayEnd){if(ww.some(([a,b])=>t>=a&&t<b))groups.exercise.push(v);else if(nativeCoverage&&sw.length)groups.day.push(v);}}
  // Recovery only when observations are close to exercise end and +60 seconds.
  const near=(t)=>points.reduce((best,p)=>Math.abs(p.t-t)<=10000&&(!best||Math.abs(p.t-t)<Math.abs(best.t-t))?p:best,null);
- const recoveries=(ww||[]).filter(([,e])=>e>=dayStart&&e<dayEnd).map(([,e])=>{const a=near(e),b=near(e+60000);return a&&b&&b.t>a.t?a.v-b.v:null;}).filter(Number.isFinite);
- return {...Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,distribution(v)])),hrr:quantile(recoveries,.5),recoveryCount:recoveries.length,exerciseSessions:ww.filter(([a,b])=>a<dayEnd&&b>dayStart).length,workoutCoverage:nativeCoverage};
+ const recoveries=(ww||[]).filter(([,e])=>e>=dayStart&&e+60000<=dayEnd).map(([,e])=>{const a=near(e),b=near(e+60000);return a&&b&&b.t>a.t?a.v-b.v:null;}).filter(Number.isFinite);
+ const sessions=ww.filter(([a,b])=>a<dayEnd&&b>dayStart).map(([start,end])=>{const a=Math.max(start,dayStart),b=Math.min(end,dayEnd),observed=points.filter(p=>p.t>=a&&p.t<b&&!sw.some(([x,y])=>p.t>=x&&p.t<y)),range=distribution(observed.map(p=>p.v)),first=observed.length?Math.min(...observed.map(p=>p.t)):null,last=observed.length?Math.max(...observed.map(p=>p.t)):null,atEnd=end<=dayEnd?near(end):null,after=end+60000<=dayEnd?near(end+60000):null;return {start:a,end:b,range,first,last,recovery:atEnd&&after&&after.t>atEnd.t?atEnd.v-after.v:null}});
+ return {...Object.fromEntries(Object.entries(groups).map(([k,v])=>[k,distribution(v)])),hrr:quantile(recoveries,.5),recoveryCount:recoveries.length,exerciseSessions:sessions.length,sessions,workoutCoverage:nativeCoverage,sleepCoverage:sw.length>0};
 }
 
 export const NIGHT_CURVATURE=88;
@@ -134,16 +135,17 @@ export function heartRefreshState({connected=false,verifiedAt=0,hasData=false,no
  // Display-only overnight wake measure. The first 30 minutes after the first
  // recorded sleep stage and terminal waking are excluded. Unknown gaps are
  // not awake; percentages use observed sleep + awake time in the same window.
-export function overnightAwake(timeline=[]){
+export function overnightAwake(timeline=[],minimumAwakeMinutes=0){
  const sleeping=s=>["light","deep","rem","asleep","sleeping","core"].includes(s.state);
  const valid=timeline.filter(s=>Number.isFinite(s.start)&&Number.isFinite(s.end)&&s.end>s.start).slice().sort((a,b)=>a.start-b.start);
  const asleep=valid.filter(sleeping);if(!asleep.length)return null;
  const start=asleep[0].start+30*MIN,end=Math.max(...asleep.map(s=>s.end));if(end<=start)return null;
- let awake=0,observed=0,count=0;
+ let awake=0,observed=0,count=0,episode=0,previousEnd=null;const finish=()=>{if(episode>0&&episode>=minimumAwakeMinutes){awake+=episode;count++}episode=0};
  for(const s of valid){const duration=Math.max(0,Math.min(end,s.end)-Math.max(start,s.start))/MIN;if(!duration)continue;
   if(sleeping(s)||s.state==="awake")observed+=duration;
-  if(s.state==="awake"){awake+=duration;count++;}
+  if(s.state==="awake"){const a=Math.max(start,s.start),b=Math.min(end,s.end);if(previousEnd!==a)finish();episode+=duration;previousEnd=b;}else{finish();previousEnd=null;}
  }
+ finish();
  return observed>0?{minutes:awake,percent:100*awake/observed,observedMinutes:observed,count}:null;
 }
 

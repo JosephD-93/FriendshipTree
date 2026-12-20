@@ -79,3 +79,5 @@
 .ft-cycle-detail{display:flex;flex-wrap:wrap;gap:4px 9px;padding:4px 8px;font-size:11px;border-radius:var(--ft-ui-radius,8px);background:color-mix(in srgb,currentColor 5%,transparent)}
 .ft-cycle-detail strong{width:100%}
 .ft-cycle-options{flex-wrap:wrap}
+
+.ft-hd-exercise-sessions{margin-top:8px;border:1px solid var(--ft-ui-grid,currentColor);border-radius:var(--ft-ui-radius,10px);padding:8px}.ft-hd-exercise-sessions article{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--ft-ui-grid,currentColor)}.ft-hd-exercise-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center}.ft-hd-exercise-values span{display:grid;gap:2px;min-width:0}.ft-hd-exercise-values small{font-size:var(--ft-ui-caption,12px);overflow-wrap:anywhere}
