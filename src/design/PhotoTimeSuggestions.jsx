@@ -1,0 +1,3 @@
+import React from "react";
+import {storedPhotoTimeWindows} from "./journalLocationEvidence.js";
+export default function PhotoTimeSuggestions({day,photo,onChoose}){let rows=[];try{rows=storedPhotoTimeWindows(localStorage,day,photo)}catch{}if(!rows.length)return null;return <details className="ft-photo-time-suggestions"><summary>Suggested venue time ranges</summary><small>These are possible windows, not exact capture times. Choose a midpoint and adjust it if needed.</small>{rows.map(r=><button type="button" key={r.placeId+":"+r.start+":"+r.end} onClick={()=>onChoose(r.stamp)}><b>{r.label}</b><small>{r.reason} · midpoint estimate</small></button>)}</details>}
