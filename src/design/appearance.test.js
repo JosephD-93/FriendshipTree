@@ -132,7 +132,7 @@ test("studio uses live palette and isolated example data with shared control geo
  assert.match(studio,/function MapSample/);assert.doesNotMatch(studio,/STUDIO_PHONE|STUDIO_TABLET|setDevice\(/);
  assert.match(studio,/identityPaint\(p,c\)/);
  assert.match(studio,/setView\(id\)/);
- assert.match(settings,/<StudioPreview palette=\{p\}/);
+ assert.match(settings,/<StudioPreview palette=\{demoPalette\}/);
  assert.doesNotMatch(studio,/localStorage|indexedDB|fetch\(/);
  assert.match(controls,/minHeight:s\.touch,minWidth:s\.touch/);
  assert.match(read("./CalendarAddMenu.jsx"),/<DesignDialogHeader/);
@@ -225,7 +225,7 @@ test("appearance studio is a full-screen responsive workspace with independent d
  assert.match(css,/\.ft-studio-demos,\.ft-studio-settings\{[^}]*overflow-y:auto/);
  assert.match(css,/\.ft-studio-workspace\[data-phone-pane\]>.ft-studio-demos,\.ft-studio-workspace\[data-phone-pane\]>.ft-studio-settings\{display:block\}/);
  assert.match(preview,/className="ft-studio-preview-svg"/);
- assert.equal((ui.match(/<StudioPreview palette=\{p\}/g)||[]).length,1);
+ assert.equal((ui.match(/<StudioPreview palette=\{demoPalette\}/g)||[]).length,1);
 });
 
 test("studio uses section samples with no device selector or Add demo and the actual balance wheel",async()=>{
@@ -430,3 +430,5 @@ test("habit icon remapping retains multiple palette hues, alpha and monochrome d
 
 import {healthStatusColours} from "./appearance.js";
 test("health status hues stay independent of theme and choose contrasting light/dark variants",()=>{assert.deepEqual(healthStatusColours("#ffffff"),{good:"#16703a",caution:"#87520b",bad:"#b42332"});assert.deepEqual(healthStatusColours("#40382a"),{good:"#68d495",caution:"#f5c368",bad:"#ff8585"});assert.deepEqual(healthStatusColours("#111827"),{good:"#68d495",caution:"#f5c368",bad:"#ff8585"});});
+
+test("device shape presets keep touch sizes and use shared display tokens",()=>{const flat=resolveDisplayScale({rounding:0}),round=resolveDisplayScale({rounding:10}),pill=resolveDisplayScale({rounding:20,shape:"pill"});assert.equal(flat.radiusButton,0);assert.equal(round.radiusButton,10);assert.equal(pill.radiusButton,999);assert.equal(pill.radiusCard,28);assert.equal(pill.touch,48);assert.equal(readDisplay(preferenceStorage({[DISPLAY_KEY]:JSON.stringify({shape:"pill",rounding:20})})).shape,"pill");});

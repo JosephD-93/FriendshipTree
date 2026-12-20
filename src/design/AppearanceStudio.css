@@ -38,3 +38,5 @@
  .ft-studio-demos .ft-studio-preview-choices>button{flex:1 0 auto;min-height:32px!important}
  .ft-studio-wheel-demo{max-width:300px}
 }
+
+.ft-studio-draft-label{font-size:var(--ft-ui-caption,12px);padding:6px 8px;margin-bottom:6px;border:1px dashed var(--ft-ui-grid);border-radius:var(--ft-ui-radius,10px)}.ft-studio-preset-transfer label{min-width:0;overflow-wrap:anywhere}.ft-studio-preset-swatches{display:flex;gap:2px;height:28px}.ft-studio-preset-swatches>span{flex:1;border-radius:3px;border:1px solid var(--ft-ui-grid)}
