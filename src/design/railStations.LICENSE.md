@@ -1,0 +1,2 @@
+# UK railway station reference data
+Unmodified stations.csv from https://github.com/davwheat/uk-railway-stations (davwheat and contributors). Database licensed under the Open Database License (ODbL) v1.0: https://opendatacommons.org/licenses/odbl/1-0/ . Original data and attribution: https://github.com/davwheat/uk-railway-stations . This licence applies to the station database, not the application code.

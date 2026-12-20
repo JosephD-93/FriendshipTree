@@ -13,6 +13,7 @@ export function nextWakeAt({now,lastStarted=0,requested=0,notBefore=0}){
 export function eligibleRecordGroups({storage,account,groups}){
  if(!account)return [];
  return Object.entries(groups).filter(([group,collections])=>{
+  if(group==="nutrition"&&collections.includes("foodLogs")&&storage.getItem("friendshiptree_nutrition_v2_sync_consent:"+account)!=="1")return false;
   if(group!=="planner"&&storage.getItem("friendshiptree_"+group+"_sync_consent:"+account)!=="1")return false;
   return collections.length>0&&collections.every(c=>{
    try{const v=JSON.parse(storage.getItem("friendshiptree_record_sync_v1:"+account+":"+c)||"null");return !!v?.seedId&&Object.hasOwn(v,"head");}catch{return false;}

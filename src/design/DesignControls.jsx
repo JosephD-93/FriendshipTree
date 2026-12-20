@@ -8,7 +8,7 @@ export function surfaceStyle(p,{frame=false,panel=false}={}){
 }
 export function controlStyle(p,{primary=false,selected=false,compact=false}={}){
  const s=p.scale||DESIGN_SCALE;
- return {background:primary?p.accent:p.surface,color:primary?onColour(p.accent):p.text,border:"1px solid "+(selected?p.accent:p.grid),borderRadius:s.radiusButton,minHeight:compact?32:s.touch,padding:Math.max(4,s.spaceSmall+2)+"px "+(s.space+2)+"px",fontSize:s.body};
+ return {background:primary?p.accent:p.surface,color:primary?onColour(p.accent):p.text,border:"1px solid "+(selected?p.accent:p.grid),borderRadius:s.radiusButton,minHeight:s.touch,minWidth:s.touch,padding:Math.max(4,s.spaceSmall+(compact?0:2))+"px "+(s.space+2)+"px",fontSize:s.body};
 }
 export function DesignCard({palette,frame=false,style,children,...props}){
  return <section {...props} style={{...surfaceStyle(palette,{frame}),...style}}>{children}</section>;

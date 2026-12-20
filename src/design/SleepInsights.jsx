@@ -29,7 +29,7 @@ export function SleepBars({main,readiness,palette:p,cardColour}){
  const track=p?mixColour(p.surface,cardColour||p.health,.18):"#222b36",fill=p?mixColour(track,cardColour||p.health,.55):sleep.color,text=onColour(track),fillText=onColour(fill);const durationText=contrastRatio(text,fill)>=4.5?text:fillText;const readyText=contrastRatio(paint.color,track)>=4.5?paint.color:text;
  return <span className="ft-sleep-bars" style={{"--sleep-meter-track":track,"--sleep-meter-text":text,"--sleep-meter-border":p?.grid||"#536074"}}><span className="ft-sleep-meter" aria-label={"Sleep duration: "+fmt(main?.mins)} title={"Sleep duration: "+fmt(main?.mins)} style={{color:durationText,boxShadow:sleep.glow?"0 0 "+(sleep.glow*5)+"px "+fill:"none"}}><span className="ft-sleep-meter-fill" style={{width:sleep.fill*100+"%",background:fill}}/><Moon size={15} aria-hidden="true"/><b>{fmt(main?.mins)}</b></span><span className="ft-sleep-meter ft-readiness-meter" aria-label={label+": "+(score??"—")} title={label+": "+(score??"—")}><ReadinessBolt paint={paint}/><b style={{color:readyText}}>{score??"—"}</b></span></span>;
 }
-export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness,busy,status,onRefresh,onHistory,palette:p,tasks=[],events=[]}){
+export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness,busy,status,onRefresh,onHistory,palette:p,tasks=[],events=[],exerciseEvents=[],cachedWorkouts=null}){
  const [prefs,setPrefs]=useState(()=>sleepPrefs(localStorage)),[period,setPeriod]=useState(30),[durationTarget,setDurationTarget]=useState(()=>sleepDurationTarget(localStorage));
  const history=sleepHistory(archive,day,prefs.days),trend=sleepHistory(archive,day,period),avg=mean(history.map(x=>x.mins)),stages=stageSummary(segments,main),daily=vitals[day]||{},nap=blocks.filter(b=>b.kind==="nap").reduce((a,b)=>a+b.mins,0);
  const [google,setGoogle]=useState(readGoogleHistory);
@@ -45,7 +45,7 @@ export function SleepInsights({day,main,blocks,segments,archive,vitals,readiness
  const section=(title,children)=><section className="ft-sleep-insight-section" style={{borderColor:p.grid,background:p.surface}}><strong>{title}</strong>{children}</section>;
  const delta=Number.isFinite(avg)&&Number.isFinite(main.mins)?Math.round(main.mins-avg):null;
  return <div className="ft-sleep-insights">
- <HealthDashboard day={day} sleep={dashboardSleep} segments={dashboardSegments} vitals={dashboardVitals} history={dashboardHistory} readiness={readiness} estimated={dashboardEstimated} onRefreshVitals={onRefresh} busyVitals={busy} externalSettings sourceControl={<GoogleHealthHistory day={day} auto controlsOnly compact/>}/>
+ <HealthDashboard day={day} sleep={dashboardSleep} segments={dashboardSegments} vitals={dashboardVitals} history={dashboardHistory} readiness={readiness} estimated={dashboardEstimated} onRefreshVitals={onRefresh} busyVitals={busy} externalSettings awakeInStagePlot exerciseEvents={exerciseEvents} cachedWorkouts={cachedWorkouts} sourceControl={<GoogleHealthHistory day={day} auto controlsOnly compact/>}/>
  <MorningCheckIn day={day} events={events}/>
  <div className="ft-pa-footer"><PrivateActivities day={day} icon/></div>
  <SleepArchitectureAnalysis day={day} sleep={dashboardSleep} segments={dashboardSegments} archive={archive} google={google} source={useGoogle?"Google Health":"Health Connect"} days={prefs.days} estimated={dashboardEstimated} tasks={tasks} events={events}/>

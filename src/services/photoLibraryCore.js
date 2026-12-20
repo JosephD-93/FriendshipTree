@@ -1,5 +1,7 @@
 import {hasPhotoIndex,photoWriteTransaction,putPhotoRecord} from "./photoDatabase.js";
 import {FILE_METADATA_FIELDS,photoFileMetadata} from "./photoFileInfo.js";
+import {cleanPhotoEdits,hasPhotoEdits,applyPhotoEdits,samePhotoEdits} from "./photoEditState.js";
+import {cleanFaceTags} from "../design/photoAttendance.js";
 import {saveNativePhoto,readNativePhoto} from "./nativePhotoAccess.js";
 import {fingerprintPhoto} from "./photoInventory.js";
 const idOK=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,200}$/.test(x);
@@ -9,7 +11,7 @@ export const photoKey=(store,r)=>store==="photos"?r.nodeId:r.key;
 const hashText=async text=>"sha256-"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,"0")).join("");
 export async function refIdentity(ref){return hashText(JSON.stringify([ref.store,ref.owner,ref.store==="gallery"?ref.originalKey:"",ref.blobId]));}
 const galleryFields=["sourceType","date","captureDate","taggedNodeIds",...FILE_METADATA_FIELDS];
-function meta(r){const out={};for(const k of galleryFields){if(k==="taggedNodeIds"){if(Array.isArray(r[k]))out[k]=r[k].filter(idOK);}else if(typeof r[k]==="string"&&r[k].length<=1000)out[k]=r[k];}return out;}
+function meta(r){const out={};for(const k of galleryFields){if(k==="taggedNodeIds"){if(Array.isArray(r[k]))out[k]=r[k].filter(idOK);}else if(typeof r[k]==="string"&&r[k].length<=1000)out[k]=r[k];}if(Array.isArray(r.faceTags))out.faceTags=cleanFaceTags(r.faceTags,out.taggedNodeIds||[]);if(hasPhotoEdits(r.photoEdits))out.photoEdits=cleanPhotoEdits(r.photoEdits);return out;}
 export async function makePhotoRef(store,record,ids){
   const key=photoKey(store,record);
   if(typeof key!=="string"||!key||key.length>500)throw Error("Invalid photo record key");
@@ -101,7 +103,7 @@ export function allocatePhotoKey(ref,keys){
   return ref.owner+"_photo_"+(max+1);
 }
 export function recordFromRef(ref,key,dataUrl){
-  return ref.store==="photos"?{nodeId:key,dataUrl,...photoFileMetadata(ref.meta)}:{...meta(ref.meta||{}),key,nodeId:ref.owner,dataUrl,syncOriginalKey:ref.originalKey};
+  return ref.store==="photos"?{nodeId:key,dataUrl,...photoFileMetadata(ref.meta)}:(hasPhotoEdits(ref.meta?.photoEdits)?applyPhotoEdits({...meta(ref.meta||{}),key,nodeId:ref.owner,dataUrl,syncOriginalKey:ref.originalKey},ref.meta.photoEdits):{...meta(ref.meta||{}),key,nodeId:ref.owner,dataUrl,syncOriginalKey:ref.originalKey});
 }
 export async function addLocalPhoto(db,store,record){
   // IDB add (not put) makes an unexpected occupied key fail, never overwrite.
@@ -112,3 +114,6 @@ export async function addLocalPhoto(db,store,record){
   await done;
 }
 
+
+// Update metadata in one transaction; keep image bytes, key and owner unchanged.
+export function mergeLocalPhotoEdits(db,key,ref,edits){return new Promise((resolve,reject)=>{const tx=photoWriteTransaction(db,"gallery"),req=tx.objectStore("gallery").get(key);let changed=false;req.onsuccess=()=>{try{const r=req.result;if(!r||r.nodeId!==ref.owner||(r.syncOriginalKey||r.key)!==ref.originalKey)throw Error("Local gallery record changed; retry");const next=applyPhotoEdits(r,edits);if(!samePhotoEdits(r.photoEdits,next.photoEdits)){putPhotoRecord(tx,"gallery",next);changed=true;}}catch(e){tx.abort?.();reject(e)}};tx.oncomplete=()=>resolve(changed);tx.onerror=tx.onabort=()=>reject(tx.error||Error("Photo metadata update failed"));});}

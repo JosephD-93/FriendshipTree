@@ -1,9 +1,10 @@
+import {markBackupMutation} from "../services/backupMutationJournal.js";
 // Shared, unit-safe presets. Nutrition stays unknown unless explicitly entered.
 export const DRINKS=[
  ["coffee","Coffee",[150,250,350]],["tea","Tea",[150,250,350]],["juice","Juice",[150,250,350]],["fizzy","Soft drink",[150,330,500]],["water","Water",[250,500,750]]
 ];
 export const SIZES=["Small","Medium","Large"];
-export const DRINK_PRESETS_KEY="ft_drink_presets_v1";
+export const DRINK_PRESETS_KEY="ft_drink_presets_v1",DRINK_PRESETS_EVENT="ft-drink-presets-changed";
 const validNumber=(v,max,positive=false)=>typeof v==="number"&&Number.isFinite(v)&&v>=(positive?1:0)&&v<=max;
 export function drinkPresets(raw={}){
  return Object.fromEntries(DRINKS.map(([key,label,volumes])=>[key,volumes.map((ml,i)=>{
@@ -14,6 +15,33 @@ export function drinkPresets(raw={}){
  })]));
 }
 export function readDrinkPresets(storage=localStorage){try{return drinkPresets(JSON.parse(storage.getItem(DRINK_PRESETS_KEY)||"{}"))}catch{return drinkPresets()}}
+function savedPresets(raw){
+ try{const v=JSON.parse(raw);return DRINKS.some(([key])=>Array.isArray(v?.[key])&&v[key].some(r=>validNumber(r?.ml,10000,true)))?drinkPresets(v):null}catch{return null}
+}
+// Explicitly saved preferences are mirrored to native app storage. Defaults are
+// never written merely by opening the editor. Existing browser data is authoritative
+// (including an intentional reset or a user-approved restore).
+export async function hydrateDrinkPresets(storage,prefs){
+ if(!prefs)return readDrinkPresets(storage);
+ const local=savedPresets(storage.getItem(DRINK_PRESETS_KEY));
+ if(local){await prefs.set({key:DRINK_PRESETS_KEY,value:JSON.stringify(local)});return local}
+ const native=savedPresets((await prefs.get({key:DRINK_PRESETS_KEY})).value);
+ if(native){writeDrinkPresets(storage,native);return native}
+ return drinkPresets();
+}
+function writeDrinkPresets(storage,next){
+ const before=storage.getItem(DRINK_PRESETS_KEY),raw=JSON.stringify(next);
+ storage.setItem(DRINK_PRESETS_KEY,raw);
+ markBackupMutation(DRINK_PRESETS_KEY,before,raw,storage);
+ if(typeof window!=="undefined")window.dispatchEvent(new Event(DRINK_PRESETS_EVENT));
+}
+export async function saveDrinkPreset(storage,prefs,key,size,draft){
+ if(!DRINKS.some(d=>d[0]===key)||!Number.isInteger(size)||size<0||size>2)throw Error("Unknown drink preset");
+ const current=readDrinkPresets(storage),next=drinkPresets({...current,[key]:current[key].map((v,i)=>i===size?parseDrinkDraft(draft):v)});
+ writeDrinkPresets(storage,next);
+ if(prefs){try{await prefs.set({key:DRINK_PRESETS_KEY,value:JSON.stringify(next)})}catch{return {presets:next,protected:false}}}
+ return {presets:next,protected:!!prefs};
+}
 export function parseDrinkDraft(draft){
  const out={};
  for(const [k,max,required] of [["ml",10000,true],["kcal",10000,false],["mg",2000,false],["sugar",1000,false]]){
@@ -51,4 +79,30 @@ export function drinkIdentity(r){
 export function fluidSummary(rows,day){
  const drinks=rows.filter(r=>r.day===day&&["drink","caffeine"].includes(r.kind));
  return {ml:drinks.reduce((s,r)=>s+(validNumber(r.ml,10000,true)?r.ml:0),0),kcal:drinks.reduce((s,r)=>s+(validNumber(r.kcal,10000)?r.kcal:0),0),knownCalories:drinks.filter(r=>validNumber(r.kcal,10000)).length,count:drinks.length};
+}
+
+export function changeFoodLogTime(rows,id,day,time,now=new Date()){
+ const target=rows.find(r=>r.id===id&&r.day===day&&["meal","snack","drink","alcohol","caffeine"].includes(r.kind));
+ if(!target)throw Error("Food or drink entry not found");
+ const timestamp=logTime(day,time,now);
+ const updated={...target,time,timestamp};
+ if(target.time!==time)delete updated.diaryPosition;
+ return rows.map(r=>r===target?updated:r).sort((a,b)=>b.timestamp-a.timestamp);
+}
+export function removeFoodLog(rows,id,day){
+ return rows.filter(r=>!(r.id===id&&r.day===day&&["meal","snack","drink","alcohol","caffeine"].includes(r.kind)));
+}
+
+// Snap the food editor to ten-minute slots without selecting a future time or crossing midnight.
+export function foodEditorTime(time,day,now=new Date()){
+ if(!/^\d{2}:\d{2}$/.test(time||""))return "";
+ const [h,m]=time.split(":").map(Number);if(h>23||m>59)return "";
+ let minute=Math.min(1430,Math.round((h*60+m)/10)*10);
+ if(day===localDay(now))minute=Math.min(minute,Math.floor((now.getHours()*60+now.getMinutes())/10)*10);
+ return [Math.floor(minute/60),minute%60].map(v=>String(v).padStart(2,"0")).join(":");
+}
+
+// A drag supplies an explicit consumption time; named meal sections require one.
+export function initialFoodEditorTime(initialTime,day,category,now=new Date()){
+ return foodEditorTime(initialTime||(["breakfast","lunch","dinner","snack"].includes(category)?"":localTime(now)),day,now);
 }

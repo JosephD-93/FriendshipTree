@@ -1,7 +1,6 @@
 import React from "react";
+import DailyFoodOverview from "./DailyFoodOverview.jsx";
 import QuickLogDay from "./QuickLogDay.jsx";
-import QuickFoodDrink from "./QuickFoodDrink.jsx";
-import CronometerHistory from "./CronometerHistory.jsx";
-export default function DailyLogControls({day,palette:p}){
- return <><QuickFoodDrink key={day} day={day} palette={p}/><QuickLogDay day={day} palette={p} foodOnly defaultOpen/><CronometerHistory day={day} palette={p}/><QuickLogDay day={day} palette={p}/></>;
+export default function DailyLogControls({day,palette:p,foodDiaryEntries=[]}){
+ return <><DailyFoodOverview key={day} day={day} palette={p} foodDiaryEntries={foodDiaryEntries}/><details><summary>Other quick logs</summary><QuickLogDay day={day} palette={p}/></details></>;
 }

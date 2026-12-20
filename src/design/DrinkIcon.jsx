@@ -1,6 +1,6 @@
 import React from "react";
 import {DRINKS} from "./drinkPresets.js";
-const originals={coffee:"#997454",tea:"#779966",juice:"#E5A04D",fizzy:"#819FAE",water:"#78A7C8"};
+const originals={coffee:"#65402D",tea:"#C29A6E",juice:"#E5A04D",fizzy:"#819FAE",water:"#78A7C8"};
 const themeRoles={coffee:"social",tea:"routine",juice:"accent",fizzy:"health",water:"work"};
 export function drinkColour(key,p={}){
  return p.habitIconMode==="monochrome"?(p.text||"#CBD5E1"):p.habitIconMode==="theme"?(p[themeRoles[key]]||p.accent||originals[key]):originals[key]||p.accent||"#8099AE";

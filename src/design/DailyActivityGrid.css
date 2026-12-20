@@ -135,20 +135,9 @@
 .ft-daily-location-stay{border-width:3px;border-color:color-mix(in srgb,var(--location-accent) 48%,var(--location-grid));padding:0}
 .ft-daily-location-stay.suggested{border-color:var(--location-accent)}
 .ft-daily-journey{position:absolute;left:2px;width:calc(100% - 4px);background:transparent;border:0;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:pan-y;overflow:hidden}
-.ft-daily-journey-line{position:absolute;left:50%;transform:translateX(-50%);width:4px;border-radius:2px;background:currentColor;pointer-events:none}
-.ft-daily-journey.uncertain .ft-daily-journey-line{opacity:.55}
-.ft-daily-journey-line.full{top:0;bottom:0}
-.ft-daily-journey-line.upper{top:2px;bottom:calc(50% + 12px)}
-.ft-daily-journey-line.lower{top:calc(50% + 12px);bottom:2px}
-.ft-daily-journey-icon{flex:none;max-width:100%;pointer-events:none}
 
-/* Symmetric line segments occupy equal available space around the icon. */
+/* Shared journey arrow uses the full timed interval. */
 .ft-daily-journey{box-sizing:border-box;min-width:0;min-height:0;margin:0;flex-direction:column;gap:4px;justify-content:center}
-.ft-daily-journey-line.upper,.ft-daily-journey-line.lower{display:block;position:static;inset:auto;transform:none;flex:1 1 0;min-height:0;margin:0;width:4px}
-.ft-daily-journey-icon{display:block;order:1;width:16px;height:16px;min-height:16px;margin:0}
-.ft-daily-journey-line.upper{order:0}
-.ft-daily-journey-line.lower{order:2}
-.ft-daily-journey:has(.ft-daily-journey-line.upper){padding:2px 0}
 
 /* Each viewing has one timed task bar and one adjacent, uncropped poster. */
 .ft-daily-watch-pair{position:absolute;display:flex;align-items:stretch;gap:5px;box-sizing:border-box;min-width:0;touch-action:pan-y}
@@ -157,11 +146,11 @@
 .ft-watch-timed-bar strong,.ft-watch-timed-bar>span small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ft-watch-timed-bar>small{font-size:9px;font-variant-numeric:tabular-nums}
 .ft-watch-timed-bar>span small{font-size:9px;font-weight:400}
-.ft-daily-watch-pair .ft-watch-task-poster{flex:0 1 34%;width:34%;max-width:86px;min-width:18px;height:100%;max-height:129px;align-self:center;aspect-ratio:2/3}
-.ft-daily-watch-pair .ft-watch-task-poster img,.ft-watch-condensed-pair .ft-watch-task-poster img{object-fit:contain}
-.ft-watch-condensed-pair{display:grid;grid-template-columns:minmax(60px,auto) minmax(0,1fr) minmax(28px,58px);align-items:stretch;gap:6px}
+.ft-daily-watch-pair .ft-watch-task-poster{flex:0 0 38%;width:38%;max-width:132px;min-width:0;height:auto;max-height:none;align-self:center;aspect-ratio:16/9;position:relative;top:var(--watch-poster-shift,0px);box-sizing:border-box}
+.ft-daily-watch-pair .ft-watch-task-poster img,.ft-watch-condensed-pair .ft-watch-task-poster img{object-fit:cover;object-position:center;width:100%;height:100%;display:block}
+.ft-watch-condensed-pair{display:grid;grid-template-columns:minmax(0,60px) minmax(0,1fr) minmax(0,min(38%,132px));align-items:stretch;gap:6px}
 .ft-watch-condensed-pair .ft-watch-task-button{border:0;min-width:0;font:inherit}
-.ft-watch-condensed-pair .ft-watch-task-poster{width:100%;height:100%;max-height:86px;align-self:center}
+.ft-watch-condensed-pair .ft-watch-task-poster{width:100%;height:auto;aspect-ratio:16/9;max-height:none;align-self:center}
 
 .ft-watch-timed-bar,.ft-watch-condensed-pair .ft-watch-task-button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:3px 5px 16px;min-width:0;overflow:hidden}
 .ft-watch-timed-bar>span{width:100%;max-height:100%}
@@ -241,3 +230,24 @@
 .ft-estimated-sleep-key{position:absolute;top:34px;right:0;width:min(240px,65vw);max-width:calc(100vw - 100px);display:grid;gap:5px;box-sizing:border-box;padding:8px;border:1px solid;border-radius:9px;font-size:10px;line-height:1.3;box-shadow:0 3px 12px #0005;animation:ft-sleep-key-fade 5.25s linear forwards}
 @keyframes ft-sleep-key-fade{0%,90%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.ft-estimated-sleep-key{animation:none}}
+
+.ft-daily-food-marker{width:24px;height:24px;flex:0 0 24px;box-sizing:border-box;border-radius:50%;display:grid;place-items:center;font:inherit;font-size:10px;padding:0;box-shadow:0 1px 6px #0002;cursor:pointer;touch-action:pan-y}
+.ft-daily-food-lane{min-width:0;box-sizing:border-box}
+
+.ft-daily-location-stay{border-color:#718676;background:color-mix(in srgb,#718676 15%,transparent);overflow:visible;width:auto}
+.ft-daily-location-stay[data-confirmation=confirmed]{border-color:#36a66e;background:color-mix(in srgb,#36a66e 18%,transparent)}
+.ft-daily-location-stay:has(.ft-daily-internal-movement){margin-right:5px;max-width:calc(100% - 9px)}
+.ft-daily-internal-movement{position:absolute;left:calc(100% - 2.4px);width:8px;border-radius:4px;background:var(--location-travel);box-shadow:0 0 0 1px var(--location-grid);pointer-events:none;z-index:1}
+
+.ft-daily-location-stay.suggested[data-confirmation=inferred]{border-color:#648577;color:inherit}
+
+.ft-daily-journey>.ft-journey-arrow{height:100%;width:22px;max-width:100%}
+
+.ft-daily-attendee-stack{pointer-events:auto;border:0;background:transparent;padding:0;touch-action:manipulation;cursor:pointer;color:inherit}
+.ft-daily-attendee-stack[aria-expanded=false] .ft-daily-attendee{border-color:#86d5a4}
+
+.ft-daily-attendee-stack.photo-clump{display:grid;grid-template-columns:repeat(2,var(--ft-face-size));grid-auto-rows:var(--ft-face-size);align-content:center;justify-content:center;gap:0;overflow:visible}
+.ft-daily-attendee-stack.photo-clump .ft-daily-attendee{margin:0;box-shadow:0 0 0 1px var(--ft-face-outline,#24382c)}
+.ft-daily-attendee-stack.photo-clump:has(.ft-daily-attendee:only-child){grid-template-columns:var(--ft-face-size)}
+
+.ft-daily-watch-pair .ft-watch-timed-bar{padding:2px 30px 2px 4px;justify-content:center;gap:0}.ft-daily-watch-pair .ft-watch-timed-bar>span{min-height:0;overflow:hidden;display:grid;align-content:center}.ft-daily-watch-pair .ft-watch-timed-bar strong{line-height:1.05}.ft-daily-watch-pair .ft-watch-duration{right:4px;bottom:3px}.ft-daily-watch-pair .ft-watch-task-poster,.ft-watch-condensed-pair .ft-watch-task-poster{border-width:1px;overflow:hidden;padding:0;box-shadow:none}

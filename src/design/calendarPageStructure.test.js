@@ -199,7 +199,8 @@ test("daily photo previews fill their frames, full-size images stay uncropped, a
  const css=readFileSync(new URL("./CalendarPhotoView.css",import.meta.url),"utf8"),dailyCss=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8"),adventure=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");
  assert.match(css,/\.ft-daily-time-grid \.ft-cal-photo-rail \.ft-cal-photo-tile:not\(\.ft-watch-poster-tile\) img\{object-fit:cover;object-position:center/);
  assert.match(css,/\.ft-cal-photo-overlay>img\{[^}]*object-fit:contain/);
- assert.match(css,/\.ft-cal-photo-tile\.ft-watch-poster-tile img\{object-fit:contain/);
+ assert.match(css,/\.ft-cal-photo-tile\.ft-watch-poster-tile img\{object-fit:cover/);
+ assert.match(css,/\.ft-cal-photo-tile\.ft-watch-poster-tile\{aspect-ratio:16\/9/);
  assert.doesNotMatch(css,/max-width:calc\(100cqw - 10px\)/);
  assert.match(dailyCss,/\.ft-daily-location-stay>span\{[^}]*transform:rotate\(180deg\)/);
  assert.match(adventure,/<strong>Unidentified<\/strong>/);
@@ -207,15 +208,25 @@ test("daily photo previews fill their frames, full-size images stay uncropped, a
 
 test("Adventure multi-select exposes journey merge alongside same-location corrections",()=>{const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/onPointerDown=\{e=>holdRow\(e,m\)\}/);assert.match(view,/applySameJourneySelection\(day,timelineRows,multi,journeyDraft/);assert.match(view,/journeyMulti\?confirmSameJourney:confirmSameLocation/);assert.match(view,/Same journey/);assert.match(view,/range.includesStay&&!window.confirm/);});
 
-test("daily journey rail uses centred fixed-size icons or lines according to available height",()=>{
- assert.match(dailyGridSource,/showIcon=h>=20,showSegments=showIcon&&h>=40/);
- assert.match(dailyGridSource,/ft-daily-journey-line full/);
- assert.match(dailyGridSource,/ft-daily-journey-line upper/);
- assert.match(dailyGridSource,/ft-daily-journey-line lower/);
- assert.match(dailyGridSource,/size=\{16\} className="ft-daily-journey-icon"/);
- const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");
+import {WALKING_STEPS,RUNNING_STEPS,journeyArrowLayout} from "./journeyArrowModel.js";
+test("daily journey rail uses shared downward arrows with fixed-size central mode icons",()=>{
+ assert.match(dailyGridSource,/<JourneyArrow mode=\{j.mode\} height=\{h\}\/>/);
+ const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8"),arrow=readFileSync(new URL("./JourneyArrow.jsx",import.meta.url),"utf8"),arrowCss=readFileSync(new URL("./JourneyArrow.css",import.meta.url),"utf8");
  assert.match(css,/\.ft-daily-location-stay\{border-width:3px/);
- assert.match(css,/\.ft-daily-journey-line\{position:absolute;left:50%/);
+ assert.match(arrow,/<JourneyModeIcon mode=\{mode\} size=\{18\}/);
+ assert.match(arrowCss,/\.ft-journey-mode-icon\{[^}]*top:50%/);
+ assert.match(arrowCss,/\.ft-journey-arrowhead\{[^}]*bottom:0/);
+ assert.deepEqual(journeyArrowLayout("walking",35),{showIcon:false,short:false});
+ assert.deepEqual(journeyArrowLayout("walking",36),{showIcon:true,short:false});
+ assert.deepEqual(journeyArrowLayout("unknown",80),{showIcon:false,short:false});
+ assert.deepEqual(journeyArrowLayout("train",5),{showIcon:false,short:true});
+ assert.deepEqual(WALKING_STEPS.map(s=>s.y),[12,12]);
+ assert.deepEqual(WALKING_STEPS.map(s=>s.angle),[0,0]);
+ assert.equal(RUNNING_STEPS.length,3);
+ assert.equal(RUNNING_STEPS[0].x,RUNNING_STEPS[2].x);
+ assert.notEqual(RUNNING_STEPS[0].x,RUNNING_STEPS[1].x);
+ assert.ok(RUNNING_STEPS[0].y<RUNNING_STEPS[1].y&&RUNNING_STEPS[1].y<RUNNING_STEPS[2].y);
+ parse(arrow,{sourceType:"module",plugins:["jsx"]});
 });
 
 import {sampleTemplates,validateTemplate,applySchoolDays,schoolDates,updateSchoolDay} from "./schoolDayModel.js";
@@ -335,3 +346,102 @@ test("expanded sleep metrics anchor to the full card bottom right; journal tiles
  assert.match(dailyGridSource,/position:"absolute",right:0,bottom:0,width:"75%"/);
  assert.match(css,/\.ft-cal-photo-tile:not\(\.ft-watch-poster-tile\) img\{object-fit:cover/);
 });
+
+test("quick-add menus share measured navigation geometry and adaptive branching",()=>{
+ const branch=readFileSync(new URL("./AddBranchMenu.jsx",import.meta.url),"utf8");
+ const calendar=readFileSync(new URL("./CalendarAddMenu.jsx",import.meta.url),"utf8");
+ assert.ok(source.includes('"data-ft-add-tab":isAddTab?"true":undefined'));
+ assert.ok(branch.includes('[data-ft-add-tab="true"]'));
+ assert.match(branch,/getBoundingClientRect\(\)/);
+ const layout=readFileSync(new URL("./quickAddLayout.js",import.meta.url),"utf8");
+ assert.match(branch,/quickAddLayout\(w,h,nav\?\.getBoundingClientRect\(\),add\?\.getBoundingClientRect\(\)\)/);
+ assert.match(layout,/QUICK_ADD_TILE=54/);
+ assert.match(layout,/flexDirection:"row-reverse"/);
+ assert.match(layout,/alignItems:"flex-end"/);
+ for(const code of [branch,calendar]){
+  assert.ok(code.includes("{anchorStyle,rowStyle:quickAddRowStyle,presetsStyle:quickAddPresetsStyle}=useQuickAddAnchor()"));
+  assert.ok(code.includes("width:QUICK_ADD_TILE,height:QUICK_ADD_TILE")||code.includes("width:edge,height:edge,minWidth:edge"));
+  assert.ok(code.includes("style={quickAddRowStyle}"));
+  assert.ok(code.includes("style={quickAddPresetsStyle}"));
+  assert.ok(!code.includes("50% - 110px"));
+  parse(code,{sourceType:"module",plugins:["jsx"]});
+ }
+});
+
+import {snapQuickAddMinute,quickAddTime,timedQuickAddKinds} from "./calendarQuickAddDrag.js";
+test("quick-add drop times snap to the nearest 15 minutes, within the visible day",()=>{
+ assert.equal(quickAddTime(snapQuickAddMinute(10*60+7)), "10:00");
+ assert.equal(quickAddTime(snapQuickAddMinute(10*60+8)), "10:15");
+ assert.equal(quickAddTime(snapQuickAddMinute(361,367)), "06:15");
+ assert.equal(quickAddTime(snapQuickAddMinute(1439)), "23:45");
+ assert.ok(timedQuickAddKinds.includes("watch"));
+ assert.ok(!timedQuickAddKinds.includes("shopping"));
+});
+test("quick-add drag captures the pointer, rejects invalid drops and passes the selected time to editors",()=>{
+ const gesture=readFileSync(new URL("./calendarQuickAddDrag.js",import.meta.url),"utf8");
+ const watch=readFileSync(new URL("./WatchJournal.jsx",import.meta.url),"utf8");
+ const food=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8");
+ const photo=readFileSync(new URL("./CalendarPhotoImport.jsx",import.meta.url),"utf8");
+ assert.match(gesture,/setPointerCapture\(e.pointerId\)/);
+ assert.match(gesture,/onPointerCancel:/);
+ assert.match(gesture,/if\(valid\)onDrop\(kind,target\)/);
+ assert.match(gesture,/elementsFromPoint\(x,y\)/);
+ assert.match(addMenuSource,/\.\.\.handlers\(key\)/);
+ assert.match(addMenuSource,/initialStart=\{dropTime\}/);
+ assert.match(addMenuSource,/startTask\(target.day,target.time\)/);
+ assert.match(dailyGridSource,/snapQuickAddMinute\(raw,cut\)/);
+ assert.match(dailyGridSource,/data-ft-quick-add-grid=\{day\}/);
+ assert.match(watch,/addOnly\?initial\(day,initialStart\):null/);
+ assert.match(watch,/initial\(d.day,d.start\)/);
+ assert.match(food,/initialFoodEditorTime\(initialTime,target,mealCategory\)/);
+ assert.match(addMenuSource,/initialTime=\{dropTime\}/);
+ assert.match(photo,/journalPhotoTimeChoices\(day,details\.captureOffset&&captureLocal\?localStamp\(captureLocal\):capture,fallback,initialTime,/);
+ assert.match(photo,/choices\.find\(c=>c\.source==="selected-time"\)\|\|choices\.find\(c=>c\.source==="capture"\)/);
+ assert.match(photo,/stamp:preferred\?\.stamp/);
+ for(const code of [gesture,watch,food,photo,addMenuSource,dailyGridSource])parse(code,{sourceType:"module",plugins:["jsx"]});
+});
+
+import {quickAddLayout} from "./quickAddLayout.js";
+test("quick add uses measured side rail even in portrait; branches inward and then perpendicular",()=>{
+ const w=900,h=1400,n={left:824,right:900,top:0,bottom:1400,width:76,height:1400},a={left:824,right:900,top:1150,bottom:1226,width:76,height:76};
+ const right=quickAddLayout(w,h,n,a);
+ assert.equal(right.side,true);assert.equal(right.anchorStyle.right,84);assert.equal(right.anchorStyle.flexDirection,"row-reverse");
+ assert.equal(right.rowStyle.flexDirection,"column-reverse");assert.ok(right.anchorStyle.maxHeight>54);
+ assert.equal(w-right.anchorStyle.right,n.left-8);
+ assert.equal(right.anchorStyle.maxWidth,808);
+ const left=quickAddLayout(w,h,{...n,left:0,right:76},{...a,left:0,right:76,top:150,bottom:226});
+ assert.equal(left.anchorStyle.left,84);assert.equal(left.anchorStyle.flexDirection,"row");assert.equal(left.rowStyle.flexDirection,"column");assert.equal(left.anchorStyle.top,161);
+});
+test("bottom bar retains vertical primary row and horizontal sub-branches",()=>{
+ const result=quickAddLayout(412,890,{left:0,right:412,top:820,bottom:890,width:412,height:70},{left:309,right:412,top:820,bottom:890,width:103,height:70});
+ assert.equal(result.side,false);assert.equal(result.anchorStyle.bottom,78);assert.equal(result.anchorStyle.flexDirection,"column");assert.equal(result.rowStyle.flexDirection,"row-reverse");assert.ok(result.anchorStyle.maxHeight>5*54);
+});
+
+test("daily view ends after the selected date without a second-day preview",()=>{assert.doesNotMatch(source,/nextTimeline|setNextOpen/);assert.match(source,/className:"ft-daily-planner-timetable"\},Timeline\(\{date:day\}\)\)/);assert.match(dailyGridSource,/<DailyReviewPanel key=\{day\} selectedDay=\{day\} compact/);});
+
+test("map quick-add opens once on click, suppresses post-drag clicks and guards backdrop dismissal",()=>{
+ const nav=source.slice(source.indexOf('"data-ft-add-tab":isAddTab'),source.indexOf('"data-ft-add-tab":isAddTab')+3900);
+ assert.match(nav,/onClick:e=>\{if\(tab.action\)\{if\(isAddTab&&suppressBottomAddClick.current/);
+ assert.match(nav,/tab.action\(\)/);
+ assert.match(nav,/if\(d\?\.moved\)\{suppressBottomAddClick.current=true/);
+ assert.doesNotMatch(nav,/else\{setShowAddMenu\(p=>!p\)\}/);
+ assert.match(nav,/onPointerCancel:isAddTab/);
+ const menu=readFileSync(new URL("./AddBranchMenu.jsx",import.meta.url),"utf8");
+ assert.match(menu,/backdropPress.current\|\|e.detail===0/);
+ assert.equal((menu.match(/aria-label="Close add menu" \{\.\.\.backdrop\}/g)||[]).length,2);
+});
+
+import {journalPhotoTimeChoices as photoTimeChoicesForDrag} from "./calendarPhotoModel.js";
+test("photo time choices preserve the explicit timeline drop time independently of capture and file dates",()=>{
+ const choices=photoTimeChoicesForDrag("2026-12-18","2026-12-17T15:00:00","2026-12-19T10:42","20:15",[]);
+ assert.equal(choices.find(c=>c.source==="selected-time").stamp,"2026-12-18T20:15");
+ assert.equal(choices.find(c=>c.source==="capture").stamp,"2026-12-17T15:00");
+ assert.equal(choices.find(c=>c.source==="file-modified").stamp,"2026-12-19T10:42");
+ assert.equal(photoTimeChoicesForDrag("2026-12-18","","2026-12-19T10:42","20:15",[])[0].stamp,"2026-12-18T20:15");
+});
+
+import postcss from "postcss";
+test("journey and daily stylesheets parse as valid CSS before production build",()=>{for(const path of ["./DailyActivityGrid.css","./AdventureReview.css","./JourneyArrow.css"]){const content=readFileSync(new URL(path,import.meta.url),"utf8");assert.doesNotThrow(()=>postcss.parse(content),path);}});
+
+test("daily location editor receives the same photo and journal evidence as the full Journey Tidier",()=>{assert.match(dailyGridSource,/initialJourneyId=\{journeySelection\} healthData=\{healthData\} photos=\{attendancePhotos\} journalNotes=\{journalNotes\}/);assert.match(dailyGridSource,/photoAttendanceCards\(placed,attendancePhotos,people\)/);});
+test("landscape viewing art reserves visual space independently of the timed bar",()=>{assert.match(dailyGridSource,/watchVisualBounds\(c,at,cut,height\)/);assert.match(dailyGridSource,/--watch-poster-shift/);const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/\.ft-daily-watch-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);assert.match(css,/\.ft-watch-condensed-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);});

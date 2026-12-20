@@ -1,11 +1,12 @@
-import React,{useState,useRef} from "react";
+import React,{useState,useRef,useEffect} from "react";
 import {LogInfo} from "./LogControls.jsx";
-import {readCronometer,writeCronometer,parseCronometer,mergeCronometer,nutritionStats,foodLibrary,recurringMeals,foodIdentity} from "./cronometerHistory.js";
+import {CRONO_EVENT,readCronometer,writeCronometer,parseCronometer,mergeCronometer,nutritionStats,foodLibrary,recurringMeals,foodIdentity} from "./cronometerHistory.js";
 import {calendarDateKey} from "./calendarWeek.js";
 const fmt=n=>Number.isFinite(n)?Math.round(n*10)/10:"—";
 const display=k=>k.replace(/^./,c=>c.toUpperCase());
 export default function CronometerHistory({day,palette:p}){
  const [data,setData]=useState(readCronometer),[notice,setNotice]=useState(""),[error,setError]=useState(""),[pending,setPending]=useState(null),[query,setQuery]=useState(""),[limit,setLimit]=useState(30),[period,setPeriod]=useState("all"),[showAll,setShowAll]=useState(false),[thresholdDraft,setThresholdDraft]=useState(()=>String(readCronometer().threshold??""));const input=useRef(null);
+ useEffect(()=>{const refresh=()=>{const next=readCronometer();setData(next);setThresholdDraft(String(next.threshold??""));setPending(null)};window.addEventListener(CRONO_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(CRONO_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);
  const save=next=>{try{writeCronometer(next);setData(next);setError("");return true}catch(e){setError("Could not save history: "+e.message);return false}};
  const today=calendarDateKey(new Date()),start=new Date(day+"T12:00:00");if(period!=="all")start.setDate(start.getDate()-Number(period)+1);
  const stats=nutritionStats(data,{from:period==="all"?"":calendarDateKey(start),to:day,today}),record=stats.days[day],foods=data.foods.filter(r=>r.day===day).sort((a,b)=>a.time.localeCompare(b.time)),library=foodLibrary(data),meals=recurringMeals(data);

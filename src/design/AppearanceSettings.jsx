@@ -1,3 +1,4 @@
+import {AddMenuSettings} from "./AddBranchMenu.jsx";
 import HapticSettings from "./HapticSettings.jsx";
 import WidgetStudio from "./WidgetStudio.jsx";
 import HabitIcon from "./HabitIcon.jsx";
@@ -9,6 +10,8 @@ import DesignIcon from "./DesignIcon.jsx";
 import "./AppearanceStudio.css";
 import StudioPreview from "./StudioPreview.jsx";
 import InspirationStudio from "./InspirationStudio.jsx";
+import AppearancePresetTransfer from "./AppearancePresetTransfer.jsx";
+import {appearanceWithPreset} from "./appearancePreset.js";
 import AppearanceComponentCatalogue from "./AppearanceComponentCatalogue.jsx";
 import React,{useState,useEffect,useRef} from "react";
 import {DIMENSIONS} from "./balanceGeometry.js";
@@ -20,6 +23,7 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   const [studioOpen,setStudioOpen]=useState(false);
   const [phonePane,setPhonePane]=useState("settings");
   const [demoPane,setDemoPane]=useState("screens");
+  const [inspirationPreview,setInspirationPreview]=useState(null),[importPreview,setImportPreview]=useState(null);
   const dialogRef=useRef(null);
   useEffect(()=>{
     if(!studioOpen)return;
@@ -34,6 +38,9 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   const mode=previewDark?"dark":"light";
   const d=normalizeDisplay(display);
   const p=resolveDesignPalette(a,previewDark,d);
+  const draft=importPreview||inspirationPreview;
+  const demoPalette=draft?{...resolveDesignPalette({...a,...(Object.hasOwn(draft,"presentation")?{presentation:draft.presentation}:{}),...(Object.hasOwn(draft,"categoryColours")?{categoryColours:draft.categoryColours}:{}),...(Object.hasOwn(draft,"categoryFamily")?{categoryFamily:draft.categoryFamily}:{}),...(Object.hasOwn(draft,"habitIconMode")?{habitIconMode:draft.habitIconMode}:{})},previewDark,draft.deviceDisplay||d),...draft[mode]}:p;
+  function applyPreset(preset,applyDisplay=false){const id="custom-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);onChange(appearanceWithPreset(a,preset,id));if(applyDisplay&&preset.deviceDisplay)onDisplayChange?.(normalizeDisplay(preset.deviceDisplay));setEditing(null);setPicker(null);setInspirationPreview(null);setImportPreview(null);}
   const setDisplay=patch=>onDisplayChange?.(normalizeDisplay({...d,...patch}));
   const presentation=a.presentation||{strength:100,placement:"filled"};
   const updatePresentation=patch=>onChange({...a,presentation:{...presentation,...patch}});
@@ -57,6 +64,7 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   const warning=[[p.text,p.background],[p.text,p.surface],[p.text,p.frame],[p.muted,p.background],[p.muted,p.surface],[p.muted,p.frame]].some(([fg,bg])=>contrastRatio(fg,bg)<4.5);
   return <>
     <HapticSettings/>
+    <AddMenuSettings/>
     <WidgetStudio palette={p}/>
     <DesignButton palette={p} onClick={()=>setStudioOpen(true)} style={{width:"100%"}}><DesignIcon name="cfg"/>Open Appearance Studio</DesignButton>
     {studioOpen&&createPortal(<dialog ref={dialogRef} className="ft-appearance-studio" aria-labelledby="ft-studio-title" onCancel={e=>{e.preventDefault();setStudioOpen(false)}} onClick={e=>e.stopPropagation()} onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()} style={{...designVariables(p),background:p.background,color:p.text,fontSize:S.body}}>
@@ -65,14 +73,16 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
     <div className="ft-studio-workspace" data-phone-pane={phonePane}>
     <section className="ft-studio-demos" aria-label="Live demos">
     <nav aria-label="Preview type" style={{display:"flex",gap:S.spaceSmall,marginBottom:S.space}}><DesignButton palette={p} selected={demoPane==="screens"} aria-pressed={demoPane==="screens"} onClick={()=>setDemoPane("screens")}>Screen demos</DesignButton><DesignButton palette={p} selected={demoPane==="components"} aria-pressed={demoPane==="components"} onClick={()=>setDemoPane("components")}>Component sheet</DesignButton></nav>
-    {demoPane==="components"?<AppearanceComponentCatalogue palette={p}/>:<StudioPreview palette={p}/> }
+    {draft&&<div className="ft-studio-draft-label" style={{color:demoPalette.text,background:demoPalette.surface}}>Unsaved {importPreview?"import":"inspiration"} preview</div>}
+    <div style={{...designVariables(demoPalette),background:demoPalette.background,color:demoPalette.text,borderRadius:demoPalette.scale.radiusCard}}>{demoPane==="components"?<AppearanceComponentCatalogue palette={demoPalette}/>:<StudioPreview palette={demoPalette}/>}</div>
     </section>
     <section className="ft-studio-settings" aria-label="Appearance settings">
     <p style={{fontSize:S.caption,color:p.muted,margin:"0 0 10px"}}>Choose a shared palette. Adjust how distinct category colours look without changing their saved colours. Visual coverage is being extended across the app.</p>
     <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,marginBottom:S.space}}>
       {[true,false].map(d=><button key={String(d)} type="button" aria-pressed={previewDark===d} onClick={()=>setPreviewDark(d)} style={{...button,flex:1,borderColor:previewDark===d?p.accent:p.grid}}>{d?"Dark preview":"Light preview"}</button>)}
     </div>
-    <InspirationStudio palette={p} previewDark={previewDark} display={d} atCapacity={a.custom.length>=MAX_CUSTOM_PALETTES} onApply={theme=>{if(a.custom.length>=MAX_CUSTOM_PALETTES)return;const id="custom-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);const {name,dark,light,presentation}=theme;onChange({...a,selected:id,custom:[...a.custom,{id,name,dark,light}],presentation});setEditing(null);setPicker(null)}}/>
+    <InspirationStudio palette={p} previewDark={previewDark} display={d} atCapacity={a.custom.length>=MAX_CUSTOM_PALETTES} onPreview={setInspirationPreview} onApply={applyPreset}/>
+    <AppearancePresetTransfer palette={p} appearance={a} display={d} name={choices.find(([id])=>id===a.selected)?.[1]} atCapacity={a.custom.length>=MAX_CUSTOM_PALETTES} onPreview={setImportPreview} onApply={applyPreset}/>
     <div style={{display:"grid",gap:S.space}}>
       {choices.map(([id,label])=>{const q=resolvePalette({...a,selected:id},previewDark);return <button key={id} type="button" aria-pressed={a.selected===id} onClick={()=>select(id)} style={{...button,textAlign:"left",borderColor:a.selected===id?p.accent:p.grid,display:"flex",flexWrap:"wrap",alignItems:"center",gap:S.space}}><span style={{flex:1,minWidth:0}}>{label}{a.selected===id?" ✓":""}</span><span style={{display:"flex",gap:2}}>{["background","frame","accent","routine","work","health"].map(k=><span key={k} style={{width:12,height:17,borderRadius:2,background:q[k],border:"1px solid "+p.grid}}/>)}</span></button>})}
     </div>
@@ -105,7 +115,8 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
       <p style={{fontSize:p.scale.caption,color:p.muted,margin:"6px 0"}}>Independent of your other devices. Applies to supported controls and cards; calendar time scale and map zoom stay separate.</p>
       <div role="group" aria-label="Display density" style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,margin:"8px 0"}}>{["compact","balanced","spacious"].map(key=><button type="button" key={key} aria-pressed={d.density===key} onClick={()=>setDisplay({density:key})} style={{...button,flex:1,borderColor:d.density===key?p.accent:p.grid}}>{key[0].toUpperCase()+key.slice(1)}</button>)}</div>
       <label style={{display:"block",marginTop:12}}>Text size <span style={{float:"right"}}>{d.text}%</span><input type="range" min={90} max={125} step={5} value={d.text} onChange={e=>setDisplay({text:Number(e.target.value)})} style={{display:"block",width:"100%",accentColor:p.accent}}/></label>
-      <label style={{display:"block",marginTop:12}}>Corner rounding <span style={{float:"right"}}>{d.rounding}px</span><input type="range" min={0} max={20} step={2} value={d.rounding} onChange={e=>setDisplay({rounding:Number(e.target.value)})} style={{display:"block",width:"100%",accentColor:p.accent}}/></label>
+      <div role="group" aria-label="Shape presets" style={{display:"flex",gap:S.spaceSmall,marginTop:12}}>{[["Flat",0],["Rounded",10],["Pill",20]].map(([label,r])=><button type="button" key={label} aria-pressed={label==="Pill"?d.shape==="pill":!d.shape&&d.rounding===r} style={{...button,flex:1,borderRadius:label==="Pill"?999:r}} onClick={()=>setDisplay({rounding:r,shape:label==="Pill"?"pill":null})}>{label}</button>)}</div>
+      <label style={{display:"block",marginTop:12}}>Corner rounding <span style={{float:"right"}}>{d.shape==="pill"?"Pill":d.rounding+"px"}</span><input type="range" min={0} max={20} step={2} value={d.rounding} onChange={e=>setDisplay({rounding:Number(e.target.value),shape:null})} style={{display:"block",width:"100%",accentColor:p.accent}}/></label>
       <button type="button" style={{...button,marginTop:8}} onClick={()=>onDisplayChange?.({...DISPLAY_DEFAULTS})}>Reset display settings</button>
     </DesignCard>
     <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,marginTop:S.space}}><input aria-label="New palette name" value={name} onChange={e=>setName(e.target.value)} maxLength={48} placeholder="Palette name" style={{...button,flex:"1 1 120px",minWidth:0}}/><button type="button" disabled={a.custom.length>=MAX_CUSTOM_PALETTES} onClick={create} style={button}>Create</button></div>

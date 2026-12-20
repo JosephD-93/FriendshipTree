@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {DEFAULT_REVEAL,normalizeReveal,readReveal,saveReveal,mixPixel,flakeSpec} from "./privateRevealModel.js";
+test("one-second defaults and bounded appearance settings",()=>{assert.deepEqual(normalizeReveal(),DEFAULT_REVEAL);assert.deepEqual(normalizeReveal({duration:Infinity,count:900,size:-5,speed:4,variable:false}),{duration:1000,count:80,size:2,speed:2,variable:false});});
+test("colour transition has exact endpoints and a midpoint",()=>{assert.deepEqual(mixPixel([0,200,0],[200,0,0],0),[0,200,0]);assert.deepEqual(mixPixel([0,200,0],[200,0,0],.5),[100,100,0]);assert.deepEqual(mixPixel([0,200,0],[200,0,0],1),[200,0,0]);});
+test("uniform or deterministic varied flakes",()=>{const same=Array.from({length:10},(_,i)=>flakeSpec(i,{...DEFAULT_REVEAL,variable:false}).size);assert.ok(same.every(x=>x===4));const sizes=Array.from({length:10},(_,i)=>flakeSpec(i,DEFAULT_REVEAL).size);assert.ok(new Set(sizes).size>1);assert.ok(sizes.every(x=>x>=2.6&&x<=5.8));});
+test("only numeric appearance settings are persisted",()=>{const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};saveReveal(storage,{duration:800,title:"private title",color:"#aabbcc"});assert.equal(readReveal(storage).duration,800);assert.ok(![...data.values()][0].includes("private title"));});

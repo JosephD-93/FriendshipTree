@@ -25,3 +25,57 @@
 .ft-hd-info-dialog{border-radius:var(--ft-ui-card-radius,14px);border-color:var(--ft-ui-grid,currentColor);font-size:var(--ft-ui-body,14px)}
 .ft-hd-info-dialog>div{padding:var(--ft-ui-space-large,16px)}
 .ft-hd-info-dialog button{min-height:var(--ft-ui-touch,44px);border-radius:var(--ft-ui-radius,10px)}
+
+.ft-stage-composition{display:grid;gap:4px;min-width:0;margin:0 -5px}
+.ft-stage-chart-tools,.ft-stage-chart-options{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 5px}
+.ft-stage-chart-modes{display:flex;gap:3px;padding:2px;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:var(--ft-ui-radius,10px)}
+.ft-stage-chart-modes button,.ft-stage-info{background:transparent;color:inherit;border:0;border-radius:var(--ft-ui-radius,8px);padding:5px 9px;font:inherit;font-size:12px;cursor:pointer}
+.ft-stage-chart-modes button[aria-pressed=true]{background:color-mix(in srgb,currentColor 15%,transparent);font-weight:700}
+.ft-stage-chart-modes button:disabled{opacity:.4}
+.ft-stage-info{display:grid;place-items:center;min-width:30px}
+.ft-stage-plot{width:100%;height:auto;display:block;overflow:visible;font-variant-numeric:tabular-nums}
+.ft-stage-plot text{fill:currentColor;font-size:10px}
+.ft-stage-plot .ft-stage-name{font-size:12px;font-weight:700}
+.ft-stage-plot .ft-stage-axis,.ft-stage-plot .ft-stage-ref-label{font-size:9px;opacity:.75}
+.ft-stage-plot .ft-stage-range-label{font-size:9px}
+.ft-stage-plot .ft-stage-today{fill:#17212d;font-size:12px;font-weight:750}
+.ft-stage-plot .ft-stage-minutes{opacity:.7;font-size:10px}
+.ft-stage-median-pill{fill:var(--ft-ui-surface,#1d3348);stroke:currentColor;stroke-opacity:.55;stroke-width:.8}
+.ft-stage-plot .ft-stage-median-text{font-size:10px;font-weight:650}
+.ft-stage-centre-line{stroke:currentColor;opacity:.6;stroke-width:1}
+.ft-stage-grid-line{stroke:currentColor;stroke-dasharray:2 4;opacity:.18;stroke-width:.7}
+.ft-stage-track{stroke:currentColor;opacity:.16;stroke-width:1}
+.ft-stage-population-line{stroke:currentColor;stroke-dasharray:2 2;opacity:.72;stroke-width:1}
+.ft-stage-label-leader{stroke:currentColor;stroke-width:.6;opacity:.6;fill:none}
+.ft-stage-chart-options label{display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer}
+.ft-stage-chart-options input{accent-color:var(--ft-ui-accent,#498f84)}
+.ft-stage-awake{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3px 5px;color:#b3a18d;font-size:12px}
+.ft-stage-awake span,.ft-stage-info-row{display:flex;align-items:center;gap:6px}
+.ft-stage-awake i,.ft-stage-info-row i{width:8px;height:8px;border-radius:50%;flex:none;background:#b3a18d}
+.ft-stage-info-panel{border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:var(--ft-ui-radius,10px);padding:8px;display:grid;gap:6px}
+.ft-stage-info-row{align-items:flex-start;font-size:12px}
+.ft-stage-info-row i{margin-top:4px}
+.ft-stage-info-row div{display:grid;gap:2px}
+.ft-stage-info-panel small{margin:0}
+
+/* Full-width, shared-scale cycle bars; stage detail is opt-in. */
+.ft-cycle-composition{display:grid;gap:3px;margin:0 -5px;min-width:0}
+.ft-cycle-legend{min-height:27px}
+.ft-cycle-key{display:flex;flex-wrap:wrap;gap:4px 9px;align-items:center;font-size:11px}
+.ft-cycle-key span,.ft-cycle-detail span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.ft-cycle-key i,.ft-cycle-detail i{display:inline-block;width:7px;height:7px;border-radius:50%;flex:none}
+.ft-cycle-row{display:grid;gap:1px;width:100%;min-width:0;padding:2px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:var(--ft-ui-radius,8px)}
+.ft-cycle-row[aria-expanded=true]{background:color-mix(in srgb,currentColor 5%,transparent)}
+.ft-cycle-row:focus-visible,.ft-stage-info:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.ft-cycle-row-heading{display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:12px;line-height:1.2}
+.ft-cycle-total{font-variant-numeric:tabular-nums;font-size:12px;padding:1px 5px;border-radius:8px;background:color-mix(in srgb,currentColor 10%,transparent)}
+.ft-cycle-incomplete{font-weight:400;opacity:.65;font-size:10px}
+.ft-cycle-bar,.ft-cycle-axis{width:100%;height:auto;display:block;overflow:visible}
+.ft-cycle-bar text,.ft-cycle-axis text{font-variant-numeric:tabular-nums;fill:currentColor;font-size:10px}
+.ft-cycle-bar .ft-cycle-label{fill:#17212d;font-size:10px;font-weight:750;paint-order:stroke;stroke:none}
+.ft-cycle-grid-line{stroke:currentColor;opacity:.2;stroke-width:.65;stroke-dasharray:2 3}
+.ft-cycle-median-line{stroke:currentColor;stroke-width:1.2;stroke-dasharray:2 2;filter:drop-shadow(0 0 .5px #17212d)}
+.ft-cycle-axis .ft-stage-axis{font-size:9px;opacity:.75}
+.ft-cycle-detail{display:flex;flex-wrap:wrap;gap:4px 9px;padding:4px 8px;font-size:11px;border-radius:var(--ft-ui-radius,8px);background:color-mix(in srgb,currentColor 5%,transparent)}
+.ft-cycle-detail strong{width:100%}
+.ft-cycle-options{flex-wrap:wrap}

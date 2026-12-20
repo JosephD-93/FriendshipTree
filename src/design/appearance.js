@@ -46,7 +46,7 @@ export function normalizePresentation(raw){
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return null;
  return {strength:Number.isFinite(raw.strength)?Math.max(0,Math.min(100,Math.round(raw.strength))):100,placement:["outline","tinted","filled"].includes(raw.placement)?raw.placement:"filled"};
 }
-export const DESIGN_SCALE=Object.freeze({spaceSmall:4,space:8,spaceLarge:16,radiusSmall:6,radiusButton:10,radiusCard:14,radiusPanel:20,iconSmall:16,icon:20,iconLarge:24,touch:44,floating:52,body:14,caption:12,heading:18});
+export const DESIGN_SCALE=Object.freeze({spaceSmall:4,space:8,spaceLarge:16,radiusSmall:6,radiusButton:10,radiusCard:14,radiusPanel:20,iconSmall:16,icon:20,iconLarge:24,touch:48,floating:52,body:14,caption:12,heading:18});
 export function mixColour(a,b,t){
  if(!hex(a)||!hex(b))return hex(a)?a:"#64748B";
  const amount=Math.max(0,Math.min(1,Number.isFinite(t)?t:0));
@@ -88,14 +88,14 @@ export const DISPLAY_KEY="ft_display_appearance_v1";
 export const DISPLAY_DEFAULTS=Object.freeze({density:"balanced",text:100,rounding:10});
 export function normalizeDisplay(raw){
  const bounded=(v,lo,hi,fallback)=>Number.isFinite(v)?Math.min(hi,Math.max(lo,Math.round(v))):fallback;
- return {density:["compact","balanced","spacious"].includes(raw?.density)?raw.density:"balanced",text:bounded(raw?.text,90,125,100),rounding:bounded(raw?.rounding,0,20,10)};
+ return {density:["compact","balanced","spacious"].includes(raw?.density)?raw.density:"balanced",text:bounded(raw?.text,90,125,100),rounding:bounded(raw?.rounding,0,20,10),...(raw?.shape==="pill"?{shape:"pill"}:{})};
 }
 export function readDisplay(storage){
  try{return normalizeDisplay(JSON.parse(storage.getItem(DISPLAY_KEY)))}catch{return normalizeDisplay(null)}
 }
 export function resolveDisplayScale(raw){
  const d=normalizeDisplay(raw),factor={compact:.8,balanced:1,spacious:1.25}[d.density],font=d.text/100,r=d.rounding;
- return {...DESIGN_SCALE,spaceSmall:Math.round(4*factor),space:Math.round(8*factor),spaceLarge:Math.round(16*factor),radiusSmall:Math.round(r*.6),radiusButton:r,radiusCard:Math.round(r*1.4),radiusPanel:Math.round(r*2),body:Math.round(14*font),caption:Math.round(12*font),heading:Math.round(18*font),touch:Math.max(44,Math.round(44*factor)),floating:Math.max(52,Math.round(52*factor)),fontFactor:font,densityFactor:factor};
+ return {...DESIGN_SCALE,spaceSmall:Math.round(4*factor),space:Math.round(8*factor),spaceLarge:Math.round(16*factor),radiusSmall:d.shape==="pill"?12:Math.round(r*.6),radiusButton:d.shape==="pill"?999:r,radiusCard:d.shape==="pill"?28:Math.round(r*1.4),radiusPanel:d.shape==="pill"?32:Math.round(r*2),body:Math.round(14*font),caption:Math.round(12*font),heading:Math.round(18*font),touch:Math.max(DESIGN_SCALE.touch,Math.round(DESIGN_SCALE.touch*factor)),floating:Math.max(52,Math.round(52*factor)),fontFactor:font,densityFactor:factor};
 }
 
 // Portals mounted under document.body inherit the same semantic tokens as the app shell.

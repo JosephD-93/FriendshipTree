@@ -102,3 +102,55 @@ test("duration targets are validated; efficiency requires recorded sleep informa
  assert.equal(inlineSleepEfficiency({},[],{minutes:420,awake:60},null),87.5);
  assert.equal(inlineSleepEfficiency({},[],{minutes:420},null),null);
 });
+
+import {overnightAwake} from "./healthDashboardModel.js";
+import {stagePlot,stageValuePosition,stageValueStatus,stageChartPrefs} from "./sleepArchitectureAnalysis.js";
+test("overnight awake excludes settling, final waking and unknown gaps; clips the 30 minute boundary",()=>{
+ const s=(a,b,state)=>({start:a*60000,end:b*60000,state});
+ const timeline=[s(0,10,"awake"),s(10,35,"light"),s(35,45,"awake"),s(45,100,"deep"),s(100,110,"unknown"),s(110,120,"awake"),s(120,190,"rem"),s(190,200,"awake")];
+ const a=overnightAwake(timeline);assert.equal(a.minutes,15);assert.equal(a.observedMinutes,140);assert.equal(a.count,2);assert.equal(a.percent,100*15/140);
+ assert.equal(overnightAwake([s(0,10,"awake"),s(10,200,"light"),s(200,210,"awake")]).minutes,0);
+ assert.equal(overnightAwake([s(0,20,"light")]),null);
+ assert.equal(sleepCycles([s(0,10,"awake"),s(10,200,"light"),s(200,210,"awake")]).awakenings,0);
+});
+test("centred stage chart shares a median origin and never clips current values or reference limits",()=>{
+ const night={percentages:{light:75,deep:5,rem:20},summary:{minutes:{light:300,deep:20,rem:80}}};
+ const personal={ranges:{light:{lo:50,hi:65,median:58},deep:{lo:14,hi:23,median:19},rem:{lo:20,hi:28,median:23}}};
+ const centred=stagePlot(night,personal,"centred",true);assert.equal(centred.mode,"centred");
+ for(const row of centred.rows){assert.equal(stageValuePosition(row.usual.median,row,centred),.5);for(const v of [row.value,row.lo,row.hi,row.usual.lo,row.usual.hi])assert.ok(stageValuePosition(v,row,centred)>=0&&stageValuePosition(v,row,centred)<=1);}
+ assert.equal(stageValueStatus(centred.rows[0]),"above");assert.equal(stageValueStatus(centred.rows[1]),"below");assert.equal(stageValueStatus(centred.rows[2]),"usual");
+ assert.equal(stagePlot(night,null,"centred").mode,"absolute");assert.equal(stagePlot(night,personal,"absolute").max,80);
+ assert.equal(stagePlot({...night,percentages:{light:92,deep:3,rem:5}},personal,"absolute").max,100);
+ assert.deepEqual(stageChartPrefs({getItem:()=>null}),{mode:"centred",grid:true,population:true});
+});
+
+import {cyclePlot,cycleChartPrefs} from "./sleepArchitectureAnalysis.js";
+test("compact cycle bars retain a shared time scale and include tiny and unknown segments",()=>{
+ const s=(a,b,state)=>({start:a*60000,end:b*60000,state});
+ const a=cyclePlot([{start:0,minutes:90,complete:true,segments:[s(0,50,"light"),s(50,51,"deep"),s(51,90,"rem")]},{start:90*60000,minutes:150,complete:false,segments:[s(90,160,"light"),s(160,230,"rem")]}]);
+ assert.equal(a.max,150);assert.equal(a.median,90);
+ assert.equal(a.rows[0].segments.find(s=>s.key==="deep").minutes,1);
+ assert.equal(a.rows[1].segments.at(-1).key,"unknown");assert.equal(a.rows[1].segments.at(-1).end,150);
+ assert.equal(cyclePlot([{minutes:20,complete:false,segments:[s(0,20,"light")]}]).median,null);
+ assert.deepEqual(cycleChartPrefs({getItem:()=>null}),{grid:true,median:true,labels:true});
+});
+
+import {workoutWindows,confirmedExerciseWindows,mergeExerciseWindows} from "./healthDashboardModel.js";
+test("exercise heart chart uses native and cached workout windows without duplicate readings",()=>{
+ const day="2026-12-18",start=Date.parse(day+"T00:00:00"),end=start+86400000;
+ const samples=[{startDate:day+"T15:15:00",value:120},{startDate:day+"T15:30:00",value:150},{startDate:day+"T16:30:00",value:70}];
+ const cache=workoutWindows([{date:day+"T15:00:00",duration:60}],"cache");
+ const native=[{startDate:day+"T15:00:00",endDate:day+"T16:00:00"}];
+ const sleep=[{start:day+"T00:00:00",end:day+"T07:00:00"}];
+ let result=groupHeart(samples,sleep,native,start,end,cache);
+ assert.equal(result.exercise.n,2);assert.equal(result.exercise.median,135);assert.equal(result.exerciseSessions,1);assert.equal(result.day.n,1);
+ result=groupHeart(samples,sleep,null,start,end,cache);assert.equal(result.exercise.n,2);assert.equal(result.day,null);assert.equal(result.workoutCoverage,false);
+ assert.equal(groupHeart([],sleep,native,start,end).exerciseSessions,1);
+ assert.equal(workoutWindows([{startDate:day+"T15:00:00",duration:3600}])[0].end,cache[0].end);
+});
+test("only confirmed exercise activities provide extra exercise windows",()=>{
+ const event={date:"2026-12-18",startTime:"15:00",endTime:"16:00",title:"Climbing"};
+ const rows=confirmedExerciseWindows([{...event,plannerStatus:"planned"},{...event,plannerStatus:"completed"},{...event,title:"Chemistry lesson",plannerStatus:"completed"},{...event,plannerStatus:"completed",allDay:true}]);
+ assert.equal(rows.length,1);assert.equal(rows[0].end-rows[0].start,3600000);
+ assert.equal(mergeExerciseWindows(rows,rows).length,1);
+});

@@ -48,7 +48,7 @@ function ensure(c,surfaces,minimum=4.5){
 }
 export function generateInspirationTheme(colours,{style="balanced",faithfulness=70,locked=[]}={}){
  const input=colours.filter(valid).slice(0,6);if(!input.length)throw Error("Choose at least one colour");
- const cfg=INSPIRATION_STYLES[style]||INSPIRATION_STYLES.balanced;
+ const cfg=Object.hasOwn(INSPIRATION_STYLES,style)?INSPIRATION_STYLES[style]:INSPIRATION_STYLES.balanced;
  const faith=Number.isFinite(faithfulness)?clamp(faithfulness,0,100)/100:.7;
  const anchor=input.find(c=>hsl(c)[1]>.12)||input[0], [baseHue,baseSat]=hsl(anchor);
  const ordered=[...input.filter(c=>locked.includes(c)),...input.filter(c=>!locked.includes(c))];
@@ -73,5 +73,5 @@ export function inspirationPreset({name,colours,style,faithfulness,locked,theme,
  return {schemaVersion:1,kind:"friendshiptree-appearance-inspiration",name:String(name||"Inspiration").slice(0,48),
   inspiration:{colours:colours.filter(valid).slice(0,6),style,faithfulness,locked:locked.filter(c=>valid(c)&&colours.includes(c))},
   palette:{dark:cleanPalette(theme.dark),light:cleanPalette(theme.light)},presentation:{...theme.presentation},
-  deviceDisplay:{density:display.density,text:display.text,rounding:display.rounding}};
+  deviceDisplay:{density:display.density,text:display.text,rounding:display.rounding,...(display.shape==="pill"?{shape:"pill"}:{})}};
 }
