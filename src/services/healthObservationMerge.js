@@ -1,3 +1,4 @@
+import {unionGoogleSwimObservations} from "./swimObservationMerge.js";
 // Provider observations are not user-authored deletion logs. Never sum
 // overlapping aggregates, and never infer a source from a device or fetch time.
 const own=(v,k)=>v&&Object.hasOwn(v,k);
@@ -56,6 +57,7 @@ export function reconcileHealthObservations({collection,base,local,remote,equal}
    if(record)resolved.set(id,record);
    continue;
   }
+  if(collection==="googleHistory"&&(l.field==="swims"||r.field==="swims")){const union=unionGoogleSwimObservations(...(Array.isArray(b?.value)?[b.value]:[]),l.value,r.value);if(union){resolved.set(id,{...l,value:union});continue;}conflicts.push({id,base:b||null,local:l,remote:r});continue;}
   if(equal(l,r))continue;
   if(collection==="sleepArchive"){
    const union=safeSleepUnion(l.value,r.value);

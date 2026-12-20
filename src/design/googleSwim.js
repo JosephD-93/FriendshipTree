@@ -1,4 +1,5 @@
 // Google Health v4, read-only activity/fitness scope.
+import {unionGoogleSwimObservations} from "../services/swimObservationMerge.js";
 import {dayKey,swimTimeline} from "./swimmingJournal.js";
 import {shiftDay} from "./googleHealth.js";
 const root="https://health.googleapis.com/v4/users/me/dataTypes/",num=v=>v!==null&&v!==undefined&&String(v).trim()&&Number.isFinite(Number(v))?Number(v):null;
@@ -42,7 +43,7 @@ export async function readGoogleSwimDay(http,token,day){
  return {swims:normalizeGoogleSwims(results[0].value,lengthsAvailable?results[1].value:[],day),lengthsAvailable};
 }
 export function matchGoogleSwim(w,rows){if(!w||!Array.isArray(rows))return null;const matches=rows.filter(r=>{const overlap=Math.max(0,Math.min(w.endMs,r.endMs)-Math.max(w.startMs,r.startMs));return overlap/(w.endMs-w.startMs)>=.7&&overlap/(r.endMs-r.startMs)>=.7;});return matches.length===1?matches[0]:null;}
-export function mergeGoogleSwims(old=[],incoming=[]){const next=new Map(old.map(r=>[r.id,r]));for(const r of incoming){const prior=next.get(r.id);next.set(r.id,prior?{...r,poolLength:r.poolLength??prior.poolLength,distanceMeters:r.distanceMeters??prior.distanceMeters,lengthCount:r.lengthCount??prior.lengthCount,activeSeconds:r.activeSeconds??prior.activeSeconds,swimLengths:r.swimLengths.length?r.swimLengths:prior.swimLengths,swimRests:r.swimLengths.length?r.swimRests:prior.swimRests}:r);}return [...next.values()].sort((a,b)=>a.startMs-b.startMs);}
-export function enrichGoogleSwim(w,r){return r?{...w,startMs:r.startMs,endMs:r.endMs,calendarOnly:false,recorded:true,approximateEnd:false,distanceMeters:r.distanceMeters??w.distanceMeters,poolLength:r.poolLength,lengthCount:r.lengthCount,activeSeconds:r.activeSeconds,swimLengths:r.swimLengths,swimRests:r.swimRests,googleSwim:true}:w;}
+export function mergeGoogleSwims(old=[],incoming=[]){const union=unionGoogleSwimObservations(old,incoming);if(!union)throw Error("Google swimming records disagree with saved observations. Existing history retained; review the provider data before retrying.");return union;}
+export function enrichGoogleSwim(w,r){return r?{...w,startMs:r.startMs,endMs:r.endMs,calendarOnly:false,recorded:true,approximateEnd:false,distanceMeters:r.distanceMeters??w.distanceMeters,poolLength:r.poolLength,lengthCount:r.lengthCount,activeSeconds:r.activeSeconds,swimLengths:r.swimLengths?.length?r.swimLengths:w.swimLengths,swimRests:r.swimLengths?.length?r.swimRests:w.swimRests,googleSwim:true}:w;}
 
 export async function readGoogleSwimRange(http,token,from,to){const results=await Promise.allSettled(["exercise","swim-lengths-data"].map(t=>readGoogleSwimPoints(http,token,t,from,to)));if(results.some(r=>r.status==="rejected"&&r.reason?.status===401))throw Object.assign(Error("Google Health token expired"),{status:401});if(results[0].status==="rejected")throw results[0].reason;const lengthsAvailable=results[1].status==="fulfilled",days={};for(let day=from;day<to;day=shiftDay(day,1)){days[day]=normalizeGoogleSwims(results[0].value,lengthsAvailable?results[1].value:[],day);}return {days,lengthsAvailable};}
