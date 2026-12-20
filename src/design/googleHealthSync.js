@@ -1,6 +1,6 @@
 import {registerPlugin,CapacitorHttp} from "@capacitor/core";
 import {readGoogleHealthRange,mergeGoogleHistory,shiftDay} from "./googleHealth.js";
-import {readGoogleSwimDay,mergeGoogleSwims} from "./googleSwim.js";
+import {readGoogleSwimDay,readGoogleSwimRange,mergeGoogleSwims} from "./googleSwim.js";
 const auth=registerPlugin("GoogleDriveAuthorization");
 export const VERIFIED_KEY="friendshiptree.googleHealth.lastVerified";
 const CACHE_KEY="friendshiptree.googleHealth.history.v1", ACCOUNT_KEY="friendshiptree.googleHealth.account.v1";
@@ -52,8 +52,9 @@ export async function readPrivateHeart(day){if(!localStorage.getItem(VERIFIED_KE
 // Live, scoped read on opening a swim (silent) or explicitly refreshing it.
 // Reuse the verified Google identity and existing account-aware health-history sync.
 let swimRunning=false;
-export async function syncGoogleSwim(day,{interactive=false}={}){
+export async function syncGoogleSwim(day,{interactive=false,historyDays=1}={}){
  if(!localStorage.getItem(VERIFIED_KEY))throw Error("Connect Google Health in settings first.");
+ if(![1,30].includes(historyDays))throw Error("Unsupported swim history period");
  if(swimRunning)throw Error("Swimming data is already refreshing.");
  swimRunning=true;
  try{
@@ -66,12 +67,12 @@ export async function syncGoogleSwim(day,{interactive=false}={}){
    if(!id)throw Error("Google Health identity missing");
    const prior=localStorage.getItem(ACCOUNT_KEY);
    if(prior&&prior!==String(id))throw Error("Google Health account changed. Verify the intended account first.");
-   const result=await readGoogleSwimDay(CapacitorHttp,token,day);
+   const result=historyDays===1?await readGoogleSwimDay(CapacitorHttp,token,day):await readGoogleSwimRange(CapacitorHttp,token,shiftDay(day,-29),shiftDay(day,1));
    if(!localStorage.getItem(VERIFIED_KEY))throw Error("Google Health disconnected during refresh");
    const current=localStorage.getItem(ACCOUNT_KEY);if(current&&current!==String(id))throw Error("Google Health account changed during refresh");
-   const old=readGoogleHistory(),swims=mergeGoogleSwims(old[day]?.swims||[],result.swims);
+   const old=readGoogleHistory(),next={...old};for(const [date,swims] of Object.entries(result.days||{[day]:result.swims})){if(!swims.length)continue;next[date]={...old[date],swims:mergeGoogleSwims(old[date]?.swims||[],swims)};}
    localStorage.setItem(ACCOUNT_KEY,String(id));
-   localStorage.setItem(CACHE_KEY,JSON.stringify({...old,[day]:{...old[day],swims}}));
+   localStorage.setItem(CACHE_KEY,JSON.stringify(next));
    window.dispatchEvent(new Event(HEALTH_EVENT));
    return result;
   };
