@@ -12,6 +12,7 @@ import {useSymptomSession} from "./symptomSession.js";
 import {dayRows as symptomDayRows} from "./symptomModel.js";
 import {nightStagePath,sleepCycles} from "./healthDashboardModel.js";
 import {dailyAttendeeGroups} from "./dailyAttendeeGroups.js";
+import {photoAttendanceCards} from "./photoAttendance.js";
 import {displayPhoto} from "../services/photoThumbnails.js";
 import React,{useState,useRef,useEffect,useMemo} from "react";
 import {setSchoolAttendance} from "./schoolDayModel.js";
@@ -178,22 +179,22 @@ function DailyActivityEditor({draft,setDraft,person,appearance,onAppearance,pale
  return wide?content:createPortal(<div className={"ft-daily-activity-floating"+(draft.floatTop?" above":"")}>{content}</div>,document.body);
 }
 function DailyAttendeeRail({groups,people,at,cut,height,scale,palette}){
- const byId=new Map(people.map(p=>[p.id,p]));
+ const byId=new Map(people.map(p=>[p.id,p]));const [collapsed,setCollapsed]=useState({}),lastTap=useRef(null);const toggle=id=>setCollapsed(prev=>({...prev,[id]:!prev[id]}));const tap=(e,id)=>{e.stopPropagation();if(e.detail===0){toggle(id);return}const now=Date.now();if(lastTap.current?.id===id&&now-lastTap.current.time<400){lastTap.current=null;toggle(id)}else lastTap.current={id,time:now};};
  return <aside className="ft-daily-attendee-rail" aria-label="People in activities" style={{height,background:palette.background}}>
  {groups.map(group=>{
    const attendees=group.ids.map(id=>byId.get(id)).filter(Boolean);
-   const top=at(Math.max(cut,group.start)),h=Math.max(14,at(group.end)-at(Math.max(cut,group.start)));
-   const size=Math.min(24,Math.max(12,h-2));
-   const capacity=Math.max(1,Math.min(4,Math.floor((h-2)/Math.max(10,size-6))));
-   const shown=attendees.length>capacity?attendees.slice(0,Math.max(0,capacity-1)):attendees;
-   return <div key={group.id} className="ft-daily-attendee-stack" style={{top,height:h,"--ft-face-size":size+"px"}} title={attendees.map(p=>p.label||p.id).join(", ")} aria-label={attendees.map(p=>p.label||p.id).join(", ")}>
+   const top=at(Math.max(cut,group.start)),h=Math.max(group.photoAttendance?32:14,at(group.end)-at(Math.max(cut,group.start)));
+   const size=group.photoAttendance&&!collapsed[group.id]?15:Math.min(24,Math.max(12,h-2));
+   const capacity=group.photoAttendance?4:Math.max(1,Math.min(4,Math.floor((h-2)/Math.max(10,size-6))));
+   const shown=collapsed[group.id]?[]:attendees.length>capacity?attendees.slice(0,Math.max(0,capacity-1)):attendees;
+   return <button type="button" key={group.id} className={"ft-daily-attendee-stack"+(group.photoAttendance&&!collapsed[group.id]?" photo-clump":"")} onClick={e=>tap(e,group.id)} aria-expanded={!collapsed[group.id]} style={{top,height:h,"--ft-face-size":size+"px"}} title={attendees.map(p=>p.label||p.id).join(", ")} aria-label={attendees.map(p=>p.label||p.id).join(", ")}>
      {shown.map(p=><span className="ft-daily-attendee" key={p.id} title={p.label}>{p.img?<img src={displayPhoto(p.img)} alt={p.label||"Attendee"}/>:<span>{(p.label||"?").slice(0,1)}</span>}</span>)}
-     {shown.length<attendees.length&&<span className="ft-daily-attendee">+{attendees.length-shown.length}</span>}
-   </div>;
+     {shown.length<attendees.length&&<span className="ft-daily-attendee">{collapsed[group.id]?attendees.length:"+"+(attendees.length-shown.length)}</span>}
+   </button>;
  })}
  </aside>;
 }
-export default function DailyActivityGrid({day,palette:p,now,events=[],locationTasks=[],locationEvents=[],setLocationTasks,setLocationEvents,healthData,healthLoading,onRefreshHealth,gestures,hourFormat="24",hourPosition="center",onOpenHealth,onCreate,onChange,onShortTitle,person={id:"me"},appearance,onAppearance,condensed=false,calendarPhotos=[],photoSettings,onDateStep,onToday,people=[],onTagPhoto,foodDiaryEntries=[],onDeleteFoodDiaryEntry}){
+export default function DailyActivityGrid({day,palette:p,now,events=[],locationTasks=[],locationEvents=[],setLocationTasks,setLocationEvents,healthData,healthLoading,onRefreshHealth,gestures,hourFormat="24",hourPosition="center",onOpenHealth,onCreate,onChange,onShortTitle,person={id:"me"},appearance,onAppearance,condensed=false,calendarPhotos=[],attendancePhotos=calendarPhotos,photoSettings,onDateStep,onToday,people=[],onTagPhoto,foodDiaryEntries=[],onDeleteFoodDiaryEntry}){
  const privateCards=usePrivateCards(day);
  const [quickFoodLogs,setQuickFoodLogs]=useState(()=>readQuickLogs());
  useEffect(()=>{const refresh=()=>setQuickFoodLogs(readQuickLogs());const storage=e=>{if(e.key===null||e.key===QUICK_LOG_KEY)refresh()};window.addEventListener(QUICK_LOG_EVENT,refresh);window.addEventListener("storage",storage);refresh();return()=>{window.removeEventListener(QUICK_LOG_EVENT,refresh);window.removeEventListener("storage",storage)}},[]);
@@ -287,7 +288,7 @@ export default function DailyActivityGrid({day,palette:p,now,events=[],locationT
  const timedCards=folded?timelineCards.filter(c=>c.kind==="main-sleep"||c.start<sleepStart||c.end>sleepEnd):cards;
  const groups=[];for(const c of timedCards.sort((a,b)=>a.start-b.start||a.end-b.end)){let g=groups.at(-1);if(!g||c.start>=g.end){g={end:c.end,cards:[]};groups.push(g)}g.end=Math.max(g.end,c.end);g.cards.push(c)}
  const placed=groups.flatMap(g=>{const ends=[];const items=g.cards.map(c=>{let lane=ends.findIndex(x=>x<=c.start);if(lane<0)lane=ends.length;ends[lane]=c.end;return {...c,lane}});return items.map(c=>({...c,lanes:ends.length}))});
- const attendeeGroups=dailyAttendeeGroups(placed,people,cut,scale,at);
+ const attendeeGroups=dailyAttendeeGroups(photoAttendanceCards(placed,attendancePhotos,people),people,cut,scale,at);
  const watchPhotoConflict=watchCards.some(c=>shownPhotos.some(photo=>photoMinute(photo)<c.end&&photoMinute(photo)+120>c.start));
  const collage=photoLayout(photoSettings).placement==="overlap"&&!watchPhotoConflict;
  const photoShared=c=>collage&&(c.lane+1)/c.lanes>.5&&shownPhotos.some(p=>{const top=Math.max(0,at(photoMinute(p))-52);return top<at(c.end)&&top+104>at(Math.max(cut,c.start))});

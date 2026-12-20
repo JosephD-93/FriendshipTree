@@ -1,5 +1,6 @@
 import {hasPhotoIndex,photoWriteTransaction,putPhotoRecord} from "./photoDatabase.js";
 import {FILE_METADATA_FIELDS,photoFileMetadata} from "./photoFileInfo.js";
+import {cleanFaceTags} from "../design/photoAttendance.js";
 import {saveNativePhoto,readNativePhoto} from "./nativePhotoAccess.js";
 import {fingerprintPhoto} from "./photoInventory.js";
 const idOK=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,200}$/.test(x);
@@ -9,7 +10,7 @@ export const photoKey=(store,r)=>store==="photos"?r.nodeId:r.key;
 const hashText=async text=>"sha256-"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,"0")).join("");
 export async function refIdentity(ref){return hashText(JSON.stringify([ref.store,ref.owner,ref.store==="gallery"?ref.originalKey:"",ref.blobId]));}
 const galleryFields=["sourceType","date","captureDate","taggedNodeIds",...FILE_METADATA_FIELDS];
-function meta(r){const out={};for(const k of galleryFields){if(k==="taggedNodeIds"){if(Array.isArray(r[k]))out[k]=r[k].filter(idOK);}else if(typeof r[k]==="string"&&r[k].length<=1000)out[k]=r[k];}return out;}
+function meta(r){const out={};for(const k of galleryFields){if(k==="taggedNodeIds"){if(Array.isArray(r[k]))out[k]=r[k].filter(idOK);}else if(typeof r[k]==="string"&&r[k].length<=1000)out[k]=r[k];}if(Array.isArray(r.faceTags))out.faceTags=cleanFaceTags(r.faceTags,out.taggedNodeIds||[]);return out;}
 export async function makePhotoRef(store,record,ids){
   const key=photoKey(store,record);
   if(typeof key!=="string"||!key||key.length>500)throw Error("Invalid photo record key");
