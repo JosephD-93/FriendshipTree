@@ -38,7 +38,9 @@ export function workoutHeartSummary(samples,w,now=Date.now()){
  const s=data.sessions[0];if(!s)return null;
  // A cached rounded-minute duration cannot establish the exact end needed for recovery.
  const recovery=!w.approximateEnd&&now>=w.endMs+70000?recoveryReadings(samples,w.endMs):null;
- return {...s,recovery:recovery?recovery.end-recovery.after:null};
+ const byTime=new Map();for(const raw of samples||[]){const t=stamp(raw.startDate??raw.start),v=Number(raw.value);if(!finite(t)||t<w.startMs||t>=w.endMs||!finite(v)||v<20||v>260)continue;if(byTime.has(t)&&byTime.get(t)!==v)byTime.set(t,null);else if(!byTime.has(t))byTime.set(t,v);}
+ const points=[...byTime].sort((a,b)=>a[0]-b[0]);const runs=[];let run=[];for(const [t,v] of points){if(v===null||run.length&&t-run.at(-1).t>30000){if(run.length)runs.push(run);run=[];}if(v!==null)run.push({t,v});}if(run.length)runs.push(run);
+ return {...s,heartRuns:runs,recovery:recovery?recovery.end-recovery.after:null};
 }
 export async function readWorkoutHeart(w,health,{interactive=false,now=Date.now()}={}){
  if(!health)throw Error("Health Connect is unavailable on this device.");
