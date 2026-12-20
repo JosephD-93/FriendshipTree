@@ -1,5 +1,5 @@
 import React,{useRef,useState} from "react";
-import {Users,Map,Check,X} from "lucide-react";
+import {Users,Map as MapIcon,Check,X} from "lucide-react";
 import {displayPhoto} from "../services/photoThumbnails.js";
 import {cleanFaceTags,isTagPerson,setFaceTag,tagPeopleGroups,photoStackCells} from "./photoAttendance.js";
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||"null")??fallback}catch{return fallback}};
@@ -7,7 +7,7 @@ function PersonFace({person}){return person.img?<img src={displayPhoto(person.im
 export default function PhotoFaceTagger({photo,people=[],onTagPhoto,stamp}){
  const [tags,setTags]=useState(()=>[...new Set(photo.taggedNodeIds||[])]),[faces,setFaces]=useState(()=>cleanFaceTags(photo.faceTags,photo.taggedNodeIds||[])),[active,setActive]=useState(""),[mode,setMode]=useState("list"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[search,setSearch]=useState("");
  const busyRef=useRef(false),swipe=useRef(null),image=useRef(null);
- const persons=people.filter(isTagPerson),byId=new Map(persons.map(p=>[p.id,p])),groups=tagPeopleGroups(people,read("ft_links",[])),filtered=p=>String(p.label||p.name||"").toLowerCase().includes(search.trim().toLowerCase()),cells=photoStackCells(persons.filter(filtered),read("ft_feed_positions",{}));
+ const persons=people.filter(isTagPerson),byId=new globalThis.Map(persons.map(p=>[p.id,p])),groups=tagPeopleGroups(people,read("ft_links",[])),filtered=p=>String(p.label||p.name||"").toLowerCase().includes(search.trim().toLowerCase()),cells=photoStackCells(persons.filter(filtered),read("ft_feed_positions",{}));
  const save=async(next,marks)=>{if(busyRef.current)return false;busyRef.current=true;setBusy(true);setError("");try{await onTagPhoto(photo.key,next,marks);setTags(next);setFaces(marks);return true}catch(e){setError(e.message||"Could not save tags. Try again.");return false}finally{busyRef.current=false;setBusy(false)}};
  const place=async e=>{e.stopPropagation();if(!active||!byId.has(active)||busyRef.current||!image.current)return;const r=image.current.getBoundingClientRect();if(!r.width||!r.height)return;const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x<0||x>1||y<0||y>1)return;const id=active,next=[...new Set([...tags,id])];if(await save(next,setFaceTag(faces,id,x,y)))setActive("");};
  const choose=id=>{if(!busyRef.current)setActive(a=>a===id?"":id)};
@@ -19,7 +19,7 @@ export default function PhotoFaceTagger({photo,people=[],onTagPhoto,stamp}){
   <div className={"ft-face-tag-image"+(active?" choosing":"")}><img ref={image} src={photo.dataUrl} alt="Journal photo" onClick={place}/>{faces.map(t=><button type="button" key={t.personId} className={"ft-face-marker"+(active===t.personId?" selected":"")} style={{left:t.x*100+"%",top:t.y*100+"%"}} aria-label={"Tagged "+(byId.get(t.personId)?.label||t.personId)} onClick={e=>{e.stopPropagation();choose(t.personId)}}><span>{byId.get(t.personId)?.label||"Tagged person"}</span></button>)}</div>
   <span className="ft-photo-tag-time">{stamp}</span>
   {onTagPhoto&&<section className="ft-cal-photo-people ft-face-picker">
-   <header onPointerDown={start} onPointerUp={end} onPointerCancel={()=>swipe.current=null}><strong><Users size={16}/> {active?"Tap "+(byId.get(active)?.label||"their")+"’s face":"Tag people"}</strong><div role="group" aria-label="People picker view"><button type="button" aria-pressed={mode==="list"} onClick={()=>setMode("list")}><Users size={16}/> List</button><button type="button" aria-pressed={mode==="map"} onClick={()=>setMode("map")}><Map size={16}/> Stack</button></div></header>
+   <header onPointerDown={start} onPointerUp={end} onPointerCancel={()=>swipe.current=null}><strong><Users size={16}/> {active?"Tap "+(byId.get(active)?.label||"their")+"’s face":"Tag people"}</strong><div role="group" aria-label="People picker view"><button type="button" aria-pressed={mode==="list"} onClick={()=>setMode("list")}><Users size={16}/> List</button><button type="button" aria-pressed={mode==="map"} onClick={()=>setMode("map")}><MapIcon size={16}/> Stack</button></div></header>
    <input type="search" aria-label="Find a person" placeholder="Find a person" value={search} onChange={e=>setSearch(e.target.value)}/>
    {active&&<small>Tap their face to tag or move the marker. <button type="button" disabled={busy} onClick={async()=>{if(await save([...new Set([...tags,active])],faces))setActive("")}}>Tag without marking a face</button></small>}
    <div className="ft-face-picker-scroll" onPointerDown={start} onPointerUp={end} onPointerCancel={()=>swipe.current=null}>

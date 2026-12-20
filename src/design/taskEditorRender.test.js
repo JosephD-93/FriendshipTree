@@ -20,3 +20,14 @@ test("embedded Add Task editor renders actual fields and template dropdown witho
  const html=mod.exports.render();
  assert.match(html,/Task name/);assert.match(html,/Activity template/);assert.match(html,/One-off task/);assert.match(html,/Save task/);assert.match(html,/Back/);assert.match(html,/disabled=""/);assert.doesNotMatch(html,/ft-task-overlay/);
 });
+
+test("opening a journal photo renders the actual face tagger with grouped people and Stack controls",()=>{
+ const result=buildSync({stdin:{contents:`
+ import React from "react";
+ import {renderToStaticMarkup} from "react-dom/server";
+ import PhotoFaceTagger from "./PhotoFaceTagger.jsx";
+ export function render(){return renderToStaticMarkup(React.createElement(PhotoFaceTagger,{photo:{key:"photo",dataUrl:"data:image/png;base64,AAE=",taggedNodeIds:["a"],faceTags:[{personId:"a",x:.4,y:.5}]},people:[{id:"hub",type:"hub",label:"Friends"},{id:"a",type:"friend",label:"Alex",primaryGroup:"hub"}],onTagPhoto:async()=>{},stamp:"15:04"}));}
+ `,resolveDir:fileURLToPath(new URL(".",import.meta.url)),loader:"jsx"},bundle:true,write:false,platform:"node",format:"cjs",external:["react","react-dom","react-dom/server"],loader:{".css":"empty"},logLevel:"silent"});
+ const mod={exports:{}};new Function("require","module","exports",result.outputFiles[0].text)(require,mod,mod.exports);
+ const html=mod.exports.render();assert.match(html,/Tag people/);assert.match(html,/Friends/);assert.match(html,/Tagged Alex/);assert.match(html,/Stack/);assert.match(html,/15:04/);
+});
