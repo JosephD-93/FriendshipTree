@@ -74,10 +74,10 @@ export function recipeFromStructuredData(data){
  }
  return null;
 }
-export function makeRecipePreset({id,name,icon,kind="meal",rows,servings,portions={},sourceUrl="",reference=null}){
+export function makeRecipePreset({id,name,icon,kind="meal",rows,servings,portions={},sourceUrl="",reference=null,groupPortionsMode}){
  if(!id||!name?.trim())throw Error("Name the recipe");
  const result=calculateRecipe(rows,servings,reference);
- return {id,name:name.trim().slice(0,200),icon,kind,ingredients:[],portions,nutrition:result.perServing,recipe:{servings:result.servings,rows:rows.map(r=>({name:r.name,amount:Number(r.amount),unit:r.unit,original:r.original||"",profile:r.profile?{...r.profile,nutrients:{...r.profile.nutrients}}:null,matchQuality:r.matchQuality==="equivalent"?"equivalent":"direct",amountEstimated:!!r.amountEstimated,lookupQuery:r.lookupQuery||"",equivalentProfile:r.equivalentProfile?{...r.equivalentProfile,nutrients:{...r.equivalentProfile.nutrients}}:null})),sourceUrl,...(reference?{reference:cleanReference(reference),quality:result.quality}:{}),coverage:result.coverage,ingredientCount:result.ingredientCount,partial:result.partial,estimated:result.estimated,direct:result.direct},favourite:false};
+ return {id,name:name.trim().slice(0,200),icon,kind,ingredients:[],portions,nutrition:result.perServing,recipe:{servings:result.servings,...(groupPortionsMode==="estimated"||groupPortionsMode==="manual"?{groupPortionsMode}:{}),rows:rows.map(r=>({name:r.name,amount:Number(r.amount),unit:r.unit,original:r.original||"",profile:r.profile?{...r.profile,nutrients:{...r.profile.nutrients}}:null,matchQuality:r.matchQuality==="equivalent"?"equivalent":"direct",amountEstimated:!!r.amountEstimated,lookupQuery:r.lookupQuery||"",equivalentProfile:r.equivalentProfile?{...r.equivalentProfile,nutrients:{...r.equivalentProfile.nutrients}}:null})),sourceUrl,...(reference?{reference:cleanReference(reference),quality:result.quality}:{}),coverage:result.coverage,ingredientCount:result.ingredientCount,partial:result.partial,estimated:result.estimated,direct:result.direct},favourite:false};
 }
 
 const exactFoodName=s=>String(s||"").normalize("NFKC").toLowerCase().trim().replace(/\s+/g," ");
