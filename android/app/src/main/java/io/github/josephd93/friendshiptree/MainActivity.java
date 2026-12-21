@@ -34,6 +34,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         registerPlugin(PhoneSleepPlugin.class);
         registerPlugin(PrivateActivityBiometricPlugin.class);
         registerPlugin(BloodDocumentScanPlugin.class);
+        registerPlugin(FoodBarcodePlugin.class);
         registerPlugin(BodyHealthConnectPlugin.class);
         super.onCreate(savedInstanceState);
 

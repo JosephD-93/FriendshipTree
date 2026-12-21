@@ -265,3 +265,7 @@
 .ft-food-picker .ft-food-saved-row>svg:last-child{width:15px;height:15px;flex:0 0 15px}
 .ft-food-picker .ft-food-match-list .ft-food-saved-row>span>small{display:block}
 .ft-food-picker .ft-food-confirm-error{color:var(--fd-ink);padding:6px 8px;border:1px solid var(--food-border);border-radius:8px}
+
+.ft-food-search-bar{display:flex;align-items:center;gap:6px;min-width:0}.ft-food-search-bar>.ft-food-search{flex:1;min-width:0}.ft-food-search-bar>button{flex:0 0 44px;min-height:44px;min-width:44px;display:grid;place-items:center}.ft-food-online-search{display:flex;gap:6px;flex-wrap:wrap}.ft-food-online-search>button{flex:1 1 110px;min-height:40px}.ft-food-db-settings{display:grid;gap:8px;min-width:0;padding:4px 0 8px}.ft-food-db-settings label{display:grid;gap:4px;min-width:0}.ft-food-db-settings input{max-width:100%;min-width:0}.ft-food-db-settings a{color:var(--fd-accent);overflow-wrap:anywhere}
+
+.ft-food-db-pack{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:7px;align-items:center;border:1px solid var(--food-border);padding:9px;border-radius:var(--ft-ui-card-radius,12px);background:var(--food-card)}.ft-food-db-pack>div:nth-child(2){display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}.ft-food-db-actions{display:flex;gap:3px;flex-wrap:wrap}.ft-food-drink .ft-food-db-actions button{min-width:36px;min-height:36px;padding:4px;display:grid;place-items:center}.ft-food-db-remove{grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.ft-food-db-settings progress{width:100%;accent-color:var(--fd-accent)}
