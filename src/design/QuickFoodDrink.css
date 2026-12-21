@@ -265,3 +265,5 @@
 .ft-food-picker .ft-food-saved-row>svg:last-child{width:15px;height:15px;flex:0 0 15px}
 .ft-food-picker .ft-food-match-list .ft-food-saved-row>span>small{display:block}
 .ft-food-picker .ft-food-confirm-error{color:var(--fd-ink);padding:6px 8px;border:1px solid var(--food-border);border-radius:8px}
+
+.ft-food-search-bar{display:flex;align-items:center;gap:6px;min-width:0}.ft-food-search-bar>.ft-food-search{flex:1;min-width:0}.ft-food-search-bar>button{flex:0 0 44px;min-height:44px;min-width:44px;display:grid;place-items:center}.ft-food-online-search{display:flex;gap:6px;flex-wrap:wrap}.ft-food-online-search>button{flex:1 1 110px;min-height:40px}.ft-food-db-settings{display:grid;gap:8px;min-width:0;padding:4px 0 8px}.ft-food-db-settings label{display:grid;gap:4px;min-width:0}.ft-food-db-settings input{max-width:100%;min-width:0}.ft-food-db-settings a{color:var(--fd-accent);overflow-wrap:anywhere}
