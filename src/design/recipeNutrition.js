@@ -1,8 +1,9 @@
 // Nutrient amounts are per 100 g (or explicitly per 100 ml) in these units.
 // IDs, rather than translated nutrient names, identify USDA fields.
+import {EXTRA_NUTRIENTS} from "./nutrientGroups.js";
 export const RECIPE_NUTRIENTS=[
  ["kcal","Energy","kcal",1008,"energy-kcal"],["protein","Protein","g",1003,"proteins"],["carbs","Carbohydrate","g",1005,"carbohydrates"],["fat","Fat","g",1004,"fat"],["fiber","Fibre","g",1079,"fiber"],["sugar","Sugar","g",2000,"sugars"],["saturated","Saturated fat","g",1258,"saturated-fat"],["monounsaturated","Monounsaturated fat","g",1292,"monounsaturated-fat"],["polyunsaturated","Polyunsaturated fat","g",1293,"polyunsaturated-fat"],
- ["sodium","Sodium","mg",1093,"sodium"],["calcium","Calcium","mg",1087,"calcium"],["iron","Iron","mg",1089,"iron"],["magnesium","Magnesium","mg",1090,"magnesium"],["phosphorus","Phosphorus","mg",1091,"phosphorus"],["potassium","Potassium","mg",1092,"potassium"],["zinc","Zinc","mg",1095,"zinc"],["copper","Copper","mg",1098,"copper"],["manganese","Manganese","mg",1101,"manganese"],["selenium","Selenium","µg",1103,"selenium"],["vitaminA","Vitamin A (RAE)","µg",1106,null],["vitaminC","Vitamin C","mg",1162,"vitamin-c"],["vitaminD","Vitamin D","µg",1114,"vitamin-d"],["vitaminE","Vitamin E","mg",1109,"vitamin-e"],["vitaminK","Vitamin K","µg",1185,"vitamin-k"],["b1","Thiamin (B1)","mg",1165,"vitamin-b1"],["b2","Riboflavin (B2)","mg",1166,"vitamin-b2"],["b3","Niacin (B3)","mg",1167,"vitamin-pp"],["b5","Pantothenic acid (B5)","mg",1170,"pantothenic-acid"],["b6","Vitamin B6","mg",1175,"vitamin-b6"],["folate","Folate (total)","µg",1177,null],["b12","Vitamin B12","µg",1178,"vitamin-b12"],["choline","Choline","mg",1180,null],["cholesterol","Cholesterol","mg",1253,"cholesterol"]];
+ ["sodium","Sodium","mg",1093,"sodium"],["calcium","Calcium","mg",1087,"calcium"],["iron","Iron","mg",1089,"iron"],["magnesium","Magnesium","mg",1090,"magnesium"],["phosphorus","Phosphorus","mg",1091,"phosphorus"],["potassium","Potassium","mg",1092,"potassium"],["zinc","Zinc","mg",1095,"zinc"],["copper","Copper","mg",1098,"copper"],["manganese","Manganese","mg",1101,"manganese"],["selenium","Selenium","µg",1103,"selenium"],["vitaminA","Vitamin A (RAE)","µg",1106,null],["vitaminC","Vitamin C","mg",1162,"vitamin-c"],["vitaminD","Vitamin D","µg",1114,"vitamin-d"],["vitaminE","Vitamin E","mg",1109,"vitamin-e"],["vitaminK","Vitamin K","µg",1185,"vitamin-k"],["b1","Thiamin (B1)","mg",1165,"vitamin-b1"],["b2","Riboflavin (B2)","mg",1166,"vitamin-b2"],["b3","Niacin (B3)","mg",1167,"vitamin-pp"],["b5","Pantothenic acid (B5)","mg",1170,"pantothenic-acid"],["b6","Vitamin B6","mg",1175,"vitamin-b6"],["folate","Folate (total)","µg",1177,null],["b12","Vitamin B12","µg",1178,"vitamin-b12"],["choline","Choline","mg",1180,null],["cholesterol","Cholesterol","mg",1253,"cholesterol"],...EXTRA_NUTRIENTS];
 export const RECIPE_FIELDS=RECIPE_NUTRIENTS.map(([id,label,unit])=>[id,label,unit]);
 const number=v=>v==null||v===""||typeof v==="boolean"?null:Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
 const masses={g:1,mg:0.001,ug:0.000001};
@@ -16,6 +17,7 @@ export function usdaProfile(food){
  const id=String(food?.fdcId||"");if(!/^\d+$/.test(id)||!food.description)return null;
  const nutrients={};
  for(const [key,,unit,nid] of RECIPE_NUTRIENTS){
+  if(nid==null)continue;
   const row=(food.foodNutrients||[]).find(r=>Number(r.nutrient?.id??r.nutrientId)===nid);
   if(!row)continue;const n=convertNutrient(row.amount??row.value,row.nutrient?.unitName??row.unitName,unit);if(n!==null)nutrients[key]=n;
  }

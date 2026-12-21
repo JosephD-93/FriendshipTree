@@ -7,7 +7,8 @@ export function nutritionPreferences(raw={}){
  for(const [id,options] of Object.entries(ROUNDING_OPTIONS))if(options.includes(raw?.rounding?.[id]))rounding[id]=raw.rounding[id];
  const allowed=new Set(["macro",...RECIPE_FIELDS.map(([id])=>id)]);
  const pins=Array.isArray(raw?.pins)?[...new Set(raw.pins.filter(id=>allowed.has(id)))]:[...DEFAULT_PINS];
- return {rounding,pins,estimates:raw?.estimates!==false};
+ const targets=Object.fromEntries(RECIPE_FIELDS.flatMap(([id])=>{const value=raw?.targets?.[id];return typeof value==="number"&&Number.isFinite(value)&&value>0?[[id,value]]:[]}));
+ return {rounding,pins,targets,estimates:raw?.estimates!==false};
 }
 export function roundNutrient(value,id,rounding=DEFAULT_ROUNDING){
  if(!Number.isFinite(value)||value<0)return null;
