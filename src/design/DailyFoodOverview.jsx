@@ -13,6 +13,7 @@ import {GROUPS,NUTRIENT_FIELDS,logPortions,groupTotals,dayNutrition,logNutrition
 import {readQuickLogs,saveQuickLogs,QUICK_LOG_EVENT} from "./quickLog.js";
 import {readCronometer,dailyNutrition,CRONO_KEY,CRONO_EVENT} from "./cronometerHistory.js";
 import {dailyFoodEntries,compareConsumption,mealCategory,foodDiaryBlocks,moveFoodDiaryBlock} from "./dailyFoodEntries.js";
+import NutrientValue from "./NutrientValue.jsx";
 import "./QuickFoodDrink.css";
 const fmt=n=>Number(Number(n).toFixed(2));
 const FOOD_KINDS=["meal","snack","drink","alcohol","caffeine"];
@@ -83,7 +84,7 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
     const {row,legacy}=item;if(legacy)return renderRow(item);
     const components=row.components?.length?row.components:[{iconId:row.iconId||"meal",name:row.note||row.type||"Meal"}];
     return <React.Fragment key={row.id}><button type="button" className="ft-main-meal-entry" aria-label={"Edit "+(row.note||row.type||"meal")} aria-expanded={editing===row.id} onClick={()=>setEditing(v=>v===row.id?null:row.id)}>{components.map((c,i)=><span key={i}><FoodIcon id={c.iconId||row.iconId||"meal"} palette={p} width={21}/><span>{c.name}</span></span>)}</button></React.Fragment>
-   })}</div>{ids.length>0&&<div className="ft-main-meal-nutrients">{ids.map(id=>{const n=nutrition[id];return <span key={id} className={id==="kcal"?"ft-meal-energy":""} title={n.label+(n.partial||n.estimated?" · incomplete or estimated":"")}><small>{id==="kcal"?"Energy":n.label}</small><b>{n.estimated||n.partial||local.length!==block.items.length?"≈ ":""}{nutritionText(n.value,id,n.unit,prefs.rounding)}</b></span>})}</div>}</div>
+   })}</div>{ids.length>0&&<div className="ft-main-meal-nutrients">{ids.map(id=>{const n=nutrition[id];return <span key={id} className={id==="kcal"?"ft-meal-energy":""} title={n.label+(n.partial||n.estimated?" · incomplete or estimated":"")}><small>{id==="kcal"?"Energy":n.label}</small><b><NutrientValue value={n.value} id={id} unit={n.unit} rounding={prefs.rounding} estimated={!!n.estimated} partial={n.partial||local.length!==block.items.length}/></b></span>})}</div>}</div>
    <div className="ft-main-meal-footer"><button type="button" className="ft-main-meal-collapse" aria-label={"Collapse "+block.label} onClick={()=>setExpanded(v=>({...v,[block.category]:false}))}><ChevronUp size={20}/></button><PortionChips values={totals} palette={p} visible={library.visible}/></div>
    {local.filter(row=>editing===row.id).map(row=><div key={"edit:"+row.id}><label className="ft-food-edit-row"><span>Meal category</span><select aria-label="Meal category" value={mealCategory(row)} onChange={e=>categorize(row,e.target.value)}>{[["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["snack","Snack"],["uncategorized","Uncategorized"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><MealContributionEditor row={row} library={library} palette={p} onClose={()=>setEditing(null)} onSaved={setNotice}/></div>)}</>}
   </div>
