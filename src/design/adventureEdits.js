@@ -1,7 +1,11 @@
 import {JOURNEY_MODES,saveJourneyCorrection} from "./adventureModel.js";
 import {distanceMetres,readArray,parseCoords} from "./locationHistory.js";
+import {recogniseRecurringRoutes,ROUTE_ACTIVITIES,learnRecurringRoute} from "./recurringRoutes.js";
+import {markBackupMutation} from "../services/backupMutationJournal.js";
+import {markSyncHint} from "../services/syncMutationJournal.js";
 export const ADVENTURE_EDITS_KEY="ft_adventure_edits_v1",ADVENTURE_EDITS_EVENT="ft-adventure-edits-changed";
 export function readAdventureEdits(storage){return readArray(storage,ADVENTURE_EDITS_KEY)}
+export function persistAdventureEdits(next,storage=globalThis.localStorage){const before=storage.getItem(ADVENTURE_EDITS_KEY),after=JSON.stringify(next);storage.setItem(ADVENTURE_EDITS_KEY,after);markBackupMutation(ADVENTURE_EDITS_KEY,before,after,storage);markSyncHint(ADVENTURE_EDITS_KEY,before,after,storage);if(typeof window!=="undefined")window.dispatchEvent(new Event(ADVENTURE_EDITS_EVENT));}
 const coverage=e=>({start:Math.min(e.start,e.originalStart??e.start),end:Math.max(e.end,e.originalEnd??e.end)});
 export function saveAdventureEdit(edits,edit){
  const range=coverage(edit);
@@ -17,7 +21,7 @@ export function undoAdventureEdit(edits,id){
 }
 export const INTERNAL_MOVEMENT_OVERLAP=30;
 function movementWithin(rows,start,end){return [...new Map(rows.flatMap(r=>r.journey?[r]:(r.internalMovement||[])).map(r=>({id:r.id,start:Math.max(start,r.start),end:Math.min(end,r.end),mode:r.mode||"unknown"})).filter(r=>r.end>r.start).map(r=>[r.id+":"+r.start+":"+r.end,r])).values()].sort((a,b)=>a.start-b.start);}
-export function applyAdventureEdits(day,stays,journeys,edits,places=[],points=[]){
+export function applyAdventureEdits(day,stays,journeys,edits,places=[],points=[],now=Date.now(),recognise=true){
  let rows=[...stays,...journeys];
  for(const e of edits.filter(e=>e.day===day).sort((a,b)=>a.start-b.start)){
   const range=coverage(e),covered=rows.filter(r=>r.start<range.end&&r.end>range.start);
@@ -29,7 +33,7 @@ export function applyAdventureEdits(day,stays,journeys,edits,places=[],points=[]
    };
    return [...(r.start<range.start?[clip(r.start,range.start)]:[]),...(r.end>range.end?[clip(range.end,r.end)]:[])];
   });
-  const base={id:e.id,day,start:e.start,end:e.end,manualEdit:true,finished:true,logged:[],suggestions:[],overlapping:[],fragments:covered.flatMap(r=>r.fragments||[]),corrected:true};
+  const base={id:e.id,day,start:e.start,end:e.end,manualEdit:true,finished:true,logged:[],suggestions:[],overlapping:[],fragments:covered.flatMap(r=>r.fragments||[]),corrected:true,...(e.route?{route:e.route,routeInferred:!!e.routeInferred,routeDirection:e.routeDirection,routeDistance:e.routeDistance??e.route.distance}:{}),...(e.activityMode?{activityMode:e.activityMode}:{})};
   if(e.kind==="journey"){
    const recorded=covered.filter(r=>r.journey&&r.start>=e.start&&r.end<=e.end);
    const ps=points.filter(p=>{const d=new Date(p.t),m=d.getHours()*60+d.getMinutes();return m>=e.start&&m<=e.end});
@@ -37,10 +41,11 @@ export function applyAdventureEdits(day,stays,journeys,edits,places=[],points=[]
    rows.push({...base,journey:true,mode:e.mode,name:e.from&&e.to?e.from+" → "+e.to:JOURNEY_MODES[e.mode],from:e.from,to:e.to,railService:e.railService,points:ps,distance,averageSpeed:null});
   }else{
    const place=places.find(p=>p.id===e.placeId&&p.status==="recognised"),original=covered.find(r=>!r.journey&&r.placeId===e.placeId);
-   rows.push({...base,placeId:place?.id||e.referenceId||e.id,name:e.name,title:e.name,status:"recognised",lat:place?.lat??e.referenceLat??original?.lat,lng:place?.lng??e.referenceLng??original?.lng,radius:place?.radius,boundary:place?.boundary,dimensionId:place?.dimensionId,manualReview:true,internalMovement:movementWithin([{internalMovement:e.internalMovement||[]}],e.start,e.end),logged:e.sameLocation?[...new Map(covered.filter(r=>!r.journey).flatMap(r=>r.logged||[]).map(r=>[r.id,r])).values()]:original?.logged||[],suggestions:original?.suggestions||[]});
+   rows.push({...base,placeId:place?.id||e.referenceId||e.id,name:e.name,title:e.name,status:"recognised",lat:place?.lat??e.referenceLat??original?.lat,lng:place?.lng??e.referenceLng??original?.lng,radius:place?.radius,boundary:place?.boundary,dimensionId:place?.dimensionId,manualReview:!e.routeInferred,manualEdit:!e.routeInferred,corrected:!e.routeInferred,...(e.routeInferred?{bestEstimate:true}:{}),internalMovement:movementWithin([{internalMovement:e.internalMovement||[]}],e.start,e.end),logged:e.sameLocation?[...new Map(covered.filter(r=>!r.journey).flatMap(r=>r.logged||[]).map(r=>[r.id,r])).values()]:original?.logged||[],suggestions:original?.suggestions||[]});
   }
  }
  rows.sort((a,b)=>a.start-b.start||a.end-b.end);
+ if(recognise){const matches=recogniseRecurringRoutes(day,points,edits,places,rows,now).map(r=>({...r,kind:"stay",name:places.find(p=>p.id===r.placeId)?.name||r.route.name,sameLocation:true,internalMovement:movementWithin(rows.filter(x=>x.start<r.end&&x.end>r.start),r.start,r.end)}));if(matches.length)return applyAdventureEdits(day,rows.filter(r=>!r.journey),rows.filter(r=>r.journey),matches,places,points,now,false);}
  return {stays:rows.filter(r=>!r.journey),journeys:rows.filter(r=>r.journey)};
 }
 export function makeAdventureEdit(day,rows,draft,edits){
@@ -50,7 +55,7 @@ export function makeAdventureEdit(day,rows,draft,edits){
  const prior=edits.filter(e=>rows.some(r=>r.id===e.id)),originalStart=Math.min(oldStart,...prior.map(e=>coverage(e).start)),originalEnd=Math.max(oldEnd,...prior.map(e=>coverage(e).end));
  if(start>=oldEnd||end<=oldStart)throw Error("Corrected times must overlap the selected journey.");
  const range={start:Math.min(start,originalStart),end:Math.max(end,originalEnd)},previous=edits.filter(e=>e.day===day&&coverage(e).start>=range.start&&coverage(e).end<=range.end);
- return {id:"edited:"+day+":"+start+":"+end,day,start,end,...(start!==originalStart||end!==originalEnd?{originalStart,originalEnd}:{}),...(draft.railService?{railService:draft.railService}:{}),kind:draft.kind,mode:draft.mode,from:String(draft.from||"").trim().slice(0,100),to:String(draft.to||"").trim().slice(0,100),name:String(draft.name||"").trim().slice(0,100),placeId:draft.placeId||"",...(draft.kind==="stay"?{internalMovement:movementWithin(rows.filter(r=>!r.journey),start,end)}:{}),previous};
+ return {id:"edited:"+day+":"+start+":"+end,day,start,end,...(start!==originalStart||end!==originalEnd?{originalStart,originalEnd}:{}),...(draft.railService?{railService:draft.railService}:{}),kind:draft.kind,mode:draft.mode,from:String(draft.from||"").trim().slice(0,100),to:String(draft.to||"").trim().slice(0,100),name:String(draft.name||"").trim().slice(0,100),placeId:draft.placeId||"",...(draft.kind==="stay"?{internalMovement:movementWithin(rows,start,end),...(Object.hasOwn(ROUTE_ACTIVITIES,draft.activityMode)?{activityMode:draft.activityMode}:{}),...(draft.route?{route:draft.route}:{})}:{}),previous};
 }
 // Split is an explicit correction of the boundary, retaining the current label
 // in each part. Undo on either part restores the evidence for that interval.
@@ -68,7 +73,7 @@ export function splitAdventureRecord(day,row,minute,edits,now=Date.now()){
  const make=(start,end,first)=>({
   id:"edited:"+day+":"+start+":"+end,day,start,end,kind,
   ...(row.journey?{mode:row.mode,from:first?row.from||"":"",to:first?"":row.to||""}:{name:row.name,placeId:original?.placeId||row.placeId||"",referenceId:row.placeId,referenceLat:row.lat,referenceLng:row.lng}),
-  ...(kind==="stay"?{internalMovement:movementWithin([row],start,end)}:{}),previous:previous.filter(e=>coverage(e).start>=start&&coverage(e).end<=end)
+  ...(kind==="stay"?{internalMovement:movementWithin([row],start,end),...(row.activityMode?{activityMode:row.activityMode}:{})}:{}),previous:previous.filter(e=>coverage(e).start>=start&&coverage(e).end<=end)
  });
  return saveAdventureEdit(saveAdventureEdit(rest,make(row.start,minute,true)),make(minute,row.end,false));
 }
@@ -188,4 +193,14 @@ export function applySameJourneySelection(day,rows,anchors,draft,edits,now=Date.
   if(seconds>0){const learned=saveJourneyCorrection([],{...edit,points,distance,averageSpeed:distance/seconds*3.6},draft.mode)[0];if(learned?.profile)edit.learning=learned;}
  }
  return saveAdventureEdit(edits,edit);
+}
+
+export function applyRecurringRouteSelection(day,rows,anchors,places,edits,points,{name,activityMode="unknown"},now=Date.now()){
+ const selected=sameLocationSelection(rows,anchors);if(!selected||!selected.length||new Set(selected.map(r=>r.id)).size!==selected.length||!canReferenceLocation(selected[0]))throw Error("Select the saved location first.");
+ const place=places.find(p=>p.id===selected[0].placeId&&p.status==="recognised");if(!place)throw Error("Choose a saved location first.");
+ if(!Object.hasOwn(ROUTE_ACTIVITIES,activityMode))throw Error("Choose a valid activity.");
+ const ordered=selected.slice().sort((a,b)=>a.start-b.start),start=ordered[0].start,end=ordered.at(-1).end;
+ if(ordered.some((r,i)=>i&&r.start!==ordered[i-1].end)||rows.some(r=>r.start<end&&r.end>start&&!ordered.some(s=>s.id===r.id)))throw Error("Select every consecutive record for one route. Separate visits can share a location without merging.");
+ const route=learnRecurringRoute({day,start,end,placeId:place.id,name,points,edits,now}),edit=makeAdventureEdit(day,ordered,{kind:"stay",name:place.name,placeId:place.id,route,activityMode},edits);
+ return saveAdventureEdit(edits,{...edit,sameLocation:true,internalMovement:movementWithin(ordered,start,end)});
 }
