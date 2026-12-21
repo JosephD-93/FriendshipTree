@@ -38,6 +38,7 @@ dependencies {
     implementation project(':capacitor-android')
     implementation 'com.google.android.gms:play-services-auth:21.4.0'
     implementation 'com.google.android.gms:play-services-location:21.3.0'
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
     // Download Latin OCR on demand via Play services instead of bundling native model binaries.
     implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.2'
     implementation 'androidx.work:work-runtime:2.10.1'
