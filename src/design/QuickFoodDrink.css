@@ -250,3 +250,18 @@
 .ft-food-drink .ft-food-compose-section[open]{padding-bottom:9px}
 
 .ft-food-search-results{display:grid;gap:7px;min-width:0}.ft-food-match-list{display:grid;gap:4px;min-width:0;max-height:45vh;overflow:auto;overscroll-behavior:contain}.ft-food-match-source{flex:none;font-size:var(--ft-ui-caption,11px);max-width:75px;text-align:right;overflow-wrap:normal;color:var(--fd-muted)}.ft-food-search-error{display:flex;align-items:center;gap:5px}.ft-food-search-error>small{flex:1}.ft-food-estimate-chips{display:flex;flex-wrap:wrap;gap:5px;min-width:0}.ft-food-estimate-chips>span{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;background:var(--food-field);border:1px solid var(--food-border);border-radius:var(--ft-ui-radius-small,8px);font-size:var(--ft-ui-caption,12px)}.ft-food-estimate-chips:empty{display:none}.ft-food-estimate-chips sup{font-size:.68em;line-height:0;vertical-align:super}.ft-food-search-results .ft-food-selection-preview>label{display:grid;gap:4px}.ft-food-search-results .ft-food-selection-preview>.ft-food-inline-field{display:flex}.ft-food-search-results .ft-food-saved-row>span>small{font-weight:400}
+
+/* Keep the picker body as the only vertical scroll container. Grid rows must
+   retain their content height when the Android keyboard reduces the viewport. */
+.ft-food-selection-dialog .ft-fd-scroll-body{grid-auto-rows:max-content;align-content:start;min-height:0}
+.ft-food-picker .ft-food-select-content,.ft-food-picker .ft-food-saved-section,.ft-food-picker .ft-food-search-results,.ft-food-picker .ft-food-saved-list,.ft-food-picker .ft-food-match-list,.ft-food-picker .ft-food-recipe-detail,.ft-food-picker .ft-recipe-builder{grid-auto-rows:max-content;align-content:start}
+.ft-food-picker .ft-food-saved-list,.ft-food-picker .ft-food-match-list{max-height:none;overflow:visible}
+.ft-food-picker .ft-fd-category-tabs{min-height:40px}
+.ft-food-drink.ft-food-picker .ft-food-saved-row{height:auto;min-height:48px;max-height:none;gap:6px;padding:7px 8px;white-space:normal;line-height:1.25;align-items:center}
+.ft-food-picker .ft-food-saved-row>svg:first-child{width:24px;height:24px;flex:0 0 24px}
+.ft-food-picker .ft-food-saved-row>span{align-content:start;min-width:0}
+.ft-food-picker .ft-food-saved-row>span>b,.ft-food-picker .ft-food-saved-row>span>small{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.ft-food-picker .ft-food-saved-row>span>small{color:var(--fd-muted)}
+.ft-food-picker .ft-food-saved-row>svg:last-child{width:15px;height:15px;flex:0 0 15px}
+.ft-food-picker .ft-food-match-list .ft-food-saved-row>span>small{display:block}
+.ft-food-picker .ft-food-confirm-error{color:var(--fd-ink);padding:6px 8px;border:1px solid var(--food-border);border-radius:8px}
