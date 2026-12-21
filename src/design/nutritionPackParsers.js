@@ -18,16 +18,18 @@ const cofidFields={KCALS:"kcal",PROT:"protein",CHO:"carbs",FAT:"fat",AOACFIB:"fi
 const xml=text=>{const doc=new DOMParser().parseFromString(text,"application/xml");if(doc.querySelector("parsererror"))throw Error("Invalid workbook XML");return doc};
 const tags=(doc,name)=>Array.from(doc.getElementsByTagNameNS("*",name));
 const str=(node,name)=>tags(node,name).map(x=>x.textContent).join("");
-const clean=s=>String(s??"").trim().toUpperCase();
+const clean=s=>String(s??"").trim().replace(/\s+/g," ").toUpperCase();
+// The published workbook prefixes worksheet titles with table numbers.
+export function cofidSheetKind(name){const title=clean(name).replace(/^\d+(?:\.\d+)*\.?\s+/,"");return /^(PROXIMATES|INORGANICS|VITAMINS)$/.test(title)?title.toLowerCase():null;}
 export function cofidProfilesFromSheets(sheets){
- const foods=new Map();
+ const foods=new Map(),codeNames=new Map(),conflicts=new Set();
  for(const rows of sheets){
   const headers=rows.filter(r=>r.number<=3),columns=new Map();
   for(const row of headers)for(const [col,v] of Object.entries(row.cells)){
    const code=clean(v);
    if(code==="NUMB"||code==="FOOD CODE"||code==="FOOD NUMBER")columns.set("NUMB",col);
    else if(code==="NAME"||code==="FOOD NAME")columns.set("NAME",col);
-   else if(code==="GROUP"||code==="FOOD GROUP"||code==="FOOD SUB-GROUP CODE")columns.set("GROUP",col);
+   else if(code==="GROUP"||code==="FOOD GROUP"||code==="FOOD SUB-GROUP CODE"||code==="FOOD SUBGROUP CODE")columns.set("GROUP",col);
    else if(Object.hasOwn(cofidFields,code))columns.set(code,col);
   }
   if(!columns.has("NUMB")||!columns.has("NAME")||!columns.has("GROUP"))continue;
@@ -35,25 +37,28 @@ export function cofidProfilesFromSheets(sheets){
    if(number<=3)continue;
    const id=String(cells[columns.get("NUMB")]??"").trim(),name=String(cells[columns.get("NAME")]??"").trim(),group=clean(cells[columns.get("GROUP")]);
    if(!/^[\d-]{3,10}$/.test(id)||!name||!/^[A-Z]{1,3}$/.test(group))continue;
-   const basis=group.startsWith("Q")?"ml":"g",f=foods.get(id)||{id:"cofid:"+id,source:"UK CoFID",sourceId:id,url:"https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid",name,detail:"CoFID 2021 · offline reference",basis,nutrients:{},offline:true};
-   if(f.name!==name||f.basis!==basis)throw Error("Inconsistent CoFID food code across sheets");
+   const basis=group.startsWith("Q")?"ml":"g",identity=id+"\u0000"+name,key=identity;
+   if(!codeNames.has(id))codeNames.set(id,new Set());codeNames.get(id).add(name);
+   const f=foods.get(key)||{id:"cofid:"+id,source:"UK CoFID",sourceId:id,url:"https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid",name,detail:"CoFID 2021 · offline reference",basis,nutrients:{},offline:true};
+   if(f.basis!==basis){conflicts.add(key);continue}
    for(const [code,col] of columns){if(!Object.hasOwn(cofidFields,code))continue;
     const raw=String(cells[col]??"").trim();
     if(!/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw))continue;
     const n=Number(raw);if(Number.isFinite(n)&&n>=0)f.nutrients[cofidFields[code]]=n;
    }
-   foods.set(id,f);
+   foods.set(key,f);
   }
  }
- return Object.fromEntries([...foods.values()].filter(f=>Object.keys(f.nutrients).length).map(f=>[f.id,f]));
+ // A duplicated source code must never cause unrelated foods to be merged.
+ return Object.fromEntries([...foods.entries()].filter(([key,f])=>!conflicts.has(key)&&Object.keys(f.nutrients).length).map(([key,f])=>{const names=[...codeNames.get(f.sourceId)].sort();const id=names.length>1?f.id+"-"+(names.indexOf(f.name)+1):f.id;return [id,{...f,id}]}));
 }
 export async function parseCoFIDArchive(entries){
  const workbook=xml(await archiveText(entries,"xl/workbook.xml")),rels=xml(await archiveText(entries,"xl/_rels/workbook.xml.rels"));
  const shared=entries.has("xl/sharedStrings.xml")?tags(xml(await archiveText(entries,"xl/sharedStrings.xml")),"si").map(n=>str(n,"t")):[];
  const links=new Map(tags(rels,"Relationship").map(n=>[n.getAttribute("Id"),n.getAttribute("Target")]));
- const sheets=[];
+ const sheets=[],seen=new Set(),sheetNames=[];
  for(const sheet of tags(workbook,"sheet")){
-  if(!/^(proximates|inorganics|vitamins|saturated fatty acids per 100g food|monounsaturated fatty acids per 100g food|polyunsaturated fatty acids per 100g food)$/i.test(sheet.getAttribute("name")||""))continue;
+  const name=sheet.getAttribute("name")||"",kind=cofidSheetKind(name);sheetNames.push(name);if(!kind)continue;seen.add(kind);
   const id=sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id"),target=links.get(id);
   if(!target)throw Error("Missing CoFID worksheet");
   const path=target.startsWith("/")?target.slice(1):"xl/"+target;
@@ -62,7 +67,8 @@ export async function parseCoFIDArchive(entries){
    const col=(c.getAttribute("r")||"").replace(/\d+$/,""),type=c.getAttribute("t"),v=str(c,"v");return [col,type==="s"?shared[Number(v)]??"":type==="inlineStr"?str(c,"t"):v];
   }))})));
  }
+ if(!["proximates","inorganics","vitamins"].every(kind=>seen.has(kind)))throw Error("CoFID expected nutrient tabs were not found. Tabs: "+sheetNames.join(", "));
  const profiles=cofidProfilesFromSheets(sheets);
- if(Object.keys(profiles).length<100||!Object.values(profiles).some(p=>p.nutrients.kcal!==undefined&&p.nutrients.protein!==undefined&&p.nutrients.calcium!==undefined))throw Error("CoFID workbook layout not recognised; no database was replaced.");
+ if(Object.keys(profiles).length<100||!Object.values(profiles).some(p=>p.nutrients.kcal!==undefined&&p.nutrients.protein!==undefined&&p.nutrients.calcium!==undefined))throw Error("CoFID nutrient columns did not validate ("+Object.keys(profiles).length+" foods recognised); no database was replaced.");
  return profiles;
 }

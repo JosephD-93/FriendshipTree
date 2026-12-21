@@ -20,3 +20,21 @@ test("CoFID joins by food code and preserves zero, traces and basis",()=>{
  assert.equal(profiles["cofid:14-001"].basis,"ml");assert.equal(profiles["cofid:14-001"].nutrients.protein,0);assert.equal(profiles["cofid:14-001"].nutrients.fiber,undefined);
 });
 test("SR archive refuses incomplete reference data",async()=>{const enc=new TextEncoder(),entries=new Map([["food.csv",async()=>enc.encode("fdc_id,description\n1,Apple\n")],["nutrient.csv",async()=>enc.encode("id,unit_name\n1008,kcal\n")],["food_nutrient.csv",async()=>enc.encode("fdc_id,nutrient_id,amount\n1,1008,52\n")]]);await assert.rejects(parseSRArchive(entries),/incomplete/);});
+
+import {cofidSheetKind} from "./nutritionPackParsers.js";
+test("CoFID 2021 actual numbered workbook tabs match nutrient sheets",()=>{
+ assert.equal(cofidSheetKind("1.3 Proximates"),"proximates");
+ assert.equal(cofidSheetKind("1.4 Inorganics"),"inorganics");
+ assert.equal(cofidSheetKind("1.5 Vitamins"),"vitamins");
+ assert.equal(cofidSheetKind("Proximates"),"proximates");
+ assert.equal(cofidSheetKind("1.6 Vitamin Fractions"),null);
+ assert.equal(cofidSheetKind("1.7 Saturated fatty acids per 100g fatty acids"),null);
+});
+test("CoFID workbook descriptive headers and second-row tags join duplicate codes by name",()=>{
+ const headers=[{number:1,cells:{A:"Food Code",B:"Food Name",C:"Description",D:"Group",E:"Energy (kcal) (kcal)",F:"Protein (g)"}},{number:2,cells:{E:"KCALS",F:"PROT"}}];
+ const mineralHeaders=[{number:1,cells:{A:"Food Code",B:"Food Name",C:"Description",D:"Group",E:"Calcium (mg)"}},{number:2,cells:{E:"CA"}}];
+ const p=cofidProfilesFromSheets([[...headers,{number:4,cells:{A:"13-669",B:"Food A",D:"D",E:"10",F:"1"}},{number:5,cells:{A:"13-669",B:"Food B",D:"D",E:"20",F:"2"}}],[...mineralHeaders,{number:4,cells:{A:"13-669",B:"Food B",D:"D",E:"200"}},{number:5,cells:{A:"13-669",B:"Food A",D:"D",E:"100"}}]]);
+ assert.equal(Object.keys(p).length,2);
+ assert.deepEqual(p["cofid:13-669-1"].nutrients,{kcal:10,protein:1,calcium:100});
+ assert.deepEqual(p["cofid:13-669-2"].nutrients,{kcal:20,protein:2,calcium:200});
+});
