@@ -7,6 +7,8 @@ const native=registerPlugin("ExerciseControls");
 export const exerciseControlsAvailable=()=>Capacitor.getPlatform()==="android";
 export const workoutControlsStatus=()=>native.status();
 export const startWorkoutControls=config=>native.start({config});
+export const configureWorkoutControls=config=>native.configure({config});
+export const setWorkoutPresentation=full=>native.presentation({full});
 export const showWorkoutControls=()=>native.show();
 export const finishWorkoutControls=()=>native.finish();
 let draining=null;
