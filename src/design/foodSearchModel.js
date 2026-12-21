@@ -1,0 +1,27 @@
+import {findMealModels,modelRows,profileReference} from "./compositeNutrition.js";
+import {findLocalProfiles} from "./nutritionSeed.js";
+import {makeRecipePreset} from "./recipeNutrition.js";
+import {compositionRows,estimateFoodGroups} from "./foodGroupEstimates.js";
+const norm=s=>String(s||"").toLowerCase().replace(/[’\x27]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+export function foodQueryMatches(name,query){const words=norm(query).split(" ").filter(Boolean),text=norm(name);return words.length>0&&words.every(w=>text.includes(w));}
+export function localFoodChoices(query,profiles={}){
+ if(norm(query).length<2)return [];
+ const models=findMealModels(query).map(model=>({id:"model:"+model.id,name:model.name,source:"UK meal model",detail:model.reference?.weight?model.reference.weight+" g · estimated composition":"1 burger · estimated composition",model}));
+ const matches=[...new Map([...findLocalProfiles(query),...Object.values(profiles).filter(p=>foodQueryMatches([p.name,...(p.aliases||[])].join(" "),query))].filter(p=>p?.id&&Object.keys(p.nutrients||{}).length).map(p=>[p.id,p])).values()].map(profile=>profileChoice(profile));
+ return [...models,...matches].slice(0,20);
+}
+export function profileChoice(profile){return {id:profile.id,name:profile.name,source:profile.source==="Open Food Facts"?"OFF":profile.source==="USDA FoodData Central"?"USDA":profile.source||"Saved profile",detail:profile.detail||"Choose serving",profile};}
+export function modelPreset(model,id=()=>crypto.randomUUID()){
+ const rows=modelRows(model),portions=estimateFoodGroups(rows,1).portions;
+ return makeRecipePreset({id:id(),name:model.name,icon:model.icon,rows,servings:1,reference:model.reference,sourceUrl:model.sourceUrl,portions,groupPortionsMode:"estimated"});
+}
+export function profilePreset(profile,amount,basis,id=()=>crypto.randomUUID()){
+ const n=Number(amount);if(!Number.isFinite(n)||n<=0||n>10000||!["g","ml"].includes(basis))throw Error("Choose a valid serving amount and unit");
+ if(profile.basis&&profile.basis!==basis)throw Error("Use the source's stated weight or volume basis");
+ const p={...profile,basis};const rows=compositionRows(p,n);
+ // Reference is the complete selected food profile. Ingredient reconstruction
+ // is for food groups and missing nutrients, never added on top of it.
+ const reference=basis==="g"?profileReference(p,n):{quality:"reported",source:p.source+" · "+p.name,url:p.url,values:Object.fromEntries(Object.entries(p.nutrients||{}).filter(([,v])=>typeof v==="number"&&Number.isFinite(v)&&v>=0).map(([k,v])=>[k,v*n/100]))};
+ const portions=estimateFoodGroups(rows,1).portions;
+ return makeRecipePreset({id:id(),name:p.name,icon:"meal",rows,servings:1,reference,sourceUrl:p.url||"",portions,groupPortionsMode:"estimated"});
+}
