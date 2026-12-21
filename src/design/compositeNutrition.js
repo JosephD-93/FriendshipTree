@@ -1,5 +1,6 @@
 // A reference is per finished serving, not per 100 g. A recipe model is
 // separate; published values always win and unknown nutrients stay unknown.
+import {hydrateIngredientRows,UK_FRIES_MODELS} from "./nutritionSeed.js";
 const valid=n=>typeof n==="number"&&Number.isFinite(n)&&n>=0;
 const fields=["kcal","protein","carbs","fat","fiber","sugar","saturated","sodium","monounsaturated","polyunsaturated","calcium","iron","magnesium","phosphorus","potassium","zinc","copper","manganese","selenium","vitaminA","vitaminC","vitaminD","vitaminE","vitaminK","b1","b2","b3","b5","b6","folate","b12","choline","cholesterol"];
 export function cleanReference(raw){const out={};for(const k of fields){const v=raw?.values?.[k];if(v==null||v==="")continue;const n=typeof v==="boolean"?NaN:Number(v);if(!valid(n))throw Error("Invalid reference value: "+k);out[k]=n}return {values:out,source:String(raw?.source||"").trim().slice(0,200),url:String(raw?.url||"").trim().slice(0,1000),quality:raw?.quality==="published"?"published":"reported",...(Number(raw?.weight)>0&&Number(raw.weight)<=10000?{weight:Number(raw.weight)}:{})}}
@@ -10,9 +11,9 @@ export function combineReference(calculation,reference){const ref=cleanReference
 export const EMPTY_CALC={perServing:{},partial:{},coverage:{},estimated:{},direct:{},missing:[],ingredientCount:0,servings:1};
 export const MEAL_MODELS=[{id:"mcplant-uk",name:"McDonald's McPlant (UK)",aliases:["mcplant","mc plant","mcdonalds","mcdonald's"],icon:"burger",sourceUrl:"https://www.mcdonalds.com/gb/en-gb/product/vegan-mcplant.html",reference:{values:{kcal:426,protein:19,carbs:40,fat:20,fiber:4.2,sugar:11,saturated:6.5,sodium:840},quality:"reported",source:"UK menu nutrition transcription (unverified; check current manufacturer data)",url:"https://mcd-menu.co.uk/mcplant/"},rows:[
  ["Plant-based Beyond-style patty",85,"plant based burger patty"],["Sesame burger bun",60,"hamburger bun sesame"],["Vegan cheese alternative",20,"vegan cheese"],["Lettuce",8,"lettuce raw"],["Tomato",15,"tomatoes raw"],["Onion",5,"onions raw"],["Pickles",7,"pickles cucumber"],["Ketchup",10,"catsup"],["Mustard",3,"mustard prepared"],["Vegan sandwich sauce",12,"vegan mayonnaise"]
- ]}];
-export function findMealModels(query){const q=String(query||"").toLowerCase().trim();return q?MEAL_MODELS.filter(m=>[m.name,...m.aliases].some(x=>x.toLowerCase().includes(q)||q.includes(x.toLowerCase()))):[]}
-export function modelRows(model,id=()=>crypto.randomUUID()){return model.rows.map(([name,amount,query])=>({id:id(),name,amount,unit:"g",profile:null,matchQuality:"equivalent",amountEstimated:true,lookupQuery:query,original:"Illustrative portion estimate, not a manufacturer recipe"}))}
+ ]},...UK_FRIES_MODELS];
+export function findMealModels(query){const norm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim(),q=norm(query),terms=q.split(" ").filter(Boolean);return q?MEAL_MODELS.filter(m=>{const n=norm([m.name,...m.aliases].join(" "));return terms.every(t=>n.includes(t))||[m.name,...m.aliases].some(x=>norm(x)===q)}):[]}
+export function modelRows(model,id=()=>crypto.randomUUID()){return hydrateIngredientRows(model.rows.map(([name,amount,query])=>({id:id(),name,amount,unit:"g",profile:null,matchQuality:"equivalent",amountEstimated:true,lookupQuery:query,original:"Estimated portion and equivalent-food profile, not a manufacturer recipe"})))}
 export function profileReference(profile,grams){const g=Number(grams);if(profile?.basis!=="g"||!Number.isFinite(g)||g<=0||g>10000)throw Error("Confirm the weight of one serving in grams");return {source:profile.source+" · "+profile.name,url:profile.url||"",quality:"reported",weight:g,values:Object.fromEntries(Object.entries(profile.nutrients||{}).filter(([k,n])=>fields.includes(k)&&valid(n)).map(([k,n])=>[k,n*g/100]))}}
 // Bounded least squares with a weak penalty against changing initial quantities.
 // Only target nutrients present in every component are used. This is a

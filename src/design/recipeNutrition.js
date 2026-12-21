@@ -43,7 +43,7 @@ export function calculateRecipe(rows,servings=1,reference=null){
   if(!profile&&!fallback){missing.push(row.name);continue}
   for(const [id] of RECIPE_FIELDS){
    const primary=number(profile?.nutrients?.[id]),alternate=number(fallback?.nutrients?.[id]),n=primary??alternate;if(n===null)continue;
-   const v=n*amount/100,approx=primary===null||row.matchQuality==="equivalent"||row.amountEstimated===true;
+   const v=n*amount/100,approx=primary===null||row.matchQuality==="equivalent"||row.amountEstimated===true||profile?.offline===true;
    totals[id]=(totals[id]||0)+v;coverage[id]=(coverage[id]||0)+1;
    if(approx)estimated[id]=(estimated[id]||0)+1;else direct[id]=(direct[id]||0)+v;
   }
