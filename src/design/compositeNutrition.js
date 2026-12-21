@@ -26,3 +26,6 @@ export function fitCompositePortions(rows,reference,servings=1){const ref=cleanR
  const before=loss(values);for(const rate of [.2,.1,.05,.02,.01])for(let pass=0;pass<12;pass++){let changed=false;for(let i=0;i<values.length;i++){const start=values[i];let best=loss(values),bestX=start;for(const sign of [-1,1]){values[i]=Math.min(initial[i]*1.6,Math.max(initial[i]*.5,start+sign*rate*initial[i]));const cost=loss(values);if(cost<best-1e-10){best=cost;bestX=values[i]}}values[i]=bestX;if(bestX!==start)changed=true}if(!changed)break;}
  return {rows:rows.map((r,i)=>({...r,amount:Math.round(values[i]*count*10)/10,amountEstimated:true,matchQuality:"equivalent"})),targets:keys,before,after:loss(values),residuals:Object.fromEntries(keys.map(k=>[k,predict(k,values)-ref.values[k]]))};
 }
+
+// Search relevance is not identity: candidates require explicit review.
+export function rankIngredientCandidates(query,profiles){const words=s=>[...new Set(String(s||"").toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>1))],q=words(query);if(!q.length)return [];return profiles.filter(p=>p?.basis==="g"&&Object.keys(p.nutrients||{}).length).map(p=>{const n=words(p.name),overlap=q.filter(w=>n.includes(w)).length;return {p,score:overlap/q.length-.12*(n.length-overlap)/Math.max(n.length,1)}}).filter(x=>x.score>=.35).sort((a,b)=>b.score-a.score).slice(0,4).map(x=>x.p)}
