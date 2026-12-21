@@ -36,8 +36,8 @@ export default function QuickFoodDrink({day,palette:p,initialOpen=false,initialT
  const [category,setCategory]=useState("mains"),[mealReady,setMealReady]=useState(false),mealFormId=useId(),recipeFormId=useId();
  const libraryData=useFoodLibrary(),bodyRef=useRef(null),[offlineProfiles,setOfflineProfiles]=useState({});
  const refreshOffline=()=>readOfflinePack().then(setOfflineProfiles).catch(()=>{});
- useEffect(()=>{let active=true;readOfflinePack().then(p=>{if(active)setOfflineProfiles(p)}).catch(()=>{});return()=>{active=false}},[]);
- const referenceProfiles={...offlineProfiles,...getCachedProfiles(),...libraryData.nutritionProfiles};
+ useEffect(()=>{let active=true;const refresh=()=>readOfflinePack().then(p=>{if(active)setOfflineProfiles(p)}).catch(()=>{});refresh();window.addEventListener("ft-nutrition-packs-changed",refresh);return()=>{active=false;window.removeEventListener("ft-nutrition-packs-changed",refresh)}},[]);
+ const referenceProfiles={...getCachedProfiles(),...offlineProfiles,...libraryData.nutritionProfiles};
  useEffect(()=>{if(bodyRef.current)bodyRef.current.scrollTop=0},[mode,picked]);
  const changeTime=time=>{const t=foodEditorTime(time,target);setFoodTime(t);setEdit(prev=>prev&&!prev.asPreset?{...prev,time:t}:prev)};
  const changeDate=value=>{if(!value)return;onDateChange?.(value);setFoodTime(t=>foodEditorTime(t,value));setEdit(null)};
