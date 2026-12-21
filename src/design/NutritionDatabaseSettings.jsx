@@ -1,11 +1,11 @@
 import React,{useEffect,useState} from "react";
 import {getNutritionUsage,readUSDAKey,saveUSDAKey,getCachedProfiles} from "./nutritionSources.js";
 import {readOfflinePack,importOfflinePack} from "./offlineNutritionPack.js";
-export default function NutritionDatabaseSettings({onPackChange}){
+export default function NutritionDatabaseSettings({onPackChange,onKeyChange}){
  const [key,setKey]=useState(readUSDAKey),[usage,setUsage]=useState(getNutritionUsage),[count,setCount]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  useEffect(()=>{let active=true;readOfflinePack().then(p=>{if(active)setCount(Object.keys(p).length)}).catch(()=>{});return()=>{active=false}},[]);
  const refresh=()=>setUsage(getNutritionUsage());
- const save=()=>{try{saveUSDAKey(key);refresh();setMessage("Key saved on this device.")}catch(e){setMessage(e.message)}};
+ const save=()=>{try{saveUSDAKey(key);onKeyChange?.(readUSDAKey());refresh();setMessage("Key saved on this device.")}catch(e){setMessage(e.message)}};
  const load=async file=>{if(!file)return;setBusy(true);setMessage("");try{const n=await importOfflinePack(file);setCount(n);onPackChange?.();setMessage(n.toLocaleString()+" reference foods available offline.")}catch(e){setMessage(e.message||"Could not import offline food data")}finally{setBusy(false)}};
  return <details className="ft-food-disclosure" onToggle={refresh}><summary>Nutrition database settings</summary>
  <div className="ft-food-db-settings"><strong>USDA usage</strong><small>{usage.hour}/{usage.limitHour} requests in the last hour on this device{usage.limitDay!==null?" · "+usage.day+"/"+usage.limitDay+" in the last 24 hours":""}</small><small>{usage.remainingHeader!==null?"Last reported server allowance: "+usage.remainingHeader+" requests remaining.":"Actual server allowance may be lower because limits are shared by IP."}</small>{usage.blockedUntil>0&&<small role="status">USDA temporarily paused after a rate-limit response. Local and barcode lookup still work.</small>}<button type="button" onClick={refresh}>Refresh usage</button>
