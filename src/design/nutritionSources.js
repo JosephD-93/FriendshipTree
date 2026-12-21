@@ -5,7 +5,7 @@ import {surveyComposition} from "./foodGroupEstimates.js";
 export const USDA_KEY_STORAGE="ft_usda_api_key_local";
 export const readUSDAKey=()=>{try{return localStorage.getItem(USDA_KEY_STORAGE)||""}catch{return ""}};
 export function saveUSDAKey(value){const key=String(value||"").trim();if(key&&!/^[a-zA-Z0-9_-]{8,100}$/.test(key))throw Error("Check the USDA API key");if(key)localStorage.setItem(USDA_KEY_STORAGE,key);else localStorage.removeItem(USDA_KEY_STORAGE)}
-export const getNutritionUsage=()=>nutritionUsage(localStorage,!!readUSDAKey());
+export const getNutritionUsage=()=>nutritionUsage(localStorage,!!readUSDAKey()&&readUSDAKey()!=="DEMO_KEY");
 export const getCachedProfiles=()=>cachedNutritionProfiles(localStorage);
 const inFlight=new Map();
 async function cached(source,query,load,ttl){
@@ -28,7 +28,7 @@ async function get(url,asText=false,usdaPersonal=null){
  if(Capacitor.isNativePlatform()){
   const r=await CapacitorHttp.get({url,headers:{...headers,"User-Agent":UA},connectTimeout:15000,readTimeout:20000,responseType:asText?"text":"json"});
   track(r.status,r.headers);
-  if(r.status<200||r.status>=300)throw Error(r.status===429?"Request limit reached. Try later or use a USDA API key.":"Source returned HTTP "+r.status);
+  if(r.status<200||r.status>=300)throw Error(r.status===429?"Request limit reached. Cached foods and Open Food Facts still work.":"Source returned HTTP "+r.status);
   return asText?String(r.data):typeof r.data==="string"?JSON.parse(r.data):r.data;
  }
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
