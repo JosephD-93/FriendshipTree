@@ -13,7 +13,7 @@ export function writeNutritionCache(storage,key,value,ttl=30*DAY,now=Date.now())
  while(entries.length&&JSON.stringify(Object.fromEntries(entries)).length>MAX_BYTES)entries.pop();
  return write(storage,CACHE_KEY,Object.fromEntries(entries));
 }
-export function cachedNutritionProfiles(storage,now=Date.now()){
+export function cachedNutritionProfiles(storage){
  const all=read(storage,CACHE_KEY,{}),profiles=new Map();
  // Detailed records win over search summaries. Expired records may still be
  // useful offline; their source and retrieved date are retained.
