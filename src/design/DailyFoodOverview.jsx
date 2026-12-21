@@ -12,7 +12,7 @@ import {useFoodLibrary,changeFoodLibrary} from "./FoodLibraryPanel.jsx";
 import {GROUPS,NUTRIENT_FIELDS,logPortions,groupTotals,dayNutrition,logNutrition,reviseMealLog,presetFromLog,collectionStart,mealSnapshot} from "./foodLibrary.js";
 import {readQuickLogs,saveQuickLogs,QUICK_LOG_EVENT} from "./quickLog.js";
 import {readCronometer,dailyNutrition,CRONO_KEY,CRONO_EVENT} from "./cronometerHistory.js";
-import {dailyFoodEntries,compareConsumption,mealCategory,foodDiaryBlocks,moveFoodDiaryBlock} from "./dailyFoodEntries.js";
+import {dailyFoodEntries,compareConsumption,mealCategory,foodDiaryBlocks,moveFoodDiaryBlock,mealAddContext} from "./dailyFoodEntries.js";
 import NutrientValue from "./NutrientValue.jsx";
 import "./QuickFoodDrink.css";
 const fmt=n=>Number(Number(n).toFixed(2));
@@ -77,7 +77,7 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
   const ids=[...new Set(["kcal",...prefs.pins.filter(id=>id!=="macro"),"protein","fiber"])].filter(id=>nutrition[id]?.value!=null).slice(0,3);
   return <div className={"ft-main-meal"+(open?" is-open":"")}>
    <button type="button" className="ft-main-meal-heading" aria-label={hasItems?(open?"Add to ":"Expand ")+block.label:"Add "+block.label} onClick={()=>{if(!hasItems||open)openAdd(block.category);else setExpanded(v=>({...v,[block.category]:true}))}}>
-    <span className="ft-main-meal-arrow">{!open&&<ChevronDown size={20}/>}</span><strong>{block.label}</strong>{hasItems&&time&&<small>{time}</small>}
+    <span className="ft-main-meal-arrow">{open?<Plus size={18}/>:<ChevronDown size={20}/>}</span><strong>{block.label}</strong>{hasItems&&time&&<small>{time}</small>}
    </button>
    {open&&<><div className="ft-main-meal-body"><div className="ft-main-meal-items">{block.items.map(item=>{
     const {row,legacy}=item;if(legacy)return renderRow(item);
@@ -92,7 +92,7 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
  return <section className="ft-food-drink ft-food-day" style={theme} aria-label="Daily food overview">
   <NutritionDashboard nutrients={nutrients} preferences={prefs} palette={p} onSettings={()=>setFoodSettings(true)}/>
   <div className="ft-food-day-heading ft-food-diary-toolbar" aria-label="Food diary"><strong>Food diary</strong><button type="button" aria-label="Add food or drink" aria-expanded={addMenu} onClick={()=>setAddMenu(v=>!v)}><Plus size={24}/></button></div>
-  {addMenu&&<div className="ft-food-diary-add-menu">{[["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["snack","Snack"],["drink","Drink"],["uncategorized","Other food"]].map(([id,label])=><button key={id} type="button" onClick={()=>openAdd(id)}>{label}</button>)}</div>}
+  {addMenu&&<div className="ft-food-diary-add-menu">{[["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["snack","Snack"],["drink","Drink"],["uncategorized","Other food"]].map(([id,label])=><button key={id} type="button" onClick={()=>openAdd(id)}>{mealAddContext(blocks,id).existing?"Add to "+label.toLowerCase():label}</button>)}</div>}
   <div className="ft-food-diary-blocks">
    {blocks.map((block,index)=><section key={block.id} data-food-diary-block={block.id} className={"ft-food-diary-block"+(dragTarget===block.id?" ft-food-diary-drop":"")}>
     {block.movable||block.category==="snack"||block.category==="drink"?<div className="ft-food-diary-movable">
@@ -104,7 +104,7 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
    <div data-food-diary-block="end" className={"ft-food-diary-end"+(dragTarget==="end"?" ft-food-diary-drop":"")} aria-hidden="true"/>
    <div className="ft-food-diary-additions">{[["snack","Snacks"],["drink","Drinks"]].map(([id,label])=><button type="button" key={id} onClick={()=>openAdd(id)}><Plus size={18}/>{label}</button>)}</div>
   </div>
-  {adding&&createPortal(<div className="ft-task-overlay" style={{...designVariables(p),...theme,"--task-bg":p.frame,"--task-surface":p.surface,"--task-grid":p.grid,"--task-text":p.text,"--task-muted":p.muted,zIndex:1200}} onClick={e=>{if(e.target===e.currentTarget)setAdding(null)}}><section className="ft-task-dialog ft-design-dialog ft-food-selection-dialog" role="dialog" aria-label="Food selection"><QuickFoodDrink key={day+":"+adding} day={day} palette={p} initialOpen initialMode={adding==="drink"?"drink":"food"} mealCategory={adding} onClose={()=>setAdding(null)}/></section></div>,document.body)}
+  {adding&&createPortal(<div className="ft-task-overlay" style={{...designVariables(p),...theme,"--task-bg":p.frame,"--task-surface":p.surface,"--task-grid":p.grid,"--task-text":p.text,"--task-muted":p.muted,zIndex:1200}} onClick={e=>{if(e.target===e.currentTarget)setAdding(null)}}><section className="ft-task-dialog ft-design-dialog ft-food-selection-dialog" role="dialog" aria-label="Food selection"><QuickFoodDrink key={day+":"+adding} day={day} palette={p} initialOpen initialMode={adding==="drink"?"drink":"food"} mealCategory={adding} existingMeal={mealAddContext(blocks,adding).existing} initialTime={mealAddContext(blocks,adding).time} onClose={()=>setAdding(null)}/></section></div>,document.body)}
 
 
   {notice&&<small role="status">{notice}</small>}

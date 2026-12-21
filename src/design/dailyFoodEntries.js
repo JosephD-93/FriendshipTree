@@ -61,3 +61,13 @@ export function moveFoodDiaryBlock(rows,day,id,blocks,beforeId){
  const position=prev===undefined?(next??0)-1:next===undefined?prev+1:prev===next?next-0.000001:(prev+next)/2;
  return rows.map(r=>r.day===day&&String(r.id)===String(id)&&["snack","drink"].includes(mealCategory(r))?{...r,diaryPosition:position}:r);
 }
+
+ // Adding to an existing main-meal section should inherit an unambiguous
+ // consumption time, not the time of logging. Snacks/drinks are separate visits.
+ export function mealAddContext(blocks,category){
+  if(!MEAL_SECTIONS.some(([id])=>id===category))return {existing:false,time:""};
+  const items=blocks.find(b=>b.category===category)?.items||[];
+  const times=items.map(x=>consumptionMinute(x.row));
+  const single=times.length>0&&times[0]!==null&&times.every(m=>m===times[0]);
+  return {existing:items.length>0,time:single?consumptionLabel(items[0].row):""};
+ }

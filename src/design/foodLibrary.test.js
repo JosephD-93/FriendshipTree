@@ -220,3 +220,16 @@ test("UK fries portions use UK published macros and US equivalents only for rema
 import {EXTRA_NUTRIENTS,NUTRIENT_GROUPS,targetProgress} from "./nutrientGroups.js";
 test("extended nutrient fields are preserved and missing values never create target progress",()=>{const profile=usdaProfile({fdcId:999,description:"Test",foodNutrients:[{nutrientId:1082,unitName:"g",value:1.2},{nutrientId:1404,unitName:"g",value:.8},{nutrientId:1214,unitName:"g",value:.4},{nutrientId:1051,unitName:"g",value:60}]});assert.equal(profile.nutrients.solubleFiber,1.2);assert.equal(profile.nutrients.ala,.8);assert.equal(profile.nutrients.lysine,.4);assert.equal(profile.nutrients.water,60);assert.equal(profile.nutrients.phytate,undefined);const p=makeRecipePreset({id:"extended",name:"Extended",icon:"meal",rows:[{name:"Test",amount:50,unit:"g",profile}],servings:1,reference:{quality:"reported",values:{oxalate:4}}});const log={...mealSnapshot(p,[],2),day:"2026-12-21"};assert.equal(log.nutrition.ala,.8);assert.equal(dashboardNutrition([log],log.day).oxalate.value,8);assert.equal(targetProgress(null,100),null);assert.equal(targetProgress(20,null),null);assert.deepEqual(targetProgress(150,100),{percent:150,fill:100});assert.deepEqual(nutritionPreferences({targets:{potassium:3500,invalid:10,iron:0}}).targets,{potassium:3500});assert.equal(new Set(NUTRIENT_GROUPS.flatMap(x=>x[1])).size,NUTRIENT_GROUPS.flatMap(x=>x[1]).length);assert.ok(EXTRA_NUTRIENTS.every(([id])=>NUTRIENT_GROUPS.some(g=>g[1].includes(id))));});
 test("nutrition panels use grouped details, configurable targets and a separate scroll body",()=>{for(const path of ["NutritionBreakdown.jsx","NutritionDashboard.jsx","RecipeBuilder.jsx","QuickFoodDrink.jsx","NutrientValue.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});const picker=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8");assert.ok(picker.indexOf("</header>")<picker.indexOf('className="ft-fd-scroll-body"'));assert.match(readFileSync(new URL("./NutritionDashboard.jsx",import.meta.url),"utf8"),/Daily nutrient targets/);});
+
+import {mealAddContext} from "./dailyFoodEntries.js";
+test("adding to an existing named meal inherits only an unambiguous consumption time",()=>{
+ const blocks=rows=>foodDiaryBlocks(rows.map(row=>({row,legacy:false})));
+ const a={id:"a",day:"2026-12-21",kind:"meal",mealCategory:"lunch",time:"15:20"};
+ assert.deepEqual(mealAddContext(blocks([a]),"lunch"),{existing:true,time:"15:20"});
+ assert.deepEqual(mealAddContext(blocks([a,{...a,id:"b"}]),"lunch"),{existing:true,time:"15:20"});
+ assert.deepEqual(mealAddContext(blocks([a,{...a,id:"b",time:"15:40"}]),"lunch"),{existing:true,time:""});
+ assert.deepEqual(mealAddContext(blocks([a,{...a,id:"b",time:""}]),"lunch"),{existing:true,time:""});
+ assert.deepEqual(mealAddContext(blocks([a]),"dinner"),{existing:false,time:""});
+ assert.deepEqual(mealAddContext(blocks([{...a,kind:"snack",mealCategory:"snack"}]),"snack"),{existing:false,time:""});
+ const picker=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8");assert.match(picker,/"Add to "\+mealCategory/);assert.match(readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8"),/initialTime=\{mealAddContext\(blocks,adding\)\.time\}/);
+});
