@@ -145,3 +145,61 @@
 @media(max-width:330px){.ft-main-meal-body{padding-left:7px;gap:4px}.ft-main-meal-nutrients{max-width:105px}.ft-main-meal-nutrients>span{padding:2px}}
 
 .ft-nutrient-value{white-space:nowrap;font-variant-numeric:tabular-nums}.ft-nutrient-value sup{font-size:.68em;line-height:0;vertical-align:super;margin-left:1px;color:inherit}.ft-recipe-builder details>summary svg{vertical-align:middle;margin-right:4px}
+
+/* Shared food hierarchy: one picker, theme-aware cards and progressive disclosure. */
+.ft-food-selection-dialog.ft-task-dialog{box-sizing:border-box;max-width:calc(100vw - 16px);min-width:0;overflow-x:hidden;overscroll-behavior:contain}
+.ft-food-drink{--food-card:color-mix(in srgb,var(--fd-ink) 3%,var(--fd-bg));--food-field:color-mix(in srgb,var(--ft-ui-frame,var(--fd-bg)) 58%,var(--fd-bg));--food-border:color-mix(in srgb,var(--fd-ink) 17%,transparent);font-size:var(--ft-ui-body,14px);gap:9px}
+.ft-food-drink .ft-food-primary,.ft-food-drink .ft-food-secondary{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:9px 12px;border-radius:var(--ft-ui-radius,10px);font-weight:600;font-size:var(--ft-ui-body,14px);min-width:0}
+.ft-food-drink .ft-food-primary{background:var(--fd-accent);border-color:var(--fd-accent);color:var(--fd-on-accent,var(--ft-ui-on-accent,#fff))}
+.ft-food-drink .ft-food-secondary{background:transparent;border:1px solid var(--food-border);color:var(--fd-ink);font-weight:500}
+.ft-food-drink .ft-food-icon-action{display:inline-grid;place-items:center;min-width:36px;min-height:36px;width:36px;padding:3px;flex:none;border:0;background:transparent;color:var(--fd-muted);border-radius:50%}
+.ft-food-drink .ft-fd-window-header{align-items:flex-start;padding:5px 0 8px;border-bottom:1px solid var(--food-border)}
+.ft-fd-header-title,.ft-food-section-heading,.ft-food-inline-actions,.ft-food-preview-title{display:flex;align-items:center;gap:7px;min-width:0}
+.ft-fd-header-title strong,.ft-food-section-heading strong,.ft-food-day-heading strong{font-size:var(--ft-ui-heading,16px);font-weight:650;line-height:1.25}
+.ft-fd-header-left{gap:3px}
+.ft-food-drink .ft-fd-category-tabs,.ft-food-drink .ft-fd-library-tabs{gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border-bottom:0;padding:1px 0 3px}
+.ft-food-drink .ft-fd-category-tabs button,.ft-food-drink .ft-fd-library-tabs button{border:1px solid var(--food-border);border-radius:999px;min-height:34px;white-space:nowrap;overflow-wrap:normal;font-size:var(--ft-ui-caption,12px);padding:6px 10px;flex:1 0 auto;background:transparent}
+.ft-food-drink .ft-fd-category-tabs .ft-food-icon-action{flex:0 0 36px;border:0;padding:3px}
+.ft-food-drink .ft-fd-category-tabs button[aria-pressed=true],.ft-food-drink .ft-fd-library-tabs button[aria-pressed=true]{background:color-mix(in srgb,var(--fd-accent) 18%,var(--fd-bg));border-color:var(--fd-accent)}
+.ft-food-select-content,.ft-food-compose-section,.ft-food-selection-preview,.ft-food-saved-section,.ft-food-finder,.ft-food-search-panel,.ft-food-ingredients,.ft-food-advanced-editor,.ft-food-recipe-detail{display:grid;gap:9px;min-width:0}
+.ft-food-recipe-detail[hidden]{display:none}
+.ft-food-section-heading>strong,.ft-food-preview-title>div{flex:1;min-width:0}
+.ft-food-preview-title>svg{flex:none}.ft-food-preview-title small{display:block;margin-top:3px}
+.ft-food-drink .ft-food-search{display:flex;align-items:center;gap:7px;border:1px solid var(--food-border);background:var(--food-card);border-radius:var(--ft-ui-radius,10px);padding:5px 10px;color:var(--fd-muted);min-width:0}
+.ft-food-drink .ft-food-search input{flex:1;min-width:0;width:100%;border:0;background:transparent;color:var(--fd-ink);min-height:34px;padding:3px;outline:none;font-size:var(--ft-ui-body,14px)}
+.ft-food-saved-list{display:grid;gap:4px;min-width:0;max-height:46vh;overflow:auto;overscroll-behavior:contain}
+.ft-food-drink .ft-food-saved-row{display:flex;align-items:center;text-align:left;gap:9px;width:100%;min-height:54px;padding:7px 9px;background:var(--food-card);border:1px solid var(--food-border);border-radius:var(--ft-ui-card-radius,12px)}
+.ft-food-saved-row>span{flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}.ft-food-saved-row>svg{flex:none}
+.ft-food-saved-row b{font-size:var(--ft-ui-body,14px);font-weight:600}.ft-food-saved-row small,.ft-food-preview-title small{font-size:var(--ft-ui-caption,12px)}
+.ft-food-compose-section,.ft-food-selection-preview,.ft-food-ingredients,.ft-food-advanced-editor,.ft-food-finder{border:1px solid var(--food-border);border-radius:var(--ft-ui-card-radius,12px);background:var(--food-card);padding:10px}
+.ft-food-drink .ft-food-inline-field,.ft-food-drink .ft-food-remember{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;font-size:var(--ft-ui-body,14px)}
+.ft-food-drink .ft-food-inline-field input,.ft-food-drink .ft-food-inline-field select{width:auto;max-width:48%;min-height:36px;background:var(--food-field);border-color:var(--food-border)}
+.ft-food-remember{justify-content:flex-start!important}.ft-food-remember input{flex:none}
+.ft-food-preview-nutrients{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:7px}.ft-food-preview-nutrients>div{display:grid;gap:3px;min-width:0}
+.ft-food-preview-nutrients b{font-size:var(--ft-ui-heading,16px)}.ft-food-preview-nutrients small{font-size:var(--ft-ui-caption,12px)}
+.ft-food-drink .ft-fd-editor.ft-recipe-builder,.ft-food-drink .ft-fd-editor.ft-food-library-manage{border:0;padding:0;gap:10px;min-width:0}
+.ft-food-recipe-portions{display:grid;gap:6px;padding:4px 0}
+.ft-food-drink .ft-recipe-builder input:not([type=checkbox]),.ft-food-drink .ft-recipe-builder select{min-height:38px;background:var(--food-field);border-color:var(--food-border)}
+.ft-food-drink .ft-recipe-builder button:not(.ft-fd-choice){min-width:0;min-height:36px;font-size:var(--ft-ui-caption,12px);overflow-wrap:normal}
+.ft-food-drink .ft-recipe-builder .ft-food-primary{min-height:42px;font-size:var(--ft-ui-body,14px)}
+.ft-food-drink .ft-recipe-builder .ft-recipe-compact-row>button:first-child{justify-content:flex-start;min-height:45px;flex:1;background:transparent;border:0;padding:4px}
+.ft-food-drink .ft-recipe-builder .ft-recipe-compact-row>button:last-child{width:34px;min-width:34px;min-height:34px;background:transparent;border:0;color:var(--fd-muted)}
+.ft-food-drink .ft-recipe-ingredient{border-color:var(--food-border);border-radius:var(--ft-ui-radius,10px);background:transparent;padding:5px}
+.ft-food-drink .ft-recipe-ingredient.expanded{padding:9px;background:var(--food-field)}
+.ft-food-drink .ft-recipe-lookup{border-color:var(--food-border);padding:7px;background:var(--food-card)}
+.ft-food-drink .ft-recipe-lookup>button,.ft-food-drink .ft-food-search-panel>button{justify-content:flex-start;text-align:left}
+.ft-food-drink .ft-food-search-panel>.ft-food-primary{justify-content:center}
+.ft-food-drink .ft-food-disclosure,.ft-food-drink .ft-food-recipe-detail>details{border:1px solid var(--food-border);border-radius:var(--ft-ui-radius,10px);padding:0 9px;background:var(--food-card);min-width:0}
+.ft-food-drink .ft-food-disclosure>summary,.ft-food-drink .ft-recipe-builder details>summary{cursor:pointer;min-height:36px;padding:9px 0;box-sizing:border-box;font-size:var(--ft-ui-body,14px);line-height:1.25;font-weight:550}
+.ft-food-drink .ft-food-disclosure[open],.ft-food-drink .ft-food-recipe-detail>details[open]{padding-bottom:9px}
+.ft-food-help{display:block;line-height:1.4;padding:6px 9px;background:var(--food-card);border-radius:var(--ft-ui-radius,10px)}
+.ft-food-drink .ft-recipe-nutrition .ft-food-nutrient-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ft-food-drink .ft-recipe-nutrition .ft-food-nutrient-grid>div{border:0;background:var(--food-field);border-radius:var(--ft-ui-radius-small,8px);padding:6px;min-width:0}
+.ft-food-drink .ft-recipe-nutrition .ft-food-nutrient-grid b{font-size:var(--ft-ui-body,14px)}
+.ft-food-drink .ft-food-day-section,.ft-food-drink .ft-food-contribution-editor{border-color:var(--food-border);border-radius:var(--ft-ui-card-radius,12px);background:var(--food-card);padding:9px}
+.ft-food-drink .ft-food-contribution-editor .ft-food-edit-row input:not([type=checkbox]){min-height:36px}
+.ft-food-drink .ft-food-diary-toolbar{justify-content:space-between}
+.ft-food-drink .ft-food-diary-block,.ft-food-drink .ft-main-meal,.ft-food-drink .ft-main-meal.is-open{border-color:var(--food-border);border-radius:var(--ft-ui-card-radius,12px)}
+.ft-food-drink .ft-main-meal-nutrients>span{border:0;background:var(--food-field);border-radius:var(--ft-ui-radius-small,8px)}
+.ft-food-drink .ft-nutrition-actions button{border:0;background:transparent;color:var(--fd-muted);min-width:34px;min-height:34px}
+@media(max-width:360px){.ft-food-drink .ft-recipe-nutrition .ft-food-nutrient-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ft-food-drink .ft-fd-category-tabs button{padding:6px 8px}.ft-food-preview-nutrients{grid-template-columns:repeat(2,minmax(0,1fr))}}

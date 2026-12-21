@@ -1,7 +1,7 @@
 import React,{useEffect,useState,useRef} from "react";
 import {Plus,X,Star,Check,ChevronDown,GripVertical,ChevronUp} from "lucide-react";
 import {createPortal} from "react-dom";
-import {designVariables} from "./appearance.js";
+import {designVariables,onColour} from "./appearance.js";
 import FoodIcon from "./FoodIcon.jsx";
 import RecipeBuilder from "./RecipeBuilder.jsx";
 import {changeFoodLogTime} from "./drinkPresets.js";
@@ -27,7 +27,7 @@ function ConsumptionTimeEditor({row,onSaved}){
  return <div className="ft-food-edit-row" style={{flexWrap:"wrap"}}><label style={{display:"flex",alignItems:"center",gap:8,flex:1}}>Consumed at<input type="time" aria-label="Change consumption time" value={time} onChange={e=>setTime(e.target.value)}/></label><button type="button" disabled={!time||time===row.time} onClick={save}>Save time</button>{error&&<small role="alert" style={{flexBasis:"100%"}}>{error}</small>}</div>
 }
 function MealContributionEditor({row,library,palette:p,onClose,onSaved}){
- const [portions,setPortions]=useState(()=>logPortions(row)),[nutrition,setNutrition]=useState(()=>logNutrition(row)),[name,setName]=useState(row.components?.[0]?.name||row.note||"Meal"),[all,setAll]=useState(false),[error,setError]=useState(""),[recipeOpen,setRecipeOpen]=useState(false),[entryTime,setEntryTime]=useState(row.time);
+ const [portions,setPortions]=useState(()=>logPortions(row)),[nutrition,setNutrition]=useState(()=>logNutrition(row)),[name,setName]=useState(row.components?.[0]?.name||row.note||"Meal"),[all,setAll]=useState(false),[error,setError]=useState(""),[recipeOpen,setRecipeOpen]=useState(false),[entryTime,setEntryTime]=useState(row.time),[remember,setRemember]=useState(false);
  const persist=asPreset=>{try{
   const updated=reviseMealLog(changeFoodLogTime(readQuickLogs(),row.id,row.day,entryTime),row.id,row.day,portions,nutrition);
   const saved=updated.find(r=>r.id===row.id&&r.day===row.day);
@@ -38,15 +38,14 @@ function MealContributionEditor({row,library,palette:p,onClose,onSaved}){
  const initialRecipe=row.recipeSnapshot?{name:row.note||row.type||"Meal",icon:row.iconId||"meal",kind:row.kind,recipe:row.recipeSnapshot,portions:Object.fromEntries(Object.entries(logPortions(row)).map(([k,v])=>[k,v/(row.recipeReference?.servingsEaten||1)]))}:null;
  if(recipeOpen)return <RecipeBuilder library={library} palette={p} day={row.day} logTime={entryTime} initialPreset={initialRecipe} initialScale={row.recipeReference?.servingsEaten||1} initialName={row.note||row.type||"Meal"} initialIcon={row.iconId||"meal"} onCache={profile=>changeFoodLibrary(d=>({...d,nutritionProfiles:{...d.nutritionProfiles,[profile.id]:profile}}))} onUpdateEntry={(preset,scale,remember)=>{const entries=changeFoodLogTime(readQuickLogs(),row.id,row.day,entryTime);const snap=mealSnapshot(preset,library.ingredients,scale);if(remember){const saved={...preset,id:crypto.randomUUID()};changeFoodLibrary(d=>({...d,presets:[...d.presets,saved]}));snap.presetId=saved.id}else delete snap.presetId;saveQuickLogs(entries.map(r=>r.id===row.id?{...r,presetId:null,...snap,note:preset.name,kind:preset.kind}:r));onSaved("Meal updated");onClose()}} onCancel={()=>setRecipeOpen(false)}/>;
  return <section className="ft-food-contribution-editor" aria-label="Edit meal contributions">
-  <div className="ft-food-day-heading"><strong>Meal contributions</strong><button type="button" aria-label="Close contribution editor" onClick={onClose}><X size={18}/></button></div>
-  <label className="ft-food-edit-row"><span>Consumed at</span><input aria-label="Meal consumption time" type="time" value={entryTime} onChange={e=>setEntryTime(e.target.value)}/></label><button type="button" onClick={()=>setRecipeOpen(true)}>Edit recipe or choose previous meal</button>
-  <small>Set the total portions for this meal, including sides. These replace the automatically calculated portions for this entry.</small>
+  <div className="ft-food-day-heading"><strong>{row.note||row.type||"Edit meal"}</strong><button type="button" aria-label="Close contribution editor" onClick={onClose}><X size={18}/></button></div>
+  <label className="ft-food-edit-row"><span>Consumed at</span><input aria-label="Meal consumption time" type="time" value={entryTime} onChange={e=>setEntryTime(e.target.value)}/></label><button type="button" className="ft-food-primary" onClick={()=>setRecipeOpen(true)}>Edit ingredients &amp; nutrition</button>
+  <details className="ft-food-disclosure"><summary>Food-group portions</summary><small>Overrides ingredient-derived portions for this meal.</small>
   {GROUPS.filter(([id])=>all||library.visible.includes(id)||portions[id]>0).map(([id,label])=><label key={id} className="ft-food-edit-row"><FoodIcon id={id} palette={p} width={26}/><span>{label}</span><input aria-label={label+" portions"} type="number" min="0" step="any" inputMode="decimal" value={portions[id]??""} placeholder="0" onChange={e=>setPortions(v=>({...v,[id]:e.target.value}))}/></label>)}
-  <button type="button" onClick={()=>setAll(v=>!v)}>{all?"Show selected groups":"Show all food groups"}</button>
+  <button type="button" onClick={()=>setAll(v=>!v)}>{all?"Show selected groups":"Show all food groups"}</button></details>
   <details><summary>Known nutrient amounts (optional)</summary><small>Leave unknown values blank. Do not count food-group portions as nutrient amounts.</small>{NUTRIENT_FIELDS.map(([id,label,unit])=><label key={id} className="ft-food-edit-row"><span>{label} ({unit})</span><input type="number" min="0" step="any" inputMode="decimal" value={nutrition[id]??""} placeholder="Unknown" onChange={e=>setNutrition(v=>({...v,[id]:e.target.value}))}/></label>)}</details>
-  <button type="button" onClick={()=>persist(false)}><Check size={18}/> Save this meal</button>
-  <label>Reusable preset name<input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Avocado toast"/></label>
-  <button type="button" disabled={!name.trim()} onClick={()=>persist(true)}><Star size={18}/> Save meal and new preset</button>
+  <label className="ft-food-remember"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/><span>Remember as preset</span></label>{remember&&<label>Preset name<input value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Avocado toast"/></label>}
+   <button type="button" className="ft-food-primary" disabled={remember&&!name.trim()} onClick={()=>persist(remember)}><Check size={18}/> {remember?"Save meal and new preset":"Save changes"}</button>
   {error&&<small role="alert">{error}</small>}
  </section>
 }
@@ -59,7 +58,7 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
  const blocks=foodDiaryBlocks(ordered);
  const active=library.collections.find(c=>c.id===collectionId),daily=groupTotals(foodLogs,day,day),progress=active?groupTotals(foodLogs,collectionStart(day,active.period),day):daily;
  const prefs=nutritionPreferences(library.nutritionPreferences),nutrients=dashboardNutrition(foodLogs,day,prefs.estimates),imported=dailyNutrition(crono)[day];
- const theme={"--fd-bg":p.surface,"--fd-ink":p.text,"--fd-grid":p.grid,"--fd-muted":p.muted,"--fd-accent":p.accent};
+ const theme={...designVariables(p),"--fd-bg":p.surface,"--fd-ink":p.text,"--fd-grid":p.grid,"--fd-muted":p.muted,"--fd-accent":p.accent,"--fd-on-accent":onColour(p.accent)};
  const categorize=(row,category)=>{saveQuickLogs(readQuickLogs().map(r=>r.id===row.id&&r.day===day?{...r,mealCategory:category,kind:category==="snack"?"snack":"meal",diaryPosition:undefined}:r));setExpanded(v=>({...v,[category]:true}));setNotice("Meal category updated")};
  const openAdd=category=>{setAddMenu(false);setExpanded(v=>({...v,[category]:true}));setAdding(category)};
  const move=(block,beforeId)=>{const latest=readQuickLogs();saveQuickLogs(moveFoodDiaryBlock(latest,day,block.items[0].row.id,blocks,beforeId));setNotice("Diary order updated; time unchanged")};
@@ -92,7 +91,7 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
  if(foodSettings)return <section className="ft-food-drink ft-food-day" style={theme}><NutritionSettings preferences={prefs} palette={p} onClose={()=>setFoodSettings(false)} onPreferences={nutritionPreferences=>changeFoodLibrary(d=>({...d,nutritionPreferences}))}/></section>;
  return <section className="ft-food-drink ft-food-day" style={theme} aria-label="Daily food overview">
   <NutritionDashboard nutrients={nutrients} preferences={prefs} palette={p} onSettings={()=>setFoodSettings(true)}/>
-  <div className="ft-food-day-heading ft-food-diary-toolbar" aria-label="Food diary"><button type="button" aria-label="Add food or drink" aria-expanded={addMenu} onClick={()=>setAddMenu(v=>!v)}><Plus size={24}/></button></div>
+  <div className="ft-food-day-heading ft-food-diary-toolbar" aria-label="Food diary"><strong>Food diary</strong><button type="button" aria-label="Add food or drink" aria-expanded={addMenu} onClick={()=>setAddMenu(v=>!v)}><Plus size={24}/></button></div>
   {addMenu&&<div className="ft-food-diary-add-menu">{[["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["snack","Snack"],["drink","Drink"],["uncategorized","Other food"]].map(([id,label])=><button key={id} type="button" onClick={()=>openAdd(id)}>{label}</button>)}</div>}
   <div className="ft-food-diary-blocks">
    {blocks.map((block,index)=><section key={block.id} data-food-diary-block={block.id} className={"ft-food-diary-block"+(dragTarget===block.id?" ft-food-diary-drop":"")}>
@@ -105,13 +104,13 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
    <div data-food-diary-block="end" className={"ft-food-diary-end"+(dragTarget==="end"?" ft-food-diary-drop":"")} aria-hidden="true"/>
    <div className="ft-food-diary-additions">{[["snack","Snacks"],["drink","Drinks"]].map(([id,label])=><button type="button" key={id} onClick={()=>openAdd(id)}><Plus size={18}/>{label}</button>)}</div>
   </div>
-  {adding&&createPortal(<div className="ft-task-overlay" style={{...designVariables(p),...theme,"--task-bg":p.frame,"--task-surface":p.surface,"--task-grid":p.grid,"--task-text":p.text,"--task-muted":p.muted,zIndex:1200}} onClick={e=>{if(e.target===e.currentTarget)setAdding(null)}}><section className="ft-task-dialog ft-design-dialog" role="dialog" aria-label="Food selection"><QuickFoodDrink key={day+":"+adding} day={day} palette={p} initialOpen initialMode={adding==="drink"?"drink":"food"} mealCategory={adding} onClose={()=>setAdding(null)}/></section></div>,document.body)}
+  {adding&&createPortal(<div className="ft-task-overlay" style={{...designVariables(p),...theme,"--task-bg":p.frame,"--task-surface":p.surface,"--task-grid":p.grid,"--task-text":p.text,"--task-muted":p.muted,zIndex:1200}} onClick={e=>{if(e.target===e.currentTarget)setAdding(null)}}><section className="ft-task-dialog ft-design-dialog ft-food-selection-dialog" role="dialog" aria-label="Food selection"><QuickFoodDrink key={day+":"+adding} day={day} palette={p} initialOpen initialMode={adding==="drink"?"drink":"food"} mealCategory={adding} onClose={()=>setAdding(null)}/></section></div>,document.body)}
 
 
   {notice&&<small role="status">{notice}</small>}
-  <section className="ft-food-day-section"><div className="ft-food-day-heading"><strong>Food-group portions</strong><select aria-label="Tracking collection" value={collectionId} onChange={e=>setCollectionId(e.target.value)}><option value="">All visible groups</option>{library.collections.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+  <details className="ft-food-day-section ft-food-disclosure"><summary>Food-group tracking</summary><div className="ft-food-day-heading"><strong>Portions</strong><select aria-label="Tracking collection" value={collectionId} onChange={e=>setCollectionId(e.target.value)}><option value="">All visible groups</option>{library.collections.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
   {GROUPS.filter(([id])=>active?Object.hasOwn(active.targets,id):library.visible.includes(id)).map(([id,label])=>{const n=progress[id]||0,target=active?.targets[id];return <div key={id} className="ft-food-group-total"><FoodIcon id={id} palette={p} width={28}/><span>{label}</span>{target>0&&<span className="ft-food-progress"><span style={{width:Math.min(100,n/target*100)+"%"}}/></span>}<b>{fmt(n)}{target>0?" / "+target:""}</b></div>})}
-  <small>{active?.period==="week"?"Week to selected day. ":""}Known portions from local logs. Unclassified meals are not counted automatically.</small></section>
+  <small>{active?.period==="week"?"Week to selected day. ":""}Known portions from local logs. Unclassified meals are not counted automatically.</small></details>
   {(imported||legacy.some(r=>r.totals))&&<details className="ft-food-day-section"><summary>Imported nutrition history</summary><small>Original diary and Cronometer totals are kept separate to avoid double counting.</small>
   {legacy.some(r=>r.totals)&&<details><summary>Original diary nutrients</summary>{NUTRIENT_FIELDS.map(([id,label,unit])=>{const key=id==="kcal"?"calories":id,values=legacy.map(r=>r.totals?.[key]).filter(Number.isFinite);return values.length?<div key={id}>{label}: {fmt(values.reduce((a,b)=>a+b,0))} {unit}</div>:null})}</details>}
   {imported&&<details><summary>Cronometer · {imported.source}</summary>{Object.entries(imported.nutrients).map(([k,v])=><div key={k} className="ft-food-group-total"><span>{k}</span><b>{fmt(v)}</b></div>)}</details>}
