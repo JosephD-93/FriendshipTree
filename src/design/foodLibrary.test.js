@@ -171,7 +171,10 @@ test("food editor keeps drag time but does not assume a named meal was eaten at 
 test("meal cards use components, known rounded nutrition and separate settings; import is hidden",()=>{
  const overview=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8"),dash=readFileSync(new URL("./NutritionDashboard.jsx",import.meta.url),"utf8");
  assert.match(overview,/row\.components\?\.length/);
- assert.match(overview,/nutritionText\(n\.value,id,n\.unit,prefs\.rounding\)/);
+ assert.match(overview,/<NutrientValue value=\{n\.value\} id=\{id\} unit=\{n\.unit\} rounding=\{prefs\.rounding\} estimated=\{!!n\.estimated\}/);
+ const nutrientValue=readFileSync(new URL("./NutrientValue.jsx",import.meta.url),"utf8");
+ assert.match(nutrientValue,/nutritionText\(value,id,"",rounding\)/);
+ assert.match(nutrientValue,/estimated&&<sup[^>]*>\*<\/sup>/);
  assert.match(overview,/expanded\[block\.category\]!==false/);
  assert.match(overview,/<NutritionSettings/);
  assert.doesNotMatch(overview,/<CronometerHistory/);
