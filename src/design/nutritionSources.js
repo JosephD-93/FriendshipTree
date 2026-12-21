@@ -1,5 +1,6 @@
 import {Capacitor,CapacitorHttp} from "@capacitor/core";
 import {usdaProfile,openFoodProfile,recipeFromStructuredData} from "./recipeNutrition.js";
+import {surveyComposition} from "./foodGroupEstimates.js";
 export const USDA_KEY_STORAGE="ft_usda_api_key_local";
 export const readUSDAKey=()=>{try{return localStorage.getItem(USDA_KEY_STORAGE)||""}catch{return ""}};
 export function saveUSDAKey(value){const key=String(value||"").trim();if(key&&!/^[a-zA-Z0-9_-]{8,100}$/.test(key))throw Error("Check the USDA API key");if(key)localStorage.setItem(USDA_KEY_STORAGE,key);else localStorage.removeItem(USDA_KEY_STORAGE)}
@@ -22,7 +23,7 @@ export async function searchUSDA(query,key=readUSDAKey()){
  return (data.foods||[]).map(usdaProfile).filter(Boolean);
 }
 export async function searchSurveyFoods(query,key=readUSDAKey()){if(!String(query||"").trim())throw Error("Enter a food name");const params=new URLSearchParams({query:query.trim(),pageSize:"20",api_key:key||"DEMO_KEY"});for(const type of ["Survey (FNDDS)","SR Legacy","Foundation"])params.append("dataType",type);const data=await get("https://api.nal.usda.gov/fdc/v1/foods/search?"+params);return (data.foods||[]).map(usdaProfile).filter(Boolean);}
-export async function fetchSurveyFood(id,key=readUSDAKey()){if(!/^\d+$/.test(String(id)))throw Error("Invalid food ID");const data=await get("https://api.nal.usda.gov/fdc/v1/food/"+id+"?"+new URLSearchParams({api_key:key||"DEMO_KEY"}));const profile=usdaProfile(data);if(!profile)throw Error("Food not found");return {...profile,portionChoices:(data.foodPortions||[]).filter(p=>Number.isFinite(p.gramWeight)&&p.gramWeight>0).slice(0,20).map(p=>({grams:p.gramWeight,label:p.portionDescription||p.modifier||p.measureUnit?.name||"Recorded portion"}))};}
+export async function fetchSurveyFood(id,key=readUSDAKey()){if(!/^\d+$/.test(String(id)))throw Error("Invalid food ID");const data=await get("https://api.nal.usda.gov/fdc/v1/food/"+id+"?"+new URLSearchParams({api_key:key||"DEMO_KEY"}));const profile=usdaProfile(data);if(!profile)throw Error("Food not found");return {...profile,composition:surveyComposition(data.inputFoods),portionChoices:(data.foodPortions||[]).filter(p=>Number.isFinite(p.gramWeight)&&p.gramWeight>0).slice(0,20).map(p=>({grams:p.gramWeight,label:p.portionDescription||p.modifier||p.measureUnit?.name||"Recorded portion"}))};}
 export async function fetchUSDA(id,key=readUSDAKey()){
  if(!/^\d+$/.test(String(id)))throw Error("Invalid USDA food ID");
  const data=await get("https://api.nal.usda.gov/fdc/v1/food/"+id+"?"+new URLSearchParams({api_key:key||"DEMO_KEY"}));
