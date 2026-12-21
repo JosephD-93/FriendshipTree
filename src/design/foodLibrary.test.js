@@ -227,3 +227,16 @@ test("rough ingredient-based portions distinguish whole grains, refined grains, 
 test("search results include local restaurant variants and saved profiles; preferred recipe retains group contributions",()=>{assert.equal(localFoodChoices("McDonalds fries").filter(x=>x.model).length,3);assert.ok(foodQueryMatches("McDonald's McPlant (UK)","mcdonalds mcplant")||foodQueryMatches("McDonald's McPlant (UK)","mcplant"));const p=modelPreset(findMealModels("McPlant")[0],()=>"model");assert.ok(p.portions.greens>0&&p.portions.vegetables>0);assert.equal(p.portions.beans,undefined);assert.equal(p.recipe.groupPortionsMode,"estimated");assert.equal(mealSnapshot(p,[],2).portions.greens,p.portions.greens*2);});
 test("survey composition uses explicit ingredient weights and leaves unknown composition alone",()=>{const composition=surveyComposition([{ingredientDescription:"Apples",ingredientWeight:60},{ingredientDescription:"Strawberries",ingredientWeight:40}]);assert.equal(surveyComposition([{ingredientDescription:"Apples"}]).length,0);const profile={id:"test",name:"Fruit mix",source:"USDA FoodData Central",basis:"g",nutrients:{kcal:50},composition};const rows=compositionRows(profile,200,()=>"row");assert.equal(rows[0].amount,120);const p=profilePreset(profile,200,"g",()=>"p");assert.equal(p.nutrition.kcal,100);assert.equal(p.portions.fruit,1.5);assert.equal(p.portions.berries,1);assert.equal(p.recipe.rows.length,2);assert.throws(()=>profilePreset({...profile,basis:null},100,"",()=>"p"));});
 test("food search stays inside picker and recipe keeps editable automatic portions",()=>{for(const path of ["FoodSearchChoices.jsx","QuickFoodDrink.jsx","RecipeBuilder.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});const picker=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8");assert.match(picker,/<FoodSearchChoices query=\{search\}/);const builder=readFileSync(new URL("./RecipeBuilder.jsx",import.meta.url),"utf8");assert.match(builder,/groupPortionsMode:manualGroups\?"manual":"estimated"/);});
+
+import {mealAddContext} from "./dailyFoodEntries.js";
+test("adding to an existing named meal inherits only an unambiguous consumption time",()=>{
+ const blocks=rows=>foodDiaryBlocks(rows.map(row=>({row,legacy:false})));
+ const a={id:"a",day:"2026-12-21",kind:"meal",mealCategory:"lunch",time:"15:20"};
+ assert.deepEqual(mealAddContext(blocks([a]),"lunch"),{existing:true,time:"15:20"});
+ assert.deepEqual(mealAddContext(blocks([a,{...a,id:"b"}]),"lunch"),{existing:true,time:"15:20"});
+ assert.deepEqual(mealAddContext(blocks([a,{...a,id:"b",time:"15:40"}]),"lunch"),{existing:true,time:""});
+ assert.deepEqual(mealAddContext(blocks([a,{...a,id:"b",time:""}]),"lunch"),{existing:true,time:""});
+ assert.deepEqual(mealAddContext(blocks([a]),"dinner"),{existing:false,time:""});
+ assert.deepEqual(mealAddContext(blocks([{...a,kind:"snack",mealCategory:"snack"}]),"snack"),{existing:false,time:""});
+ const picker=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8");assert.match(picker,/"Add to "\+mealCategory/);assert.match(readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8"),/initialTime=\{mealAddContext\(blocks,adding\)\.time\}/);
+});
