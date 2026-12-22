@@ -241,3 +241,23 @@ test("recovery observations distinguish no soreness, unrated and pain",()=>{
  setSoreness("2026-12-22","back","",storage);assert.equal(readRecoveryCheckins(storage)["2026-12-22"].back,undefined);
  assert.doesNotThrow(()=>transformSync(readFileSync(new URL("TrainingRecovery.jsx",import.meta.url),"utf8"),{loader:"jsx"}));
 });
+
+import {workoutOptions} from "./workoutPlannerModel.js";
+test("workout planner selects distinct relevant exercises and honours equipment, existing exercises and recovery cautions",()=>{
+ const day="2026-12-22",now=Date.parse(day+"T12:00:00Z"),goal={lift:"deadlift",kg:200,deadline:"",targets:{hamstrings:8}};
+ const opt={day,now,goal,focus:"goal",limit:5,recovery:{groups:[],wholeBody:[],hasSleep:true,hasReadiness:true}};
+ const p=workoutOptions([],opt);assert.ok(p.options.length>0&&p.options.length<=5);assert.ok(p.options.some(e=>e.name==="Deadlift (Barbell)"||e.name==="Conventional Deadlift"));
+ assert.equal(new Set(p.options.map(e=>e.name)).size,p.options.length);
+ const filtered=workoutOptions([],{...opt,equipment:["Dumbbell"],existing:["Dumbbell Romanian Deadlift"]});
+ assert.ok(filtered.options.length>0);assert.ok(filtered.options.every(e=>e.equipment==="Dumbbell"&&e.name!=="Dumbbell Romanian Deadlift"));
+ const sore=workoutOptions([],{...opt,recovery:{groups:[{id:"hamstrings",status:"pain",hard48:0}],wholeBody:[]}});
+ assert.ok(sore.deferredCount>0);assert.ok(sore.options.every(e=>!muscleProfile(e.name).roles.hamstrings));
+ const whole=workoutOptions([],{...opt,recovery:{groups:[],wholeBody:["Short sleep"]}});
+ assert.equal(whole.options.length,0);assert.ok(whole.review.length>0);
+ const recent=workoutOptions([],{...opt,recovery:{groups:[{id:"hamstrings",status:"review",hard48:3}],wholeBody:[]}});
+ assert.ok(recent.options.every(e=>!muscleProfile(e.name).roles.hamstrings));assert.ok(recent.review.length>0);
+ assert.equal(workoutOptions([],{...opt,goal:null}).focus,"balanced");
+ const row={id:"previous",type:"strength",name:"Romanian Deadlift",reps:8,kg:90,loadType:"external",day:"2026-12-20",createdAt:"2026-12-20T12:00:00Z"};
+ const known=workoutOptions([row],{...opt,limit:12});assert.ok(known.options.some(e=>e.name==="Romanian Deadlift"&&e.previous?.kg===90));
+ for(const name of ["WorkoutPlanner.jsx","ExerciseOverview.jsx","GymWorkout.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(name,import.meta.url),"utf8"),{loader:"jsx"}));
+});
