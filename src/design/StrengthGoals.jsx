@@ -22,9 +22,9 @@ export default function StrengthGoals({rows,day}){
  {result.bestLoad&&<><div className="ft-strength-progress"><i style={{width:Math.min(100,result.bestLoad.kg/goal.kg*100)+"%"}}/></div><small>{result.bestLoad.day} · {round(Math.max(0,goal.kg-result.bestLoad.kg))} kg difference to target. Not an estimated 1RM.</small></>}
  <div className="ft-muscle-topline"><span>Best recorded single</span><b>{result.bestSingle?result.bestSingle.kg+" kg":"Not recorded"}</b></div>
  <div className="ft-muscle-topline"><b>Last 7 days</b><small>{result.exactSets} matching lift sets</small></div>
- <small>{start} – {day} · {result.weekly.mapped}/{result.weekly.total} gym sets mapped</small>
+ <small>{start} – {day} · {result.weekly.mapped}/{result.weekly.total} working-view sets mapped</small>
  {result.groups.map(g=><details key={g.id} className="ft-strength-muscle"><summary><span><b>{MUSCLE_GROUPS.find(x=>x[0]===g.id)?.[1]}</b><small>{g.role}</small></span><b>{round(g.sets)}{g.target?"/"+g.target:""}</b></summary>{g.target&&<small>{g.sets>=g.target?"Personal weekly target met":round(g.target-g.sets)+" weighted sets below your personal target"}</small>}<small>Related exercise options: {g.examples.join(", ")}.</small></details>)}
- <small>Relevant muscle groups are a qualitative model, not diagnosed weak points. Exercise options are not a prescription to increase load or volume. Compare technique, actual performance and recovery before changing your programme. <a href="https://pubmed.ncbi.nlm.nih.gov/41843416/">ACSM resistance training guidance</a>.</small>
+ <small>Warm-up and technique sets are excluded from coverage; unclassified sets are provisionally included. Relevant muscle groups are a qualitative model, not diagnosed weak points. Exercise options are not a prescription to increase load or volume. Compare technique, actual performance and recovery before changing your programme. <a href="https://pubmed.ncbi.nlm.nih.gov/41843416/">ACSM resistance training guidance</a>.</small>
  </>}
  </section>
 }

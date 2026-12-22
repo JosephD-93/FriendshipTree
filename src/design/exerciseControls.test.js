@@ -119,3 +119,38 @@ test("strength goal progress uses observed target-lift loads, never accessory or
 test("strength goal and depth components parse",()=>{
  for(const name of ["StrengthGoals.jsx","MuscleTraining.jsx","ExerciseOverview.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(name,import.meta.url),"utf8"),{loader:"jsx"}));
 });
+
+import {validateSetEffort,replaceSetEffort,effortBand,includeTrainingSet} from "./setEffortModel.js";
+import {editGymSetEffort,makeCompletedGymSet as completeRatedSet} from "./gymWorkoutModel.js";
+test("optional effort classifications validate and preserve other completed set fields",()=>{
+ const record={...exerciseControlsConfig(w,event,draft,[],2.5,now).templates[0],id:"effort-set"};
+ assert.equal(effortBand(record),"unknown");
+ const warm=editGymSetEffort([record],record.id,"setType","warmup",record)[0];
+ assert.deepEqual(warm,{...record,setType:"warmup"});
+ const rated=editGymSetEffort([warm],record.id,"rir","0",warm)[0];
+ assert.equal(rated.rir,0);assert.equal(rated.kg,record.kg);assert.equal(rated.createdAt,record.createdAt);
+ const rpe=editGymSetEffort([rated],record.id,"rpe","8",rated)[0];assert.equal(rpe.rir,undefined);assert.equal(rpe.rpe,8);
+ assert.throws(()=>editGymSetEffort([rpe],record.id,"rir","2",warm));
+ assert.deepEqual(replaceSetEffort(rpe,"rpe",""),warm);
+ assert.throws(()=>validateSetEffort({...record,rir:6}));assert.throws(()=>validateSetEffort({...record,rpe:0}));assert.throws(()=>validateSetEffort({...record,setType:"bad"}));
+ const planned=completeRatedSet(w,event,{name:"Row"},{id:"planned-warmup",loadType:"external",kg:"20",reps:"5",setType:"warmup"},now);assert.equal(planned.setType,"warmup");assert.equal(planned.rir,undefined);
+ assert.deepEqual(mergeQueuedExerciseRows([rpe],[record]).rows,[rpe]);
+ const historical={...rpe,name:"Cable Fly",id:"older",startMs:w.startMs-3600000};
+ const templates=exerciseControlsConfig(w,event,draft,[historical],2.5,now).templates;
+ assert.equal(templates[1].setType,undefined);assert.equal(templates[1].rpe,undefined);
+});
+test("muscle effort views exclude marked practice and never invent old ratings",()=>{
+ const base={type:"strength",name:"Deadlift (Barbell)",reps:5,day:"2026-12-20",createdAt:"2026-12-20T12:00:00Z"};
+ const rows=[{...base,id:"a",setType:"warmup",rir:0},{...base,id:"b",setType:"technique",rpe:8},{...base,id:"c",setType:"working",rir:2},{...base,id:"d",setType:"working",rir:5},{...base,id:"e"},{...base,id:"f",rpe:7,setType:"test"}];
+ const range={from:"2026-12-14",to:"2026-12-20",now:Date.parse("2026-12-20T15:00:00Z")};
+ const all=muscleTraining(rows,range),work=muscleTraining(rows,{...range,mode:"working"}),hard=muscleTraining(rows,{...range,mode:"demanding"});
+ assert.equal(all.total,6);assert.equal(work.total,4);assert.equal(hard.total,2);
+ assert.equal(hard.recorded,6);assert.equal(hard.warmup,1);assert.equal(hard.technique,1);assert.equal(hard.unclassified,1);assert.equal(hard.rated,3);assert.equal(hard.demanding,2);assert.equal(hard.lighter,1);
+ assert.equal(work.groups.glutes.sets,4);assert.equal(hard.groups.glutes.sets,2);
+ assert.equal(includeTrainingSet(rows[4],"demanding"),false);assert.equal(includeTrainingSet(rows[0],"working"),false);
+});
+test("set effort controls and muscle filters compile",()=>{
+ for(const name of ["GymWorkout.jsx","MuscleTraining.jsx","StrengthGoals.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(name,import.meta.url),"utf8"),{loader:"jsx"}));
+ assert.match(readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),/Reps in reserve/);
+ assert.match(readFileSync(new URL("MuscleTraining.jsx",import.meta.url),"utf8"),/Demanding/);
+});

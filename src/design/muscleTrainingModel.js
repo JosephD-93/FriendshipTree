@@ -1,3 +1,4 @@
+import {effortBand,isPracticeSet,includeTrainingSet} from "./setEffortModel.js";
 // Version 1: anatomical roles, not measured EMG or personal muscle activation.
 // References: https://openstax.org/books/anatomy-and-physiology-2e/pages/11-chapter-review
 // https://www.acefitness.org/resources/everyone/exercise-library/
@@ -135,15 +136,17 @@ for(const [alias,name] of [["deadlift","Deadlift (Barbell)"],["rdl","Romanian De
 export const muscleProfile=name=>aliases.get(muscleNameKey(name))||null;
 export const roleWeight=n=>n>=4?1:n>=2?.5:n===1?.25:0;
 export const volumeBand=(n,target=10)=>n<=0?0:n/target>=1?5:n/target>=.75?4:n/target>=.5?3:n/target>=.25?2:1;
-export function muscleTraining(rows,{from,to,now=Date.now()}={}){
- const groups={},heads={},patterns={},unknown=new Map(),seen=new Set(),exercises=new Set();let mapped=0,total=0;
+export function muscleTraining(rows,{from,to,now=Date.now(),mode="all"}={}){
+ const groups={},heads={},patterns={},unknown=new Map(),seen=new Set(),exercises=new Set();let mapped=0,total=0,recorded=0,warmup=0,technique=0,unclassified=0,rated=0,demanding=0,lighter=0;
  for(const r of rows){
   if(r.type!=="strength"||!r.id||seen.has(r.id)||!Number.isInteger(r.reps)||r.reps<1||r.day<from||r.day>to||!Number.isFinite(Date.parse(r.createdAt))||Date.parse(r.createdAt)>now)continue;
-  seen.add(r.id);total++;const p=muscleProfile(r.name);
+  seen.add(r.id);recorded++;if(r.setType==="warmup")warmup++;if(r.setType==="technique")technique++;if(!r.setType)unclassified++;
+  const effort=effortBand(r);if(!isPracticeSet(r)&&effort!=="unknown"){rated++;if(effort==="demanding")demanding++;else lighter++;}
+  if(!includeTrainingSet(r,mode))continue;total++;const p=muscleProfile(r.name);
   if(!p){unknown.set(r.name,(unknown.get(r.name)||0)+1);continue;}
   mapped++;exercises.add(p.name);patterns[p.pattern]=(patterns[p.pattern]||0)+1;
   for(const [id,n] of Object.entries(p.roles)){const g=groups[id]??={sets:0,direct:0,indirect:0,stabilising:0};g.sets+=roleWeight(n);if(n>=4)g.direct++;else if(n>=2)g.indirect++;else g.stabilising++;}
   for(const [id,n] of Object.entries(p.detail))heads[id]=(heads[id]||0)+roleWeight(n);
  }
- return {groups,heads,patterns,unknown:[...unknown].map(([name,sets])=>({name,sets})),mapped,total,exerciseCount:exercises.size,groupCount:Object.values(groups).filter(g=>g.direct>0||g.indirect>0).length};
+ return {groups,heads,patterns,unknown:[...unknown].map(([name,sets])=>({name,sets})),mapped,total,recorded,warmup,technique,unclassified,rated,demanding,lighter,exerciseCount:exercises.size,groupCount:Object.values(groups).filter(g=>g.direct>0||g.indirect>0).length};
 }

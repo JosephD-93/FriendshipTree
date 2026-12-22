@@ -1,3 +1,4 @@
+import {replaceSetEffort,effortFields} from "./setEffortModel.js";
 import {MUSCLE_EXERCISES} from "./muscleTrainingModel.js";
 import {makeExerciseRow,sessionExerciseRows,validateExerciseRows} from "./exerciseJournal.js";
 export const gymNameKey=n=>String(n||"").trim().toLowerCase().replace(/\s+/g," ");
@@ -21,7 +22,7 @@ export function mergePlanExercises(plan,chosen,rows,w,id){const keys=new Set(pla
 export function reconcileGymSets(exercise,current){const actual=current.filter(r=>r.type==="strength"&&gymNameKey(r.name)===gymNameKey(exercise.name)).slice().sort((a,b)=>a.createdAt.localeCompare(b.createdAt));const assigned=new Map(),ids=new Set(exercise.sets.map(s=>s.id));for(const r of actual)if(ids.has(r.id))assigned.set(r.id,r);const extra=[];for(const r of actual){if(ids.has(r.id))continue;const slot=exercise.sets.find(s=>!assigned.has(s.id));if(slot)assigned.set(slot.id,r);else extra.push(r);}return [...exercise.sets.map(s=>({...s,actual:assigned.get(s.id)||null})),...extra.map(r=>({id:r.id,...form(r),previous:null,actual:r}))];}
 export function nextGymSet(exercise,current){return reconcileGymSets(exercise,current).find(s=>!s.actual)||null;}
 export function gymSetDraft(exercise,set){return {name:exercise.name,loadType:set.loadType,kg:set.kg,reps:set.reps,repMin:set.repMin,repMax:set.repMax,notes:""};}
-export function makeCompletedGymSet(w,event,exercise,set,now=new Date()){return makeExerciseRow({w,event,draft:gymSetDraft(exercise,set),id:set.id,now});}
+export function makeCompletedGymSet(w,event,exercise,set,now=new Date()){return makeExerciseRow({w,event,draft:{...gymSetDraft(exercise,set),...effortFields(set)},id:set.id,now});}
 export function gymPlanKey(w){return "ft_gym_draft_v1:"+w.id;}
 export function readGymPlan(w,storage=globalThis.localStorage){try{const x=JSON.parse(storage.getItem(gymPlanKey(w))||"null");if(!x||!Array.isArray(x.exercises)||x.exercises.length>100||!x.exercises.every(e=>typeof e.name==="string"&&Array.isArray(e.sets)&&e.sets.length<=200&&e.sets.every(s=>typeof s.id==="string")))return {exercises:[],startedAt:0,finishedAt:0};return x;}catch{return {exercises:[],startedAt:0,finishedAt:0};}}
 export function addGymSet(exercise,actual,id=()=>crypto.randomUUID()){const last=exercise.sets.at(-1)||actual.at(-1)||{loadType:"external",kg:"",reps:""};return {...exercise,sets:[...exercise.sets,{id:id(),...form(last),previous:null}]};}
@@ -58,4 +59,11 @@ export function editCompletedGymField(rows,id,field,value,expected){
  if(field==="kg"&&prior.loadType==="bodyweight")throw Error("Bodyweight has no external load");
  if(String(value).trim()==="")throw Error("Enter a valid "+(field==="kg"?"weight":"rep count"));
  return validateExerciseRows(rows.map(r=>r.id===id?{...r,[field]:Number(value)}:r));
+}
+
+export function editGymSetEffort(rows,id,field,value,expected){
+ const prior=rows.find(r=>r.id===id&&r.type==="strength");
+ if(!prior)throw Error("Recorded set no longer exists");
+ if(JSON.stringify(effortFields(prior))!==JSON.stringify(effortFields(expected)))throw Error("Set effort changed; reopen it before editing");
+ return validateExerciseRows(rows.map(r=>r.id===id?replaceSetEffort(r,field,value):r));
 }
