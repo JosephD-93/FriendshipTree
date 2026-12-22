@@ -53,7 +53,8 @@ export function nutrientReferences(p={},manual={},standards={}){
   else out.fat={point:energy*.35/9,source:"UK SACN",url:sacn,note:"Population average of no more than 35% of non-alcohol energy. Converted to grams from selected energy goal; not an individual safety ceiling."};
  }
  for(const [id,c] of Object.entries(standards)){
-  if(c.mode!=="custom"||!["protein","carbs","fat"].includes(id)||!(c.value>0))continue;
+  if(c.mode!=="custom"||!(c.value>0))continue;
+  if(!["protein","carbs","fat"].includes(id)&&c.unit!=="g/day")continue;
   const v=c.unit==="g/kg"?p.mass?c.value*p.mass:null:c.unit==="% energy"?energy&&c.value<=100?energy*c.value/100/(id==="fat"?9:4):null:c.value;
   if(v>0&&Number.isFinite(v)){const old=out[id];out[id]={point:v,source:"Personal target",url:null,note:"Custom "+c.value+" "+c.unit+"; not a population recommendation.",...(old?{reference:old,limit:old.limit,limitKind:old.limitKind}:{})};}
  }
@@ -102,7 +103,7 @@ export function nutrientContribution(n,energy,ref,energyRef,mode="density"){
  const v=n?.value,k=energy?.value,t=ref?.low??ref?.point,e=energyRef?.point??energyRef?.low;
  if(!Number.isFinite(v)||v<0||n.partial)return null;
  if(mode==="per100kcal")return Number.isFinite(k)&&k>0&&!energy.partial?{value:100*v/k,neutral:true}:null;
- if(!(t>0)||ref?.limit!==undefined)return null;
+ if(!(t>0)||ref?.limit!==undefined||ref?.source==="UK SACN"&&ref?.low===undefined)return null;
  const share=v/t*100;
  if(mode==="daily")return {value:share,neutral:true};
  if(!(e>0)||!(k>0)||energy.partial||!Number.isFinite(k))return null;
