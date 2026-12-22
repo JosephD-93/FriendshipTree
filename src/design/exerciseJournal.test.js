@@ -116,3 +116,22 @@ test("named personal setups preserve completed set snapshots and one explicit de
  const recovery=muscleRecovery([lower],{day,now:+now});assert.equal(recovery.groups.find(g=>g.id==="back").all48,1);
  assert.doesNotThrow(()=>transformSync(readFileSync(new URL("PersonalExerciseSettings.jsx",import.meta.url),"utf8"),{loader:"jsx"}));
 });
+
+import {ANATOMY_FIBRES,ANATOMY_TENDONS} from "./muscleAnatomyLayers.js";
+test("detailed muscle drawings use known fibres and shape-following selection; exercise details can collapse",()=>{
+ const heads=new Set(MUSCLE_GROUPS.flatMap(g=>g[2].map(h=>h[0])));
+ assert.ok(Object.keys(ANATOMY_FIBRES).length>=25);
+ for(const [id,paths] of Object.entries(ANATOMY_FIBRES)){assert.ok(heads.has(id),id);assert.ok(paths.length>0&&paths.every(d=>d.startsWith("M")),id);}
+ assert.ok(ANATOMY_TENDONS.front.length&&ANATOMY_TENDONS.back.length);
+ const fly=muscleProfile("Cable Fly");
+ assert.deepEqual(MUSCLE_GROUPS.filter(([id])=>fly.roles[id]>0).map(g=>g[0]),["chest","shoulders"]);
+ const jsx=readFileSync(new URL("MuscleTraining.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("MuscleTraining.css",import.meta.url),"utf8"),gym=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),technique=readFileSync(new URL("PulldownTechnique.jsx",import.meta.url),"utf8");
+ assert.ok(jsx.includes('score(id)>0||id===selected'));
+ assert.ok(jsx.includes('headScore(id)||0)>0'));
+ assert.ok(jsx.includes('clipPath=')&&jsx.includes('className="ft-muscle-selection" d={d}'));
+ assert.ok(css.includes('outline:none!important;-webkit-tap-highlight-color:transparent'));
+ assert.ok(jsx.includes('Muscle involvement*')&&!jsx.includes('Estimated involvement'));
+ assert.ok(gym.includes('onCollapse={()=>setMuscleOpen(null)}'));
+ assert.ok(technique.includes('details.current.open=false'));
+ for(const source of [jsx,gym,technique])assert.doesNotThrow(()=>transformSync(source,{loader:"jsx"}));
+});
