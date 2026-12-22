@@ -1,0 +1,149 @@
+// Version 1: anatomical roles, not measured EMG or personal muscle activation.
+// References: https://openstax.org/books/anatomy-and-physiology-2e/pages/11-chapter-review
+// https://www.acefitness.org/resources/everyone/exercise-library/
+// Direct / indirect fractional set method: https://pubmed.ncbi.nlm.nih.gov/41343037/
+// Individual exercise/head mappings are curated starting estimates, not study-derived coefficients.
+export const MUSCLE_GROUPS=[
+ ["chest","Chest",[["pecClav","Pectoralis major · clavicular head"],["pecStern","Pectoralis major · sternocostal head"],["pecMinor","Pectoralis minor · deep"]]],
+ ["back","Back",[["lats","Latissimus dorsi"],["trapUpper","Trapezius · upper"],["trapMiddle","Trapezius · middle"],["trapLower","Trapezius · lower"],["rhomboids","Rhomboids · deeper"],["erectors","Erector spinae"],["multifidus","Multifidus · deep"]]],
+ ["shoulders","Shoulders",[["deltFront","Anterior deltoid"],["deltSide","Lateral deltoid"],["deltRear","Posterior deltoid"],["supra","Supraspinatus · deep"],["infra","Infraspinatus"],["teresMinor","Teres minor"],["subscap","Subscapularis · deep"]]],
+ ["biceps","Elbow flexors",[["biLong","Biceps brachii · long head"],["biShort","Biceps brachii · short head"],["brachialis","Brachialis · deep"],["brachioradialis","Brachioradialis"]]],
+ ["triceps","Triceps",[["triLong","Long head"],["triLateral","Lateral head"],["triMedial","Medial head · deeper"]]],
+ ["forearms","Forearms / grip",[["grip","Finger flexors"],["wristFlex","Wrist flexors"],["wristExt","Wrist extensors"]]],
+ ["core","Core",[["rectus","Rectus abdominis"],["oblique","External oblique"],["internalOblique","Internal oblique · deep"],["transverse","Transversus abdominis · deep"],["serratus","Serratus anterior"]]],
+ ["glutes","Glutes",[["gluteMax","Gluteus maximus"],["gluteMed","Gluteus medius"],["gluteMin","Gluteus minimus · deep"]]],
+ ["quads","Quadriceps",[["rectFem","Rectus femoris"],["vastLat","Vastus lateralis"],["vastMed","Vastus medialis"],["vastInt","Vastus intermedius · deep"]]],
+ ["hamstrings","Hamstrings",[["bfLong","Biceps femoris · long head"],["bfShort","Biceps femoris · short head"],["semiT","Semitendinosus"],["semiM","Semimembranosus · deeper"]]],
+ ["adductors","Adductors",[["addLong","Adductor longus"],["addMagnus","Adductor magnus"],["addBrevis","Adductor brevis · deep"],["gracilis","Gracilis"]]],
+ ["hipFlexors","Hip flexors",[["iliopsoas","Iliopsoas · deep"],["sartorius","Sartorius"]]],
+ ["calves","Calves",[["gastMed","Gastrocnemius · medial head"],["gastLat","Gastrocnemius · lateral head"],["soleus","Soleus · deeper"]]],
+ ["shin","Shins",[["tibAnt","Tibialis anterior"]]]
+];
+export const GROUP_BY_ID=new Map(MUSCLE_GROUPS.map(([id,label,heads])=>[id,{id,label,heads}]));
+const HEAD_GROUP=new Map(MUSCLE_GROUPS.flatMap(([id,,heads])=>heads.map(([h])=>[h,id])));
+export const MUSCLE_COLOURS=["#788491","#f5f1ee","#f7e8a5","#f6b477","#e65a61","#831c53"];
+export const ROLE_LABELS=["Not mapped","Very low","Low","Moderate","High","Very high"];
+const parse=s=>Object.fromEntries(s.trim().split(/\s+/).filter(Boolean).map(v=>{const [id,n]=v.split(":");return [id,Number(n)]}));
+const catalog=[],aliases=new Map();
+export const muscleNameKey=n=>String(n||"").trim().toLowerCase().replace(/[\u2010-\u2015]/g,"-").replace(/\s+/g," ");
+function family(pattern,muscle,equipment,pose,roles,heads,names){
+ const groups=parse(roles),detail=parse(heads);
+ for(const [id,n] of Object.entries(detail)){const group=HEAD_GROUP.get(id);if(!group)throw Error("Unknown muscle "+id);groups[group]=Math.max(groups[group]||0,n)}
+ for(const [id,n] of Object.entries(groups))if(!GROUP_BY_ID.has(id)||!Number.isInteger(n)||n<1||n>5)throw Error("Invalid group role "+id);
+ for(const name of names.split("|")){
+  const entry={name,muscle,equipment,pose,pattern,roles:groups,detail,loadType:equipment==="Bodyweight"?"bodyweight":equipment==="Assisted"?"assisted":"external"};
+  const key=muscleNameKey(name);if(aliases.has(key))throw Error("Duplicate muscle exercise "+name);catalog.push(entry);aliases.set(key,entry);
+ }
+}
+// 5/4 = primary; 3/2 = indirect; 1 = stabilising involvement.
+// Head roles are qualitative anatomical estimates; absent = not individually modelled.
+family("Horizontal push","Chest","Barbell","bench","chest:5 shoulders:3 triceps:3","pecClav:4 pecStern:5 deltFront:3 triLong:3 triLateral:3 triMedial:3","Bench Press (Barbell)|Close-grip Bench Press (Barbell)|Paused Bench Press");
+family("Horizontal push","Chest","Dumbbell","bench","chest:5 shoulders:3 triceps:3","pecClav:4 pecStern:5 deltFront:3 triLong:3 triLateral:3 triMedial:3","Bench Press (Dumbbell)|Floor Press (Dumbbell)|Neutral-grip Dumbbell Press");
+family("Horizontal push","Chest","Dumbbell","incline","chest:5 shoulders:4 triceps:3","pecClav:5 pecStern:3 deltFront:4 triLong:3 triLateral:3 triMedial:3","Incline Bench Press (Dumbbell)|Low Incline Dumbbell Press");
+family("Horizontal push","Chest","Barbell","incline","chest:5 shoulders:4 triceps:3","pecClav:5 pecStern:3 deltFront:4","Incline Bench Press (Barbell)");
+family("Horizontal push","Chest","Machine","seated","chest:5 shoulders:3 triceps:3","pecClav:4 pecStern:5 deltFront:3","Chest Press (Machine)|Seated Chest Press|Smith Machine Bench Press");
+family("Horizontal push","Chest","Bodyweight","pushup","chest:5 shoulders:3 triceps:3 core:1","pecStern:5 pecClav:4 deltFront:3 serratus:3","Push-up|Incline Push-up|Decline Push-up|Knee Push-up");
+family("Horizontal push","Chest","Bodyweight","dip","chest:5 triceps:4 shoulders:3","pecStern:5 deltFront:3 triLong:4 triLateral:4 triMedial:4","Chest Dip");
+family("Chest adduction","Chest","Cable","fly","chest:5 shoulders:2","pecStern:5 pecClav:4 deltFront:2","Cable Fly|Standing Cable Crossover|Mid Cable Fly");
+family("Chest adduction","Chest","Cable","fly","chest:5 shoulders:2","pecClav:5 pecStern:3 deltFront:2","Low-to-high Cable Fly");
+family("Chest adduction","Chest","Cable","fly","chest:5 shoulders:2","pecStern:5 pecClav:3 deltFront:2","High-to-low Cable Fly");
+family("Chest adduction","Chest","Dumbbell","fly","chest:5 shoulders:2","pecStern:5 pecClav:4 deltFront:2","Dumbbell Fly|Incline Dumbbell Fly");
+family("Chest adduction","Chest","Machine","fly","chest:5 shoulders:2","pecStern:5 pecClav:4","Pec Deck|Machine Chest Fly");
+family("Vertical pull","Back","Cable","pulldown","back:5 biceps:3 forearms:2 shoulders:2","lats:5 trapLower:3 biLong:3 biShort:3 brachialis:3 grip:2","Lat Pulldown|Wide-grip Lat Pulldown|Neutral-grip Lat Pulldown|Single-arm Lat Pulldown|Close-grip Lat Pulldown");
+family("Vertical pull","Back","Bodyweight","pullup","back:5 biceps:3 forearms:3 core:1","lats:5 trapLower:3 biLong:3 biShort:3 brachialis:3 grip:3","Pull-up|Neutral-grip Pull-up|Wide-grip Pull-up");
+family("Vertical pull","Back","Bodyweight","pullup","back:5 biceps:4 forearms:3","lats:5 biLong:4 biShort:4 brachialis:4 grip:3","Chin-up");
+family("Vertical pull","Back","Assisted","pullup","back:5 biceps:3 forearms:2","lats:5 biLong:3 biShort:3","Assisted Pull-up|Assisted Chin-up");
+family("Horizontal pull","Back","Cable","row","back:5 biceps:3 shoulders:3 forearms:2","lats:4 trapMiddle:5 rhomboids:5 deltRear:3 brachialis:3 grip:2","Seated Cable Row|Wide-grip Cable Row|Single-arm Cable Row|Chest-supported Cable Row");
+family("Horizontal pull","Back","Barbell","bentrow","back:5 biceps:3 shoulders:3 forearms:3 core:2 hamstrings:1","lats:4 trapMiddle:5 rhomboids:5 erectors:3 deltRear:3 grip:3","Bent-over Row (Barbell)|Pendlay Row|Underhand Barbell Row|T-bar Row");
+family("Horizontal pull","Back","Dumbbell","bentrow","back:5 biceps:3 shoulders:3 forearms:2","lats:5 trapMiddle:4 rhomboids:4 deltRear:3 grip:2","One-arm Dumbbell Row|Chest-supported Dumbbell Row|Incline Dumbbell Row");
+family("Horizontal pull","Back","Machine","row","back:5 biceps:3 shoulders:3","lats:4 trapMiddle:5 rhomboids:5 deltRear:3","Machine Row|Chest-supported Machine Row|High Row (Machine)");
+family("Horizontal pull","Back","Bodyweight","row","back:5 biceps:3 shoulders:3 core:2","lats:4 trapMiddle:5 rhomboids:5 deltRear:3","Inverted Row|TRX Row");
+family("Shoulder extension","Back","Cable","pulldown","back:5 core:1 triceps:2","lats:5 triLong:2","Straight-arm Pulldown|Cable Pullover");
+family("Shoulder extension","Back","Dumbbell","bench","back:4 chest:3 triceps:2","lats:4 pecStern:3 triLong:2","Dumbbell Pullover");
+family("Hip hinge","Back","Barbell","hinge","glutes:5 hamstrings:4 back:4 quads:3 core:2 forearms:3 adductors:3","gluteMax:5 bfLong:4 semiT:4 semiM:4 erectors:4 lats:2 trapUpper:2 grip:3 addMagnus:3 vastLat:3 vastMed:3 vastInt:3","Deadlift (Barbell)|Conventional Deadlift|Paused Deadlift|Deficit Deadlift");
+family("Hip hinge","Legs","Barbell","hinge","glutes:5 hamstrings:5 back:3 core:2 forearms:3 adductors:3","gluteMax:5 bfLong:5 semiT:5 semiM:5 erectors:3 grip:3 addMagnus:3","Romanian Deadlift|Stiff-leg Deadlift|Good Morning (Barbell)");
+family("Hip hinge","Legs","Dumbbell","hinge","glutes:5 hamstrings:5 back:3 core:2 forearms:3","gluteMax:5 bfLong:5 semiT:5 semiM:5 erectors:3 grip:3","Dumbbell Romanian Deadlift|Single-leg Romanian Deadlift|Dumbbell Deadlift");
+family("Hip hinge","Legs","Barbell","hinge","glutes:5 hamstrings:3 back:4 quads:4 adductors:4 core:2 forearms:3","gluteMax:5 addMagnus:4 erectors:4 vastLat:4 vastMed:4 vastInt:4 bfLong:3 semiT:3 semiM:3 grip:3","Sumo Deadlift|Trap Bar Deadlift");
+family("Hip hinge","Back","Bodyweight","hinge","back:5 glutes:4 hamstrings:3","erectors:5 gluteMax:4 bfLong:3 semiT:3 semiM:3","Back Extension|45-degree Back Extension|Reverse Hyperextension");
+family("Hip hinge","Glutes","Cable","hinge","glutes:5 hamstrings:4 back:2","gluteMax:5 bfLong:4 semiT:4 semiM:4","Cable Pull-through");
+family("Hip hinge","Full body","Kettlebell","hinge","glutes:5 hamstrings:4 back:3 core:3 forearms:3","gluteMax:5 bfLong:4 semiT:4 semiM:4 erectors:3 grip:3","Kettlebell Swing|Single-arm Kettlebell Swing");
+family("Vertical push","Shoulders","Dumbbell","overhead","shoulders:5 triceps:4 core:2","deltFront:5 deltSide:4 triLong:3 triLateral:4 triMedial:4","Shoulder Press (Dumbbell)|Arnold Press|Seated Dumbbell Press");
+family("Vertical push","Shoulders","Barbell","overhead","shoulders:5 triceps:4 core:2","deltFront:5 deltSide:4 triLong:3 triLateral:4 triMedial:4","Overhead Press (Barbell)|Push Press|Landmine Press");
+family("Vertical push","Shoulders","Machine","overhead","shoulders:5 triceps:4","deltFront:5 deltSide:4 triLateral:4 triMedial:4","Shoulder Press (Machine)|Smith Machine Shoulder Press");
+family("Vertical push","Shoulders","Bodyweight","overhead","shoulders:5 triceps:4 core:2","deltFront:5 deltSide:4 triLateral:4","Pike Push-up|Handstand Push-up");
+family("Shoulder abduction","Shoulders","Dumbbell","fly","shoulders:5 back:2","deltSide:5 supra:3 trapUpper:2","Lateral Raise|Dumbbell Lateral Raise|Seated Lateral Raise");
+family("Shoulder abduction","Shoulders","Cable","fly","shoulders:5 back:2","deltSide:5 supra:3 trapUpper:2","Cable Lateral Raise|Behind-body Cable Lateral Raise");
+family("Shoulder abduction","Shoulders","Machine","fly","shoulders:5","deltSide:5 supra:3","Machine Lateral Raise");
+family("Shoulder flexion","Shoulders","Dumbbell","fly","shoulders:5 chest:2","deltFront:5 pecClav:2","Front Raise|Dumbbell Front Raise");
+family("Shoulder horizontal abduction","Shoulders","Dumbbell","bentrow","shoulders:5 back:3","deltRear:5 trapMiddle:3 rhomboids:3","Reverse Fly|Bent-over Rear Delt Raise|Chest-supported Reverse Fly");
+family("Shoulder horizontal abduction","Shoulders","Cable","row","shoulders:5 back:4","deltRear:5 infra:3 teresMinor:3 trapMiddle:4 rhomboids:4","Face Pull|Cable Reverse Fly");
+family("Shoulder horizontal abduction","Shoulders","Machine","fly","shoulders:5 back:3","deltRear:5 trapMiddle:3 rhomboids:3","Reverse Pec Deck");
+family("Shoulder rotation","Shoulders","Cable","fly","shoulders:5","infra:5 teresMinor:5","Cable External Rotation|Band External Rotation");
+family("Shoulder rotation","Shoulders","Cable","fly","shoulders:5 chest:2","subscap:5 pecStern:2","Cable Internal Rotation|Band Internal Rotation");
+family("Scapular elevation","Back","Dumbbell","standing","back:5 forearms:3","trapUpper:5 grip:3","Dumbbell Shrug|Farmer Shrug");
+family("Scapular elevation","Back","Barbell","standing","back:5 forearms:3","trapUpper:5 grip:3","Barbell Shrug");
+family("Elbow flexion","Arms","Dumbbell","curl","biceps:5 forearms:2","biLong:5 biShort:5 brachialis:4 grip:2","Biceps Curl (Dumbbell)|Incline Dumbbell Curl|Concentration Curl|Alternating Dumbbell Curl|Dumbbell Preacher Curl");
+family("Elbow flexion","Arms","Barbell","curl","biceps:5 forearms:2","biLong:5 biShort:5 brachialis:4 grip:2","Biceps Curl (Barbell)|EZ-bar Curl|Barbell Preacher Curl|Drag Curl");
+family("Elbow flexion","Arms","Cable","curl","biceps:5 forearms:2","biLong:5 biShort:5 brachialis:4","Cable Curl|Bayesian Curl|High Cable Curl|Rope Curl");
+family("Elbow flexion","Arms","Dumbbell","curl","biceps:5 forearms:3","biLong:3 biShort:3 brachialis:5 brachioradialis:5","Hammer Curl|Cross-body Hammer Curl");
+family("Elbow flexion","Arms","Barbell","curl","biceps:5 forearms:3","brachialis:4 brachioradialis:5 biLong:2 biShort:2 wristExt:3","Reverse Curl");
+family("Elbow extension","Arms","Cable","curl","triceps:5","triLong:4 triLateral:5 triMedial:5","Triceps Pushdown|Rope Pushdown|Straight-bar Pushdown|Single-arm Pushdown");
+family("Elbow extension","Arms","Cable","overhead","triceps:5","triLong:5 triLateral:4 triMedial:4","Overhead Cable Triceps Extension");
+family("Elbow extension","Arms","Dumbbell","overhead","triceps:5","triLong:5 triLateral:4 triMedial:4","Overhead Triceps Extension|Dumbbell Skull Crusher|Dumbbell Triceps Kickback");
+family("Elbow extension","Arms","Barbell","bench","triceps:5","triLong:5 triLateral:4 triMedial:4","Skull Crusher (EZ-bar)|Lying Triceps Extension");
+family("Elbow extension","Arms","Bodyweight","dip","triceps:5 chest:3 shoulders:3","triLong:4 triLateral:5 triMedial:5 pecStern:3 deltFront:3","Bench Dip|Diamond Push-up|Triceps Dip");
+family("Grip","Arms","Dumbbell","standing","forearms:5 core:2 back:2","grip:5 trapUpper:2 oblique:2","Farmer Carry|Suitcase Carry|Dumbbell Hold");
+family("Grip","Arms","Bodyweight","pullup","forearms:5 back:2 shoulders:1","grip:5 lats:2","Dead Hang|Towel Hang");
+family("Wrist flexion","Arms","Dumbbell","curl","forearms:5","wristFlex:5","Wrist Curl|Dumbbell Wrist Curl");
+family("Wrist extension","Arms","Dumbbell","curl","forearms:5","wristExt:5","Reverse Wrist Curl");
+family("Squat","Legs","Barbell","squat","quads:5 glutes:4 adductors:3 back:2 core:3","vastLat:5 vastMed:5 vastInt:5 rectFem:3 gluteMax:4 addMagnus:3 erectors:2","Squat (Barbell)|High-bar Squat|Low-bar Squat|Pause Squat|Front Squat|Box Squat");
+family("Squat","Legs","Dumbbell","squat","quads:5 glutes:4 adductors:3 core:2","vastLat:5 vastMed:5 vastInt:5 rectFem:3 gluteMax:4","Goblet Squat|Dumbbell Squat|Sumo Goblet Squat");
+family("Squat","Legs","Machine","legpress","quads:5 glutes:4 adductors:3","vastLat:5 vastMed:5 vastInt:5 rectFem:3 gluteMax:4","Leg Press|Hack Squat|Belt Squat|Smith Machine Squat|Single-leg Press");
+family("Squat","Legs","Bodyweight","squat","quads:5 glutes:4 core:2","vastLat:5 vastMed:5 vastInt:5 rectFem:3 gluteMax:4","Bodyweight Squat|Pistol Squat|Wall Sit");
+family("Knee extension","Legs","Machine","legpress","quads:5","rectFem:5 vastLat:5 vastMed:5 vastInt:5","Leg Extension|Single-leg Extension");
+family("Knee flexion","Legs","Machine","legpress","hamstrings:5 calves:2","bfLong:5 bfShort:5 semiT:5 semiM:5 gastMed:2 gastLat:2","Leg Curl|Seated Leg Curl|Lying Leg Curl|Standing Leg Curl|Single-leg Curl");
+family("Knee flexion","Legs","Bodyweight","hinge","hamstrings:5 glutes:2 calves:2","bfLong:5 bfShort:5 semiT:5 semiM:5","Nordic Hamstring Curl|Sliding Leg Curl|Swiss Ball Leg Curl");
+family("Lunge","Legs","Dumbbell","lunge","quads:5 glutes:5 adductors:3 core:2 hamstrings:2","vastLat:5 vastMed:5 vastInt:5 rectFem:3 gluteMax:5 gluteMed:3","Lunge (Dumbbell)|Bulgarian Split Squat|Reverse Lunge|Walking Lunge|Step-up|Dumbbell Split Squat");
+family("Lunge","Legs","Bodyweight","lunge","quads:5 glutes:4 adductors:3 core:2","vastLat:5 vastMed:5 vastInt:5 gluteMax:4 gluteMed:3","Bodyweight Lunge|Bodyweight Split Squat|Lateral Lunge");
+family("Hip extension","Glutes","Barbell","bridge","glutes:5 hamstrings:3 adductors:2","gluteMax:5 bfLong:3 semiT:3 semiM:3","Hip Thrust|Barbell Glute Bridge|Single-leg Hip Thrust");
+family("Hip extension","Glutes","Bodyweight","bridge","glutes:5 hamstrings:3","gluteMax:5 bfLong:3 semiT:3 semiM:3","Glute Bridge|Single-leg Glute Bridge|Frog Pump");
+family("Hip extension","Glutes","Cable","hinge","glutes:5 hamstrings:3","gluteMax:5 bfLong:3 semiT:3 semiM:3","Cable Glute Kickback");
+family("Hip abduction","Glutes","Machine","seated","glutes:5","gluteMed:5 gluteMin:5 gluteMax:2","Hip Abduction|Hip Abduction (Machine)");
+family("Hip abduction","Glutes","Bodyweight","standing","glutes:5","gluteMed:5 gluteMin:5","Side-lying Hip Abduction|Clamshell|Lateral Band Walk");
+family("Hip adduction","Legs","Machine","seated","adductors:5","addLong:5 addMagnus:5 addBrevis:5 gracilis:4","Hip Adduction|Hip Adduction (Machine)");
+family("Hip adduction","Legs","Bodyweight","crunch","adductors:5 core:3","addLong:5 addMagnus:5 addBrevis:4 gracilis:4 oblique:3","Copenhagen Plank");
+family("Ankle plantarflexion","Legs","Machine","standing","calves:5","gastMed:5 gastLat:5 soleus:4","Standing Calf Raise|Leg Press Calf Raise|Donkey Calf Raise");
+family("Ankle plantarflexion","Legs","Machine","seated","calves:5","soleus:5 gastMed:2 gastLat:2","Seated Calf Raise");
+family("Ankle plantarflexion","Legs","Bodyweight","standing","calves:5","gastMed:5 gastLat:5 soleus:4","Bodyweight Calf Raise|Single-leg Calf Raise");
+family("Ankle dorsiflexion","Legs","Bodyweight","standing","shin:5","tibAnt:5","Tibialis Raise|Wall Tibialis Raise");
+family("Trunk flexion","Core","Bodyweight","crunch","core:5","rectus:5 oblique:2","Crunch|Reverse Crunch|Bicycle Crunch");
+family("Trunk flexion","Core","Bodyweight","crunch","core:5 hipFlexors:4","rectus:5 iliopsoas:4","Sit-up|V-up");
+family("Trunk flexion","Core","Cable","crunch","core:5","rectus:5 oblique:2","Cable Crunch|Kneeling Cable Crunch");
+family("Hip flexion","Core","Bodyweight","pullup","hipFlexors:5 core:4 forearms:2","iliopsoas:5 rectus:4 grip:2","Hanging Leg Raise|Hanging Knee Raise|Toes-to-bar");
+family("Hip flexion","Core","Bodyweight","crunch","hipFlexors:5 core:3","iliopsoas:5 rectus:3","Lying Leg Raise|Flutter Kick");
+family("Trunk rotation","Core","Bodyweight","crunch","core:5","oblique:5 internalOblique:5","Russian Twist|Side Crunch");
+family("Trunk rotation","Core","Cable","row","core:5 shoulders:2","oblique:5 internalOblique:5","Cable Woodchop|Cable Rotation");
+family("Anti-rotation","Core","Cable","standing","core:5","oblique:5 internalOblique:5 transverse:4","Pallof Press");
+family("Trunk stability","Core","Bodyweight","crunch","core:5 shoulders:2 glutes:2","rectus:4 transverse:5 oblique:4 internalOblique:4","Plank|Dead Bug|Bird Dog|Hollow Hold");
+family("Trunk stability","Core","Bodyweight","crunch","core:5 glutes:3","oblique:5 internalOblique:5 transverse:4 gluteMed:3","Side Plank");
+family("Trunk stability","Core","Bodyweight","crunch","core:5 back:3 shoulders:3","rectus:5 transverse:4 lats:3","Ab Wheel Rollout");
+family("Combined push","Full body","Barbell","squat","quads:5 glutes:4 shoulders:5 triceps:4 core:3","vastLat:5 vastMed:5 vastInt:5 gluteMax:4 deltFront:5 triLateral:4","Thruster");
+family("Combined pull","Full body","Other","overhead","back:4 core:4 shoulders:3 glutes:3","lats:4 rectus:4 oblique:3","Ball Slam");
+export const MUSCLE_EXERCISES=Object.freeze(catalog);
+// Only explicit aliases, no substring guesses for a personal exercise.
+for(const [alias,name] of [["deadlift","Deadlift (Barbell)"],["rdl","Romanian Deadlift"],["bench press","Bench Press (Barbell)"],["squat","Squat (Barbell)"],["lat pull down","Lat Pulldown"],["pull up","Pull-up"],["push up","Push-up"],["cable flye","Cable Fly"],["leg curls","Leg Curl"],["barbell row","Bent-over Row (Barbell)"]])aliases.set(muscleNameKey(alias),aliases.get(muscleNameKey(name)));
+export const muscleProfile=name=>aliases.get(muscleNameKey(name))||null;
+export const roleWeight=n=>n>=4?1:n>=2?.5:n===1?.25:0;
+export const volumeBand=(n,target=10)=>n<=0?0:n/target>=1?5:n/target>=.75?4:n/target>=.5?3:n/target>=.25?2:1;
+export function muscleTraining(rows,{from,to,now=Date.now()}={}){
+ const groups={},heads={},patterns={},unknown=new Map(),seen=new Set(),exercises=new Set();let mapped=0,total=0;
+ for(const r of rows){
+  if(r.type!=="strength"||!r.id||seen.has(r.id)||!Number.isInteger(r.reps)||r.reps<1||r.day<from||r.day>to||!Number.isFinite(Date.parse(r.createdAt))||Date.parse(r.createdAt)>now)continue;
+  seen.add(r.id);total++;const p=muscleProfile(r.name);
+  if(!p){unknown.set(r.name,(unknown.get(r.name)||0)+1);continue;}
+  mapped++;exercises.add(p.name);patterns[p.pattern]=(patterns[p.pattern]||0)+1;
+  for(const [id,n] of Object.entries(p.roles)){const g=groups[id]??={sets:0,direct:0,indirect:0,stabilising:0};g.sets+=roleWeight(n);if(n>=4)g.direct++;else if(n>=2)g.indirect++;else g.stabilising++;}
+  for(const [id,n] of Object.entries(p.detail))heads[id]=(heads[id]||0)+roleWeight(n);
+ }
+ return {groups,heads,patterns,unknown:[...unknown].map(([name,sets])=>({name,sets})),mapped,total,exerciseCount:exercises.size,groupCount:Object.values(groups).filter(g=>g.direct>0||g.indirect>0).length};
+}

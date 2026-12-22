@@ -66,3 +66,33 @@ test("gym inline fields and global minimise control are present",()=>{
  assert.match(details,/Minimise gym workout/);assert.match(dock,/Resume gym workout/);
  assert.doesNotThrow(()=>transformSync(dock,{loader:"jsx"}));
 });
+
+import {MUSCLE_EXERCISES,MUSCLE_GROUPS,MUSCLE_COLOURS,muscleProfile,muscleTraining,volumeBand,roleWeight} from "./muscleTrainingModel.js";
+import {GYM_LIBRARY} from "./gymWorkoutModel.js";
+test("expanded gym catalogue maps all built-in exercise names and preserves qualitative roles",()=>{
+ assert.equal(MUSCLE_EXERCISES.length,226);
+ assert.ok(GYM_LIBRARY.length>=226);
+ assert.ok(GYM_LIBRARY.every(e=>muscleProfile(e.name)));
+ assert.equal(new Set(MUSCLE_EXERCISES.map(e=>e.name.toLowerCase())).size,MUSCLE_EXERCISES.length);
+ const p=muscleProfile("RDL");assert.equal(p.roles.hamstrings,5);assert.equal(p.detail.bfLong,5);assert.equal(p.detail.bfShort,undefined);
+ assert.equal(muscleProfile("Seated Leg Curl").detail.bfShort,5);
+ assert.equal(muscleProfile("Seated Calf Raise").detail.soleus,5);
+ assert.equal(muscleProfile("unrecognised personal movement"),null);
+ assert.equal(MUSCLE_COLOURS.length,6);
+ const groups=new Map(MUSCLE_GROUPS.map(([id,,heads])=>[id,heads]));
+ for(const e of MUSCLE_EXERCISES){assert.ok(Object.keys(e.roles).length);for(const [id,v] of Object.entries(e.roles)){assert.ok(groups.has(id));assert.ok(v>=1&&v<=5)}}
+});
+test("weekly muscle exposure counts completed unique sets, not reps or heads, excludes future and unknown records",()=>{
+ const set={id:"a",name:"Deadlift (Barbell)",type:"strength",reps:5,day:"2026-12-20",createdAt:"2026-12-20T10:00:00Z"};
+ const rows=[set,set,{...set,id:"b",reps:15},{...set,id:"c",name:"Custom exercise"},{...set,id:"d",day:"2026-12-01"},{...set,id:"e",createdAt:"2026-12-21T10:00:00Z"},{...set,id:"f",type:"climb"},{...set,id:"g",reps:0}];
+ const result=muscleTraining(rows,{from:"2026-12-14",to:"2026-12-20",now:Date.parse("2026-12-20T15:00:00Z")});
+ assert.equal(result.total,3);assert.equal(result.mapped,2);assert.equal(result.groups.hamstrings.sets,2);assert.equal(result.heads.bfLong,2);assert.equal(result.heads.bfShort,undefined);
+ assert.equal(result.groups.forearms.sets,1);assert.deepEqual(result.unknown,[{name:"Custom exercise",sets:1}]);assert.equal(result.patterns["Hip hinge"],2);
+ assert.equal(volumeBand(0),0);assert.equal(volumeBand(1),1);assert.equal(volumeBand(2.5),2);assert.equal(volumeBand(5),3);assert.equal(volumeBand(7.5),4);assert.equal(volumeBand(10),5);
+ assert.equal(roleWeight(1),.25);assert.equal(roleWeight(3),.5);assert.equal(roleWeight(4),1);
+});
+test("muscle group maps are expandable in exercise logging and exercise overview",()=>{
+ for(const name of ["MuscleTraining.jsx","GymWorkout.jsx","ExerciseOverview.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(name,import.meta.url),"utf8"),{loader:"jsx"}));
+ assert.match(readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),/<ExerciseMuscleDetail name=\{e.name\}/);
+ assert.match(readFileSync(new URL("ExerciseOverview.jsx",import.meta.url),"utf8"),/<MuscleTraining rows=\{data.logs\}/);
+});
