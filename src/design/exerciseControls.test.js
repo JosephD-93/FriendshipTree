@@ -35,3 +35,34 @@ test("gym workout and library components parse",()=>{for(const name of ["GymWork
 test("gym workout icon imports exist in the installed lucide-react package",async()=>{const icons=await import("lucide-react");const source=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8");const match=source.match(/import\s*\{([^}]+)\}\s*from\s*["']lucide-react["']/);assert.ok(match);for(const name of match[1].split(",").map(s=>s.trim()))assert.ok(icons[name]??icons.default?.[name],"Missing lucide-react export: "+name);});
 
 test("gym hierarchy keeps one start action, information on demand and a single rest control per exercise",()=>{const src=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),panel=readFileSync(new URL("ExerciseControlPanel.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("GymWorkout.css",import.meta.url),"utf8");assert.equal((src.match(/onClick=\{start\}/g)||[]).length,1);assert.match(src,/infoOpen&&<div className="ft-gym-help"/);assert.match(src,/liveOpen&&<ExerciseControlPanel[^>]*embeddedGym/);assert.match(src,/optionsId===s.id&&<div className="ft-gym-set-options"/);assert.match(src,/ft-gym-library-footer/);assert.match(src,/ft-gym-filter-chips/);assert.doesNotMatch(src,/className="ft-gym-rest-divider"/);assert.match(panel,/!embeddedGym&&<div className="ft-swim-row"/);assert.match(css,/var\(--gym-on-primary/);for(const name of ["GymWorkout.jsx","ExerciseControlPanel.jsx","GymExerciseIcon.jsx","WorkoutDetails.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(name,import.meta.url),"utf8"),{loader:"jsx"}));});
+
+import {saveGymSession,readActiveGym,readGymPlan,activeGymTimer,editCompletedGymField,ACTIVE_GYM_KEY} from "./gymWorkoutModel.js";
+test("inline set edits preserve the identity, time, load type and other fields",()=>{
+ const record={...exerciseControlsConfig(w,event,draft,[],2.5,now).templates[0],id:"done"};
+ const rows=editCompletedGymField([record],"done","kg","6.25",30);
+ assert.deepEqual(rows,[{...record,kg:6.25}]);
+ assert.deepEqual(editCompletedGymField(rows,"done","reps","15",8),[{...record,kg:6.25,reps:15}]);
+ assert.throws(()=>editCompletedGymField(rows,"done","reps","1.5",8));
+ assert.throws(()=>editCompletedGymField(rows,"done","kg","",6.25));
+ assert.throws(()=>editCompletedGymField(rows,"done","kg","10",30));
+});
+test("gym draft and reopen context survive fresh reads and timer uses saved timestamps",()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ const plan={startedAt:+now-180000,finishedAt:0,exercises:[{name:"Row",restSeconds:120,sets:[{id:"done"}]}]};
+ const record={...exerciseControlsConfig(w,event,draft,[],2.5,now).templates[0],id:"done",createdAt:now.toISOString()};
+ saveGymSession(w,event,plan,storage);
+ assert.equal(readActiveGym(storage).workout.id,w.id);assert.deepEqual(readGymPlan(w,storage),plan);
+ assert.equal(activeGymTimer(plan,[record],+now+22000).remaining,98);
+ assert.equal(activeGymTimer(plan,[record],+now+150000).elapsed,150);
+ assert.equal(activeGymTimer({...plan,skippedRestId:"done"},[record],+now+22000).remaining,0);
+ saveGymSession(w,event,{...plan,finishedAt:+now+150000},storage);
+ assert.equal(storage.getItem(ACTIVE_GYM_KEY),null);assert.equal(readGymPlan(w,storage).finishedAt,+now+150000);
+});
+test("gym inline fields and global minimise control are present",()=>{
+ const src=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),details=readFileSync(new URL("WorkoutDetails.jsx",import.meta.url),"utf8"),dock=readFileSync(new URL("ActiveGymDock.jsx",import.meta.url),"utf8");
+ assert.match(src,/<CompletedCell record=\{s.actual\} field="kg"/);
+ assert.match(src,/<CompletedCell record=\{s.actual\} field="reps"/);
+ assert.doesNotMatch(src,/Edit completed set/);
+ assert.match(details,/Minimise gym workout/);assert.match(dock,/Resume gym workout/);
+ assert.doesNotThrow(()=>transformSync(dock,{loader:"jsx"}));
+});

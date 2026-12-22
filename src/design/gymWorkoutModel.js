@@ -29,7 +29,7 @@ export function saveGymSession(w,event,plan,storage=globalThis.localStorage){
  // Keep the original draft key and identity. Store only enough context to reopen.
  storage.setItem(gymPlanKey(w),JSON.stringify(plan));
  const old=readActiveGym(storage);
- if(plan.startedAt&&!plan.finishedAt){
+ if(plan.startedAt&&!plan.finishedAt&&(!old||old.workout.id===w.id)){
   const workout={id:w.id,workoutType:"strength",title:w.title||"Gym",startMs:w.startMs,endMs:w.endMs,start:w.start,end:w.end,calendarOnly:!!w.calendarOnly,recorded:!!w.recorded,approximateEnd:!!w.approximateEnd,calories:w.calories??null};
   const publicEvent=event?.id!=null?{id:event.id,date:event.date,title:event.title,startTime:event.startTime,endTime:event.endTime,plannerStatus:event.plannerStatus}:null;
   storage.setItem(ACTIVE_GYM_KEY,JSON.stringify({workout,event:publicEvent}));
