@@ -1,5 +1,5 @@
 import React,{useEffect,useState,useRef} from "react";
-import {Plus,X,Star,Check,ChevronDown,GripVertical,ChevronUp,ChartPie,Target,Library,Settings2} from "lucide-react";
+import {Plus,X,Star,Check,ChevronDown,GripVertical,ChevronUp,Settings2} from "lucide-react";
 import {createPortal} from "react-dom";
 import {designVariables,onColour} from "./appearance.js";
 import FoodIcon from "./FoodIcon.jsx";
@@ -22,6 +22,10 @@ import "./QuickFoodDrink.css";
 const readReferenceOverrides=()=>{try{return normalizeNutritionProfile(JSON.parse(localStorage.getItem(TARGET_PROFILE_KEY)||"{}"))}catch{return normalizeNutritionProfile()}};
 const fmt=n=>Number(Number(n).toFixed(2));
 function FoodDiaryGlyph({size=21}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 3h15a1 1 0 0 1 1 1v17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2ZM6 3v18"/><path d="M13 10c-5-4-7 2-4 5 2 2 3 0 4 0s3 2 4 0c3-3 1-9-4-5Zm0 0c-1-3 1-4 3-4"/></svg>}
+// Local vector glyphs keep the food navigation independent of icon-library aliases.
+function FoodNutritionGlyph({size=21}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v10h10A10 10 0 0 0 12 2Z"/><path d="M8 3a10 10 0 1 0 13 13H8Z"/></svg>}
+function FoodTrackerGlyph({size=21}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>}
+function FoodLibraryGlyph({size=21}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="9" y="4" width="5" height="16" rx="1"/><path d="m16 5 4-1 3 15-4 1Z"/></svg>}
 const FOOD_KINDS=["meal","snack","drink","alcohol","caffeine"];
 function PortionChips({values,palette:p,visible}){
  return <span className="ft-food-portion-chips">{GROUPS.filter(([id])=>values[id]>0&&visible.includes(id)).map(([id,label])=><span key={id} className="ft-food-portion-chip" title={label+": "+fmt(values[id])+" portions"} aria-label={label+" "+fmt(values[id])+" portions"}><FoodIcon id={id} palette={p} width={22}/><b>{fmt(values[id])}</b></span>)}</span>;
@@ -101,7 +105,7 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[],ini
  if(foodSettings)return <section className="ft-food-drink ft-food-day" style={theme}><NutritionSettings referenceProfile={referenceProfile} referenceOverrides={referenceOverrides} onReferenceProfile={updateReference} preferences={prefs} palette={p} onClose={()=>setFoodSettings(false)} onPreferences={updatePrefs}/></section>;
  return <section className="ft-food-drink ft-food-day" style={theme} aria-label="Daily food overview">
   <div className="ft-food-page-header"><strong>Food</strong><button type="button" aria-label="Food settings" onClick={()=>setFoodSettings(true)}><Settings2 size={21}/></button></div>
-  <nav className="ft-food-local-nav" aria-label="Food pages">{[["diary","Diary",FoodDiaryGlyph],["nutrition","Nutrition",ChartPie],["trackers","Trackers",Target],["library","Library",Library]].map(([id,label,Icon])=><button type="button" key={id} aria-pressed={page===id} onClick={()=>{setPage(id);setTrackerManage(false);setEditing(null)}}><Icon size={21}/><span>{label}</span></button>)}</nav>
+  <nav className="ft-food-local-nav" aria-label="Food pages">{[["diary","Diary",FoodDiaryGlyph],["nutrition","Nutrition",FoodNutritionGlyph],["trackers","Trackers",FoodTrackerGlyph],["library","Library",FoodLibraryGlyph]].map(([id,label,Icon])=><button type="button" key={id} aria-pressed={page===id} onClick={()=>{setPage(id);setTrackerManage(false);setEditing(null)}}><Icon size={21}/><span>{label}</span></button>)}</nav>
   {(page==="diary"||page==="nutrition")&&<NutritionDashboard mode={page==="diary"?"pins":"full"} onOpenNutrition={()=>setPage("nutrition")} onPreferences={updatePrefs} referenceProfile={referenceProfile} weeklyNutrients={weeklyNutrients} dailyValues={dailyValues} nutrients={nutrients} preferences={prefs} palette={p} onSettings={()=>setFoodSettings(true)}/>}
   {page==="diary"&&<>
   <div className="ft-food-day-heading ft-food-diary-toolbar" aria-label="Food diary"><strong>Diary</strong><button type="button" aria-label="Add food or drink" aria-expanded={addMenu} onClick={()=>setAddMenu(v=>!v)}><Plus size={24}/></button></div>
