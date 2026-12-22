@@ -1,4 +1,4 @@
-import {makeExerciseRow,sessionExerciseRows} from "./exerciseJournal.js";
+import {makeExerciseRow,sessionExerciseRows,validateExerciseRows} from "./exerciseJournal.js";
 export const gymNameKey=n=>String(n||"").trim().toLowerCase().replace(/\s+/g," ");
 const library=[
 ["Bench Press (Barbell)","Chest","Barbell","bench"],["Bench Press (Dumbbell)","Chest","Dumbbell","bench"],["Incline Bench Press (Dumbbell)","Chest","Dumbbell","incline"],["Chest Press (Machine)","Chest","Machine","seated"],["Cable Fly","Chest","Cable","fly"],["Push-up","Chest","Bodyweight","pushup"],["Chest Dip","Chest","Bodyweight","dip"],
@@ -23,3 +23,37 @@ export function makeCompletedGymSet(w,event,exercise,set,now=new Date()){return 
 export function gymPlanKey(w){return "ft_gym_draft_v1:"+w.id;}
 export function readGymPlan(w,storage=globalThis.localStorage){try{const x=JSON.parse(storage.getItem(gymPlanKey(w))||"null");if(!x||!Array.isArray(x.exercises)||x.exercises.length>100||!x.exercises.every(e=>typeof e.name==="string"&&Array.isArray(e.sets)&&e.sets.length<=200&&e.sets.every(s=>typeof s.id==="string")))return {exercises:[],startedAt:0,finishedAt:0};return x;}catch{return {exercises:[],startedAt:0,finishedAt:0};}}
 export function addGymSet(exercise,actual,id=()=>crypto.randomUUID()){const last=exercise.sets.at(-1)||actual.at(-1)||{loadType:"external",kg:"",reps:""};return {...exercise,sets:[...exercise.sets,{id:id(),...form(last),previous:null}]};}
+
+export const ACTIVE_GYM_KEY="ft_active_gym_session_v1",ACTIVE_GYM_EVENT="ft-active-gym-session";
+export function saveGymSession(w,event,plan,storage=globalThis.localStorage){
+ // Keep the original draft key and identity. Store only enough context to reopen.
+ storage.setItem(gymPlanKey(w),JSON.stringify(plan));
+ const old=readActiveGym(storage);
+ if(plan.startedAt&&!plan.finishedAt){
+  const workout={id:w.id,workoutType:"strength",title:w.title||"Gym",startMs:w.startMs,endMs:w.endMs,start:w.start,end:w.end,calendarOnly:!!w.calendarOnly,recorded:!!w.recorded,approximateEnd:!!w.approximateEnd,calories:w.calories??null};
+  const publicEvent=event?.id!=null?{id:event.id,date:event.date,title:event.title,startTime:event.startTime,endTime:event.endTime,plannerStatus:event.plannerStatus}:null;
+  storage.setItem(ACTIVE_GYM_KEY,JSON.stringify({workout,event:publicEvent}));
+ }else if(old?.workout.id===w.id)storage.removeItem(ACTIVE_GYM_KEY);
+ if(typeof window!=="undefined")window.dispatchEvent(new Event(ACTIVE_GYM_EVENT));
+}
+export function readActiveGym(storage=globalThis.localStorage){
+ try{const v=JSON.parse(storage.getItem(ACTIVE_GYM_KEY)||"null"),w=v?.workout;
+ return w?.workoutType==="strength"&&typeof w.id==="string"&&Number.isFinite(w.startMs)&&Number.isFinite(w.endMs)&&w.endMs>w.startMs?v:null;}catch{return null}
+}
+export function activeGymTimer(plan,rows,now=Date.now()){
+ const last=rows.slice().sort((a,b)=>a.createdAt.localeCompare(b.createdAt)).at(-1);
+ const start=last?Date.parse(last.createdAt):plan.startedAt;
+ const elapsed=Number.isFinite(start)?Math.max(0,Math.floor((now-start)/1000)):0;
+ const exercise=last&&plan.exercises.find(e=>gymNameKey(e.name)===gymNameKey(last.name));
+ const remaining=last&&plan.skippedRestId!==last.id?Math.max(0,(exercise?.restSeconds??120)-elapsed):0;
+ return {last,elapsed,remaining,label:remaining>0?"Rest":last?"Since last set":"Workout"};
+}
+export function editCompletedGymField(rows,id,field,value,expected){
+ if(!["kg","reps"].includes(field))throw Error("Unsupported set field");
+ const prior=rows.find(r=>r.id===id&&r.type==="strength");
+ if(!prior)throw Error("Recorded set no longer exists");
+ if(prior[field]!==expected)throw Error("Set changed; reopen it before editing");
+ if(field==="kg"&&prior.loadType==="bodyweight")throw Error("Bodyweight has no external load");
+ if(String(value).trim()==="")throw Error("Enter a valid "+(field==="kg"?"weight":"rep count"));
+ return validateExerciseRows(rows.map(r=>r.id===id?{...r,[field]:Number(value)}:r));
+}

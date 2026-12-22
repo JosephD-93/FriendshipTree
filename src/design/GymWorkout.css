@@ -77,3 +77,6 @@
 .ft-gym-dialog .ft-gym-embedded-controls .ft-exercise-form{min-width:0}
 .ft-gym-dialog .ft-gym-cancel{color:var(--ft-health-bad,#da626a)!important;border:0;background:transparent;font-size:var(--ft-ui-caption,12px);min-height:32px;padding:5px}
 @media(max-width:360px){.ft-gym-dialog .ft-gym-session-toolbar>strong{font-size:14px;gap:4px}.ft-gym-dialog .ft-gym-clock{padding:4px 6px}.ft-gym-dialog .ft-gym-exercise{padding:6px}.ft-gym-dialog .ft-gym-table-head,.ft-gym-dialog .ft-gym-set{grid-template-columns:18px minmax(47px,1fr) minmax(30px,.8fr) minmax(30px,.7fr) 28px;gap:3px}.ft-gym-dialog .ft-gym-exercise-head .ft-gym-icon{width:43px;flex-basis:43px}.ft-gym-dialog .ft-gym-live-pill{padding:4px 6px}}
+
+.ft-gym-dialog .ft-gym-set.is-complete input{border-color:var(--gym-good);outline:1px solid var(--gym-good);background:var(--gym-field)}
+.ft-gym-dock{position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top,0px) + 62px);z-index:900;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);border:1px solid var(--gym-dock-accent);border-radius:22px;padding:8px 12px;box-shadow:0 3px 12px #0004;font:inherit;cursor:pointer;font-variant-numeric:tabular-nums;min-height:42px}.ft-gym-dock small{font-size:11px;white-space:nowrap}.ft-gym-dock b{white-space:nowrap;font-size:14px}.ft-gym-dock svg{flex:none}
