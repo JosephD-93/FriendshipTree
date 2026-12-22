@@ -161,9 +161,9 @@ test("breakfast lunch and dinner stay in that order even when logged late",()=>{
  const entries=[{id:"b",kind:"meal",mealCategory:"breakfast",time:"21:10"},{id:"l",kind:"meal",mealCategory:"lunch",time:"22:00"},{id:"d",kind:"meal",mealCategory:"dinner",time:"06:00"}].map(row=>({row,legacy:false}));
  assert.deepEqual(foodDiaryBlocks(entries).map(b=>b.category),["breakfast","lunch","dinner"]);
 });
-test("pinned metrics have circular placeholders and diary times are inside details",()=>{
+test("pinned metrics honour the chosen layout and retain incomplete-data placeholders and diary times",()=>{
  const dash=readFileSync(new URL("./NutritionDashboard.jsx",import.meta.url),"utf8"),overview=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8");
- parse(dash,{sourceType:"module",plugins:["jsx"]});assert.match(dash,/prefs\.pins\.map/);assert.match(dash,/strokeDasharray=\{!known\|\|partial/);assert.match(dash,/aria-label="Choose pinned metrics"/);assert.doesNotMatch(dash,/Macro proportions need/);assert.doesNotMatch(overview,/<small>\{consumptionLabel\(row\)\}<\/small>/);assert.match(overview,/Meal consumption time/);
+ parse(dash,{sourceType:"module",plugins:["jsx"]});assert.match(dash,/prefs\.pins\.slice\(0,layout\.count\)\.map/);assert.match(dash,/layout\.shape/);assert.match(dash,/layout\.arrangement/);assert.match(dash,/is-incomplete/);assert.match(dash,/strokeDasharray=\{!known\|\|partial/);assert.match(dash,/aria-label="Choose pinned metrics"/);assert.doesNotMatch(dash,/Macro proportions need/);assert.doesNotMatch(overview,/<small>\{consumptionLabel\(row\)\}<\/small>/);assert.match(overview,/Meal consumption time/);
 });
 
 test("food editor keeps drag time but does not assume a named meal was eaten at logging time",()=>{const now=new Date(2026,11,18,21,14),day="2026-12-18";assert.equal(initialFoodEditorTime("",day,"breakfast",now),"");assert.equal(initialFoodEditorTime("08:10",day,"breakfast",now),"08:10");assert.equal(initialFoodEditorTime("14:15",day,undefined,now),"14:20");assert.equal(initialFoodEditorTime("",day,"drink",now),"21:10");});
