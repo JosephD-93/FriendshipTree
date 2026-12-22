@@ -65,12 +65,12 @@ function SelectedMuscle({selected,headScore,headBand,weekly,onSelect}){const gro
 function GroupRows({score,headScore,band,headBand,selected,onSelect,weekly=false}){
  return <div className="ft-muscle-groups">{MUSCLE_GROUPS.map(([id,label,heads])=>{const value=score(id),open=selected===id;return <React.Fragment key={id}><button className="ft-muscle-group" type="button" aria-expanded={open} onClick={()=>onSelect(id)}><i style={{background:palette(band(id))}}/><b>{label}</b><small>{weekly?round(value)+" weighted sets":ROLE_LABELS[value||0]}</small><span aria-hidden="true">{open?"−":"+"}</span></button></React.Fragment>})}</div>
 }
-export function ExerciseMuscleDetail({name}){
- const profile=muscleProfile(name),[selected,setSelected]=useState(null);
+export function ExerciseMuscleDetail({name,variant}){
+ const profile=muscleProfile(name,variant),[selected,setSelected]=useState(null);
  const toggle=id=>setSelected(old=>old===id?null:id);
  if(!profile)return <small>No muscle model for this exercise yet. It will remain unclassified.</small>;
  const band=id=>profile.roles[id]||0;
- return <section className="ft-muscle-panel" aria-label={"Muscles used in "+name}><div className="ft-muscle-topline"><b>{profile.pattern}</b><small>Estimated involvement</small></div><DepthMaps band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/><Legend/><SelectedMuscle selected={selected} headScore={id=>profile.detail[id]} headBand={id=>profile.detail[id]||0} onSelect={toggle}/><GroupRows score={band} headScore={id=>profile.detail[id]} band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/><small>Qualitative anatomical roles, not percentages or measured exertion.</small></section>
+ return <section className="ft-muscle-panel" aria-label={"Muscles used in "+name}><div className="ft-muscle-topline"><b>{profile.pattern}</b><small>Estimated involvement</small></div><DepthMaps band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/><Legend/><SelectedMuscle selected={selected} headScore={id=>profile.detail[id]} headBand={id=>profile.detail[id]||0} onSelect={toggle}/><GroupRows score={band} headScore={id=>profile.detail[id]} band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/>{profile.changes?.length>0&&<details><summary>Why the emphasis changes</summary>{profile.changes.map(t=><small key={t}>{t}</small>)}</details>}<small>Qualitative anatomical roles, not percentages or measured exertion.</small></section>
 }
 export default function MuscleTraining({rows,day}){
  const [period,setPeriod]=useState("week"),[mode,setMode]=useState("working"),[target,setTarget]=useState(10),[selected,setSelected]=useState(null),[showInfo,setShowInfo]=useState(false);
