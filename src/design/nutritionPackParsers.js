@@ -43,22 +43,35 @@ export function cofidColumns(rows){
  return columns;
 }
 export function cofidProfilesFromSheets(sheets){
- const foods=new Map(),codeNames=new Map(),conflicts=new Set();
- for(const rows of sheets){
-  const columns=cofidColumns(rows);
-  if(!columns.has("NUMB")||!columns.has("NAME")||!columns.has("GROUP"))continue;
+ const foods=new Map(),codeNames=new Map(),conflicts=new Set(),identities=new Map();
+ // Process identified sheets first. A sheet with an unrecognised code header
+ // can only contribute to a uniquely identified matching name AND group.
+ const prepared=sheets.map(rows=>({rows,columns:cofidColumns(rows)})).sort((a,b)=>Number(b.columns.has("NUMB"))-Number(a.columns.has("NUMB")));
+ const identityKey=(name,group)=>JSON.stringify([clean(name),group]);
+ for(const {rows,columns} of prepared){
+  if(!columns.has("NAME")||!columns.has("GROUP"))continue;
   for(const {number,cells} of rows){
    if(number<=3)continue;
-   const id=String(cells[columns.get("NUMB")]??"").trim(),name=String(cells[columns.get("NAME")]??"").trim(),group=clean(cells[columns.get("GROUP")]);
-   if(!/^[\d-]{3,10}$/.test(id)||!name||!/^[A-Z]{1,3}$/.test(group))continue;
-   const basis=group.startsWith("Q")?"ml":"g",identity=id+"\u0000"+name,key=identity;
-   if(!codeNames.has(id))codeNames.set(id,new Set());codeNames.get(id).add(name);
+   const name=String(cells[columns.get("NAME")]??"").trim(),group=clean(cells[columns.get("GROUP")]);
+   if(!name||!/^[A-Z]{1,3}$/.test(group))continue;
+   const basis=group.startsWith("Q")?"ml":"g",match=identityKey(name,group);
+   let id=String(cells[columns.get("NUMB")]??"").trim(),key;
+   if(columns.has("NUMB")){
+    if(!/^[\d-]{3,10}$/.test(id))continue;
+    key=id+"\u0000"+name;
+    if(!codeNames.has(id))codeNames.set(id,new Set());codeNames.get(id).add(name);
+    if(!identities.has(match))identities.set(match,new Set());identities.get(match).add(key);
+   }else{
+    const matches=identities.get(match);
+    if(matches?.size!==1)continue;
+    key=[...matches][0];id=foods.get(key)?.sourceId;if(!id)continue;
+   }
    const f=foods.get(key)||{id:"cofid:"+id,source:"UK CoFID",sourceId:id,url:"https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid",name,detail:"CoFID 2021 · offline reference",basis,nutrients:{},offline:true};
    if(f.basis!==basis){conflicts.add(key);continue}
    for(const [code,col] of columns){if(!Object.hasOwn(cofidFields,code))continue;
     const raw=String(cells[col]??"").trim();
     if(!/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw))continue;
-    const n=Number(raw);if(Number.isFinite(n)&&n>=0)f.nutrients[cofidFields[code]]=n;
+    const n=Number(raw);if(Number.isFinite(n)&&n>=0){const field=cofidFields[code];if(!columns.has("NUMB")&&Object.hasOwn(f.nutrients,field)&&f.nutrients[field]!==n){conflicts.add(key);continue}f.nutrients[field]=n;}
    }
    foods.set(key,f);
   }
@@ -83,6 +96,7 @@ export async function parseCoFIDArchive(entries){
  }
  if(!["proximates","inorganics","vitamins"].every(kind=>seen.has(kind)))throw Error("CoFID expected nutrient tabs were not found. Tabs: "+sheetNames.join(", "));
  const profiles=cofidProfilesFromSheets(sheets);
- if(Object.keys(profiles).length<100||!Object.values(profiles).some(p=>p.nutrients.kcal!==undefined&&p.nutrients.protein!==undefined&&p.nutrients.calcium!==undefined))throw Error("CoFID nutrient columns did not validate ("+Object.keys(profiles).length+" foods recognised). Columns: "+sheets.map(rows=>[...cofidColumns(rows).keys()].join(",")).join(" | ")+"; no database was replaced.");
+ const all=Object.values(profiles),prox=all.filter(p=>p.nutrients.kcal!==undefined&&p.nutrients.protein!==undefined),joined=prox.filter(p=>p.nutrients.calcium!==undefined);
+ if(all.length<100||joined.length<Math.max(100,Math.ceil(prox.length*.5)))throw Error("CoFID import incomplete: "+all.length+" foods recognised; "+joined.length+"/"+prox.length+" energy/protein records linked to calcium. No database was replaced. Columns: "+sheets.map(rows=>[...cofidColumns(rows).keys()].join(", ")).join(" | "));
  return profiles;
 }
