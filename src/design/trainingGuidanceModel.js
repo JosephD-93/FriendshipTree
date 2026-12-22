@@ -1,4 +1,4 @@
-import {isPulldown,variantKey} from "./exerciseVariants.js";
+import {supportsVariant,variantKey} from "./exerciseVariants.js";
 import {muscleProfile,muscleNameKey,muscleTraining} from "./muscleTrainingModel.js";
 import {isPracticeSet,perceivedEffort} from "./setEffortModel.js";
 import {STRENGTH_GOALS,normalizeStrengthGoal,strengthGoalProgress} from "./strengthGoalModel.js";
@@ -10,7 +10,7 @@ function history(rows,day,now){const ids=new Set();return rows.filter(r=>{if(!va
 // is NOT evidence of low exertion. Only an explicit standard rating qualifies.
 // Never calculate a new weight or apply it automatically.
 export function nextSetReview(rows,{name,loadType="external",day,before=Infinity,now=Date.now(),variant}){
- const matching=history(rows,day,now).filter(r=>key(r.name)===key(name)&&r.loadType===loadType&&r.startMs<before&&(!isPulldown(name)||variantKey(r.name,r.variant)===variantKey(name,variant))).sort((a,b)=>b.day.localeCompare(a.day)||b.startMs-a.startMs||b.createdAt.localeCompare(a.createdAt));
+ const matching=history(rows,day,now).filter(r=>key(r.name)===key(name)&&r.loadType===loadType&&r.startMs<before&&(!supportsVariant(name)||variantKey(r.name,r.variant)===variantKey(name,variant))).sort((a,b)=>b.day.localeCompare(a.day)||b.startMs-a.startMs||b.createdAt.localeCompare(a.createdAt));
  const recent=matching[0];if(!recent)return {kind:"new",text:"Record comparable sets before reviewing progression."};
  const base={last:recent};
  if(recent.day<shiftExerciseDay(day,-28))return {...base,kind:"stale",text:"Last comparable set is over four weeks old. Re-establish a comfortable baseline rather than increasing automatically."};

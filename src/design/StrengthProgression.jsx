@@ -1,4 +1,4 @@
-import {isPulldown,variantLabel} from "./exerciseVariants.js";
+import {supportsVariant,variantLabel} from "./exerciseVariants.js";
 import React,{useState} from "react";
 import {progressionSeries} from "./strengthProgressionModel.js";
 import {EFFORT_LEVELS} from "./setEffortModel.js";
@@ -15,7 +15,7 @@ export default function StrengthProgression({rows,name,loadType="external",initi
  const selected=pts.find(p=>p.day===selectedDay)||pts.at(-1);
  return <div className="ft-strength-trend">
  <div className="ft-muscle-topline"><b>{name}</b><small>{s.sets} sets · {s.weeks} training weeks</small></div>
- {isPulldown(name)&&<small>{variantLabel(name,variant)} · only matching recorded techniques compared</small>}{loadType==="external"&&<div className="ft-muscle-period ft-strength-modes">{[["load","Same reps"],["single","Singles"],["estimate","Est. max"]].map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} onClick={()=>{setMode(id);setSelectedDay("")}}>{label}</button>)}</div>}
+ {supportsVariant(name)&&<small>{variantLabel(name,variant)} · only matching recorded techniques compared</small>}{loadType==="external"&&<div className="ft-muscle-period ft-strength-modes">{[["load","Same reps"],["single","Singles"],["estimate","Est. max"]].map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} onClick={()=>{setMode(id);setSelectedDay("")}}>{label}</button>)}</div>}
  {mode==="load"&&<label className="ft-muscle-target">{loadType==="assisted"?"Compare assistance at":"Compare weight at"}<select value={rep} onChange={e=>{setRep(Number(e.target.value));setSelectedDay("")}}>{options.map(n=><option key={n} value={n}>{n} reps</option>)}</select></label>}
  {pts.length>0?<><svg viewBox="0 0 306 143" role="img" aria-label={"Strength progression "+unit}>
  {[lo,(lo+hi)/2,hi].map((v,i)=><g key={i}><path d={"M34 "+y(v)+"H286"} stroke="currentColor" opacity=".15"/><text x="30" y={y(v)+3} textAnchor="end" fontSize="9" fill="currentColor">{fmt(v)}</text></g>)}
