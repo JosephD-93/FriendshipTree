@@ -1,5 +1,5 @@
 import React,{useEffect,useState,useRef} from "react";
-import {Plus,X,Star,Check,ChevronDown,GripVertical,ChevronUp} from "lucide-react";
+import {Plus,X,Star,Check,ChevronDown,GripVertical,ChevronUp,Settings2} from "lucide-react";
 import {createPortal} from "react-dom";
 import {designVariables,onColour} from "./appearance.js";
 import FoodIcon from "./FoodIcon.jsx";
@@ -12,7 +12,7 @@ import {readBody} from "./bodyComposition.js";
 import {readBodyProfile} from "./bodyReferenceModel.js";
 import {TARGET_PROFILE_KEY,normalizeNutritionProfile,resolveNutritionProfile,averageNutrientDays,previousDays} from "./nutritionReferenceModel.js";
 import QuickFoodDrink from "./QuickFoodDrink.jsx";
-import {useFoodLibrary,changeFoodLibrary} from "./FoodLibraryPanel.jsx";
+import FoodLibraryPanel,{useFoodLibrary,changeFoodLibrary} from "./FoodLibraryPanel.jsx";
 import {GROUPS,NUTRIENT_FIELDS,logPortions,groupTotals,dayNutrition,logNutrition,reviseMealLog,presetFromLog,collectionStart,mealSnapshot} from "./foodLibrary.js";
 import {readQuickLogs,saveQuickLogs,QUICK_LOG_EVENT} from "./quickLog.js";
 import {readCronometer,dailyNutrition,CRONO_KEY,CRONO_EVENT} from "./cronometerHistory.js";
@@ -21,6 +21,11 @@ import NutrientValue from "./NutrientValue.jsx";
 import "./QuickFoodDrink.css";
 const readReferenceOverrides=()=>{try{return normalizeNutritionProfile(JSON.parse(localStorage.getItem(TARGET_PROFILE_KEY)||"{}"))}catch{return normalizeNutritionProfile()}};
 const fmt=n=>Number(Number(n).toFixed(2));
+function FoodDiaryGlyph({size=21}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 3h15a1 1 0 0 1 1 1v17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 1-2ZM6 3v18"/><path d="M13 10c-5-4-7 2-4 5 2 2 3 0 4 0s3 2 4 0c3-3 1-9-4-5Zm0 0c-1-3 1-4 3-4"/></svg>}
+// Local vector glyphs keep the food navigation independent of icon-library aliases.
+function FoodNutritionGlyph({size=21}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v10h10A10 10 0 0 0 12 2Z"/><path d="M8 3a10 10 0 1 0 13 13H8Z"/></svg>}
+function FoodTrackerGlyph({size=21}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>}
+function FoodLibraryGlyph({size=21}){return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="9" y="4" width="5" height="16" rx="1"/><path d="m16 5 4-1 3 15-4 1Z"/></svg>}
 const FOOD_KINDS=["meal","snack","drink","alcohol","caffeine"];
 function PortionChips({values,palette:p,visible}){
  return <span className="ft-food-portion-chips">{GROUPS.filter(([id])=>values[id]>0&&visible.includes(id)).map(([id,label])=><span key={id} className="ft-food-portion-chip" title={label+": "+fmt(values[id])+" portions"} aria-label={label+" "+fmt(values[id])+" portions"}><FoodIcon id={id} palette={p} width={22}/><b>{fmt(values[id])}</b></span>)}</span>;
@@ -54,8 +59,8 @@ function MealContributionEditor({row,library,palette:p,onClose,onSaved}){
   {error&&<small role="alert">{error}</small>}
  </section>
 }
-export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
- const library=useFoodLibrary(),[logs,setLogs]=useState(readQuickLogs),[crono,setCrono]=useState(readCronometer),[adding,setAdding]=useState(null),[addMenu,setAddMenu]=useState(false),[foodSettings,setFoodSettings]=useState(false),[expanded,setExpanded]=useState({}),[dragTarget,setDragTarget]=useState(null),drag=useRef(null),[editing,setEditing]=useState(null),[collectionId,setCollectionId]=useState(""),[notice,setNotice]=useState(""),[referenceOverrides,setReferenceOverrides]=useState(readReferenceOverrides);
+export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[],initialPage="diary"}){
+ const library=useFoodLibrary(),[logs,setLogs]=useState(readQuickLogs),[crono,setCrono]=useState(readCronometer),[adding,setAdding]=useState(null),[addMenu,setAddMenu]=useState(false),[foodSettings,setFoodSettings]=useState(false),[page,setPage]=useState(initialPage),[trackerManage,setTrackerManage]=useState(false),[expanded,setExpanded]=useState({}),[dragTarget,setDragTarget]=useState(null),drag=useRef(null),[editing,setEditing]=useState(null),[collectionId,setCollectionId]=useState(""),[notice,setNotice]=useState(""),[referenceOverrides,setReferenceOverrides]=useState(readReferenceOverrides);
  useEffect(()=>{const refresh=()=>setLogs(readQuickLogs()),refreshCrono=()=>setCrono(readCronometer()),storage=e=>{if(!e.key||e.key===CRONO_KEY)refreshCrono();refresh()};window.addEventListener(QUICK_LOG_EVENT,refresh);window.addEventListener(CRONO_EVENT,refreshCrono);window.addEventListener("storage",storage);window.addEventListener("focus",refresh);return()=>{window.removeEventListener(QUICK_LOG_EVENT,refresh);window.removeEventListener(CRONO_EVENT,refreshCrono);window.removeEventListener("storage",storage);window.removeEventListener("focus",refresh)}},[]);
  const foodLogs=logs.filter(r=>FOOD_KINDS.includes(r.kind)),rows=foodLogs.filter(r=>r.day===day).sort(compareConsumption);
  const legacy=dailyFoodEntries(day,foodDiaryEntries,[]).filter(r=>!rows.some(q=>String(q.id)===String(r.id)));
@@ -96,10 +101,14 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
    {local.filter(row=>editing===row.id).map(row=><div key={"edit:"+row.id}><label className="ft-food-edit-row"><span>Meal category</span><select aria-label="Meal category" value={mealCategory(row)} onChange={e=>categorize(row,e.target.value)}>{[["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["snack","Snack"],["uncategorized","Uncategorized"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><MealContributionEditor row={row} library={library} palette={p} onClose={()=>setEditing(null)} onSaved={setNotice}/></div>)}</>}
   </div>
  };
- if(foodSettings)return <section className="ft-food-drink ft-food-day" style={theme}><NutritionSettings referenceProfile={referenceProfile} referenceOverrides={referenceOverrides} onReferenceProfile={updateReference} preferences={prefs} palette={p} onClose={()=>setFoodSettings(false)} onPreferences={nutritionPreferences=>changeFoodLibrary(d=>({...d,nutritionPreferences}))}/></section>;
+ const updatePrefs=nutritionPreferences=>changeFoodLibrary(d=>({...d,nutritionPreferences}));
+ if(foodSettings)return <section className="ft-food-drink ft-food-day" style={theme}><NutritionSettings referenceProfile={referenceProfile} referenceOverrides={referenceOverrides} onReferenceProfile={updateReference} preferences={prefs} palette={p} onClose={()=>setFoodSettings(false)} onPreferences={updatePrefs}/></section>;
  return <section className="ft-food-drink ft-food-day" style={theme} aria-label="Daily food overview">
-  <NutritionDashboard referenceProfile={referenceProfile} weeklyNutrients={weeklyNutrients} dailyValues={dailyValues} nutrients={nutrients} preferences={prefs} palette={p} onSettings={()=>setFoodSettings(true)}/>
-  <div className="ft-food-day-heading ft-food-diary-toolbar" aria-label="Food diary"><strong>Food diary</strong><button type="button" aria-label="Add food or drink" aria-expanded={addMenu} onClick={()=>setAddMenu(v=>!v)}><Plus size={24}/></button></div>
+  <div className="ft-food-page-header"><strong>Food</strong><button type="button" aria-label="Food settings" onClick={()=>setFoodSettings(true)}><Settings2 size={21}/></button></div>
+  <nav className="ft-food-local-nav" aria-label="Food pages">{[["diary","Diary",FoodDiaryGlyph],["nutrition","Nutrition",FoodNutritionGlyph],["trackers","Trackers",FoodTrackerGlyph],["library","Library",FoodLibraryGlyph]].map(([id,label,Icon])=><button type="button" key={id} aria-pressed={page===id} onClick={()=>{setPage(id);setTrackerManage(false);setEditing(null)}}><Icon size={21}/><span>{label}</span></button>)}</nav>
+  {(page==="diary"||page==="nutrition")&&<NutritionDashboard mode={page==="diary"?"pins":"full"} onOpenNutrition={()=>setPage("nutrition")} onPreferences={updatePrefs} referenceProfile={referenceProfile} weeklyNutrients={weeklyNutrients} dailyValues={dailyValues} nutrients={nutrients} preferences={prefs} palette={p} onSettings={()=>setFoodSettings(true)}/>}
+  {page==="diary"&&<>
+  <div className="ft-food-day-heading ft-food-diary-toolbar" aria-label="Food diary"><strong>Diary</strong><button type="button" aria-label="Add food or drink" aria-expanded={addMenu} onClick={()=>setAddMenu(v=>!v)}><Plus size={24}/></button></div>
   {addMenu&&<div className="ft-food-diary-add-menu">{[["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["snack","Snack"],["drink","Drink"],["uncategorized","Other food"]].map(([id,label])=><button key={id} type="button" onClick={()=>openAdd(id)}>{mealAddContext(blocks,id).existing?"Add to "+label.toLowerCase():label}</button>)}</div>}
   <div className="ft-food-diary-blocks">
    {blocks.map((block,index)=><section key={block.id} data-food-diary-block={block.id} className={"ft-food-diary-block"+(dragTarget===block.id?" ft-food-diary-drop":"")}>
@@ -115,11 +124,13 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
   {adding&&createPortal(<div className="ft-task-overlay" style={{...designVariables(p),...theme,"--task-bg":p.frame,"--task-surface":p.surface,"--task-grid":p.grid,"--task-text":p.text,"--task-muted":p.muted,zIndex:1200}} onClick={e=>{if(e.target===e.currentTarget)setAdding(null)}}><section className="ft-task-dialog ft-design-dialog ft-food-selection-dialog" role="dialog" aria-label="Food selection"><QuickFoodDrink key={day+":"+adding} day={day} palette={p} initialOpen initialMode={adding==="drink"?"drink":"food"} mealCategory={adding} existingMeal={mealAddContext(blocks,adding).existing} initialTime={mealAddContext(blocks,adding).time} onClose={()=>setAdding(null)}/></section></div>,document.body)}
 
 
+  </>}
   {notice&&<small role="status">{notice}</small>}
-  <details className="ft-food-day-section ft-food-disclosure"><summary>Food-group tracking</summary><div className="ft-food-day-heading"><strong>Portions</strong><select aria-label="Tracking collection" value={collectionId} onChange={e=>setCollectionId(e.target.value)}><option value="">All visible groups</option>{library.collections.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
+  {page==="trackers"&&<><section className="ft-food-day-section ft-food-disclosure" aria-label="Food-group tracking"><div className="ft-food-day-heading"><strong>Food-group tracking</strong><button type="button" onClick={()=>setTrackerManage(v=>!v)}>{trackerManage?"Done":"Manage"}</button></div><div className="ft-food-day-heading"><strong>Portions</strong><select aria-label="Tracking collection" value={collectionId} onChange={e=>setCollectionId(e.target.value)}><option value="">All visible groups</option>{library.collections.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
   {GROUPS.filter(([id])=>active?Object.hasOwn(active.targets,id):library.visible.includes(id)).map(([id,label])=>{const n=progress[id]||0,target=active?.targets[id];return <div key={id} className="ft-food-group-total"><FoodIcon id={id} palette={p} width={28}/><span>{label}</span>{target>0&&<span className="ft-food-progress"><span style={{width:Math.min(100,n/target*100)+"%"}}/></span>}<b>{fmt(n)}{target>0?" / "+target:""}</b></div>})}
-  <small>{active?.period==="week"?"Week to selected day. ":""}Known portions from local logs. Unclassified meals are not counted automatically.</small></details>
-  {(imported||legacy.some(r=>r.totals))&&<details className="ft-food-day-section"><summary>Imported nutrition history</summary><small>Original diary and Cronometer totals are kept separate to avoid double counting.</small>
+  <small>{active?.period==="week"?"Week to selected day. ":""}Known portions from local logs. Unclassified meals are not counted automatically.</small></section>{trackerManage&&<FoodLibraryPanel day={day} palette={p} initialTab="collections" scope="trackers"/>}</>}
+  {page==="library"&&<FoodLibraryPanel day={day} palette={p} scope="library"/>}
+  {page==="nutrition"&&(imported||legacy.some(r=>r.totals))&&<details className="ft-food-day-section"><summary>Imported nutrition history</summary><small>Original diary and Cronometer totals are kept separate to avoid double counting.</small>
   {legacy.some(r=>r.totals)&&<details><summary>Original diary nutrients</summary>{NUTRIENT_FIELDS.map(([id,label,unit])=>{const key=id==="kcal"?"calories":id,values=legacy.map(r=>r.totals?.[key]).filter(Number.isFinite);return values.length?<div key={id}>{label}: {fmt(values.reduce((a,b)=>a+b,0))} {unit}</div>:null})}</details>}
   {imported&&<details><summary>Cronometer · {imported.source}</summary>{Object.entries(imported.nutrients).map(([k,v])=><div key={k} className="ft-food-group-total"><span>{k}</span><b>{fmt(v)}</b></div>)}</details>}
   </details>}

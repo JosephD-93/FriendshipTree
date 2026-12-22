@@ -8,7 +8,9 @@ export function nutritionPreferences(raw={}){
  const allowed=new Set(["macro",...RECIPE_FIELDS.map(([id])=>id)]);
  const pins=Array.isArray(raw?.pins)?[...new Set(raw.pins.filter(id=>allowed.has(id)))]:[...DEFAULT_PINS];
  const targets=Object.fromEntries(RECIPE_FIELDS.flatMap(([id])=>{const value=raw?.targets?.[id];return typeof value==="number"&&Number.isFinite(value)&&value>0?[[id,value]]:[]}));
- return {rounding,pins,targets,estimates:raw?.estimates!==false};
+ const m=raw?.metricLayout||{},metricLayout={shape:["circle","square","rectangle"].includes(m.shape)?m.shape:"circle",count:[2,3,4,5,6,8].includes(m.count)?m.count:Math.min(8,Math.max(2,pins.length+1)),columns:[2,3,4].includes(m.columns)?m.columns:4,arrangement:["row","grid","mixed"].includes(m.arrangement)?m.arrangement:"grid",display:["value","progress","both"].includes(m.display)?m.display:"both"};
+ const standards=Object.fromEntries(Object.entries(raw?.standards||{}).filter(([id,v])=>allowed.has(id)&&["uk","efsa","training","custom"].includes(v?.mode)).map(([id,v])=>[id,{mode:v.mode,unit:["g/kg","g/day","% energy"].includes(v.unit)?v.unit:"g/day",value:typeof v.value==="number"&&Number.isFinite(v.value)&&v.value>0?v.value:null}]));
+ return {rounding,pins,targets,metricLayout,standards,densityMode:["daily","density","per100kcal"].includes(raw?.densityMode)?raw.densityMode:"daily",estimates:raw?.estimates!==false};
 }
 export function roundNutrient(value,id,rounding=DEFAULT_ROUNDING){
  if(!Number.isFinite(value)||value<0)return null;

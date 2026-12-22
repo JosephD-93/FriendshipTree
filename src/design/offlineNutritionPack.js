@@ -3,6 +3,7 @@ import {Filesystem,Directory} from "@capacitor/filesystem";
 import {NUTRITION_PACKS,zipEntries,archiveText} from "./nutritionPackArchive.js";
 import {parseSRArchive,parseCoFIDArchive} from "./nutritionPackParsers.js";
 import {usdaProfile} from "./recipeNutrition.js";
+import {usdaServingChoices} from "./foodServingModel.js";
 import {surveyComposition} from "./foodGroupEstimates.js";
 const DB="friendshiptree-nutrition-reference-v1",STORE="packs";
 const MAX_BYTES=80*1024*1024,MAX_FOODS=10000;
@@ -12,7 +13,7 @@ export function parseUSDAOfflinePack(data){
  const profiles=new Map();
  for(const food of foods){
   const p=usdaProfile(food);if(!p||!Object.keys(p.nutrients).length)continue;
-  profiles.set(p.id,{...p,offline:true,detail:(p.detail||"USDA reference")+" · offline dataset",composition:surveyComposition(food.inputFoods),portionChoices:(food.foodPortions||[]).filter(x=>Number.isFinite(x.gramWeight)&&x.gramWeight>0).slice(0,20).map(x=>({grams:x.gramWeight,label:x.portionDescription||x.modifier||x.measureUnit?.name||"Recorded portion"}))});
+  profiles.set(p.id,{...p,offline:true,detail:(p.detail||"USDA reference")+" · offline dataset",composition:surveyComposition(food.inputFoods),portionChoices:usdaServingChoices(food)});
  }
  if(!profiles.size)throw Error("No usable food nutrient records found.");
  return Object.fromEntries(profiles);

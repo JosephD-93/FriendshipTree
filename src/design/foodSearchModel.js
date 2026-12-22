@@ -1,6 +1,7 @@
 import {findMealModels,modelRows,profileReference} from "./compositeNutrition.js";
 import {findLocalProfiles} from "./nutritionSeed.js";
 import {makeRecipePreset,RECIPE_FIELDS} from "./recipeNutrition.js";
+import {readPersonalServings} from "./foodServingModel.js";
 import {compositionRows,estimateFoodGroups} from "./foodGroupEstimates.js";
 // Count distinct supported source fields, not estimated values or unknowns.
 export function nutrientCount(values={},estimated={}){
@@ -10,11 +11,12 @@ export function savedNutrientCount(preset){
  return nutrientCount(preset?.nutrition,preset?.recipe?.estimated||preset?.nutritionProvenance?.estimated);
 }
 export function servingChoices(profile,basis){
- if(!["g","ml"].includes(basis))return [];
- return (profile?.portionChoices||[]).flatMap((p,i)=>{
+ if(!profile||!["g","ml"].includes(basis)||profile.basis&&profile.basis!==basis)return [];
+ const choices=[...readPersonalServings(profile.id,basis),...(profile.portionChoices||[])].flatMap((p,i)=>{
   const unit=p.unit||"g",amount=Number(p.amount??p.grams);
   return unit===basis&&Number.isFinite(amount)&&amount>0?[{id:String(i),label:p.label||"Reference portion",amount,unit}]:[];
  });
+ const fixed=[30,100].map(amount=>({id:"fixed-"+amount,label:amount+" "+basis,amount,unit:basis}));return [...choices,...fixed.filter(f=>!choices.some(p=>p.amount===f.amount&&p.label===f.label))];
 }
 export function consumedAmount(portion,quantity,custom){
  const n=portion?Number(portion.amount)*Number(quantity):Number(custom);

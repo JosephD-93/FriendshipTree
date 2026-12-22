@@ -18,7 +18,7 @@ export function resolveNutritionProfile(raw={},body={},rows=[],day="9999-12-31")
 }
 const target=(low,source,url,note="",extra={})=>({low,source,url,note,...extra});
 const govt=(low,note="")=>target(low,"UK Government DRV (2016)",GOV,note);
-export function nutrientReferences(p={},manual={}){
+export function nutrientReferences(p={},manual={},standards={}){
  const out={},adult=p.minAge>=19&&!p.exclude,men=p.sex==="men",women=p.sex==="women",sex=men||women;
  if(adult){
   Object.assign(out,{fiber:target(30,"NHS / SACN","https://www.nhs.uk/live-well/eat-well/digestive-health/how-to-get-more-fibre-into-your-diet/","Adult fibre goal; no universal upper limit."),calcium:govt(700),potassium:govt(3500),copper:govt(1.2),phosphorus:govt(550),b12:govt(1.5,p.diet==="vegan"?"Vegan diets need a reliable fortified or supplemental B12 source. Intake does not establish B12 status.":"Intake does not establish B12 status."),folate:govt(200),vitaminC:govt(40),vitaminD:target(10,"NHS / UK Government",NHS+"vitamin-d/","Dietary intake cannot measure vitamin D from sunlight. Upper limit includes supplements.",{limit:100,limitKind:"upper intake limit"}),sodium:{limit:2400,limitKind:"recommended maximum",source:"NHS salt guidance",url:"https://www.nhs.uk/live-well/eat-well/food-types/salt-in-your-diet/",note:"6 g salt ≈ 2,400 mg sodium; lower is not a goal of zero."}});
@@ -38,8 +38,28 @@ export function nutrientReferences(p={},manual={}){
    if(energy>0){out.kcal={point:energy,source:"Mifflin–St Jeor (1990) × selected activity factor",url:"https://pubmed.ncbi.nlm.nih.gov/2305711/",note:"Estimated maintenance, not a prescribed calorie range. REE "+Math.round(ree)+" kcal × "+p.pal+". Actual requirements vary."};}
   }
  }
+ // Macro percentage recommendations are converted using the selected
+ // maintenance/personal energy goal, not the energy consumed so far.
+ const energy=num((standards.kcal?.mode==="custom"&&standards.kcal.value>0?standards.kcal.value:manual.kcal)??out.kcal?.point,1,100000);
+ const sacn="https://www.gov.uk/government/publications/sacn-statement-on-expressing-fat-and-carbohydrate-recommendations/sacn-statement-on-expressing-fat-and-carbohydrate-intakes-and-recommendations",efsaMacro="https://www.efsa.europa.eu/en/press/news/nda100326";
+ if(adult&&p.mass&&standards.protein?.mode==="uk")out.protein=target(p.mass*.75,"UK RNI",GOV,"0.75 g/kg/day for adults.");
+ if(adult&&p.mass&&standards.protein?.mode==="efsa")out.protein=target(p.mass*.83,"EFSA PRI",EFSA,"0.83 g/kg/day for adults.");
+ if(adult&&p.mass&&standards.protein?.mode==="training")out.protein=target(p.mass*1.4,"BDA sports nutrition",BDA,"Training range, not a safety ceiling.",{high:p.mass*2});
+ if(adult&&energy){
+  const carbs=standards.carbs?.mode||"uk",fat=standards.fat?.mode||"uk";
+  if(carbs==="efsa")out.carbs=target(energy*.45/4,"EFSA",efsaMacro,"45–60% of energy, converted to grams from your energy goal using 4 kcal/g; approximate across carbohydrate definitions.",{high:energy*.60/4,bandLabel:"Reference band end"});
+  else out.carbs=target(energy*.5/4,"UK SACN",sacn,"Population goal of at least 50% of non-alcohol energy, using selected energy goal and approximate 4 kcal/g. Not an individual safety limit.");
+  if(fat==="efsa")out.fat=target(energy*.2/9,"EFSA",efsaMacro,"20–35% of energy, converted to grams using 9 kcal/g.",{high:energy*.35/9,bandLabel:"Reference band end"});
+  else out.fat={point:energy*.35/9,source:"UK SACN",url:sacn,note:"Population average of no more than 35% of non-alcohol energy. Converted to grams from selected energy goal; not an individual safety ceiling."};
+ }
+ for(const [id,c] of Object.entries(standards)){
+  if(c.mode!=="custom"||!(c.value>0))continue;
+  if(!["protein","carbs","fat"].includes(id)&&c.unit!=="g/day")continue;
+  const v=c.unit==="g/kg"?p.mass?c.value*p.mass:null:c.unit==="% energy"?energy&&c.value<=100?energy*c.value/100/(id==="fat"?9:4):null:c.value;
+  if(v>0&&Number.isFinite(v)){const old=out[id];out[id]={point:v,source:"Personal target",url:null,note:"Custom "+c.value+" "+c.unit+"; not a population recommendation.",...(old?{reference:old,limit:old.limit,limitKind:old.limitKind}:{})};}
+ }
  // Manual target never cancels a published safety/recommended maximum.
- for(const [id,v] of Object.entries(manual||{}))if(num(v,0.000001,10000000)!==null){
+ for(const [id,v] of Object.entries(manual||{}))if(!standards[id]&&num(v,0.000001,10000000)!==null){
   const previous=out[id];out[id]={point:v,source:"Personal target",url:null,note:"User-set goal, not a medical recommendation.",...(previous?{reference:previous,limit:previous.limit,limitKind:previous.limitKind}: {})};
  }
  return out;
@@ -75,4 +95,17 @@ export function averageNutrientDays(days,fields){
 export function previousDays(day,count=7){
  const d=new Date(day+"T12:00:00Z");if(!Number.isFinite(+d))return [];
  return Array.from({length:count},(_,i)=>new Date(+d-(count-1-i)*86400000).toISOString().slice(0,10));
+}
+
+// A density ratio compares nutrient and energy shares. Do not score incomplete
+// values, missing goals, or zero energy; maxima are not beneficial targets.
+export function nutrientContribution(n,energy,ref,energyRef,mode="density"){
+ const v=n?.value,k=energy?.value,t=ref?.low??ref?.point,e=energyRef?.point??energyRef?.low;
+ if(!Number.isFinite(v)||v<0||n.partial)return null;
+ if(mode==="per100kcal")return Number.isFinite(k)&&k>0&&!energy.partial?{value:100*v/k,neutral:true}:null;
+ if(!(t>0)||ref?.limit!==undefined||ref?.source==="UK SACN"&&ref?.low===undefined)return null;
+ const share=v/t*100;
+ if(mode==="daily")return {value:share,neutral:true};
+ if(!(e>0)||!(k>0)||energy.partial||!Number.isFinite(k))return null;
+ return {value:share/(100*k/e),neutral:false,energyShare:100*k/e,share};
 }

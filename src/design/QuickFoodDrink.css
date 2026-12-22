@@ -281,3 +281,38 @@
 .ft-food-picker .ft-fd-scroll-body,.ft-food-picker .ft-food-select-content,.ft-food-picker .ft-recipe-builder{grid-template-columns:minmax(0,1fr)}
 .ft-food-drink .ft-food-db-disclosure,.ft-food-db-settings,.ft-food-db-pack,.ft-food-db-status{box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal}
 .ft-food-db-settings{grid-template-columns:minmax(0,1fr)}.ft-food-db-settings>*{min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;white-space:normal}.ft-food-db-settings label{grid-template-columns:minmax(0,1fr)}.ft-food-db-settings input{width:100%;box-sizing:border-box}.ft-food-db-settings small,.ft-food-db-settings b,.ft-food-db-settings strong,.ft-food-db-settings summary{overflow-wrap:anywhere;white-space:normal}.ft-food-db-pack{grid-template-columns:22px minmax(0,1fr) minmax(0,auto);gap:7px}.ft-food-db-pack>div:nth-child(2){min-width:0;max-width:100%}.ft-food-db-actions{display:flex;flex-direction:column;align-items:center;justify-content:center;flex-wrap:nowrap;gap:5px;min-width:0}.ft-food-drink .ft-food-db-actions button{flex:none;width:36px;min-width:36px;min-height:36px;padding:4px}.ft-food-db-status{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}.ft-food-db-status details{min-width:0;max-width:100%}.ft-food-db-status small{display:block;overflow-wrap:anywhere;word-break:break-word}
+
+/* Food uses local navigation above content, distinct from the global toolbar. */
+.ft-food-day{min-width:0;max-width:100%;box-sizing:border-box}
+.ft-food-page-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ft-food-page-header>strong{font-size:var(--ft-ui-title,19px);font-weight:650}
+.ft-food-local-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:4px;border:1px solid var(--food-border);border-radius:var(--ft-ui-card-radius,12px);background:var(--food-card);min-width:0}
+.ft-food-drink .ft-food-local-nav>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 2px;min-width:0;min-height:48px;border:1px solid transparent;background:transparent;font-size:clamp(10px,2.8vw,12px);color:var(--fd-muted);overflow-wrap:anywhere}
+.ft-food-drink .ft-food-local-nav>button[aria-pressed=true]{color:var(--fd-accent);background:var(--food-field);border-color:var(--food-border)}
+.ft-food-day .ft-food-day-heading strong,.ft-food-day .ft-food-section-heading strong{font-size:var(--ft-ui-body,14px);font-weight:650}
+.ft-food-drink .ft-food-day .ft-food-diary-toolbar strong{font-size:14px}
+.ft-food-day .ft-metric-layout{display:grid;gap:6px;align-items:stretch;overflow:visible;min-width:0}
+.ft-food-day .ft-metric-layout.row{display:flex;overflow-x:auto;align-items:stretch}
+.ft-food-day .ft-metric-layout.row .ft-nutrition-ring{flex:0 0 clamp(74px,24%,110px)}
+.ft-food-drink .ft-metric-layout .ft-nutrition-ring{width:100%;max-width:100%;min-width:0;overflow:hidden}
+.ft-food-drink .ft-metric-layout .ft-nutrition-ring-content{width:86%;max-width:100%;overflow-wrap:anywhere}
+.ft-food-drink .ft-metric-layout .ft-nutrition-ring-content>b{white-space:normal;overflow-wrap:anywhere}
+.ft-food-drink .ft-metric-layout.square .ft-nutrition-ring,.ft-food-drink .ft-metric-layout.rectangle .ft-nutrition-ring,.ft-food-drink .ft-metric-layout .ft-metric-wide{border:1.5px solid var(--metric-colour,var(--fd-accent));border-radius:var(--ft-ui-radius,10px);background:var(--food-card);padding:5px}
+.ft-food-drink .ft-metric-layout .ft-nutrition-ring.is-incomplete{border-style:dashed}
+.ft-food-drink .ft-metric-layout.rectangle .ft-nutrition-ring,.ft-food-drink .ft-metric-layout .ft-metric-wide{aspect-ratio:auto;min-height:72px}
+.ft-food-drink .ft-metric-layout .ft-metric-wide{grid-column:span 2}
+.ft-food-drink .ft-metric-layout.square .ft-nutrition-ring>svg,.ft-food-drink .ft-metric-layout.rectangle .ft-nutrition-ring>svg,.ft-food-drink .ft-metric-layout .ft-metric-wide>svg{display:none}
+.ft-food-drink .ft-metric-layout .ft-tile-macro{display:flex;overflow:hidden;width:85%;height:5px;border-radius:4px}
+.ft-food-drink .ft-metric-layout.circle .ft-nutrition-ring:not(.ft-metric-wide) .ft-tile-macro{display:none}
+.ft-food-drink .ft-metric-layout .ft-metric-progress{height:4px;width:80%;overflow:hidden;border-radius:4px;background:var(--food-border)}
+.ft-metric-progress>i{display:block;height:100%;background:var(--metric-colour,var(--fd-accent))}
+.ft-food-nutrient-tabs{display:flex;gap:4px;overflow:auto;min-width:0;scrollbar-width:thin}
+.ft-food-drink .ft-food-nutrient-tabs button{flex:0 0 auto;min-width:0;min-height:34px;font-size:12px;border:1px solid var(--food-border);padding:5px 9px}
+.ft-food-drink .ft-food-nutrient-tabs button[aria-pressed=true]{color:var(--fd-accent);background:var(--food-field)}
+.ft-food-density{display:block;color:var(--fd-muted);font-size:11px;margin-top:4px}
+.ft-food-density.density-rich{color:#77bda0}
+.ft-food-reference-choice{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.ft-food-reference-choice label{display:grid;gap:4px;min-width:0}
+.ft-food-reference-choice input,.ft-food-reference-choice select{max-width:100%;min-width:0}
+.ft-food-day .ft-food-progress>span{background:#529d88}
+.ft-food-drink .ft-nutrition-breakdown-tools button[aria-pressed=true]{color:var(--fd-accent)}

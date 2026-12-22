@@ -38,3 +38,39 @@ test("range interface JSX parses and applies only to daily dashboard",()=>{
  for(const file of ["NutrientRange.jsx","NutritionBreakdown.jsx","NutritionDashboard.jsx","DailyFoodOverview.jsx"])parse(readFileSync(new URL("./"+file,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
  assert.match(readFileSync(new URL("./NutritionDashboard.jsx",import.meta.url),"utf8"),/references=\{references\}/);
 });
+
+import {nutrientContribution} from "./nutritionReferenceModel.js";
+import {nutritionPreferences} from "./nutritionDisplay.js";
+import {usdaServingChoices,packageServingChoices,savePersonalServing,readPersonalServings} from "./foodServingModel.js";
+test("selectable standards use chosen weight and energy and keep upper limits",()=>{
+ const p=resolveNutritionProfile({age:30,mass:70});
+ const r=nutrientReferences(p,{kcal:2000},{protein:{mode:"uk"},carbs:{mode:"efsa"},fat:{mode:"efsa"},vitaminD:{mode:"custom",unit:"g/day",value:20}});
+ assert.equal(r.protein.low,52.5);assert.equal(r.carbs.low,225);assert.equal(r.carbs.high,300);assert.ok(Math.abs(r.fat.high-700/9)<1e-8);
+ assert.equal(r.vitaminD.point,20);assert.equal(r.vitaminD.limit,100);
+ const c=nutrientReferences(p,{kcal:2000},{protein:{mode:"custom",unit:"g/kg",value:1.2}});
+ assert.equal(c.protein.point,84);assert.equal(nutrientReferences(p,{}, {carbs:{mode:"efsa"}}).carbs,undefined);
+});
+test("density compares energy shares but does not reward excess or incomplete data",()=>{
+ const n={value:20},energy={value:200},ref={low:70},goal={point:2000};
+ assert.ok(Math.abs(nutrientContribution(n,energy,ref,goal).value-20/7)<1e-8);
+ assert.equal(nutrientContribution(n,{value:0},ref,goal),null);
+ assert.equal(nutrientContribution({...n,partial:true},energy,ref,goal),null);
+ assert.equal(nutrientContribution(n,energy,{limit:2400},goal),null);
+ assert.equal(nutrientContribution(n,energy,null,null,"per100kcal").value,10);
+});
+test("metric preferences normalize and preserve user-selected arrangements",()=>{
+ const p=nutritionPreferences({pins:["protein","fiber"],metricLayout:{shape:"rectangle",count:6,columns:3,arrangement:"mixed",display:"progress"},standards:{protein:{mode:"custom",unit:"g/kg",value:1.2}},densityMode:"density"});
+ assert.equal(p.metricLayout.shape,"rectangle");assert.equal(p.metricLayout.count,6);assert.equal(p.standards.protein.value,1.2);assert.equal(p.densityMode,"density");
+ assert.equal(nutritionPreferences({metricLayout:{shape:"invalid"}}).metricLayout.shape,"circle");
+});
+test("household quantities retain their stated weight; package measures require explicit unit",()=>{
+ assert.deepEqual(usdaServingChoices({foodPortions:[{amount:3,measureUnit:{name:"tablespoon"},gramWeight:33.9}]}),[{grams:33.9,unit:"g",label:"3 tablespoon"}]);
+ assert.deepEqual(packageServingChoices({serving_quantity:30,serving_quantity_unit:"g",serving_size:"2 tbsp",product_quantity:400,product_quantity_unit:"g"}),[{amount:30,unit:"g",label:"2 tbsp"},{amount:400,unit:"g",label:"Whole package"}]);
+ const m=new Map(),s={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};
+ savePersonalServing("a","g","3 tbsp",30,s);assert.equal(readPersonalServings("a","g",s)[0].amount,30);assert.equal(readPersonalServings("a","ml",s).length,0);
+ assert.throws(()=>savePersonalServing("a","g","piece",0,s));
+});
+test("redesigned food navigation, serving and health components parse",()=>{
+ for(const file of ["FoodSearchChoices.jsx","DailyFoodOverview.jsx","NutritionDashboard.jsx","NutritionBreakdown.jsx","NutrientRange.jsx","FoodLibraryPanel.jsx","MealComposer.jsx","StackHealthOverview.jsx","QuickFoodDrink.jsx"])parse(readFileSync(new URL("./"+file,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
+ assert.match(readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8"),/aria-label="Food pages"/);
+});
