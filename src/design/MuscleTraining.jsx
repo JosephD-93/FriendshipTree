@@ -1,6 +1,6 @@
 import React,{useMemo,useState} from "react";
 import {MUSCLE_GROUPS,MUSCLE_COLOURS,ROLE_LABELS,muscleProfile,muscleTraining,volumeBand} from "./muscleTrainingModel.js";
-import {MUSCLE_LAYERS} from "./muscleAnatomyLayers.js";
+import {MUSCLE_LAYERS,ANATOMY_ATTACHMENTS} from "./muscleAnatomyLayers.js";
 import {shiftExerciseDay} from "./exerciseJournal.js";
 import "./MuscleTraining.css";
 const round=n=>Number(n.toFixed(2));
@@ -35,21 +35,21 @@ const regions={
 const outline="M74 12 C55 4 48 28 59 36 L51 40 36 40 Q23 42 19 58 L12 102 5 143 9 157 20 160 29 147 40 112 44 129 35 157 34 193 39 232 38 262 43 301 40 314 Q48 321 62 317 L65 305 69 263 71 235 75 216 79 235 81 263 85 305 88 317 Q102 321 110 314 L107 301 112 262 111 232 116 193 115 157 106 129 110 112 121 147 130 160 141 157 145 143 138 102 131 58 Q127 42 114 40 L99 40 91 36 C102 28 95 4 76 12Z";
 const headIndex=new Map(MUSCLE_GROUPS.flatMap(([group,,heads])=>heads.map(([id,label])=>[id,{group,label}])));
 function DepthMaps({band,headBand,selected,onSelect}){
- const [layer,setLayer]=useState("simple"),[head,setHead]=useState(null);
+ const [layer,setLayer]=useState("simple"),[head,setHead]=useState(null),[attachments,setAttachments]=useState(false);
  const select=(group,id)=>{if(head===id&&selected===group){setHead(null);onSelect(group);return}setHead(id);if(selected!==group)onSelect(group)};
  return <><div className="ft-muscle-period ft-muscle-layers">{[["simple","Simple"],["split","Split"],["outer","Outer"],["deep","Deep"]].map(([id,label])=><button type="button" key={id} aria-pressed={layer===id} onClick={()=>{setLayer(id);setHead(null)}}>{label}</button>)}</div>
- <div className="ft-muscle-maps">{["front","back"].map(side=><div key={side}>{layer==="simple"?<BodyMap side={side} band={band} selected={selected} onSelect={onSelect}/>:<AnatomyMap side={side} layer={layer} headBand={headBand} head={head} selected={selected} onSelect={select}/>}<small>{side==="front"?"Front":"Back"}</small></div>)}</div>
- {layer==="split"&&<div className="ft-muscle-topline"><small>Left of each figure: superficial</small><small>Right: deeper</small></div>}
+ <div className="ft-muscle-maps">{["front","back"].map(side=><div key={side}>{layer==="simple"?<BodyMap side={side} band={band} selected={selected} onSelect={onSelect}/>:<AnatomyMap side={side} layer={layer} headBand={headBand} head={head} selected={selected} onSelect={select} attachments={attachments}/>}<small>{side==="front"?"Front":"Back"}</small></div>)}</div>
+ {layer!=="simple"&&<label className="ft-muscle-attachment-toggle"><input type="checkbox" checked={attachments} onChange={e=>setAttachments(e.target.checked)}/> Attachments &amp; fibre direction</label>}{attachments&&layer!=="simple"&&<small>Blue = approximate origin region · amber = approximate insertion region. Select an individual muscle for anatomical sites.</small>}{layer==="split"&&<div className="ft-muscle-topline"><small>Left of each figure: superficial</small><small>Right: deeper</small></div>}
  {layer!=="simple"&&<small>Illustrative muscle projections, not exact anatomical boundaries. Grey means no individually mapped exposure.</small>}
- {head&&selected===headIndex.get(head)?.group&&layer!=="simple"&&<div className="ft-muscle-head-focus"><i style={{background:palette(headBand(head))}}/><b>{headIndex.get(head)?.label}</b><button type="button" aria-label="Collapse selected muscle" onClick={()=>{setHead(null);onSelect(selected)}}>−</button></div>}
+ {head&&selected===headIndex.get(head)?.group&&layer!=="simple"&&<div className="ft-muscle-head-focus"><i style={{background:palette(headBand(head))}}/><b>{headIndex.get(head)?.label}</b><button type="button" aria-label="Collapse selected muscle" onClick={()=>{setHead(null);onSelect(selected)}}>−</button></div>}{attachments&&head&&selected===headIndex.get(head)?.group&&layer!=="simple"&&ANATOMY_ATTACHMENTS[head]&&<div className="ft-muscle-attachment-detail"><small><b>Origin:</b> {ANATOMY_ATTACHMENTS[head].origin}</small><small><b>Insertion:</b> {ANATOMY_ATTACHMENTS[head].insertion}</small><small>Markers are schematic projections; attachment points may be obscured by other tissues.</small></div>}
  </>;
 }
-function AnatomyMap({side,layer,headBand,head,selected,onSelect}){
+function AnatomyMap({side,layer,headBand,head,selected,onSelect,attachments}){
  const halves=layer==="split"?[["outer",false],["deep",true]]:[[layer,false],[layer,true]];
  return <svg className="ft-muscle-body" viewBox="0 0 150 326" aria-label={side+" "+layer+" anatomy"}>
  <path d={outline} fill="#68727e" opacity=".48" stroke="#9aa4ad" strokeWidth=".8"/>
  {halves.map(([depth,mirror])=><g key={depth+String(mirror)} transform={mirror?"translate(150 0) scale(-1 1)":undefined}>{MUSCLE_LAYERS[side][depth].map(([id,path])=>{const info=headIndex.get(id);if(!info)return null;const active=head===id&&selected===info.group,choose=()=>onSelect(info.group,id);return <path key={id} d={path} fill={palette(headBand(id))} stroke={active?"#fff":"#27313b"} strokeWidth={active?2:1} strokeLinejoin="round" role="button" tabIndex="0" aria-label={info.label} onClick={choose} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose()}}} style={{cursor:"pointer"}}><title>{info.label}</title></path>})}</g>)}
- <path d="M75 38 V215" stroke="#a3aab1" strokeWidth=".7" opacity=".6" pointerEvents="none"/>
+ {attachments&&head&&ANATOMY_ATTACHMENTS[head]?.side===side&&halves.filter(([depth])=>depth===ANATOMY_ATTACHMENTS[head].layer).map(([depth,mirror])=>{const a=ANATOMY_ATTACHMENTS[head];return <g key={"attachment"+mirror} transform={mirror?"translate(150 0) scale(-1 1)":undefined} pointerEvents="none">{a.fibres.map((d,i)=><path key={i} d={d} fill="none" stroke="#fff" strokeWidth=".7" opacity=".8"/>)}{a.o.map(([x,y],i)=><circle key={"o"+i} cx={x} cy={y} r="2" fill="#66b8f2" stroke="#24313b" strokeWidth=".5"/>)}{a.i.map(([x,y],i)=><circle key={"i"+i} cx={x} cy={y} r="2" fill="#f7bf6d" stroke="#24313b" strokeWidth=".5"/>)}</g>})}<path d="M75 38 V215" stroke="#a3aab1" strokeWidth=".7" opacity=".6" pointerEvents="none"/>
  </svg>
 }
 function BodyMap({side,band,selected,onSelect}){
