@@ -55,8 +55,8 @@ export async function fetchSurveyFood(id,key=readUSDAKey()){
 export async function fetchUSDA(id,key=readUSDAKey()){return fetchSurveyFood(id,key)}
 export async function findBarcode(code){
  const id=String(code||"").trim();if(!/^\d{8,14}$/.test(id))throw Error("Enter the 8–14 digits printed under the barcode");
- return cached("barcode",id,async()=>{
-  const data=await get("https://world.openfoodfacts.org/api/v2/product/"+id+".json?fields=code,product_name,brands,nutriments,nutrition_data_per");
+ return cached("barcode-composition-v2",id,async()=>{
+  const data=await get("https://world.openfoodfacts.org/api/v2/product/"+id+".json?fields=code,product_name,brands,nutriments,nutrition_data_per,ingredients");
   const profile=openFoodProfile(data.product);if(data.status!==1||!profile)throw Error("Product not found in Open Food Facts");return profile;
  });
 }
@@ -71,4 +71,4 @@ export async function importRecipeURL(value){
 }
 
 // Legacy full-text endpoint; explicit user search only, with barcode lookup as fallback.
-export async function searchPackagedFoods(query){const term=String(query||"").trim().slice(0,100);if(!term)throw Error("Enter a product name");const params=new URLSearchParams({search_terms:term,search_simple:"1",action:"process",json:"1",page_size:"12",fields:"code,product_name,brands,nutriments,nutrition_data_per"});return cached("off-search",term,async()=>{const data=await get("https://uk.openfoodfacts.org/cgi/search.pl?"+params);return (Array.isArray(data.products)?data.products:[]).map(openFoodProfile).filter(Boolean)},7*86400000);}
+export async function searchPackagedFoods(query){const term=String(query||"").trim().slice(0,100);if(!term)throw Error("Enter a product name");const params=new URLSearchParams({search_terms:term,search_simple:"1",action:"process",json:"1",page_size:"12",fields:"code,product_name,brands,nutriments,nutrition_data_per,ingredients"});return cached("off-search-composition-v2",term,async()=>{const data=await get("https://uk.openfoodfacts.org/cgi/search.pl?"+params);return (Array.isArray(data.products)?data.products:[]).map(openFoodProfile).filter(Boolean)},7*86400000);}
