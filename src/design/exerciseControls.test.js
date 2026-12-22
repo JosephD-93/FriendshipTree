@@ -222,3 +222,22 @@ test("goal coverage ranking uses personal gaps and reports recent exposure, not 
  assert.equal(goalTrainingReview([],goal,opt).progress.weekly.mapped,0);
  for(const n of ["TrainingGuidance.jsx","GymWorkout.jsx","StrengthGoals.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(n,import.meta.url),"utf8"),{loader:"jsx"}));
 });
+
+import {RECOVERY_KEY,readRecoveryCheckins,setSoreness,muscleRecovery,recoverySleep} from "./trainingRecoveryModel.js";
+test("recovery observations distinguish no soreness, unrated and pain",()=>{
+ const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};
+ setSoreness("2026-12-22","hamstrings","none",storage);setSoreness("2026-12-22","back","pain",storage);
+ assert.equal(readRecoveryCheckins(storage)["2026-12-22"].hamstrings,"none");
+ assert.throws(()=>setSoreness("2026-02-30","back","none",storage));
+ assert.throws(()=>setSoreness("2026-12-22","unknown","none",storage));
+ const emptySleep=recoverySleep("2026-12-22",{},storage);assert.equal(emptySleep.minutes,null);assert.equal(emptySleep.readiness,null);
+ const measured=recoverySleep("2026-12-22",{"2026-12-22":{sleep:{minutes:370}}},storage);assert.equal(measured.minutes,370);assert.equal(measured.readiness,null);
+ const end=Date.parse("2026-12-22T12:00:00Z"),base={id:"recent",type:"strength",name:"Deadlift (Barbell)",reps:5,effort:"hard",day:"2026-12-21",startMs:end-36*3600000,createdAt:new Date(end-35*3600000).toISOString()};
+ const older={...base,id:"older",day:"2026-12-19",startMs:end-72*3600000,createdAt:new Date(end-71*3600000).toISOString()};
+ const result=muscleRecovery([base,base,older,{...base,id:"warmup",setType:"warmup"},{...base,id:"future",startMs:end+1000}],{day:"2026-12-22",now:end,checkins:readRecoveryCheckins(storage),sleep:measured});
+ assert.equal(result.recorded,1);assert.equal(result.mapped,1);
+ const ham=result.groups.find(g=>g.id==="hamstrings");assert.equal(ham.hard48,1);assert.equal(ham.all24,0);assert.equal(ham.hoursSince,36);assert.equal(ham.status,"review");
+ assert.equal(result.groups.find(g=>g.id==="back").status,"pain");assert.equal(result.groups.find(g=>g.id==="chest").status,"unknown");assert.equal(result.wholeBody.length,1);
+ setSoreness("2026-12-22","back","",storage);assert.equal(readRecoveryCheckins(storage)["2026-12-22"].back,undefined);
+ assert.doesNotThrow(()=>transformSync(readFileSync(new URL("TrainingRecovery.jsx",import.meta.url),"utf8"),{loader:"jsx"}));
+});
