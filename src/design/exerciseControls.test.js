@@ -151,6 +151,34 @@ test("muscle effort views exclude marked practice and never invent old ratings",
 });
 test("set effort controls and muscle filters compile",()=>{
  for(const name of ["GymWorkout.jsx","MuscleTraining.jsx","StrengthGoals.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(name,import.meta.url),"utf8"),{loader:"jsx"}));
- assert.match(readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),/Reps in reserve/);
+ assert.match(readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),/Perceived effort/);
  assert.match(readFileSync(new URL("MuscleTraining.jsx",import.meta.url),"utf8"),/Demanding/);
+});
+
+import {EFFORT_LEVELS,perceivedEffort,nextEffort} from "./setEffortModel.js";
+import {estimatedMax,progressionSeries} from "./strengthProgressionModel.js";
+test("effort dot cycles through four colours and returns to unrated, preserving warmup",()=>{
+ let row={setType:"warmup",rir:3};assert.equal(perceivedEffort(row),"standard");assert.equal(nextEffort(row),"hard");
+ row=replaceSetEffort(row,"effort","hard");assert.equal(row.rir,undefined);assert.equal(row.setType,"warmup");
+ row={};for(const [id] of EFFORT_LEVELS){row=replaceSetEffort(row,"effort",nextEffort(row));assert.equal(perceivedEffort(row),id)}
+ row=replaceSetEffort(row,"effort",nextEffort(row));assert.equal(perceivedEffort(row),"");assert.equal(effortBand(row),"unknown");
+ assert.equal(effortBand({effort:"hard"}),"demanding");assert.throws(()=>validateSetEffort({effort:"invalid"}));
+ const record={...exerciseControlsConfig(w,event,draft,[],2.5,now).templates[0],id:"dot"};
+ const changed=editGymSetEffort([record],record.id,"effort","easy",record)[0];assert.equal(changed.effort,"easy");assert.equal(changed.kg,record.kg);
+ assert.deepEqual(mergeQueuedExerciseRows([changed],[record]).rows,[changed]);
+});
+test("estimated maximum is only based on eligible near-limit sets, not guessed reserve",()=>{
+ const base={type:"strength",name:"Deadlift (Barbell)",kg:120,reps:5,loadType:"external",effort:"max"};
+ assert.equal(estimatedMax(base),140);assert.equal(estimatedMax({...base,reps:1}),120);
+ assert.equal(estimatedMax({...base,effort:"hard"}),null);assert.equal(estimatedMax({...base,effort:undefined,rir:2}),148);
+ for(const patch of [{reps:11},{setType:"warmup"},{loadType:"assisted"},{loadType:"bodyweight"},{effort:undefined}])assert.equal(estimatedMax({...base,...patch}),null);
+});
+test("progression uses comparable rep counts, actual dates, unique rows and exact lift identity",()=>{
+ const base={type:"strength",name:"Deadlift (Barbell)",kg:100,reps:5,loadType:"external",day:"2026-12-20",createdAt:"2026-12-20T12:00:00Z",id:"a",effort:"max"};
+ const rows=[base,base,{...base,id:"b",kg:110},{...base,id:"c",kg:200,name:"Romanian Deadlift"},{...base,id:"d",kg:180,reps:2},{...base,id:"e",kg:200,setType:"warmup"},{...base,id:"f",kg:120,day:"2026-12-22",createdAt:"2026-12-22T12:00:00Z"},{...base,id:"g",kg:300,day:"2026-12-23",createdAt:"2026-12-23T12:00:00Z"}];
+ const opts={name:"Deadlift (Barbell)",reps:5,to:"2026-12-22",now:Date.parse("2026-12-22T14:00:00Z")};
+ const p=progressionSeries(rows,opts);assert.deepEqual(p.points.map(x=>x.value),[110,120]);assert.equal(p.sets,4);assert.equal(p.weeks,2);
+ assert.equal(progressionSeries(rows,{...opts,mode:"estimate"}).points.length,2);
+ const assist=[{...base,id:"x",loadType:"assisted",kg:20},{...base,id:"y",loadType:"assisted",kg:15}];assert.equal(progressionSeries(assist,{...opts,loadType:"assisted"}).points[0].value,15);
+ assert.doesNotThrow(()=>transformSync(readFileSync(new URL("StrengthProgression.jsx",import.meta.url),"utf8"),{loader:"jsx"}));
 });
