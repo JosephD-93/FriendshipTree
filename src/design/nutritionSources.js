@@ -58,7 +58,7 @@ export async function findBarcode(code){
  return cached("barcode-composition-v2",id,async()=>{
   const data=await get("https://world.openfoodfacts.org/api/v2/product/"+id+".json?fields=code,product_name,brands,nutriments,nutrition_data_per,ingredients");
   const profile=openFoodProfile(data.product);if(data.status!==1||!profile)throw Error("Product not found in Open Food Facts");return profile;
- });
+ }).catch(error=>{const legacy=readNutritionCache(localStorage,cacheKey("barcode",id))||getCachedProfiles()["off:"+id];if(legacy)return {...legacy,cached:true};throw error});
 }
 export async function importRecipeURL(value){
  let url;try{url=new URL(value)}catch{throw Error("Enter a valid HTTPS recipe link")}
