@@ -87,3 +87,32 @@ test("known technique changes do not falsely satisfy a different strength goal",
  assert.equal(matchesGoalLift({name:bench,variant:changeVariant(bench,flat,"angle","incline")},"bench"),false);
  assert.equal(matchesGoalLift({name:bench},"bench"),true);
 });
+
+import {saveExercisePreset,readExercisePresets,preferExercisePreset,deleteExercisePreset,preferredPreset,techniqueSnapshot} from "./personalExercisePresets.js";
+import {editGymSetEmphasis} from "./gymWorkoutModel.js";
+test("named personal setups preserve completed set snapshots and one explicit default",()=>{
+ const memory=new Map(),storage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)};
+ const name="Lat Pulldown",variant=defaultPulldown(name),narrow=changeVariant(name,variant,"attachment","vHandle"),emphasis={lats:4,teresMajor:4};
+ saveExercisePreset({id:"wide",name,label:"My straight bar",variant},storage);
+ saveExercisePreset({id:"narrow",name,label:"Narrow neutral",variant:narrow,emphasis},storage);
+ preferExercisePreset("wide",storage);preferExercisePreset("narrow",storage);
+ assert.equal(preferredPreset(name,storage).id,"narrow");assert.equal(readExercisePresets(storage).filter(p=>p.preferred).length,1);
+ const setup=techniqueSnapshot(preferredPreset(name,storage));
+ const row=makeRatedGymSet(w,event,{name,...setup},{id:"personal",loadType:"external",kg:40,reps:8},now);
+ assert.deepEqual(row.emphasis,emphasis);assert.deepEqual(row.variant,narrow);
+ assert.equal(muscleProfile(name,narrow,row.emphasis).detail.lats,4);
+ assert.equal(muscleProfile(name,narrow).detail.lats,5);
+ assert.equal(muscleTraining([row],{from:day,to:day,now:+now}).personalized,1);
+ assert.throws(()=>validateExerciseRows([{...row,emphasis:{fakeMuscle:4}}]));
+ assert.throws(()=>validateExerciseRows([{...row,emphasis:{lats:6}}]));
+ const corrected=editGymSetEmphasis([row],row.id,{lats:3},row);
+ assert.equal(corrected[0].emphasis.lats,3);assert.equal(row.emphasis.lats,4);assert.equal(corrected[0].createdAt,row.createdAt);
+ assert.equal(editGymSetEmphasis([row],row.id,null,row)[0].emphasis,undefined);
+ assert.equal(editGymSetVariant([row],row.id,variant,row)[0].emphasis,undefined);
+ deleteExercisePreset("narrow",storage);
+ assert.equal(preferredPreset(name,storage),null);assert.deepEqual(row.emphasis,emphasis);
+ assert.deepEqual(row.variant,narrow);
+ const lower={...row,emphasis:{lats:1,teresMajor:1}};
+ const recovery=muscleRecovery([lower],{day,now:+now});assert.equal(recovery.groups.find(g=>g.id==="back").all48,1);
+ assert.doesNotThrow(()=>transformSync(readFileSync(new URL("PersonalExerciseSettings.jsx",import.meta.url),"utf8"),{loader:"jsx"}));
+});
