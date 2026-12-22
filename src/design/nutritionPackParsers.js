@@ -21,17 +21,31 @@ const str=(node,name)=>tags(node,name).map(x=>x.textContent).join("");
 const clean=s=>String(s??"").trim().replace(/\s+/g," ").toUpperCase();
 // The published workbook prefixes worksheet titles with table numbers.
 export function cofidSheetKind(name){const title=clean(name).replace(/^\d+(?:\.\d+)*\.?\s+/,"");return /^(PROXIMATES|INORGANICS|VITAMINS)$/.test(title)?title.toLowerCase():null;}
+// Recognise the unit-bearing published workbook column names, not only
+// abbreviations documented in the user guide. Do not infer unknown units.
+const cofidDescriptions={
+ "ENERGY (KCAL) (KCAL)":"KCALS","ENERGY (KCAL)":"KCALS","PROTEIN (G)":"PROT",
+ "FAT (G)":"FAT","CARBOHYDRATE (G)":"CHO","TOTAL SUGARS (G)":"TOTSUG","AOAC FIBRE (G)":"AOACFIB","SATD FA /100G FD (G)":"SATFOD",
+ "SODIUM (MG)":"NA","CALCIUM (MG)":"CA","IRON (MG)":"FE","ZINC (MG)":"ZN",
+ "MAGNESIUM (MG)":"MG","PHOSPHORUS (MG)":"P","POTASSIUM (MG)":"K","COPPER (MG)":"CU","MANGANESE (MG)":"MN","SELENIUM (ΜG)":"SE",
+ "VITAMIN C (MG)":"VITC","VITAMIN D (ΜG)":"VITD","VITAMIN B12 (ΜG)":"VITB12","FOLATE (ΜG)":"FOLT"
+};
+export function cofidColumns(rows){
+ const columns=new Map(),explicit=new Set();
+ for(const row of rows.filter(r=>r.number<=3))for(const [col,v] of Object.entries(row.cells)){
+  const raw=clean(v).replace(/µ|μ/g,"Μ");
+  const code=cofidDescriptions[raw]||raw;
+  if(["NUMB","FOOD CODE","FOOD NUMBER"].includes(code))columns.set("NUMB",col);
+  else if(["NAME","FOOD NAME"].includes(code))columns.set("NAME",col);
+  else if(["GROUP","FOOD GROUP","FOOD SUB-GROUP CODE","FOOD SUBGROUP CODE"].includes(code))columns.set("GROUP",col);
+  else if(Object.hasOwn(cofidFields,code)&&(!explicit.has(code)||cofidDescriptions[raw])){columns.set(code,col);if(cofidDescriptions[raw])explicit.add(code)}
+ }
+ return columns;
+}
 export function cofidProfilesFromSheets(sheets){
  const foods=new Map(),codeNames=new Map(),conflicts=new Set();
  for(const rows of sheets){
-  const headers=rows.filter(r=>r.number<=3),columns=new Map();
-  for(const row of headers)for(const [col,v] of Object.entries(row.cells)){
-   const code=clean(v);
-   if(code==="NUMB"||code==="FOOD CODE"||code==="FOOD NUMBER")columns.set("NUMB",col);
-   else if(code==="NAME"||code==="FOOD NAME")columns.set("NAME",col);
-   else if(code==="GROUP"||code==="FOOD GROUP"||code==="FOOD SUB-GROUP CODE"||code==="FOOD SUBGROUP CODE")columns.set("GROUP",col);
-   else if(Object.hasOwn(cofidFields,code))columns.set(code,col);
-  }
+  const columns=cofidColumns(rows);
   if(!columns.has("NUMB")||!columns.has("NAME")||!columns.has("GROUP"))continue;
   for(const {number,cells} of rows){
    if(number<=3)continue;
@@ -69,6 +83,6 @@ export async function parseCoFIDArchive(entries){
  }
  if(!["proximates","inorganics","vitamins"].every(kind=>seen.has(kind)))throw Error("CoFID expected nutrient tabs were not found. Tabs: "+sheetNames.join(", "));
  const profiles=cofidProfilesFromSheets(sheets);
- if(Object.keys(profiles).length<100||!Object.values(profiles).some(p=>p.nutrients.kcal!==undefined&&p.nutrients.protein!==undefined&&p.nutrients.calcium!==undefined))throw Error("CoFID nutrient columns did not validate ("+Object.keys(profiles).length+" foods recognised); no database was replaced.");
+ if(Object.keys(profiles).length<100||!Object.values(profiles).some(p=>p.nutrients.kcal!==undefined&&p.nutrients.protein!==undefined&&p.nutrients.calcium!==undefined))throw Error("CoFID nutrient columns did not validate ("+Object.keys(profiles).length+" foods recognised). Columns: "+sheets.map(rows=>[...cofidColumns(rows).keys()].join(",")).join(" | ")+"; no database was replaced.");
  return profiles;
 }

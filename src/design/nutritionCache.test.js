@@ -38,3 +38,10 @@ test("CoFID workbook descriptive headers and second-row tags join duplicate code
  assert.deepEqual(p["cofid:13-669-1"].nutrients,{kcal:10,protein:1,calcium:100});
  assert.deepEqual(p["cofid:13-669-2"].nutrients,{kcal:20,protein:2,calcium:200});
 });
+
+test("CoFID descriptive headers work without guide acronyms",()=>{
+ const prox=[{number:1,cells:{A:"Food Code",B:"Food Name",C:"Description",D:"Group",E:"Energy (kcal) (kcal)",F:"Protein (g)",G:"AOAC fibre (g)",H:"Total sugars (g)"}},{number:4,cells:{A:"11-001",B:"Bread",D:"A",E:"250",F:"9",G:"4",H:"0"}}];
+ const mineral=[{number:1,cells:{A:"Food Code",B:"Food Name",D:"Group",E:"Calcium (mg)",F:"Iron (mg)"}},{number:4,cells:{A:"11-001",B:"Bread",D:"A",E:"50",F:"2"}}];
+ const vit=[{number:1,cells:{A:"Food Code",B:"Food Name",D:"Group",E:"Vitamin B12 (µg)",F:"Folate (µg)"}},{number:4,cells:{A:"11-001",B:"Bread",D:"A",E:"0",F:"25"}}];
+ assert.deepEqual(cofidProfilesFromSheets([prox,mineral,vit])["cofid:11-001"].nutrients,{kcal:250,protein:9,fiber:4,sugar:0,calcium:50,iron:2,b12:0,folate:25});
+});
