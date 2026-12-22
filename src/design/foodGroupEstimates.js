@@ -1,3 +1,4 @@
+import {preparedComposition} from "./preparedFoodComposition.js";
 // These are rough app tracker portions, not a formal Daily Dozen conversion.
 // Fruit/veg use 80 g; potatoes/fries are not a fruit/veg portion.
 // Other denominators are transparent working assumptions, editable as totals.
@@ -7,12 +8,14 @@ const normal=s=>String(s||"").toLowerCase().normalize("NFKC").replace(/[’']/g,
 // a plant burger is not 100% pulses, and fruit jam is not a fruit portion.
 export function classifyFoodGroup(name){
  const n=normal(name);
+ if(/^(?:white bread pizza base|white wheat pizza base)$/.test(n))return {group:"refined",grams:50};
+ if(/^(?:tahini|sesame seeds|sesame seed paste)$/.test(n))return {group:"nuts",grams:28};
  if(!n||/\b(juice|smoothie|jam|jelly|sauce|ketchup|catsup|mayonnaise|mayo|burger|patty|pizza|sandwich|salad dressing|cake|biscuit|cookie|pie|fries|chips|crisps|potato|potatoes|cheese|milk|yogurt|yoghurt|sweetened|chocolate|oil|syrup|flour|protein isolate|powder|dried|dry|uncooked|mixed dish)\b/.test(n)){
   if(/^(sesame burger bun|hamburger bun(?: sesame)?|burger bun|rolls hamburger or hotdog plain)$/.test(n))return {group:"refined",grams:50};
   return null;
  }
  if(/^(strawberries|strawberry|blueberries|blueberry|raspberries|raspberry|blackberries|blackberry|cranberries|cranberry|mixed berries|currants)\b/.test(n))return {group:"berries",grams:80};
- if(/^(apples?|bananas?|pears?|oranges?|mandarins?|clementines?|grapes?|mango(?:es)?|pineapple|kiwi(?:fruit)?|peaches?|nectarines?|plums?|apricots?|melons?|watermelon|cherries|pomegranates?)\b/.test(n))return {group:"fruit",grams:80};
+ if(/^(apples?|bananas?|pears?|oranges?|mandarins?|clementines?|grapes?|mango(?:es)?|pineapple|kiwi(?:fruit)?|peaches?|nectarines?|plums?|apricots?|melons?|watermelon|cherries|pomegranates?|avocados?)\b/.test(n))return {group:"fruit",grams:80};
  if(/^(broccoli|cauliflower|cabbage|brussels sprouts|kale|bok choy|pak choi|radishes?|watercress)\b/.test(n))return {group:"cruciferous",grams:80};
  if(/^(lettuce|spinach|rocket|arugula|chard|collards|leafy greens)\b/.test(n))return {group:"greens",grams:80};
  if(/^(tomatoes|tomato|onions?|carrots?|peppers?|bell peppers?|cucumbers?|courgettes?|zucchini|aubergines?|eggplant|mushrooms?|celery|asparagus|beetroot|beets|leeks|green beans|squash|pumpkin|peas green)\b/.test(n))return {group:"vegetables",grams:80};
@@ -46,7 +49,9 @@ export function surveyComposition(inputFoods){
 }
 export function compositionRows(profile,grams,id=()=>crypto.randomUUID()){
  const amount=Number(grams);if(!Number.isFinite(amount)||amount<=0||amount>10000)throw Error("Confirm the serving size");
- const components=profile.composition||[],total=components.reduce((n,r)=>n+r.grams,0);
- if(components.length&&total>0)return components.map(r=>({id:id(),name:r.name,amount:Math.round(amount*r.grams/total*1000)/1000,unit:"g",profile:null,amountEstimated:true,matchQuality:"equivalent",original:"FNDDS ingredient weight ratio; adjusted to chosen serving"})).filter(r=>r.amount>0);
+ const supplied=Array.isArray(profile.composition)&&profile.composition.length<=100&&profile.composition.length>0&&profile.composition.every(r=>typeof r.name==="string"&&r.name.trim()&&typeof r.grams==="number"&&Number.isFinite(r.grams)&&r.grams>0);
+ const model=profile.basis==="g"?(supplied?{rows:profile.composition,source:profile.compositionSource||"FNDDS ingredient weight ratio; adjusted to chosen serving"}:preparedComposition(profile)):null;
+ const components=model?.rows||[],total=components.reduce((n,r)=>n+r.grams,0);
+ if(total>0)return components.map(r=>({id:id(),name:r.name,amount:Math.round(amount*r.grams/total*1000)/1000,unit:"g",profile:null,amountEstimated:true,matchQuality:"equivalent",original:model.source})).filter(r=>r.amount>0);
  return [{id:id(),name:profile.name,amount,unit:profile.basis,profile,amountEstimated:false,matchQuality:"equivalent",original:"Selected food profile; no separate ingredient breakdown supplied"}];
 }
