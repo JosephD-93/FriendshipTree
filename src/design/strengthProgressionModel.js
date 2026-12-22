@@ -1,3 +1,4 @@
+import {isPulldown,variantKey} from "./exerciseVariants.js";
 import {muscleNameKey,muscleProfile} from "./muscleTrainingModel.js";
 import {isPracticeSet,perceivedEffort} from "./setEffortModel.js";
 const exerciseKey=n=>muscleNameKey(muscleProfile(n)?.name||n);
@@ -10,10 +11,10 @@ export function estimatedMax(r){
  const n=r.reps+rir;
  return n===1?r.kg:r.kg*(1+n/30);
 }
-export function progressionSeries(rows,{name,loadType="external",mode="load",reps=5,from="",to="9999-12-31",now=Date.now(),names}={}){
+export function progressionSeries(rows,{name,loadType="external",mode="load",reps=5,from="",to="9999-12-31",now=Date.now(),names,variant}={}){
  const keys=new Set((names||[name]).map(exerciseKey)),seen=new Set(),days=new Map(),weeks=new Set();let sets=0,rated=0;
  for(const r of rows){
-  if(r.type!=="strength"||!r.id||seen.has(r.id)||!keys.has(exerciseKey(r.name))||r.loadType!==loadType||r.day<from||r.day>to||!Number.isFinite(Date.parse(r.createdAt))||Date.parse(r.createdAt)>now||!Number.isInteger(r.reps)||r.reps<1||isPracticeSet(r))continue;
+  if(r.type!=="strength"||!r.id||seen.has(r.id)||!keys.has(exerciseKey(r.name))||r.loadType!==loadType||isPulldown(name)&&variantKey(r.name,r.variant)!==variantKey(name,variant)||r.day<from||r.day>to||!Number.isFinite(Date.parse(r.createdAt))||Date.parse(r.createdAt)>now||!Number.isInteger(r.reps)||r.reps<1||isPracticeSet(r))continue;
   seen.add(r.id);sets++;if(perceivedEffort(r))rated++;
   const d=new Date(r.day+"T12:00:00Z");if(Number.isFinite(+d)){d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);weeks.add(d.toISOString().slice(0,10))}
   let value=null;

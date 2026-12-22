@@ -8,9 +8,9 @@ import {EFFORT_LEVELS,perceivedEffort} from "./setEffortModel.js";
 import "./MuscleTraining.css";
 const fmt=n=>Number(n.toFixed(2));
 const label=id=>MUSCLE_GROUPS.find(x=>x[0]===id)?.[1]||id;
-export function SetProgressionReview({rows,name,loadType,day,before}){
- const r=useMemo(()=>nextSetReview(rows,{name,loadType,day,before}),[rows,name,loadType,day,before]);
- const recovery=useTrainingRecovery(rows,day).result,profile=muscleProfile(name),concerns=recovery.groups.filter(g=>profile?.roles[g.id]>=3&&["pain","caution"].includes(g.status)),hold=recovery.wholeBody.length>0||concerns.length>0;
+export function SetProgressionReview({rows,name,loadType,day,before,variant}){
+ const r=useMemo(()=>nextSetReview(rows,{name,loadType,day,before,variant}),[rows,name,loadType,day,before,variant]);
+ const recovery=useTrainingRecovery(rows,day).result,profile=muscleProfile(name,variant),concerns=recovery.groups.filter(g=>profile?.roles[g.id]>=3&&["pain","caution"].includes(g.status)),hold=recovery.wholeBody.length>0||concerns.length>0;
  const effort=r.last&&EFFORT_LEVELS.find(([id])=>id===perceivedEffort(r.last));
  return <div className="ft-training-review"><div className="ft-muscle-topline"><b>Progression review</b>{r.last&&<small>{r.last.day}</small>}</div>
  {r.last&&<div className="ft-muscle-topline"><span>{r.last.loadType==="bodyweight"?"Bodyweight":r.last.kg+" kg"} × {r.last.reps}</span>{effort&&<small><i className="ft-training-dot" style={{background:effort[2]}}/> {effort[1]}</small>}</div>}

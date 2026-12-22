@@ -54,6 +54,6 @@ export function pulldownProfile(baseProfile,variant){
  if(v.grip==="neutral"){detail.brachioradialis=3;changes.push("Neutral grip may alter elbow-flexor contribution.");}
  if(v.width==="wide"||v.width==="narrow")changes.push("Grip width alone does not reliably establish a large change in lat activation.");
  if(v.range!=="full")changes.push("Range emphasis recorded; no numerical muscle adjustment is assumed.");
- for(const [group,heads] of Object.entries({back:["lats","teresMajor","trapLower","trapMiddle","rhomboids","erectors"],shoulders:["deltRear"],biceps:["biLong","biShort","brachialis","brachioradialis"],core:["rectus","oblique"]}))roles[group]=Math.max(roles[group]||0,...heads.map(h=>detail[h]||0));
+ for(const [group,heads] of Object.entries({back:["lats","teresMajor","trapLower","trapMiddle","rhomboids","erectors"],shoulders:["deltRear"],biceps:["biLong","biShort","brachialis","brachioradialis"],core:["rectus","oblique"]})){const n=Math.max(roles[group]||0,...heads.map(h=>detail[h]||0));if(n>0)roles[group]=n;}
  return {...baseProfile,roles,detail,variant:v,changes};
 }
