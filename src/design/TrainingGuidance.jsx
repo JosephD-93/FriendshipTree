@@ -1,3 +1,5 @@
+import {useTrainingRecovery,RecoveryContext} from "./TrainingRecovery.jsx";
+import {muscleProfile} from "./muscleTrainingModel.js";
 import React,{useMemo,useState} from "react";
 import {goalTrainingReview,nextSetReview} from "./trainingGuidanceModel.js";
 import {MUSCLE_GROUPS} from "./muscleTrainingModel.js";
@@ -8,10 +10,11 @@ const fmt=n=>Number(n.toFixed(2));
 const label=id=>MUSCLE_GROUPS.find(x=>x[0]===id)?.[1]||id;
 export function SetProgressionReview({rows,name,loadType,day,before}){
  const r=useMemo(()=>nextSetReview(rows,{name,loadType,day,before}),[rows,name,loadType,day,before]);
+ const recovery=useTrainingRecovery(rows,day).result,profile=muscleProfile(name),concerns=recovery.groups.filter(g=>profile?.roles[g.id]>=3&&["pain","caution"].includes(g.status)),hold=recovery.wholeBody.length>0||concerns.length>0;
  const effort=r.last&&EFFORT_LEVELS.find(([id])=>id===perceivedEffort(r.last));
  return <div className="ft-training-review"><div className="ft-muscle-topline"><b>Progression review</b>{r.last&&<small>{r.last.day}</small>}</div>
  {r.last&&<div className="ft-muscle-topline"><span>{r.last.loadType==="bodyweight"?"Bodyweight":r.last.kg+" kg"} × {r.last.reps}</span>{effort&&<small><i className="ft-training-dot" style={{background:effort[2]}}/> {effort[1]}</small>}</div>}
- <small>{r.text}</small>{r.kind==="consider"&&<small>Evidence: {r.days.join(" and ")} · {r.min}–{r.max} reps.</small>}</div>
+ <small>{hold&&["consider","reps"].includes(r.kind)?"Review recovery before increasing weight or repetitions.":r.text}</small>{hold&&<small>{[...recovery.wholeBody,...concerns.map(g=>g.label+": "+g.soreness)].join(" · ")}</small>}{!hold&&r.kind==="consider"&&<small>Evidence: {r.days.join(" and ")} · {r.min}–{r.max} reps.</small>}</div>
 }
 export default function GoalTrainingReview({rows,goal,day}){
  const r=useMemo(()=>goalTrainingReview(rows,goal,{day}),[rows,goal,day]),[expanded,setExpanded]=useState(null);
@@ -28,7 +31,7 @@ export default function GoalTrainingReview({rows,goal,day}){
  {g.options.map(e=><div key={e.name}><b>{e.name}</b><small>{e.lastDay?"Last logged "+e.lastDay:"Not logged previously"}</small></div>)}
  <small>Options to consider when planning, not extra required sets. Familiar exercises appear first.</small></div>}</div>)}
  </>}
- <small>Missing coverage is not a diagnosed weakness. White can be the initial completion rating; only green ratings qualify for progression review. No automatic increases, workout prescriptions or deadline predictions.</small>
+ <RecoveryContext rows={rows} day={day} groups={r.groups.map(g=>g.id)}/><small>Missing coverage is not a diagnosed weakness. White can be the initial completion rating; only green ratings qualify for progression review. No automatic increases, workout prescriptions or deadline predictions.</small>
  <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/">Training progression evidence</a>
  </section>
 }
