@@ -38,7 +38,10 @@ export function workoutOptions(rows,{day,now=Date.now(),goal=null,recovery=null,
  // Prefer lower-caution options, then diversify movement patterns; no fixed target volume.
  const ordered=all.sort((a,b)=>Number(a.caution)-Number(b.caution)||b.score-a.score||a.name.localeCompare(b.name)),chosen=[],patterns=new Set();
  const count=Math.max(1,Math.min(12,Math.floor(limit)||5));
- for(const e of ordered){if(chosen.length>=count)break;if(e.caution||patterns.has(e.pattern))continue;chosen.push(e);patterns.add(e.pattern)}
+ // Reserve space for a familiar option before filling all slots with different movement patterns.
+ const first=ordered.find(e=>!e.caution);if(first){chosen.push(first);patterns.add(first.pattern)}
+ const familiar=ordered.find(e=>!e.caution&&e.previous&&!chosen.includes(e));if(familiar&&chosen.length<count){chosen.push(familiar);patterns.add(familiar.pattern)}
+ for(const e of ordered){if(chosen.length>=count)break;if(e.caution||chosen.includes(e)||patterns.has(e.pattern))continue;chosen.push(e);patterns.add(e.pattern)}
  for(const e of ordered){if(chosen.length>=count)break;if(e.caution||chosen.includes(e))continue;chosen.push(e)}
  const wholeBody=recovery?.wholeBody||[];
  // Do not fill empty slots with recently demanding movements or when whole-body
