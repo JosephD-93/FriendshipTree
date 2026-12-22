@@ -96,3 +96,26 @@ test("muscle group maps are expandable in exercise logging and exercise overview
  assert.match(readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),/<ExerciseMuscleDetail name=\{e.name\}/);
  assert.match(readFileSync(new URL("ExerciseOverview.jsx",import.meta.url),"utf8"),/<MuscleTraining rows=\{data.logs\}/);
 });
+
+import {MUSCLE_LAYERS} from "./muscleAnatomyLayers.js";
+import {STRENGTH_GOALS,normalizeStrengthGoal,saveStrengthGoal,readStrengthGoal,strengthGoalProgress} from "./strengthGoalModel.js";
+test("superficial and deep vector projections use known muscle IDs",()=>{
+ const ids=new Set(MUSCLE_GROUPS.flatMap(g=>g[2].map(h=>h[0])));
+ for(const side of ["front","back"])for(const layer of ["outer","deep"]){assert.ok(MUSCLE_LAYERS[side][layer].length>=10);for(const [id,path] of MUSCLE_LAYERS[side][layer]){assert.ok(ids.has(id));assert.ok(path.startsWith("M"));}}
+ assert.ok(MUSCLE_LAYERS.back.deep.some(x=>x[0]==="bfShort"));assert.ok(MUSCLE_LAYERS.front.deep.some(x=>x[0]==="vastInt"));
+});
+test("strength goal progress uses observed target-lift loads, never accessory or assisted records",()=>{
+ const base={type:"strength",name:"Deadlift (Barbell)",reps:5,kg:140,loadType:"external",day:"2026-12-20",createdAt:"2026-12-20T12:00:00Z"};
+ const rows=[{...base,id:"a"},{...base,id:"b",name:"Romanian Deadlift",kg:240},{...base,id:"c",reps:1,kg:150},{...base,id:"d",kg:210,loadType:"assisted"},{...base,id:"e",kg:250,day:"2026-12-23",createdAt:"2026-12-23T12:00:00Z"}];
+ const goal={lift:"deadlift",kg:200,deadline:"2027-12-31",targets:{hamstrings:8}};
+ const p=strengthGoalProgress(rows,goal,{from:"2026-12-14",to:"2026-12-20",now:Date.parse("2026-12-20T14:00:00Z")});
+ assert.equal(p.bestLoad.kg,150);assert.equal(p.bestSingle.kg,150);assert.equal(p.exactSets,2);assert.equal(p.achieved,false);assert.equal(p.groups.find(g=>g.id==="hamstrings").target,8);
+ assert.equal(strengthGoalProgress([] ,goal,{from:"2026-12-14",to:"2026-12-20"}).bestLoad,null);
+ assert.equal(normalizeStrengthGoal({...goal,deadline:"2027-02-30"}),null);
+ assert.equal(normalizeStrengthGoal({...goal,kg:-1}),null);
+ const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};saveStrengthGoal(goal,storage);assert.deepEqual(readStrengthGoal(storage),goal);
+ for(const template of Object.values(STRENGTH_GOALS))for(const name of [...template.names,...template.groups.flatMap(g=>g[2])])assert.ok(muscleProfile(name),name);
+});
+test("strength goal and depth components parse",()=>{
+ for(const name of ["StrengthGoals.jsx","MuscleTraining.jsx","ExerciseOverview.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(name,import.meta.url),"utf8"),{loader:"jsx"}));
+});
