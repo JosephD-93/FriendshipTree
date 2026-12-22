@@ -30,7 +30,7 @@ export function workoutOptions(rows,{day,now=Date.now(),goal=null,recovery=null,
   const prior=history.get(k),gaps=relevant.filter(id=>focus==="goal"&&normalized.targets[id]>0&&(weekly.groups[id]?.sets||0)<normalized.targets[id]);
   const gapScore=gaps.reduce((s,id)=>s+Math.max(0,1-(weekly.groups[id]?.sets||0)/normalized.targets[id]),0);
   // Scores are ordering heuristics only, never a readiness or suitability percentage.
-  const score=(exact?9:0)+(focus==="goal"&&relatedNames.has(k)?3:0)+gapScore*4+(prior?2:0)+Math.min(2,relevant.length)-recent.length*4-mild.length*3;
+  const score=(exact?9:0)+(focus==="goal"&&relatedNames.has(k)?3:0)+gapScore*4+(prior?6:0)+Math.min(2,relevant.length)-recent.length*4-mild.length*3;
   const reasons=[...(exact?["Matches your strength goal"]:[]),...(gaps.length?["Below your personal target: "+gaps.map(label).join(", ")]:[]),...(prior?["Previously logged"]:["New exercise option"]),...(recent.length?["Recent demanding exposure: "+recent.map(label).join(", ")]:[]),...(mild.length?["Mild soreness: "+mild.map(label).join(", ")]:[])];
   const caution=recent.length>0||mild.length>0;
   all.push({name:e.name,equipment:e.equipment,loadType:e.loadType,pattern:e.pattern,groups:relevant.map(label),score,caution,reasons,previous:prior?{day:prior.day,kg:prior.kg,reps:prior.reps,loadType:prior.loadType}:null});
