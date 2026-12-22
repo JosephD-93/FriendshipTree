@@ -316,3 +316,18 @@
 .ft-food-reference-choice input,.ft-food-reference-choice select{max-width:100%;min-width:0}
 .ft-food-day .ft-food-progress>span{background:#529d88}
 .ft-food-drink .ft-nutrition-breakdown-tools button[aria-pressed=true]{color:var(--fd-accent)}
+
+/* The food panel owns a fixed notebook header and one independent scroll area. */
+.ft-daily-tool-panel.ft-daily-food-panel{padding:0;gap:0;min-width:0;overflow:hidden}
+.ft-food-day.ft-food-bounded{display:flex;flex-direction:column;gap:0;padding:0;max-height:min(76dvh,820px);min-height:0;overflow:hidden;background:var(--fd-bg);width:100%}
+.ft-food-fixed-header{display:flex;flex-direction:column;flex:none;min-width:0;gap:6px;background:var(--fd-bg);z-index:4;padding:8px 8px 0}
+.ft-food-header-actions{display:flex;align-items:center;gap:6px;flex:none}
+.ft-food-drink .ft-food-header-actions button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;min-height:44px;padding:0}
+.ft-food-drink .ft-food-header-actions .ft-food-close-toggle{color:#d97878;border:1px solid #d97878;background:transparent;border-radius:var(--ft-ui-radius,10px)}
+.ft-food-drink .ft-food-header-actions .ft-food-close-toggle:focus-visible{outline:2px solid #d97878;outline-offset:-3px}
+.ft-food-drink .ft-cal-tabs.ft-food-local-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:0;background:var(--fd-bg);border:0;border-radius:0;align-items:stretch;isolation:isolate}
+.ft-food-drink .ft-cal-tabs.ft-food-local-nav>button{position:relative;min-width:0;min-height:42px;padding:5px 2px;gap:3px;border:1px solid var(--cal-grid);border-bottom:0;border-radius:10px 10px 0 0;background:var(--cal-surface);color:var(--cal-muted);font-size:var(--ft-ui-caption,12px);font-weight:500;line-height:1.15}
+.ft-food-drink .ft-cal-tabs.ft-food-local-nav>button[aria-current=page]{background:var(--fd-bg)!important;border-color:var(--cal-grid);border-bottom:0!important;color:var(--cal-accent);font-weight:750;z-index:2}
+.ft-food-page-scroll{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;gap:9px;min-width:0;min-height:0;padding:8px;box-sizing:border-box}
+.ft-food-bounded .ft-food-page-scroll{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+@media(orientation:landscape) and (max-height:600px){.ft-food-day.ft-food-bounded{max-height:72dvh}.ft-food-fixed-header{padding-top:4px;gap:3px}.ft-food-drink .ft-cal-tabs.ft-food-local-nav>button{min-height:32px;flex-direction:row;font-size:clamp(10px,2.6vw,12px)}.ft-food-drink .ft-cal-tabs.ft-food-local-nav>button svg{width:16px;height:16px}}

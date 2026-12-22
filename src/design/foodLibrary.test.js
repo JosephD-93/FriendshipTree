@@ -299,3 +299,13 @@ test("review exposes composition estimate before logging",()=>{
  assert.match(picker,/Food composition ·/);assert.match(picker,/estimateFoodGroups\(previewRows,1\)/);
  parse(picker,{sourceType:"module",plugins:["jsx"]});
 });
+
+test("food notebook uses a single close toggle and keeps page tabs outside the scrolling content",()=>{
+ const src=readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8"),tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("./QuickFoodDrink.css",import.meta.url),"utf8");
+ parse(src,{sourceType:"module",plugins:["jsx"]});parse(tools,{sourceType:"module",plugins:["jsx"]});
+ assert.match(src,/aria-label="Close food log"[^>]*onClick=\{onClose\}/);
+ assert.match(src,/className="ft-cal-tabs ft-food-local-nav"/);
+ assert.ok(src.indexOf('className="ft-food-fixed-header"')<src.indexOf('className="ft-food-page-scroll"'));
+ assert.match(tools,/id==="food"&&panel==="food"/);assert.match(tools,/panel!=="food"&&<header>/);
+ assert.match(css,/\.ft-food-bounded \.ft-food-page-scroll\{[^}]*overflow-y:auto/);
+});
