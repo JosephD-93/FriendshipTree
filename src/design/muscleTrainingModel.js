@@ -1,3 +1,4 @@
+import {pulldownProfile} from "./exerciseVariants.js";
 import {effortBand,isPracticeSet,includeTrainingSet} from "./setEffortModel.js";
 // Version 1: anatomical roles, not measured EMG or personal muscle activation.
 // References: https://openstax.org/books/anatomy-and-physiology-2e/pages/11-chapter-review
@@ -6,7 +7,7 @@ import {effortBand,isPracticeSet,includeTrainingSet} from "./setEffortModel.js";
 // Individual exercise/head mappings are curated starting estimates, not study-derived coefficients.
 export const MUSCLE_GROUPS=[
  ["chest","Chest",[["pecClav","Pectoralis major · clavicular head"],["pecStern","Pectoralis major · sternocostal head"],["pecMinor","Pectoralis minor · deep"]]],
- ["back","Back",[["lats","Latissimus dorsi"],["trapUpper","Trapezius · upper"],["trapMiddle","Trapezius · middle"],["trapLower","Trapezius · lower"],["rhomboids","Rhomboids · deeper"],["erectors","Erector spinae"],["multifidus","Multifidus · deep"]]],
+ ["back","Back",[["lats","Latissimus dorsi"],["teresMajor","Teres major"],["trapUpper","Trapezius · upper"],["trapMiddle","Trapezius · middle"],["trapLower","Trapezius · lower"],["rhomboids","Rhomboids · deeper"],["erectors","Erector spinae"],["multifidus","Multifidus · deep"]]],
  ["shoulders","Shoulders",[["deltFront","Anterior deltoid"],["deltSide","Lateral deltoid"],["deltRear","Posterior deltoid"],["supra","Supraspinatus · deep"],["infra","Infraspinatus"],["teresMinor","Teres minor"],["subscap","Subscapularis · deep"]]],
  ["biceps","Elbow flexors",[["biLong","Biceps brachii · long head"],["biShort","Biceps brachii · short head"],["brachialis","Brachialis · deep"],["brachioradialis","Brachioradialis"]]],
  ["triceps","Triceps",[["triLong","Long head"],["triLateral","Lateral head"],["triMedial","Medial head · deeper"]]],
@@ -133,7 +134,7 @@ family("Combined pull","Full body","Other","overhead","back:4 core:4 shoulders:3
 export const MUSCLE_EXERCISES=Object.freeze(catalog);
 // Only explicit aliases, no substring guesses for a personal exercise.
 for(const [alias,name] of [["deadlift","Deadlift (Barbell)"],["rdl","Romanian Deadlift"],["bench press","Bench Press (Barbell)"],["squat","Squat (Barbell)"],["lat pull down","Lat Pulldown"],["pull up","Pull-up"],["push up","Push-up"],["cable flye","Cable Fly"],["leg curls","Leg Curl"],["barbell row","Bent-over Row (Barbell)"]])aliases.set(muscleNameKey(alias),aliases.get(muscleNameKey(name)));
-export const muscleProfile=name=>aliases.get(muscleNameKey(name))||null;
+export const muscleProfile=(name,variant)=>pulldownProfile(aliases.get(muscleNameKey(name))||null,variant);
 export const roleWeight=n=>n>=4?1:n>=2?.5:n===1?.25:0;
 export const volumeBand=(n,target=10)=>n<=0?0:n/target>=1?5:n/target>=.75?4:n/target>=.5?3:n/target>=.25?2:1;
 export function muscleTraining(rows,{from,to,now=Date.now(),mode="all"}={}){
@@ -142,7 +143,7 @@ export function muscleTraining(rows,{from,to,now=Date.now(),mode="all"}={}){
   if(r.type!=="strength"||!r.id||seen.has(r.id)||!Number.isInteger(r.reps)||r.reps<1||r.day<from||r.day>to||!Number.isFinite(Date.parse(r.createdAt))||Date.parse(r.createdAt)>now)continue;
   seen.add(r.id);recorded++;if(r.setType==="warmup")warmup++;if(r.setType==="technique")technique++;if(!r.setType)unclassified++;
   const effort=effortBand(r);if(!isPracticeSet(r)&&effort!=="unknown"){rated++;if(effort==="demanding")demanding++;else lighter++;}
-  if(!includeTrainingSet(r,mode))continue;total++;const p=muscleProfile(r.name);
+  if(!includeTrainingSet(r,mode))continue;total++;const p=muscleProfile(r.name,r.variant);
   if(!p){unknown.set(r.name,(unknown.get(r.name)||0)+1);continue;}
   mapped++;exercises.add(p.name);patterns[p.pattern]=(patterns[p.pattern]||0)+1;
   for(const [id,n] of Object.entries(p.roles)){const g=groups[id]??={sets:0,direct:0,indirect:0,stabilising:0};g.sets+=roleWeight(n);if(n>=4)g.direct++;else if(n>=2)g.indirect++;else g.stabilising++;}

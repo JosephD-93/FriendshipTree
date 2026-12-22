@@ -33,7 +33,7 @@ export function muscleRecovery(rows,{day,now=Date.now(),checkins={},sleep=null})
  let unknown=0,recorded=0,mapped=0;
  for(const r of rows){
   if(r.type!=="strength"||!r.id||seen.has(r.id)||!Number.isInteger(r.reps)||r.reps<1||isPracticeSet(r)||r.day>day||!Number.isFinite(r.startMs)||r.startMs>end||!Number.isFinite(Date.parse(r.createdAt))||Date.parse(r.createdAt)>now)continue;
-  seen.add(r.id);const p=muscleProfile(r.name),recent=r.startMs>=start48;
+  seen.add(r.id);const p=muscleProfile(r.name,r.variant),recent=r.startMs>=start48;
   if(recent){recorded++;if(p)mapped++;else unknown++;}
   if(!p)continue;const effort=perceivedEffort(r);
   for(const [id,role] of Object.entries(p.roles)){
