@@ -1,3 +1,4 @@
+import {MUSCLE_EXERCISES} from "./muscleTrainingModel.js";
 import {makeExerciseRow,sessionExerciseRows,validateExerciseRows} from "./exerciseJournal.js";
 export const gymNameKey=n=>String(n||"").trim().toLowerCase().replace(/\s+/g," ");
 const library=[
@@ -8,7 +9,8 @@ const library=[
 ["Squat (Barbell)","Legs","Barbell","squat"],["Goblet Squat","Legs","Dumbbell","squat"],["Leg Press","Legs","Machine","legpress"],["Leg Extension","Legs","Machine","legpress"],["Leg Curl","Legs","Machine","legpress"],["Romanian Deadlift","Legs","Barbell","hinge"],["Lunge (Dumbbell)","Legs","Dumbbell","lunge"],["Bulgarian Split Squat","Legs","Dumbbell","lunge"],["Standing Calf Raise","Legs","Machine","standing"],["Hip Thrust","Glutes","Barbell","bridge"],["Glute Bridge","Glutes","Bodyweight","bridge"],["Hip Abduction","Glutes","Machine","seated"],
 ["Crunch","Core","Bodyweight","crunch"],["Hanging Leg Raise","Core","Bodyweight","pullup"],["Sit-up","Core","Bodyweight","crunch"],["Russian Twist","Core","Bodyweight","crunch"],["Cable Crunch","Core","Cable","crunch"],["Kettlebell Swing","Full body","Kettlebell","hinge"],["Thruster","Full body","Barbell","squat"],["Ball Slam","Full body","Other","overhead"]
 ];
-export const GYM_LIBRARY=library.map(([name,muscle,equipment,pose])=>({name,muscle,equipment,pose,loadType:equipment==="Bodyweight"?"bodyweight":equipment==="Assisted"?"assisted":"external"}));
+const LEGACY_GYM_LIBRARY=library.map(([name,muscle,equipment,pose])=>({name,muscle,equipment,pose,loadType:equipment==="Bodyweight"?"bodyweight":equipment==="Assisted"?"assisted":"external"}));
+export const GYM_LIBRARY=[...new Map([...MUSCLE_EXERCISES,...LEGACY_GYM_LIBRARY].map(e=>[gymNameKey(e.name),e])).values()];
 export function gymLibrary(rows){const found=new Map(GYM_LIBRARY.map(e=>[gymNameKey(e.name),e]));for(const r of rows.filter(r=>r.type==="strength").slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt))){const k=gymNameKey(r.name);if(!found.has(k))found.set(k,{name:r.name,muscle:"Personal",equipment:r.loadType==="bodyweight"?"Bodyweight":r.loadType==="assisted"?"Assisted":"Other",loadType:r.loadType,pose:"custom"});}return [...found.values()].sort((a,b)=>a.name.localeCompare(b.name));}
 export function lastGymSets(rows,name,before){const matching=rows.filter(r=>r.type==="strength"&&gymNameKey(r.name)===gymNameKey(name)&&r.startMs<before);if(!matching.length)return [];const latest=Math.max(...matching.map(r=>r.startMs));return matching.filter(r=>r.startMs===latest).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));}
 const form=r=>({loadType:r.loadType,kg:r.kg==null?"":String(r.kg),reps:String(r.reps??""),repMin:r.repMin??"",repMax:r.repMax??""});
