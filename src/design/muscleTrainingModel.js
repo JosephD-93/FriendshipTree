@@ -1,4 +1,4 @@
-import {pulldownProfile} from "./exerciseVariants.js";
+import {variantProfile} from "./exerciseVariants.js";
 import {effortBand,isPracticeSet,includeTrainingSet} from "./setEffortModel.js";
 // Version 1: anatomical roles, not measured EMG or personal muscle activation.
 // References: https://openstax.org/books/anatomy-and-physiology-2e/pages/11-chapter-review
@@ -134,7 +134,12 @@ family("Combined pull","Full body","Other","overhead","back:4 core:4 shoulders:3
 export const MUSCLE_EXERCISES=Object.freeze(catalog);
 // Only explicit aliases, no substring guesses for a personal exercise.
 for(const [alias,name] of [["deadlift","Deadlift (Barbell)"],["rdl","Romanian Deadlift"],["bench press","Bench Press (Barbell)"],["squat","Squat (Barbell)"],["lat pull down","Lat Pulldown"],["pull up","Pull-up"],["push up","Push-up"],["cable flye","Cable Fly"],["leg curls","Leg Curl"],["barbell row","Bent-over Row (Barbell)"]])aliases.set(muscleNameKey(alias),aliases.get(muscleNameKey(name)));
-export const muscleProfile=(name,variant)=>pulldownProfile(aliases.get(muscleNameKey(name))||null,variant);
+export const muscleProfile=(name,variant)=>{
+ const base=aliases.get(muscleNameKey(name))||null,p=variantProfile(base,variant);
+ if(!p||p===base)return p;
+ const roles={...p.roles};for(const [id,n] of Object.entries(p.detail)){const group=HEAD_GROUP.get(id);if(group&&n>0)roles[group]=Math.max(roles[group]||0,n);}
+ return {...p,roles};
+};
 export const roleWeight=n=>n>=4?1:n>=2?.5:n===1?.25:0;
 export const volumeBand=(n,target=10)=>n<=0?0:n/target>=1?5:n/target>=.75?4:n/target>=.5?3:n/target>=.25?2:1;
 export function muscleTraining(rows,{from,to,now=Date.now(),mode="all"}={}){

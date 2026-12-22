@@ -46,3 +46,44 @@ test("anatomical attachments identify known muscle regions and components compil
  for(const [id,a] of Object.entries(ANATOMY_ATTACHMENTS)){assert.ok(heads.has(id),id);assert.ok(MUSCLE_LAYERS[a.side][a.layer].some(x=>x[0]===id),id);assert.ok(a.origin&&a.insertion&&a.fibres.length);}
  for(const name of ["MuscleTraining.jsx","GymWorkout.jsx","PulldownTechnique.jsx","StrengthProgression.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(name,import.meta.url),"utf8"),{loader:"jsx"}));
 });
+
+import {MOVEMENT_VARIANT_NAMES} from "./movementVariants.js";
+import {supportsVariant,defaultVariant,variantFields} from "./exerciseVariants.js";
+test("movement technique schemas cover catalogue names and keep old records unchanged",()=>{
+ assert.ok(MOVEMENT_VARIANT_NAMES.length>=100);
+ for(const name of MOVEMENT_VARIANT_NAMES){
+  assert.ok(muscleProfile(name),name);
+  assert.equal(supportsVariant(name),true,name);
+  const v=defaultVariant(name);assert.deepEqual(normalizeVariant(name,v),v,name);
+  const base=muscleProfile(name),before=JSON.stringify(base);
+  const p=muscleProfile(name,v);assert.equal(JSON.stringify(base),before);
+  for(const [id,,opts] of variantFields(name))for(const [value] of opts){
+   const next=changeVariant(name,v,id,value);assert.ok(normalizeVariant(name,next),name+" "+id);
+   const profile=muscleProfile(name,next);for(const n of Object.values(profile.detail))assert.ok(Number.isInteger(n)&&n>=1&&n<=5,name);
+  }
+ }
+ assert.equal(supportsVariant("My custom row"),false);
+ const row="Seated Cable Row",standard=defaultVariant(row),high=changeVariant(row,standard,"path","chest");
+ assert.ok(muscleProfile(row,high).detail.deltRear>muscleProfile(row,standard).detail.deltRear);
+ const press="Bench Press (Barbell)",flat=defaultVariant(press),incline=changeVariant(press,flat,"angle","incline");
+ assert.ok(muscleProfile(press,incline).detail.deltFront>muscleProfile(press,flat).detail.deltFront);
+ const calf="Standing Calf Raise",straight=defaultVariant(calf),bent=changeVariant(calf,straight,"knees","bent");
+ assert.ok(muscleProfile(calf,bent).detail.gastMed<muscleProfile(calf,straight).detail.gastMed);
+ const slot={id:"family-a",loadType:"external",kg:45,reps:8};
+ const a=makeRatedGymSet(w,event,{name:press,variant:flat},slot,now),b=makeRatedGymSet(w,event,{name:press,variant:incline},{...slot,id:"family-b"},now);
+ assert.deepEqual(a.variant,flat);assert.deepEqual(b.variant,incline);
+ assert.equal(progressionSeries([a,b],{name:press,variant:flat,reps:8,to:day,now:+now}).sets,1);
+ assert.equal(progressionSeries([a,b],{name:press,reps:8,to:day,now:+now}).sets,0);
+ assert.deepEqual(editGymSetVariant([a,b],b.id,flat,b)[0],a);
+ assert.throws(()=>validateExerciseRows([{...a,variant:{angle:"invalid"}}]));
+});
+
+import {matchesGoalLift} from "./strengthGoalModel.js";
+test("known technique changes do not falsely satisfy a different strength goal",()=>{
+ const name="Deadlift (Barbell)",variant=defaultVariant(name);
+ assert.equal(matchesGoalLift({name,variant},"deadlift"),true);
+ assert.equal(matchesGoalLift({name,variant:changeVariant(name,variant,"style","sumo")},"deadlift"),false);
+ const bench="Bench Press (Barbell)",flat=defaultVariant(bench);
+ assert.equal(matchesGoalLift({name:bench,variant:changeVariant(bench,flat,"angle","incline")},"bench"),false);
+ assert.equal(matchesGoalLift({name:bench},"bench"),true);
+});

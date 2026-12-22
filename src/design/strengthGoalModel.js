@@ -1,3 +1,4 @@
+import {normalizeVariant} from "./exerciseVariants.js";
 import {muscleProfile,muscleTraining} from "./muscleTrainingModel.js";
 export const STRENGTH_GOAL_KEY="ft_strength_goal_v1";
 export const STRENGTH_GOALS={
@@ -14,14 +15,16 @@ export function normalizeStrengthGoal(raw){
 }
 export function readStrengthGoal(storage=globalThis.localStorage){try{return normalizeStrengthGoal(JSON.parse(storage.getItem(STRENGTH_GOAL_KEY)||"null"))}catch{return null}}
 export function saveStrengthGoal(raw,storage=globalThis.localStorage){const g=normalizeStrengthGoal(raw);if(!g)throw Error("Choose a lift, positive target weight and valid date");storage.setItem(STRENGTH_GOAL_KEY,JSON.stringify(g));return g}
+export function matchesGoalLift(r,lift){const template=STRENGTH_GOALS[lift];if(!template||!template.names.includes(muscleProfile(r.name)?.name))return false;const v=normalizeVariant(r.name,r.variant);if(!v)return true;return lift==="deadlift"?v.style==="conventional"&&v.start==="floor"&&v.side==="bilateral"&&v.range==="full":lift==="bench"?v.angle==="flat"&&v.range==="full": ["high","low"].includes(v.position)&&v.depth!=="partial"&&v.range==="full";}
 export function strengthGoalProgress(rows,goal,{from,to,now=Date.now()}){
  const g=normalizeStrengthGoal(goal);if(!g)return null;const template=STRENGTH_GOALS[g.lift],history=[],seen=new Set();
- for(const r of rows){if(r.type!=="strength"||!r.id||seen.has(r.id)||r.day>to||!validDate(r.day)||!Number.isFinite(Date.parse(r.createdAt))||Date.parse(r.createdAt)>now||r.loadType!=="external"||!Number.isFinite(r.kg)||r.kg<=0||!Number.isInteger(r.reps)||r.reps<1||!template.names.includes(muscleProfile(r.name)?.name))continue;seen.add(r.id);history.push(r);}
+ for(const r of rows){if(r.type!=="strength"||!r.id||seen.has(r.id)||r.day>to||!validDate(r.day)||!Number.isFinite(Date.parse(r.createdAt))||Date.parse(r.createdAt)>now||r.loadType!=="external"||!Number.isFinite(r.kg)||r.kg<=0||!Number.isInteger(r.reps)||r.reps<1||!matchesGoalLift(r,g.lift))continue;seen.add(r.id);history.push(r);}
  const bestSingle=history.filter(r=>r.reps===1).sort((a,b)=>b.kg-a.kg||b.day.localeCompare(a.day))[0]||null;
  // A recorded multi-rep set is evidence of load lifted, not a maximal attempt.
  // No estimated maximum or deadline forecast without effort/test information.
  const bestLoad=history.slice().sort((a,b)=>b.kg-a.kg||b.reps-a.reps)[0]||null;
  const weekly=muscleTraining(rows,{from,to,now,mode:"working"});
  const groups=template.groups.map(([id,role,examples])=>({id,role,examples,sets:weekly.groups[id]?.sets||0,target:g.targets[id]??null}));
- return {bestSingle,bestLoad,achieved:!!bestLoad&&bestLoad.kg>=g.kg,weekly,exactSets:history.filter(r=>r.day>=from).length,groups};
+ const latest=history.slice().sort((a,b)=>b.day.localeCompare(a.day)||b.createdAt.localeCompare(a.createdAt))[0]||null;
+ return {bestSingle,bestLoad,latest,achieved:!!bestLoad&&bestLoad.kg>=g.kg,weekly,exactSets:history.filter(r=>r.day>=from).length,groups};
 }

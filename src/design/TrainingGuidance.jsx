@@ -22,7 +22,7 @@ export default function GoalTrainingReview({rows,goal,day}){
  const relevant=r.priorities.length?r.priorities:r.missing;
  return <section className="ft-training-review" aria-label="Training suggestions">
  <div className="ft-muscle-topline"><strong>Training focus</strong><small>Last 7 days</small></div>
- {r.lastLift?<SetProgressionReview rows={rows} name={r.lastLift.name} loadType="external" day={day}/>:<small>No recorded matching {STRENGTH_GOALS[goal.lift].label.toLowerCase()} working sets yet. Establish a baseline with manageable technique-focused training.</small>}
+ {r.lastLift?<SetProgressionReview rows={rows} name={r.lastLift.name} loadType="external" day={day} variant={r.lastLift.variant}/>:<small>No recorded matching {STRENGTH_GOALS[goal.lift].label.toLowerCase()} working sets yet. Establish a baseline with manageable technique-focused training.</small>}
  {!r.progress.weekly.mapped?<small>Not enough mapped training to identify coverage gaps. Record workouts first.</small>:<>
  <small>{r.priorities.length?"Largest gaps against your personal weekly targets":r.missing.length?"Relevant groups with no mapped exposure in this period":"All relevant groups have some recorded exposure; no additional training need established."}</small>
  {relevant.map(g=><div className="ft-training-focus" key={g.id}>

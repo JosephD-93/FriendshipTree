@@ -1,3 +1,4 @@
+import {movementFields,movementDefaults,applyMovementVariant} from "./movementVariants.js";
 // Technique descriptors and conservative biomechanical hypotheses, not EMG coefficients.
 // Grip-width studies: https://pubmed.ncbi.nlm.nih.gov/24662157/
 // Orientation: https://pubmed.ncbi.nlm.nih.gov/20543740/
@@ -14,31 +15,40 @@ export const PULLDOWN_FIELDS=[
 export const isPulldown=name=>/^(?:(?:wide-grip|neutral-grip|close-grip|single-arm) )?lat pull\s?down$/i.test(String(name||"").trim());
 const base={attachment:"straight",width:"medium",grip:"pronated",path:"chest",posture:"upright",elbows:"natural",range:"full"};
 export function defaultPulldown(name){return {...base,...(/^wide-grip/i.test(name)?{attachment:"wideBar",width:"wide"}:/^neutral-grip/i.test(name)?{attachment:"neutralBar",grip:"neutral"}:/^close-grip/i.test(name)?{attachment:"vHandle",width:"narrow",grip:"neutral"}:/^single-arm/i.test(name)?{attachment:"single",width:"single",grip:"neutral"}:{})};}
+export const variantFields=name=>isPulldown(name)?PULLDOWN_FIELDS:movementFields(name);
+export const supportsVariant=name=>variantFields(name).length>0;
+export const defaultVariant=name=>isPulldown(name)?defaultPulldown(name):movementDefaults(name);
 export function normalizeVariant(name,value){
- if(!isPulldown(name)||!value||typeof value!=="object"||Array.isArray(value))return null;
- if(Object.keys(value).some(k=>!PULLDOWN_FIELDS.some(f=>f[0]===k)))return null;
- const out={...defaultPulldown(name),...value};
- if(PULLDOWN_FIELDS.some(([id,,options])=>!options.some(([v])=>v===out[id])))return null;
+ const fields=variantFields(name);
+ if(!fields.length||!value||typeof value!=="object"||Array.isArray(value))return null;
+ if(Object.keys(value).some(k=>!fields.some(f=>f[0]===k)))return null;
+ const out={...defaultVariant(name),...value};
+ if(fields.some(([id,,options])=>!options.some(([v])=>v===out[id])))return null;
  return out;
 }
 export function validateExerciseVariant(row){
- if(row.variant!==undefined){const v=normalizeVariant(row.name,row.variant);if(!v||PULLDOWN_FIELDS.some(([id])=>row.variant[id]!==v[id]))throw Error("Invalid exercise variation");}
+ if(row.variant!==undefined){const v=normalizeVariant(row.name,row.variant);if(!v||variantFields(row.name).some(([id])=>row.variant[id]!==v[id]))throw Error("Invalid exercise variation");}
  return row;
 }
 export function changeVariant(name,current,id,value){
- const next=normalizeVariant(name,{...defaultPulldown(name),...current,[id]:value});
+ const next=normalizeVariant(name,{...defaultVariant(name),...current,[id]:value});
  if(!next)throw Error("Invalid variation");
- if(id==="attachment"){
+ if(id==="attachment"&&isPulldown(name)){
   if(value==="vHandle")Object.assign(next,{width:"narrow",grip:"neutral"});
   if(value==="wideBar")Object.assign(next,{width:"wide",grip:"pronated"});
   if(value==="straight")Object.assign(next,{width:"medium",grip:"pronated"});
   if(value==="neutralBar")Object.assign(next,{width:"medium",grip:"neutral"});
   if(value==="single")Object.assign(next,{width:"single",grip:"neutral"});
  }
- return next;
+ if(id==="attachment"&&!isPulldown(name)){
+ if(value==="vHandle"){if("width" in next)next.width="narrow";if("grip" in next)next.grip="neutral";}
+ if(value==="neutralBar"&&"grip" in next)next.grip="neutral";
+ if(value==="single"&&"side" in next)next.side="unilateral";
+ }
+ return normalizeVariant(name,next)||next;
 }
-export const variantKey=(name,v)=>{const n=normalizeVariant(name,v);return n?PULLDOWN_FIELDS.map(([id])=>n[id]).join("|"):""};
-export function variantLabel(name,v){const n=normalizeVariant(name,v);return n?PULLDOWN_FIELDS.slice(0,5).map(([id,,options])=>options.find(x=>x[0]===n[id])?.[1]).join(" · "):"Unspecified technique";}
+export const variantKey=(name,v)=>{const n=normalizeVariant(name,v);return n?variantFields(name).map(([id])=>n[id]).join("|"):""};
+export function variantLabel(name,v){const n=normalizeVariant(name,v);return n?variantFields(name).slice(0,5).map(([id,,options])=>options.find(x=>x[0]===n[id])?.[1]).join(" · "):"Unspecified technique";}
 export function pulldownProfile(baseProfile,variant){
  if(!baseProfile||!isPulldown(baseProfile.name)||!variant)return baseProfile;
  const v=normalizeVariant(baseProfile.name,variant);if(!v)return baseProfile;
@@ -57,3 +67,5 @@ export function pulldownProfile(baseProfile,variant){
  for(const [group,heads] of Object.entries({back:["lats","teresMajor","trapLower","trapMiddle","rhomboids","erectors"],shoulders:["deltRear"],biceps:["biLong","biShort","brachialis","brachioradialis"],core:["rectus","oblique"]})){const n=Math.max(roles[group]||0,...heads.map(h=>detail[h]||0));if(n>0)roles[group]=n;}
  return {...baseProfile,roles,detail,variant:v,changes};
 }
+
+export function variantProfile(profile,variant){if(!profile||!variant)return profile;const v=normalizeVariant(profile.name,variant);if(!v)return profile;return isPulldown(profile.name)?pulldownProfile(profile,v):applyMovementVariant(profile,v);}
