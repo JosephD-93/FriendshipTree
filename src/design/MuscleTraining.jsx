@@ -1,0 +1,77 @@
+import React,{useMemo,useState} from "react";
+import {MUSCLE_GROUPS,MUSCLE_COLOURS,ROLE_LABELS,muscleProfile,muscleTraining,volumeBand} from "./muscleTrainingModel.js";
+import {shiftExerciseDay} from "./exerciseJournal.js";
+import "./MuscleTraining.css";
+const round=n=>Number(n.toFixed(2));
+const groupLabel=id=>MUSCLE_GROUPS.find(g=>g[0]===id)?.[1]||id;
+const palette=n=>MUSCLE_COLOURS[n]||MUSCLE_COLOURS[0];
+const regions={
+ front:[
+ ["shoulders","M42 39 Q29 35 23 53 L28 66 41 57 46 44Z"],
+ ["chest","M46 44 Q63 41 73 49 L74 76 Q57 79 42 65Z"],
+ ["biceps","M26 69 Q38 59 39 71 L33 105 Q24 113 19 100Z"],
+ ["forearms","M18 107 Q26 117 33 110 L25 147 14 153 11 137Z"],
+ ["core","M47 78 73 80 73 120 65 137 47 124 40 102Z"],
+ ["hipFlexors","M43 126 63 139 71 151 51 154 40 146Z"],
+ ["quads","M39 152 Q54 147 71 157 L69 202 59 233 43 228 36 200Z"],
+ ["adductors","M71 157 73 201 67 227 60 210Z"],
+ ["shin","M44 241 57 239 63 257 58 299 46 302 42 272Z"],
+ ["calves","M64 240 69 253 64 292 59 297 60 259Z"]
+ ],
+ back:[
+ ["back","M45 40 73 30 73 64 44 58Z"],
+ ["shoulders","M42 39 Q29 35 23 53 L28 66 41 57 46 44Z"],
+ ["back","M43 62 73 65 73 120 58 113 43 91Z"],
+ ["triceps","M27 69 Q38 59 39 71 L33 105 Q24 113 19 100Z"],
+ ["forearms","M18 107 Q26 117 33 110 L25 147 14 153 11 137Z"],
+ ["core","M42 111 57 119 73 126 73 137 48 133Z"],
+ ["glutes","M43 135 Q55 127 73 138 L73 168 Q54 178 38 160Z"],
+ ["hamstrings","M39 169 Q56 178 72 169 L69 208 58 233 43 228 37 199Z"],
+ ["adductors","M72 173 73 211 67 230 61 210Z"],
+ ["calves","M44 241 Q56 232 67 244 L66 273 57 302 46 301 41 267Z"]
+ ]
+};
+const outline="M74 12 C55 4 48 28 59 36 L51 40 36 40 Q23 42 19 58 L12 102 5 143 9 157 20 160 29 147 40 112 44 129 35 157 34 193 39 232 38 262 43 301 40 314 Q48 321 62 317 L65 305 69 263 71 235 75 216 79 235 81 263 85 305 88 317 Q102 321 110 314 L107 301 112 262 111 232 116 193 115 157 106 129 110 112 121 147 130 160 141 157 145 143 138 102 131 58 Q127 42 114 40 L99 40 91 36 C102 28 95 4 76 12Z";
+function BodyMap({side,band,selected,onSelect}){
+ const interact=id=>e=>{if(e.type==="click"||e.key==="Enter"||e.key===" "){e.preventDefault();onSelect(id)}};
+ return <svg className="ft-muscle-body" viewBox="0 0 150 326" aria-label={side==="front"?"Front muscle group map":"Back muscle group map"}>
+ <path d={outline} fill="#68727e" opacity=".48" stroke="#9aa4ad" strokeWidth=".8"/>
+ {regions[side].map(([id,path],i)=><g key={id+i} role="button" tabIndex="0" aria-label={groupLabel(id)+" · "+(selected===id?"collapse":"show muscle detail")} onClick={interact(id)} onKeyDown={interact(id)} style={{cursor:"pointer"}}><path d={path} fill={palette(band(id))} stroke={selected===id?"#fff":"#27313b"} strokeWidth={selected===id?1.8:1.1} strokeLinejoin="round"/><path d={path} transform="translate(150 0) scale(-1 1)" fill={palette(band(id))} stroke={selected===id?"#fff":"#27313b"} strokeWidth={selected===id?1.8:1.1} strokeLinejoin="round"/><title>{groupLabel(id)}</title></g>)}
+ <path d="M75 40 V134 M75 174 V213" stroke="#35414a" strokeWidth="1" opacity=".7" pointerEvents="none"/>
+ </svg>
+}
+function Legend({weekly=false}){return <div className="ft-muscle-legend" aria-label="Colour scale">{MUSCLE_COLOURS.slice(1).map((c,i)=><div key={c}><i style={{background:c}}/><small>{ROLE_LABELS[i+1]}</small></div>)}{weekly&&<small className="ft-muscle-key-note">Grey = no mapped exposure</small>}</div>}
+function GroupRows({score,headScore,band,headBand,selected,onSelect,weekly=false}){
+ return <div className="ft-muscle-groups">{MUSCLE_GROUPS.map(([id,label,heads])=>{const value=score(id),open=selected===id;return <React.Fragment key={id}><button className="ft-muscle-group" type="button" aria-expanded={open} onClick={()=>onSelect(id)}><i style={{background:palette(band(id))}}/><b>{label}</b><small>{weekly?round(value)+" weighted sets":ROLE_LABELS[value||0]}</small><span aria-hidden="true">{open?"−":"+"}</span></button>{open&&<div className="ft-muscle-heads">{heads.map(([key,name])=>{const n=headScore(key);return <div key={key}><i style={{background:palette(headBand(key))}}/><span>{name}</span><small>{n===undefined?"Not individually mapped":weekly?round(n)+" sets":ROLE_LABELS[n]}</small></div>})}<small>Head estimates overlap; they are not added together to calculate group totals. Deep muscles are identified here, not projected onto the superficial map.</small></div>}</React.Fragment>})}</div>
+}
+export function ExerciseMuscleDetail({name}){
+ const profile=muscleProfile(name),[selected,setSelected]=useState(null);
+ const toggle=id=>setSelected(old=>old===id?null:id);
+ if(!profile)return <small>No muscle model for this exercise yet. It will remain unclassified.</small>;
+ const band=id=>profile.roles[id]||0;
+ return <section className="ft-muscle-panel" aria-label={"Muscles used in "+name}><div className="ft-muscle-topline"><b>{profile.pattern}</b><small>Estimated involvement</small></div><div className="ft-muscle-maps"><div><BodyMap side="front" band={band} selected={selected} onSelect={toggle}/><small>Front</small></div><div><BodyMap side="back" band={band} selected={selected} onSelect={toggle}/><small>Back</small></div></div><Legend/><GroupRows score={band} headScore={id=>profile.detail[id]} band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/><small>Qualitative anatomical roles, not percentages or measured exertion.</small></section>
+}
+export default function MuscleTraining({rows,day}){
+ const [period,setPeriod]=useState("week"),[target,setTarget]=useState(10),[selected,setSelected]=useState(null),[showInfo,setShowInfo]=useState(false);
+ const weekDay=(new Date(day+"T12:00:00").getDay()+6)%7,days=period==="week"?weekDay+1:period==="today"?1:Number(period),from=shiftExerciseDay(day,1-days);
+ const results=useMemo(()=>muscleTraining(rows,{from,to:day}),[rows,from,day]);
+ // The weekly reference stays fixed during a calendar week; 30-day view scales to duration.
+ const goal=period==="30"?target*30/7:target;
+ const score=id=>results.groups[id]?.sets||0,band=id=>volumeBand(score(id),goal),headBand=id=>volumeBand(results.heads[id]||0,goal),toggle=id=>setSelected(old=>old===id?null:id);
+ const low=MUSCLE_GROUPS.filter(([id])=>score(id)<goal*.25);
+ return <section className="ft-muscle-panel" aria-label="Muscles worked">
+ <div className="ft-muscle-topline"><strong>Muscles worked</strong><button type="button" aria-label="Muscle model information" onClick={()=>setShowInfo(v=>!v)}>ⓘ</button></div>
+ <div className="ft-muscle-period">{[["today","Today"],["week","This week"],["7","7 days"],["30","30 days"]].map(([id,label])=><button type="button" key={id} aria-pressed={period===id} onClick={()=>setPeriod(id)}>{label}</button>)}</div>
+ <div className="ft-muscle-topline"><small>{from} – {day}</small><small>{results.mapped}/{results.total} sets mapped</small></div>
+ <div className="ft-muscle-maps"><div><BodyMap side="front" band={band} selected={selected} onSelect={toggle}/><small>Front</small></div><div><BodyMap side="back" band={band} selected={selected} onSelect={toggle}/><small>Back</small></div></div><Legend weekly/>
+ <label className="ft-muscle-target">Weekly colour reference <select value={target} onChange={e=>setTarget(Number(e.target.value))}>{[5,8,10,12,15,20].map(n=><option key={n} value={n}>{n} weighted sets</option>)}</select></label>
+ {showInfo&&<div className="ft-muscle-explanation"><small>Direct roles count 1, indirect roles 0.5, stabilising roles 0.25 per completed set. The 0.25 is an app-specific approximation; these values do not measure effort, muscle growth, fatigue or strength. All completed sets count because effort and warm-up status are not reliably recorded. The weekly colour reference is a display setting, not a prescription. <a href="https://pubmed.ncbi.nlm.nih.gov/41343037/">Fractional-set research</a> · <a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/11-chapter-review">Anatomy reference</a>.</small></div>}
+ <GroupRows score={score} headScore={id=>results.heads[id]} band={band} headBand={headBand} selected={selected} onSelect={toggle} weekly/>
+ <div className="ft-muscle-topline"><b>Training variety</b><small>{results.exerciseCount} exercises · {results.groupCount}/{MUSCLE_GROUPS.length} groups</small></div>
+ <div className="ft-muscle-patterns">{Object.entries(results.patterns).sort((a,b)=>b[1]-a[1]).map(([name,n])=><div key={name}><span>{name}</span><i><i style={{width:100*n/Math.max(1,results.mapped)+"%"}}/></i><b>{n}</b></div>)}</div>
+ {results.mapped>0&&low.length>0&&<details><summary>Lower recorded exposure · {low.length} groups</summary><small>{low.map(g=>g[1]).join(", ")}. This does not establish a weakness or imply that all groups need equal volume.</small></details>}
+ {results.unknown.length>0&&<details><summary>Unmapped exercises · {results.unknown.length}</summary>{results.unknown.map(x=><div key={x.name}>{x.name} · {x.sets} sets</div>)}</details>}
+ {!results.total&&<small>No completed gym sets recorded in this period.</small>}
+ <small>Estimates use completed gym sets only. Other activities and unrecorded training are not included.</small>
+ </section>
+}
