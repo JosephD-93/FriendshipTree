@@ -10,7 +10,6 @@ const withIds=rows=>hydrateIngredientRows(rows.map(r=>({...r,id:crypto.randomUUI
 import {nutritionPreferences,nutritionText} from "./nutritionDisplay.js";
 import {findMealModels,modelRows,profileReference,fitCompositePortions,rankIngredientCandidates} from "./compositeNutrition.js";
 import NutrientValue from "./NutrientValue.jsx";
-import NutritionDatabaseSettings from "./NutritionDatabaseSettings.jsx";
 import NutritionBreakdown,{MacroSummary,recipeNutrients} from "./NutritionBreakdown.jsx";
 import {hydrateIngredientRows,LOCAL_NUTRITION_PROFILES,findLocalProfiles} from "./nutritionSeed.js";
 import {estimateFoodGroups,compositionRows,GROUP_PORTION_GRAMS} from "./foodGroupEstimates.js";

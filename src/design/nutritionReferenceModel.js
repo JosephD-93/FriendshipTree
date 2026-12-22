@@ -40,7 +40,7 @@ export function nutrientReferences(p={},manual={},standards={}){
  }
  // Macro percentage recommendations are converted using the selected
  // maintenance/personal energy goal, not the energy consumed so far.
- const energy=num(manual.kcal??out.kcal?.point,1,100000);
+ const energy=num((standards.kcal?.mode==="custom"&&standards.kcal.value>0?standards.kcal.value:manual.kcal)??out.kcal?.point,1,100000);
  const sacn="https://www.gov.uk/government/publications/sacn-statement-on-expressing-fat-and-carbohydrate-recommendations/sacn-statement-on-expressing-fat-and-carbohydrate-intakes-and-recommendations",efsaMacro="https://www.efsa.europa.eu/en/press/news/nda100326";
  if(adult&&p.mass&&standards.protein?.mode==="uk")out.protein=target(p.mass*.75,"UK RNI",GOV,"0.75 g/kg/day for adults.");
  if(adult&&p.mass&&standards.protein?.mode==="efsa")out.protein=target(p.mass*.83,"EFSA PRI",EFSA,"0.83 g/kg/day for adults.");
