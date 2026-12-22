@@ -7,6 +7,10 @@ import RecipeBuilder from "./RecipeBuilder.jsx";
 import {changeFoodLogTime} from "./drinkPresets.js";
 import NutritionDashboard,{NutritionSettings} from "./NutritionDashboard.jsx";
 import {dashboardNutrition,nutritionPreferences,nutritionText} from "./nutritionDisplay.js";
+import {RECIPE_FIELDS} from "./recipeNutrition.js";
+import {readBody} from "./bodyComposition.js";
+import {readBodyProfile} from "./bodyReferenceModel.js";
+import {TARGET_PROFILE_KEY,normalizeNutritionProfile,resolveNutritionProfile,averageNutrientDays,previousDays} from "./nutritionReferenceModel.js";
 import QuickFoodDrink from "./QuickFoodDrink.jsx";
 import {useFoodLibrary,changeFoodLibrary} from "./FoodLibraryPanel.jsx";
 import {GROUPS,NUTRIENT_FIELDS,logPortions,groupTotals,dayNutrition,logNutrition,reviseMealLog,presetFromLog,collectionStart,mealSnapshot} from "./foodLibrary.js";
@@ -15,6 +19,7 @@ import {readCronometer,dailyNutrition,CRONO_KEY,CRONO_EVENT} from "./cronometerH
 import {dailyFoodEntries,compareConsumption,mealCategory,foodDiaryBlocks,moveFoodDiaryBlock,mealAddContext} from "./dailyFoodEntries.js";
 import NutrientValue from "./NutrientValue.jsx";
 import "./QuickFoodDrink.css";
+const readReferenceOverrides=()=>{try{return normalizeNutritionProfile(JSON.parse(localStorage.getItem(TARGET_PROFILE_KEY)||"{}"))}catch{return normalizeNutritionProfile()}};
 const fmt=n=>Number(Number(n).toFixed(2));
 const FOOD_KINDS=["meal","snack","drink","alcohol","caffeine"];
 function PortionChips({values,palette:p,visible}){
@@ -50,7 +55,7 @@ function MealContributionEditor({row,library,palette:p,onClose,onSaved}){
  </section>
 }
 export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
- const library=useFoodLibrary(),[logs,setLogs]=useState(readQuickLogs),[crono,setCrono]=useState(readCronometer),[adding,setAdding]=useState(null),[addMenu,setAddMenu]=useState(false),[foodSettings,setFoodSettings]=useState(false),[expanded,setExpanded]=useState({}),[dragTarget,setDragTarget]=useState(null),drag=useRef(null),[editing,setEditing]=useState(null),[collectionId,setCollectionId]=useState(""),[notice,setNotice]=useState("");
+ const library=useFoodLibrary(),[logs,setLogs]=useState(readQuickLogs),[crono,setCrono]=useState(readCronometer),[adding,setAdding]=useState(null),[addMenu,setAddMenu]=useState(false),[foodSettings,setFoodSettings]=useState(false),[expanded,setExpanded]=useState({}),[dragTarget,setDragTarget]=useState(null),drag=useRef(null),[editing,setEditing]=useState(null),[collectionId,setCollectionId]=useState(""),[notice,setNotice]=useState(""),[referenceOverrides,setReferenceOverrides]=useState(readReferenceOverrides);
  useEffect(()=>{const refresh=()=>setLogs(readQuickLogs()),refreshCrono=()=>setCrono(readCronometer()),storage=e=>{if(!e.key||e.key===CRONO_KEY)refreshCrono();refresh()};window.addEventListener(QUICK_LOG_EVENT,refresh);window.addEventListener(CRONO_EVENT,refreshCrono);window.addEventListener("storage",storage);window.addEventListener("focus",refresh);return()=>{window.removeEventListener(QUICK_LOG_EVENT,refresh);window.removeEventListener(CRONO_EVENT,refreshCrono);window.removeEventListener("storage",storage);window.removeEventListener("focus",refresh)}},[]);
  const foodLogs=logs.filter(r=>FOOD_KINDS.includes(r.kind)),rows=foodLogs.filter(r=>r.day===day).sort(compareConsumption);
  const legacy=dailyFoodEntries(day,foodDiaryEntries,[]).filter(r=>!rows.some(q=>String(q.id)===String(r.id)));
@@ -58,6 +63,9 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
  const blocks=foodDiaryBlocks(ordered);
  const active=library.collections.find(c=>c.id===collectionId),daily=groupTotals(foodLogs,day,day),progress=active?groupTotals(foodLogs,collectionStart(day,active.period),day):daily;
  const prefs=nutritionPreferences(library.nutritionPreferences),nutrients=dashboardNutrition(foodLogs,day,prefs.estimates),imported=dailyNutrition(crono)[day];
+ const referenceProfile=resolveNutritionProfile(referenceOverrides,readBodyProfile(localStorage),readBody(localStorage),day);
+ const updateReference=raw=>{const next=normalizeNutritionProfile(raw);setReferenceOverrides(raw);try{localStorage.setItem(TARGET_PROFILE_KEY,JSON.stringify(next))}catch{setNotice("Reference settings could not be saved")}};
+ const dailyValues=previousDays(day).map(date=>dashboardNutrition(foodLogs,date,prefs.estimates)),weeklyNutrients=averageNutrientDays(dailyValues,RECIPE_FIELDS);
  const theme={...designVariables(p),"--fd-bg":p.surface,"--fd-ink":p.text,"--fd-grid":p.grid,"--fd-muted":p.muted,"--fd-accent":p.accent,"--fd-on-accent":onColour(p.accent)};
  const categorize=(row,category)=>{saveQuickLogs(readQuickLogs().map(r=>r.id===row.id&&r.day===day?{...r,mealCategory:category,kind:category==="snack"?"snack":"meal",diaryPosition:undefined}:r));setExpanded(v=>({...v,[category]:true}));setNotice("Meal category updated")};
  const openAdd=category=>{setAddMenu(false);setExpanded(v=>({...v,[category]:true}));setAdding(category)};
@@ -88,9 +96,9 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
    {local.filter(row=>editing===row.id).map(row=><div key={"edit:"+row.id}><label className="ft-food-edit-row"><span>Meal category</span><select aria-label="Meal category" value={mealCategory(row)} onChange={e=>categorize(row,e.target.value)}>{[["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["snack","Snack"],["uncategorized","Uncategorized"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><MealContributionEditor row={row} library={library} palette={p} onClose={()=>setEditing(null)} onSaved={setNotice}/></div>)}</>}
   </div>
  };
- if(foodSettings)return <section className="ft-food-drink ft-food-day" style={theme}><NutritionSettings preferences={prefs} palette={p} onClose={()=>setFoodSettings(false)} onPreferences={nutritionPreferences=>changeFoodLibrary(d=>({...d,nutritionPreferences}))}/></section>;
+ if(foodSettings)return <section className="ft-food-drink ft-food-day" style={theme}><NutritionSettings referenceProfile={referenceProfile} referenceOverrides={referenceOverrides} onReferenceProfile={updateReference} preferences={prefs} palette={p} onClose={()=>setFoodSettings(false)} onPreferences={nutritionPreferences=>changeFoodLibrary(d=>({...d,nutritionPreferences}))}/></section>;
  return <section className="ft-food-drink ft-food-day" style={theme} aria-label="Daily food overview">
-  <NutritionDashboard nutrients={nutrients} preferences={prefs} palette={p} onSettings={()=>setFoodSettings(true)}/>
+  <NutritionDashboard referenceProfile={referenceProfile} weeklyNutrients={weeklyNutrients} dailyValues={dailyValues} nutrients={nutrients} preferences={prefs} palette={p} onSettings={()=>setFoodSettings(true)}/>
   <div className="ft-food-day-heading ft-food-diary-toolbar" aria-label="Food diary"><strong>Food diary</strong><button type="button" aria-label="Add food or drink" aria-expanded={addMenu} onClick={()=>setAddMenu(v=>!v)}><Plus size={24}/></button></div>
   {addMenu&&<div className="ft-food-diary-add-menu">{[["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["snack","Snack"],["drink","Drink"],["uncategorized","Other food"]].map(([id,label])=><button key={id} type="button" onClick={()=>openAdd(id)}>{mealAddContext(blocks,id).existing?"Add to "+label.toLowerCase():label}</button>)}</div>}
   <div className="ft-food-diary-blocks">
