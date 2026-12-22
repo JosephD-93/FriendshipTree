@@ -64,7 +64,7 @@ export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[]}){
  const active=library.collections.find(c=>c.id===collectionId),daily=groupTotals(foodLogs,day,day),progress=active?groupTotals(foodLogs,collectionStart(day,active.period),day):daily;
  const prefs=nutritionPreferences(library.nutritionPreferences),nutrients=dashboardNutrition(foodLogs,day,prefs.estimates),imported=dailyNutrition(crono)[day];
  const referenceProfile=resolveNutritionProfile(referenceOverrides,readBodyProfile(localStorage),readBody(localStorage),day);
- const updateReference=raw=>{const next=normalizeNutritionProfile(raw);setReferenceOverrides(next);try{localStorage.setItem(TARGET_PROFILE_KEY,JSON.stringify(next))}catch{setNotice("Reference settings could not be saved")}};
+ const updateReference=raw=>{const next=normalizeNutritionProfile(raw);setReferenceOverrides(raw);try{localStorage.setItem(TARGET_PROFILE_KEY,JSON.stringify(next))}catch{setNotice("Reference settings could not be saved")}};
  const dailyValues=previousDays(day).map(date=>dashboardNutrition(foodLogs,date,prefs.estimates)),weeklyNutrients=averageNutrientDays(dailyValues,RECIPE_FIELDS);
  const theme={...designVariables(p),"--fd-bg":p.surface,"--fd-ink":p.text,"--fd-grid":p.grid,"--fd-muted":p.muted,"--fd-accent":p.accent,"--fd-on-accent":onColour(p.accent)};
  const categorize=(row,category)=>{saveQuickLogs(readQuickLogs().map(r=>r.id===row.id&&r.day===day?{...r,mealCategory:category,kind:category==="snack"?"snack":"meal",diaryPosition:undefined}:r));setExpanded(v=>({...v,[category]:true}));setNotice("Meal category updated")};
