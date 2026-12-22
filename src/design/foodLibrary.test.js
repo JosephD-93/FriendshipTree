@@ -240,3 +240,28 @@ test("adding to an existing named meal inherits only an unambiguous consumption 
  assert.deepEqual(mealAddContext(blocks([{...a,kind:"snack",mealCategory:"snack"}]),"snack"),{existing:false,time:""});
  const picker=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8");assert.match(picker,/"Add to "\+mealCategory/);assert.match(readFileSync(new URL("./DailyFoodOverview.jsx",import.meta.url),"utf8"),/initialTime=\{mealAddContext\(blocks,adding\)\.time\}/);
 });
+
+import {nutrientCount,savedNutrientCount,servingChoices,consumedAmount,scaledSourceNutrients,profileChoice} from "./foodSearchModel.js";
+test("food serving quantities multiply reference weights without changing the source portion",()=>{
+ const p={name:"Hummus",id:"h",source:"USDA FoodData Central",basis:"g",nutrients:{kcal:200,protein:6},portionChoices:[{label:"tablespoon",grams:33.9}]};
+ const portion=servingChoices(p,"g")[0];
+ assert.equal(portion.amount,33.9);
+ assert.ok(Math.abs(consumedAmount(portion,5,"")-169.5)<1e-8);
+ assert.ok(Math.abs(consumedAmount(portion,.5,"")-16.95)<1e-8);
+ assert.equal(consumedAmount(null,1,"125"),125);
+ assert.equal(consumedAmount(portion,"",""),null);
+ assert.equal(consumedAmount(portion,-1,""),null);
+ assert.equal(consumedAmount(portion,10000,""),null);
+ assert.equal(servingChoices(p,"ml").length,0);
+ const amount=consumedAmount(portion,5,""),preset=profilePreset(p,amount,"g",()=>"p");
+ assert.ok(Math.abs(preset.nutrition.kcal-339)<1e-8);
+ assert.ok(Math.abs(scaledSourceNutrients(p,amount).protein.value-10.17)<1e-8);
+ assert.equal(scaledSourceNutrients(p,amount).calcium.value,null);
+});
+test("reference completeness counts valid zero but not estimates, missing values or unsupported keys",()=>{
+ assert.equal(nutrientCount({kcal:200,protein:6,iron:null,sodium:NaN,calcium:undefined,unknown:4}),2);
+ assert.equal(nutrientCount({kcal:0,protein:6}),2);
+ assert.equal(nutrientCount({kcal:200,protein:6},{protein:true}),1);
+ assert.equal(profileChoice({id:"a",name:"A",nutrients:{kcal:200,protein:6}}).count,2);
+ assert.equal(savedNutrientCount({nutrition:{kcal:200,protein:6},recipe:{estimated:{protein:true}}}),1);
+});

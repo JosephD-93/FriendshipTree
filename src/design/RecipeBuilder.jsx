@@ -1,6 +1,7 @@
 import React,{useState,useRef,useEffect} from "react";
 import {Plus,Search,X,Check,Link2,ScanBarcode,Calculator,ChevronDown,Star,Info} from "lucide-react";
 import FoodIcon from "./FoodIcon.jsx";
+import {nutrientCount} from "./foodSearchModel.js";
 import {MEALS,GROUPS,normalisePortions} from "./foodLibrary.js";
 import {RECIPE_FIELDS,calculateRecipe,parseIngredientLine,makeRecipePreset,savedIngredientMatches,savedIngredientPortions,labelNutritionProfile} from "./recipeNutrition.js";
 import {searchSurveyFoods,fetchSurveyFood,searchUSDA,fetchUSDA,findBarcode,importRecipeURL,readUSDAKey,saveUSDAKey,searchPackagedFoods} from "./nutritionSources.js";
@@ -65,7 +66,7 @@ export default function RecipeBuilder({library,palette:p,onSave,onCache,onLog,da
  <section className="ft-food-ingredients"><div className="ft-food-section-heading"><strong>Ingredients</strong><small>{rows.length}</small><button type="button" className="ft-food-icon-action" aria-label="Add ingredient" disabled={busy||rows.length>=100} onClick={()=>{const row=blank();setRows(old=>[...old,row]);selectRow(row)}}><Plus size={20}/></button></div>{rows.some(r=>!r.profile&&r.unit==="g")&&<button type="button" disabled={busy} onClick={findComponentMatches}><Search size={16}/> Find ingredient matches</button>}{lookupProgress&&<small role="status">{lookupProgress}</small>}{reusable.length>0&&<button type="button" disabled={busy} onClick={reuse}>Use {reusable.length} unambiguous saved match{reusable.length===1?"":"es"} (estimated)</button>}
  {rows.map(r=><div key={r.id} className={"ft-recipe-ingredient"+(editRow===r.id?" expanded":"")}>
  <div className="ft-recipe-compact-row"><button type="button" aria-expanded={editRow===r.id} onClick={()=>{setEditRow(v=>v===r.id?null:r.id);setSelected(null)}}><span><b>{r.name||"New ingredient"}</b><small>{r.amount||"?"} {r.unit} · {r.profile?.source||"Not matched"}{r.matchQuality==="equivalent"||r.equivalentProfile||r.amountEstimated?" · estimated":""}</small></span><ChevronDown size={16}/></button><button type="button" aria-label={"Remove "+r.name} disabled={busy} onClick={()=>{setRows(old=>old.filter(x=>x.id!==r.id));if(selected===r.id)setSelected(null);if(editRow===r.id)setEditRow(null)}}><X size={18}/></button></div>
-{!r.profile&&suggestedMatches[r.id]&&<details><summary>{suggestedMatches[r.id].length?suggestedMatches[r.id].length+" suggested ingredient matches":"No compatible candidates"}</summary>{suggestedMatches[r.id].map(p=><button type="button" key={p.id} disabled={busy} onClick={()=>acceptComponent(r,p)}>{p.name} · {p.source}</button>)}</details>}
+{!r.profile&&suggestedMatches[r.id]&&<details><summary>{suggestedMatches[r.id].length?suggestedMatches[r.id].length+" suggested ingredient matches":"No compatible candidates"}</summary>{suggestedMatches[r.id].map(p=><button type="button" key={p.id} disabled={busy} onClick={()=>acceptComponent(r,p)}><span>{p.name} · {p.source}</span><i className="ft-food-nutrient-count" title={nutrientCount(p.nutrients)+" available reference nutrients"}>{nutrientCount(p.nutrients)}</i></button>)}</details>}
  {editRow===r.id&&<>
  <label>Ingredient<input value={r.name} onChange={e=>change(r.id,{name:e.target.value,profile:null,equivalentProfile:null})}/></label>
  {r.original&&<small>{r.original}</small>}
@@ -82,7 +83,7 @@ export default function RecipeBuilder({library,palette:p,onSave,onCache,onLog,da
  {cache.length>0&&<><small>Saved and local reference profiles</small>{cache.map(v=><button key={v.id} type="button" disabled={busy} onClick={()=>apply(v,r.id)}>{v.name}<small>{v.source}</small></button>)}</>}
  <button type="button" disabled={busy||!query.trim()} onClick={()=>run(async()=>{const matches=await searchUSDA(query,apiKey);setResults(matches);if(!matches.length)setNotice("No USDA matches; try a different name")})}><Search size={18}/> Search USDA</button>
  <button type="button" disabled={busy||!query.trim()} onClick={()=>run(async()=>{setResults(await searchPackagedFoods(query));setNotice("Choose the matching packaged food and verify its label basis. If search fails, use its barcode.")})}>Search UK packaged foods</button>
- {results.map(v=><button key={v.id} type="button" disabled={busy} onClick={()=>v.source==="Open Food Facts"?apply(v,r.id):matchUSDA(v)}>{v.name}<small>{v.source} · {v.detail}</small></button>)}
+ {results.map(v=><button key={v.id} type="button" disabled={busy} onClick={()=>v.source==="Open Food Facts"?apply(v,r.id):matchUSDA(v)}><span>{v.name}<small>{v.source} · {v.detail}</small></span><i className="ft-food-nutrient-count" title={nutrientCount(v.nutrients)+" available reference nutrients"}>{nutrientCount(v.nutrients)}</i></button>)}
  <label>Product barcode<input inputMode="numeric" value={barcode} onChange={e=>setBarcode(e.target.value)} placeholder="Digits beneath barcode"/></label><button type="button" disabled={busy||!barcode.trim()} onClick={()=>run(async()=>apply(await findBarcode(barcode),r.id))}><ScanBarcode size={18}/> Open Food Facts</button>
  <button type="button" disabled={busy} onClick={()=>{setSelected(null);setResults([])}}>Cancel search</button>
  </div>}
