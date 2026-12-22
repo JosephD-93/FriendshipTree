@@ -265,3 +265,37 @@ test("reference completeness counts valid zero but not estimates, missing values
  assert.equal(profileChoice({id:"a",name:"A",nutrients:{kcal:200,protein:6}}).count,2);
  assert.equal(savedNutrientCount({nutrition:{kcal:200,protein:6},recipe:{estimated:{protein:true}}}),1);
 });
+
+import {PREPARED_COMPOSITIONS,preparedComposition,declaredIngredientComposition} from "./preparedFoodComposition.js";
+test("generic prepared food assumptions balance serving weight and preserve source nutrients",()=>{
+ for(const model of PREPARED_COMPOSITIONS)assert.equal(model.rows.reduce((n,r)=>n+r[1],0),100);
+ const profile={id:"h",name:"Hummus, commercial",basis:"g",source:"USDA FoodData Central",nutrients:{kcal:200,protein:6}};
+ const preset=profilePreset(profile,100,"g",()=>"p");
+ assert.equal(preset.recipe.rows[0].name,"Chickpeas cooked");
+ assert.equal(preset.recipe.rows[0].amount,65);assert.equal(preset.portions.beans,.813);assert.equal(preset.portions.nuts,.429);
+ assert.equal(preset.nutrition.kcal,200);assert.equal(preset.nutrition.protein,6);
+ assert.ok(preset.recipe.rows.every(r=>r.amountEstimated&&/Generic/.test(r.original)));
+ const log=mealSnapshot(preset,[],2);assert.equal(log.portions.beans,1.626);assert.equal(log.nutrition.kcal,400);
+ assert.equal(preparedComposition({name:"Unknown vegetable ready meal"}),null);
+ assert.equal(preparedComposition({name:"Chocolate hummus"}),null);
+ const pizza=profilePreset({...profile,name:"Margherita Pomodori"},300,"g",()=>"p");
+ assert.equal(pizza.portions.refined,3);assert.equal(pizza.portions.vegetables,.863);
+});
+test("declared percentages outrank generic recipes, preserve residual mass and exclude nested estimates",()=>{
+ const declared=declaredIngredientComposition([{text:"Chickpeas",percent:50},{text:"Tahini",percent_estimate:20},{text:"Oil",percent:10,ingredients:[{text:"Sesame seeds",percent:100}]}]);
+ assert.deepEqual(declared.rows,[{name:"Chickpeas",grams:50},{name:"Oil",grams:10},{name:"Unspecified ingredients",grams:40}]);
+ const profile={id:"off:1",name:"Hummus",basis:"g",source:"Open Food Facts",nutrients:{kcal:200},composition:declared.rows,compositionSource:declared.source};
+ const p=profilePreset(profile,200,"g",()=>"p");
+ assert.equal(p.portions.beans,1.25);assert.equal(p.portions.nuts,undefined);assert.equal(p.nutrition.kcal,400);
+ assert.ok(p.recipe.rows.every(r=>r.original.includes("Open Food Facts")));
+ assert.equal(declaredIngredientComposition([{text:"A",percent:60},{text:"B",percent:50}]),null);
+ assert.equal(declaredIngredientComposition([{text:"A",percent_estimate:100}]),null);
+ assert.equal(compositionRows({...profile,basis:"ml"},100).length,1);
+ const off=openFoodProfile({code:"12345678",product_name:"Hummus",nutriments:{},ingredients:[{text:"Chickpeas",percent:50}]});
+ assert.equal(off.composition[0].grams,50);assert.equal(off.composition[1].name,"Unspecified ingredients");
+});
+test("review exposes composition estimate before logging",()=>{
+ const picker=readFileSync(new URL("./FoodSearchChoices.jsx",import.meta.url),"utf8");
+ assert.match(picker,/Food composition ·/);assert.match(picker,/estimateFoodGroups\(previewRows,1\)/);
+ parse(picker,{sourceType:"module",plugins:["jsx"]});
+});
