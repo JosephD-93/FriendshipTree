@@ -77,3 +77,13 @@ test("movement technique schemas cover catalogue names and keep old records unch
  assert.deepEqual(editGymSetVariant([a,b],b.id,flat,b)[0],a);
  assert.throws(()=>validateExerciseRows([{...a,variant:{angle:"invalid"}}]));
 });
+
+import {matchesGoalLift} from "./strengthGoalModel.js";
+test("known technique changes do not falsely satisfy a different strength goal",()=>{
+ const name="Deadlift (Barbell)",variant=defaultVariant(name);
+ assert.equal(matchesGoalLift({name,variant},"deadlift"),true);
+ assert.equal(matchesGoalLift({name,variant:changeVariant(name,variant,"style","sumo")},"deadlift"),false);
+ const bench="Bench Press (Barbell)",flat=defaultVariant(bench);
+ assert.equal(matchesGoalLift({name:bench,variant:changeVariant(bench,flat,"angle","incline")},"bench"),false);
+ assert.equal(matchesGoalLift({name:bench},"bench"),true);
+});
