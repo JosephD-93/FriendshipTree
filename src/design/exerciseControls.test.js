@@ -182,3 +182,18 @@ test("progression uses comparable rep counts, actual dates, unique rows and exac
  const assist=[{...base,id:"x",loadType:"assisted",kg:20},{...base,id:"y",loadType:"assisted",kg:15}];assert.equal(progressionSeries(assist,{...opts,loadType:"assisted"}).points[0].value,15);
  assert.doesNotThrow(()=>transformSync(readFileSync(new URL("StrengthProgression.jsx",import.meta.url),"utf8"),{loader:"jsx"}));
 });
+
+import {makeRatedGymSet} from "./gymWorkoutModel.js";
+test("effort completion writes the initial rating once and later taps preserve set identity",()=>{
+ const set={id:"rated-completion",loadType:"external",kg:"30",reps:"8",setType:"warmup"};
+ const record=makeRatedGymSet(w,event,{name:"Row"},set,now);
+ assert.equal(record.effort,"easy");assert.equal(record.id,set.id);assert.equal(record.setType,"warmup");
+ const next=editGymSetEffort([record],record.id,"effort",nextEffort(record),record);
+ assert.equal(next.length,1);assert.equal(next[0].effort,"standard");assert.equal(next[0].createdAt,record.createdAt);
+ const cleared=editGymSetEffort(next,record.id,"effort","",next[0]);
+ assert.equal(cleared.length,1);assert.equal(cleared[0].effort,undefined);
+ const src=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8");
+ assert.match(src,/<EffortDot pending/);assert.match(src,/Effort colour key/);
+ assert.doesNotMatch(src,/aria-label="Complete set"/);
+ assert.doesNotThrow(()=>transformSync(src,{loader:"jsx"}));
+});
