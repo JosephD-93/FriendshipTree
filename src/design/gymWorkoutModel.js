@@ -67,3 +67,6 @@ export function editGymSetEffort(rows,id,field,value,expected){
  if(JSON.stringify(effortFields(prior))!==JSON.stringify(effortFields(expected)))throw Error("Set effort changed; reopen it before editing");
  return validateExerciseRows(rows.map(r=>r.id===id?replaceSetEffort(r,field,value):r));
 }
+
+// Completion and its first effort rating are one validated journal write.
+export function makeRatedGymSet(w,event,exercise,set,now=new Date()){return makeCompletedGymSet(w,event,exercise,{...set,effort:"easy",rir:undefined,rpe:undefined},now);}
