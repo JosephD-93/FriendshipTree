@@ -1,3 +1,4 @@
+import GoalTrainingReview from "./TrainingGuidance.jsx";
 import StrengthProgression from "./StrengthProgression.jsx";
 import React,{useState} from "react";
 import {MUSCLE_GROUPS} from "./muscleTrainingModel.js";
@@ -25,7 +26,7 @@ export default function StrengthGoals({rows,day}){
  <details open><summary>Strength progression</summary><StrengthProgression key={goal.lift} rows={rows} name={STRENGTH_GOALS[goal.lift].label} names={STRENGTH_GOALS[goal.lift].names} target={goal.kg} to={day}/></details><div className="ft-muscle-topline"><b>Last 7 days</b><small>{result.exactSets} matching lift sets</small></div>
  <small>{start} – {day} · {result.weekly.mapped}/{result.weekly.total} working-view sets mapped</small>
  {result.groups.map(g=><details key={g.id} className="ft-strength-muscle"><summary><span><b>{MUSCLE_GROUPS.find(x=>x[0]===g.id)?.[1]}</b><small>{g.role}</small></span><b>{round(g.sets)}{g.target?"/"+g.target:""}</b></summary>{g.target&&<small>{g.sets>=g.target?"Personal weekly target met":round(g.target-g.sets)+" weighted sets below your personal target"}</small>}<small>Related exercise options: {g.examples.join(", ")}.</small></details>)}
- <small>Warm-up and technique sets are excluded from coverage; unclassified sets are provisionally included. Relevant muscle groups are a qualitative model, not diagnosed weak points. Exercise options are not a prescription to increase load or volume. Compare technique, actual performance and recovery before changing your programme. <a href="https://pubmed.ncbi.nlm.nih.gov/41843416/">ACSM resistance training guidance</a>.</small>
+ <GoalTrainingReview rows={rows} goal={goal} day={day}/><small>Warm-up and technique sets are excluded from coverage; unclassified sets are provisionally included. Relevant muscle groups are a qualitative model, not diagnosed weak points. Exercise options are not a prescription to increase load or volume. Compare technique, actual performance and recovery before changing your programme. <a href="https://pubmed.ncbi.nlm.nih.gov/41843416/">ACSM resistance training guidance</a>.</small>
  </>}
  </section>
 }

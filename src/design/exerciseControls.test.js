@@ -197,3 +197,28 @@ test("effort completion writes the initial rating once and later taps preserve s
  assert.doesNotMatch(src,/aria-label="Complete set"/);
  assert.doesNotThrow(()=>transformSync(src,{loader:"jsx"}));
 });
+
+import {nextSetReview,goalTrainingReview} from "./trainingGuidanceModel.js";
+test("progression review requires repeated comparable green ratings and never treats default easy as proof",()=>{
+ const base={type:"strength",name:"Deadlift (Barbell)",loadType:"external",kg:100,reps:8,repMin:6,repMax:8,effort:"standard",id:"a",day:"2026-12-20",startMs:Date.parse("2026-12-20T10:00:00Z"),createdAt:"2026-12-20T11:00:00Z"};
+ const other={...base,id:"b",day:"2026-12-18",startMs:Date.parse("2026-12-18T10:00:00Z"),createdAt:"2026-12-18T11:00:00Z"};
+ const opt={name:base.name,day:"2026-12-22",now:Date.parse("2026-12-22T12:00:00Z")};
+ assert.equal(nextSetReview([base,other],opt).kind,"consider");
+ assert.equal(nextSetReview([base,{...other,effort:"easy"}],opt).kind,"review");
+ assert.equal(nextSetReview([{...base,effort:"hard"},other],opt).kind,"hold");
+ assert.equal(nextSetReview([{...base,reps:7}],opt).kind,"reps");
+ assert.equal(nextSetReview([{...base,repMin:undefined}],opt).kind,"range");
+ assert.equal(nextSetReview([base,base],opt).kind,"review");
+ assert.equal(nextSetReview([base,other],{...opt,before:other.startMs}).kind,"new");
+ assert.equal(nextSetReview([base,other],{...opt,day:"2027-02-01",now:Date.parse("2027-02-01T12:00:00Z")}).kind,"stale");
+});
+test("goal coverage ranking uses personal gaps and reports recent exposure, not weakness",()=>{
+ const row={type:"strength",name:"Romanian Deadlift",loadType:"external",kg:60,reps:8,id:"a",day:"2026-12-21",startMs:Date.parse("2026-12-21T10:00:00Z"),createdAt:"2026-12-21T11:00:00Z"};
+ const opt={day:"2026-12-22",now:Date.parse("2026-12-22T12:00:00Z")};
+ const goal={lift:"deadlift",kg:200,deadline:"2027-12-31",targets:{hamstrings:5,forearms:5}};
+ const r=goalTrainingReview([row],goal,opt);assert.equal(r.groups.find(g=>g.id==="hamstrings").recentSets,1);assert.equal(r.priorities.length,2);assert.equal(r.lastLift,null);
+ assert.equal(goalTrainingReview([row],{...goal,targets:{}},opt).priorities.length,0);
+ assert.ok(r.missing.some(g=>g.id==="quads"));
+ assert.equal(goalTrainingReview([],goal,opt).progress.weekly.mapped,0);
+ for(const n of ["TrainingGuidance.jsx","GymWorkout.jsx","StrengthGoals.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(n,import.meta.url),"utf8"),{loader:"jsx"}));
+});
