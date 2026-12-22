@@ -45,3 +45,16 @@ test("CoFID descriptive headers work without guide acronyms",()=>{
  const vit=[{number:1,cells:{A:"Food Code",B:"Food Name",D:"Group",E:"Vitamin B12 (µg)",F:"Folate (µg)"}},{number:4,cells:{A:"11-001",B:"Bread",D:"A",E:"0",F:"25"}}];
  assert.deepEqual(cofidProfilesFromSheets([prox,mineral,vit])["cofid:11-001"].nutrients,{kcal:250,protein:9,fiber:4,sugar:0,calcium:50,iron:2,b12:0,folate:25});
 });
+
+test("CoFID mineral tab without code heading joins by unique name and group, never row position",()=>{
+ const h={number:1,cells:{A:"NUMB",B:"NAME",C:"GROUP",D:"KCALS",E:"PROT"}};
+ const prox=[h,{number:4,cells:{A:"11-001",B:"Bread",C:"A",D:"250",E:"9"}},{number:5,cells:{A:"11-002",B:"Rice",C:"A",D:"130",E:"2"}},{number:6,cells:{A:"11-003",B:"Rice",C:"B",D:"135",E:"3"}}];
+ const mineral=[{number:1,cells:{A:"Unrecognised ID",B:"NAME",C:"GROUP",D:"CA",E:"FE"}},{number:4,cells:{A:"11-003",B:"Rice",C:"B",D:"8",E:"1"}},{number:5,cells:{A:"11-001",B:"Bread",C:"A",D:"50",E:"2"}},{number:6,cells:{A:"11-002",B:"Rice",C:"A",D:"5",E:"0"}},{number:7,cells:{B:"Unmatched",C:"A",D:"99",E:"4"}}];
+ const p=cofidProfilesFromSheets([mineral,prox]);assert.equal(Object.keys(p).length,3);
+ assert.equal(p["cofid:11-001"].nutrients.calcium,50);assert.equal(p["cofid:11-002"].nutrients.calcium,5);assert.equal(p["cofid:11-002"].nutrients.iron,0);assert.equal(p["cofid:11-003"].nutrients.calcium,8);
+});
+test("CoFID missing-code sheet refuses ambiguous same name and group",()=>{
+ const h={number:1,cells:{A:"NUMB",B:"NAME",C:"GROUP",D:"KCALS",E:"PROT"}};
+ const p=cofidProfilesFromSheets([[h,{number:4,cells:{A:"11-001",B:"Bread",C:"A",D:"250",E:"9"}},{number:5,cells:{A:"11-002",B:"Bread",C:"A",D:"240",E:"8"}}],[{number:1,cells:{B:"NAME",C:"GROUP",D:"CA"}},{number:4,cells:{B:"Bread",C:"A",D:"50"}}]]);
+ assert.equal(p["cofid:11-001"].nutrients.calcium,undefined);assert.equal(p["cofid:11-002"].nutrients.calcium,undefined);
+});
