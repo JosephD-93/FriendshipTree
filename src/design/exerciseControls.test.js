@@ -197,3 +197,24 @@ test("effort completion writes the initial rating once and later taps preserve s
  assert.doesNotMatch(src,/aria-label="Complete set"/);
  assert.doesNotThrow(()=>transformSync(src,{loader:"jsx"}));
 });
+
+import {progressionPrompt,goalTrainingSuggestions} from "./trainingSuggestionModel.js";
+test("progression requires explicit standard effort and two comparable sessions",()=>{
+ const base={type:"strength",name:"Deadlift (Barbell)",kg:100,reps:8,repMin:8,repMax:10,loadType:"external",effort:"standard",day:"2026-12-19",createdAt:"2026-12-19T12:00:00Z",startMs:Date.parse("2026-12-19T10:00:00Z"),id:"a"};
+ const later={...base,id:"b",day:"2026-12-21",createdAt:"2026-12-21T12:00:00Z",startMs:Date.parse("2026-12-21T10:00:00Z")};
+ const opts={name:base.name,to:"2026-12-22",now:Date.parse("2026-12-22T12:00:00Z")};
+ assert.equal(progressionPrompt([base,later],opts).nextReps,9);
+ assert.equal(progressionPrompt([{...base,reps:10},{...later,reps:10}],opts).kind,"reviewLoad");
+ assert.equal(progressionPrompt([base,{...later,effort:"easy"}],opts).kind,"repeat");
+ assert.equal(progressionPrompt([base,{...later,effort:"hard"}],opts).kind,"review");
+ assert.equal(progressionPrompt([base,{...later,kg:110}],opts).kind,"repeat");
+ assert.equal(progressionPrompt([base,{...later,setType:"warmup"}],opts).kind,"repeat");
+ assert.equal(progressionPrompt([base,later],{...opts,before:later.startMs}).kind,"repeat");
+ assert.equal(progressionPrompt([base,{...later,repMin:undefined}],opts).kind,"repeat");
+ assert.equal(progressionPrompt([base,{...later,day:base.day}],opts).kind,"repeat");
+ const g=goalTrainingSuggestions([base,later],{lift:"deadlift",kg:200,deadline:"",targets:{forearms:10,glutes:2}},{day:opts.to,now:opts.now});
+ assert.equal(g.groups[0].id,"forearms");assert.equal(g.hasTargets,true);assert.equal(g.matchingSets,2);
+ const empty=goalTrainingSuggestions([],{lift:"deadlift",kg:200,deadline:"",targets:{}},{day:opts.to,now:opts.now});
+ assert.equal(empty.hasHistory,false);assert.equal(empty.primary.kind,"baseline");assert.equal(empty.hasTargets,false);
+ assert.doesNotThrow(()=>transformSync(readFileSync(new URL("TrainingSuggestions.jsx",import.meta.url),"utf8"),{loader:"jsx"}));
+});
