@@ -1,16 +1,38 @@
 import {findMealModels,modelRows,profileReference} from "./compositeNutrition.js";
 import {findLocalProfiles} from "./nutritionSeed.js";
-import {makeRecipePreset} from "./recipeNutrition.js";
+import {makeRecipePreset,RECIPE_FIELDS} from "./recipeNutrition.js";
 import {compositionRows,estimateFoodGroups} from "./foodGroupEstimates.js";
+// Count distinct supported source fields, not estimated values or unknowns.
+export function nutrientCount(values={},estimated={}){
+ return new Set(RECIPE_FIELDS.map(([id])=>id).filter(id=>typeof values?.[id]==="number"&&Number.isFinite(values[id])&&values[id]>=0&&!estimated?.[id])).size;
+}
+export function savedNutrientCount(preset){
+ return nutrientCount(preset?.nutrition,preset?.recipe?.estimated||preset?.nutritionProvenance?.estimated);
+}
+export function servingChoices(profile,basis){
+ if(!["g","ml"].includes(basis))return [];
+ return (profile?.portionChoices||[]).flatMap((p,i)=>{
+  const unit=p.unit||"g",amount=Number(p.amount??p.grams);
+  return unit===basis&&Number.isFinite(amount)&&amount>0?[{id:String(i),label:p.label||"Reference portion",amount,unit}]:[];
+ });
+}
+export function consumedAmount(portion,quantity,custom){
+ const n=portion?Number(portion.amount)*Number(quantity):Number(custom);
+ return Number.isFinite(n)&&n>0&&n<=10000?n:null;
+}
+export function scaledSourceNutrients(profile,amount){
+ const n=Number(amount);
+ return Object.fromEntries(RECIPE_FIELDS.map(([id,label,unit])=>[id,{id,label,unit,value:n>0&&Number.isFinite(n)&&typeof profile?.nutrients?.[id]==="number"&&Number.isFinite(profile.nutrients[id])&&profile.nutrients[id]>=0?profile.nutrients[id]*n/100:null}]));
+}
 const norm=s=>String(s||"").toLowerCase().replace(/[’\x27]/g,"").replace(/[^a-z0-9]+/g," ").trim();
 export function foodQueryMatches(name,query){const words=norm(query).split(" ").filter(Boolean),text=norm(name);return words.length>0&&words.every(w=>text.includes(w));}
 export function localFoodChoices(query,profiles={}){
  if(norm(query).length<2)return [];
- const models=findMealModels(query).map(model=>({id:"model:"+model.id,name:model.name,source:"UK meal model",detail:model.reference?.weight?model.reference.weight+" g · estimated composition":"1 burger · estimated composition",model}));
+ const models=findMealModels(query).map(model=>({id:"model:"+model.id,name:model.name,source:"UK meal model",detail:model.reference?.weight?model.reference.weight+" g · estimated composition":"1 burger · estimated composition",model,count:nutrientCount(model.reference?.values)}));
  const matches=[...new Map([...findLocalProfiles(query),...Object.values(profiles).filter(p=>foodQueryMatches([p.name,...(p.aliases||[])].join(" "),query))].filter(p=>p?.id&&Object.keys(p.nutrients||{}).length).map(p=>[p.id,p])).values()].map(profile=>profileChoice(profile));
  return [...models,...matches].slice(0,20);
 }
-export function profileChoice(profile){return {id:profile.id,name:profile.name,source:profile.source==="Open Food Facts"?"OFF":profile.source==="USDA FoodData Central"?"USDA":profile.source||"Saved profile",detail:profile.detail||"Choose serving",profile};}
+export function profileChoice(profile){return {id:profile.id,name:profile.name,source:profile.source==="Open Food Facts"?"OFF":profile.source==="USDA FoodData Central"?"USDA":profile.source||"Saved profile",detail:profile.detail||"Choose serving",profile,count:nutrientCount(profile.nutrients)};}
 export function modelPreset(model,id=()=>crypto.randomUUID()){
  const rows=modelRows(model),portions=estimateFoodGroups(rows,1).portions;
  return makeRecipePreset({id:id(),name:model.name,icon:model.icon,rows,servings:1,reference:model.reference,sourceUrl:model.sourceUrl,portions,groupPortionsMode:"estimated"});
