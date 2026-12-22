@@ -73,27 +73,32 @@ export function ExerciseMuscleDetail({name}){
  return <section className="ft-muscle-panel" aria-label={"Muscles used in "+name}><div className="ft-muscle-topline"><b>{profile.pattern}</b><small>Estimated involvement</small></div><DepthMaps band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/><Legend/><SelectedMuscle selected={selected} headScore={id=>profile.detail[id]} headBand={id=>profile.detail[id]||0} onSelect={toggle}/><GroupRows score={band} headScore={id=>profile.detail[id]} band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/><small>Qualitative anatomical roles, not percentages or measured exertion.</small></section>
 }
 export default function MuscleTraining({rows,day}){
- const [period,setPeriod]=useState("week"),[target,setTarget]=useState(10),[selected,setSelected]=useState(null),[showInfo,setShowInfo]=useState(false);
+ const [period,setPeriod]=useState("week"),[mode,setMode]=useState("working"),[target,setTarget]=useState(10),[selected,setSelected]=useState(null),[showInfo,setShowInfo]=useState(false);
  const weekDay=(new Date(day+"T12:00:00").getDay()+6)%7,days=period==="week"?weekDay+1:period==="today"?1:Number(period),from=shiftExerciseDay(day,1-days);
- const results=useMemo(()=>muscleTraining(rows,{from,to:day}),[rows,from,day]);
+ const results=useMemo(()=>muscleTraining(rows,{from,to:day,mode}),[rows,from,day,mode]);
  // The weekly reference stays fixed during a calendar week; 30-day view scales to duration.
  const goal=period==="30"?target*30/7:target;
  const score=id=>results.groups[id]?.sets||0,band=id=>volumeBand(score(id),goal),headBand=id=>volumeBand(results.heads[id]||0,goal),toggle=id=>setSelected(old=>old===id?null:id);
  const low=MUSCLE_GROUPS.filter(([id])=>score(id)<goal*.25);
- const recent=useMemo(()=>muscleTraining(rows,{from:shiftExerciseDay(day,-1),to:day}),[rows,day]);
+ const recent=useMemo(()=>muscleTraining(rows,{from:shiftExerciseDay(day,-1),to:day,mode}),[rows,day,mode]);
  return <section className="ft-muscle-panel" aria-label="Muscles worked">
  <div className="ft-muscle-topline"><strong>Muscles worked</strong><button type="button" aria-label="Muscle model information" onClick={()=>setShowInfo(v=>!v)}>ⓘ</button></div>
  <div className="ft-muscle-period">{[["today","Today"],["week","This week"],["7","7 days"],["30","30 days"]].map(([id,label])=><button type="button" key={id} aria-pressed={period===id} onClick={()=>setPeriod(id)}>{label}</button>)}</div>
- <div className="ft-muscle-topline"><small>{from} – {day}</small><small>{results.mapped}/{results.total} sets mapped</small></div>
+ <div className="ft-muscle-period ft-muscle-effort-modes">{[["all","All sets"],["working","Working sets"],["demanding","Demanding"]].map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} onClick={()=>setMode(id)}>{label}</button>)}</div>
+ <div className="ft-muscle-topline"><small>{from} – {day}</small><small>{results.mapped}/{results.total} included sets mapped</small></div>
+ <small>{results.recorded} recorded · {results.warmup} warm-up · {results.technique} technique · {results.unclassified} unclassified</small>
+ <small>{results.rated} non-practice sets rated · {results.demanding} demanding · {results.lighter} lighter</small>
+ {mode==="working"&&results.unclassified>0&&<small>Unclassified sets are included provisionally; no effort rating is assumed.</small>}
+ {mode==="demanding"&&<small>Only explicitly rated non-practice sets at RIR 0–3 or RPE 7–10. Unrated sets are omitted, not assumed easy.</small>}
  <DepthMaps band={band} headBand={headBand} selected={selected} onSelect={toggle}/><Legend weekly/>
  <label className="ft-muscle-target">Weekly colour reference <select value={target} onChange={e=>setTarget(Number(e.target.value))}>{[5,8,10,12,15,20].map(n=><option key={n} value={n}>{n} weighted sets</option>)}</select></label>
- {showInfo&&<div className="ft-muscle-explanation"><small>Direct roles count 1, indirect roles 0.5, stabilising roles 0.25 per completed set. The 0.25 is an app-specific approximation; these values do not measure effort, muscle growth, fatigue or strength. All completed sets count because effort and warm-up status are not reliably recorded. The weekly colour reference is a display setting, not a prescription. <a href="https://pubmed.ncbi.nlm.nih.gov/41343037/">Fractional-set research</a> · <a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/11-chapter-review">Anatomy reference</a>.</small></div>}
+ {showInfo&&<div className="ft-muscle-explanation"><small>Direct roles count 1, indirect roles 0.5, stabilising roles 0.25 per completed set. The 0.25 is an app-specific approximation; these values do not measure effort, muscle growth, fatigue or strength. All sets shows every completed set; Working excludes marked warm-ups and technique sets but includes unclassified history. Demanding filters to explicitly rated sets using an adjustable interpretation in future; RIR 0–3 or RPE 7–10 is a descriptive app threshold, not a validated stimulus multiplier. <a href="https://pubmed.ncbi.nlm.nih.gov/38970765/">Proximity-to-failure evidence</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/">ACSM guidance</a>. The weekly colour reference is a display setting, not a prescription. <a href="https://pubmed.ncbi.nlm.nih.gov/41343037/">Fractional-set research</a> · <a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/11-chapter-review">Anatomy reference</a>.</small></div>}
  <SelectedMuscle selected={selected} headScore={id=>results.heads[id]} headBand={headBand} weekly onSelect={toggle}/><GroupRows score={score} headScore={id=>results.heads[id]} band={band} headBand={headBand} selected={selected} onSelect={toggle} weekly/>
  <div className="ft-muscle-topline"><b>Training variety</b><small>{results.exerciseCount} exercises · {results.groupCount}/{MUSCLE_GROUPS.length} groups</small></div>
  <div className="ft-muscle-patterns">{Object.entries(results.patterns).sort((a,b)=>b[1]-a[1]).map(([name,n])=><div key={name}><span>{name}</span><i><i style={{width:100*n/Math.max(1,results.mapped)+"%"}}/></i><b>{n}</b></div>)}</div>
  {results.mapped>0&&low.length>0&&<details><summary>Lower recorded exposure · {low.length} groups</summary><small>{low.map(g=>g[1]).join(", ")}. This does not establish a weakness or imply that all groups need equal volume.</small></details>}
  {results.unknown.length>0&&<details><summary>Unmapped exercises · {results.unknown.length}</summary>{results.unknown.map(x=><div key={x.name}>{x.name} · {x.sets} sets</div>)}</details>}
- {!results.total&&<small>No completed gym sets recorded in this period.</small>}
+ {!results.total&&<small>No sets match this view for the selected period.</small>}
  <details><summary>Recent exposure · last 2 calendar days</summary>{MUSCLE_GROUPS.filter(([id])=>recent.groups[id]?.sets>0).sort((a,b)=>recent.groups[b[0]].sets-recent.groups[a[0]].sets).map(([id,label])=><div className="ft-muscle-topline" key={id}><span>{label}</span><b>{round(recent.groups[id].sets)} weighted sets</b></div>)}{!recent.mapped&&<small>No mapped sets in this period.</small>}<small>Recent training is not a measurement of fatigue or recovery.</small></details><small>Estimates use completed gym sets only. Other activities and unrecorded training are not included.</small>
  </section>
 }

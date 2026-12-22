@@ -21,7 +21,7 @@ export function strengthGoalProgress(rows,goal,{from,to,now=Date.now()}){
  // A recorded multi-rep set is evidence of load lifted, not a maximal attempt.
  // No estimated maximum or deadline forecast without effort/test information.
  const bestLoad=history.slice().sort((a,b)=>b.kg-a.kg||b.reps-a.reps)[0]||null;
- const weekly=muscleTraining(rows,{from,to,now});
+ const weekly=muscleTraining(rows,{from,to,now,mode:"working"});
  const groups=template.groups.map(([id,role,examples])=>({id,role,examples,sets:weekly.groups[id]?.sets||0,target:g.targets[id]??null}));
  return {bestSingle,bestLoad,achieved:!!bestLoad&&bestLoad.kg>=g.kg,weekly,exactSets:history.filter(r=>r.day>=from).length,groups};
 }
