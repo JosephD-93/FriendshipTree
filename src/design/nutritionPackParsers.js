@@ -8,6 +8,11 @@ export async function parseSRArchive(entries){
   const f=foods.get(n.fdc_id),field=fields.get(n.nutrient_id);if(!f||!field)continue;
   const value=convertNutrient(n.amount,units.get(n.nutrient_id),field[1]);if(value!==null)f.nutrients[field[0]]=value;
  }
+ // Optional SR Legacy reference household portions are keyed by FDC ID.
+ if([...entries.keys()].some(k=>k==="food_portion.csv"||k.endsWith("/food_portion.csv"))){
+  const units=new Map();if([...entries.keys()].some(k=>k==="measure_unit.csv"||k.endsWith("/measure_unit.csv")))for(const row of csvObjects(await archiveText(entries,"measure_unit.csv")))units.set(row.id,row.name);
+  for(const row of csvObjects(await archiveText(entries,"food_portion.csv"))){const f=foods.get(row.fdc_id),grams=Number(row.gram_weight);if(!f||!Number.isFinite(grams)||grams<=0)continue;const unit=units.get(row.measure_unit_id);const label=row.portion_description||[row.amount,unit==="undetermined"?"":unit,row.modifier].filter(Boolean).join(" ")||"Recorded portion";(f.portionChoices??=[]).push({grams,unit:"g",label});}
+ }
  const result=Object.fromEntries([...foods.values()].filter(f=>Object.keys(f.nutrients).length).map(f=>[f.id,f]));
  if(Object.keys(result).length<100)throw Error("SR Legacy archive is incomplete or has unexpected columns");
  return result;

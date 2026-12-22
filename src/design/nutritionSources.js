@@ -1,6 +1,7 @@
 import {Capacitor,CapacitorHttp} from "@capacitor/core";
 import {usdaProfile,openFoodProfile,recipeFromStructuredData} from "./recipeNutrition.js";
 import {cacheKey,readNutritionCache,writeNutritionCache,nutritionUsage,recordNutritionUsage,cachedNutritionProfiles} from "./nutritionCache.js";
+import {usdaServingChoices} from "./foodServingModel.js";
 import {surveyComposition} from "./foodGroupEstimates.js";
 export const USDA_KEY_STORAGE="ft_usda_api_key_local";
 export const readUSDAKey=()=>{try{return localStorage.getItem(USDA_KEY_STORAGE)||""}catch{return ""}};
@@ -49,14 +50,14 @@ export async function fetchSurveyFood(id,key=readUSDAKey()){
  return cached("usda-food",id,async()=>{
   const data=await usdaRequest("https://api.nal.usda.gov/fdc/v1/food/"+id+"?"+new URLSearchParams({api_key:key||"DEMO_KEY"}),key);
   const profile=usdaProfile(data);if(!profile)throw Error("Food not found");
-  return {...profile,composition:surveyComposition(data.inputFoods),portionChoices:(data.foodPortions||[]).filter(p=>Number.isFinite(p.gramWeight)&&p.gramWeight>0).slice(0,20).map(p=>({grams:p.gramWeight,label:p.portionDescription||p.modifier||p.measureUnit?.name||"Recorded portion"}))};
+  return {...profile,composition:surveyComposition(data.inputFoods),portionChoices:usdaServingChoices(data)};
  });
 }
 export async function fetchUSDA(id,key=readUSDAKey()){return fetchSurveyFood(id,key)}
 export async function findBarcode(code){
  const id=String(code||"").trim();if(!/^\d{8,14}$/.test(id))throw Error("Enter the 8–14 digits printed under the barcode");
- return cached("barcode-composition-v2",id,async()=>{
-  const data=await get("https://world.openfoodfacts.org/api/v2/product/"+id+".json?fields=code,product_name,brands,nutriments,nutrition_data_per,ingredients");
+ return cached("barcode-composition-v3",id,async()=>{
+  const data=await get("https://world.openfoodfacts.org/api/v2/product/"+id+".json?fields=code,product_name,brands,nutriments,nutrition_data_per,ingredients,serving_size,serving_quantity,serving_quantity_unit,product_quantity,product_quantity_unit");
   const profile=openFoodProfile(data.product);if(data.status!==1||!profile)throw Error("Product not found in Open Food Facts");return profile;
  }).catch(error=>{const legacy=readNutritionCache(localStorage,cacheKey("barcode",id))||getCachedProfiles()["off:"+id];if(legacy)return {...legacy,cached:true};throw error});
 }
@@ -71,4 +72,4 @@ export async function importRecipeURL(value){
 }
 
 // Legacy full-text endpoint; explicit user search only, with barcode lookup as fallback.
-export async function searchPackagedFoods(query){const term=String(query||"").trim().slice(0,100);if(!term)throw Error("Enter a product name");const params=new URLSearchParams({search_terms:term,search_simple:"1",action:"process",json:"1",page_size:"12",fields:"code,product_name,brands,nutriments,nutrition_data_per,ingredients"});return cached("off-search-composition-v2",term,async()=>{const data=await get("https://uk.openfoodfacts.org/cgi/search.pl?"+params);return (Array.isArray(data.products)?data.products:[]).map(openFoodProfile).filter(Boolean)},7*86400000);}
+export async function searchPackagedFoods(query){const term=String(query||"").trim().slice(0,100);if(!term)throw Error("Enter a product name");const params=new URLSearchParams({search_terms:term,search_simple:"1",action:"process",json:"1",page_size:"12",fields:"code,product_name,brands,nutriments,nutrition_data_per,ingredients,serving_size,serving_quantity,serving_quantity_unit,product_quantity,product_quantity_unit"});return cached("off-search-composition-v3",term,async()=>{const data=await get("https://uk.openfoodfacts.org/cgi/search.pl?"+params);return (Array.isArray(data.products)?data.products:[]).map(openFoodProfile).filter(Boolean)},7*86400000);}
