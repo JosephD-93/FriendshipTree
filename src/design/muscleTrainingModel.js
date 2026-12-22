@@ -134,25 +134,37 @@ family("Combined pull","Full body","Other","overhead","back:4 core:4 shoulders:3
 export const MUSCLE_EXERCISES=Object.freeze(catalog);
 // Only explicit aliases, no substring guesses for a personal exercise.
 for(const [alias,name] of [["deadlift","Deadlift (Barbell)"],["rdl","Romanian Deadlift"],["bench press","Bench Press (Barbell)"],["squat","Squat (Barbell)"],["lat pull down","Lat Pulldown"],["pull up","Pull-up"],["push up","Push-up"],["cable flye","Cable Fly"],["leg curls","Leg Curl"],["barbell row","Bent-over Row (Barbell)"]])aliases.set(muscleNameKey(alias),aliases.get(muscleNameKey(name)));
-export const muscleProfile=(name,variant)=>{
+export function validateMuscleEmphasis(value){if(!value||typeof value!=="object"||Array.isArray(value)||!Object.keys(value).length||Object.entries(value).some(([id,n])=>!HEAD_GROUP.has(id)||!Number.isInteger(n)||n<1||n>5))throw Error("Invalid personal muscle emphasis");return value;}
+export const muscleProfile=(name,variant,emphasis)=>{
  const base=aliases.get(muscleNameKey(name))||null,p=variantProfile(base,variant);
- if(!p||p===base)return p;
+ if(!p)return null;
  const roles={...p.roles};for(const [id,n] of Object.entries(p.detail)){const group=HEAD_GROUP.get(id);if(group&&n>0)roles[group]=Math.max(roles[group]||0,n);}
- return {...p,roles};
+ if(!emphasis||!Object.keys(emphasis).length)return p===base?p:{...p,roles};
+ const personal=validateMuscleEmphasis(emphasis),detail={...p.detail,...personal};
+ // Preserve any broad role not explained by head mapping, then recalculate
+ // the group from its detailed roles. Personal estimates are not EMG.
+ for(const [id,,heads] of MUSCLE_GROUPS){
+  if(!heads.some(([h])=>Object.hasOwn(personal,h)))continue;
+  const originalMax=Math.max(0,...heads.map(([h])=>p.detail[h]||0));
+  const broad=(roles[id]||0)>originalMax?roles[id]:0;
+  const n=Math.max(broad,...heads.map(([h])=>detail[h]||0));
+  if(n>0)roles[id]=n;
+ }
+ return {...p,roles,detail,personalEmphasis:{...personal}};
 };
 export const roleWeight=n=>n>=4?1:n>=2?.5:n===1?.25:0;
 export const volumeBand=(n,target=10)=>n<=0?0:n/target>=1?5:n/target>=.75?4:n/target>=.5?3:n/target>=.25?2:1;
 export function muscleTraining(rows,{from,to,now=Date.now(),mode="all"}={}){
- const groups={},heads={},patterns={},unknown=new Map(),seen=new Set(),exercises=new Set();let mapped=0,total=0,recorded=0,warmup=0,technique=0,unclassified=0,rated=0,demanding=0,lighter=0;
+ const groups={},heads={},patterns={},unknown=new Map(),seen=new Set(),exercises=new Set();let personalized=0,mapped=0,total=0,recorded=0,warmup=0,technique=0,unclassified=0,rated=0,demanding=0,lighter=0;
  for(const r of rows){
   if(r.type!=="strength"||!r.id||seen.has(r.id)||!Number.isInteger(r.reps)||r.reps<1||r.day<from||r.day>to||!Number.isFinite(Date.parse(r.createdAt))||Date.parse(r.createdAt)>now)continue;
   seen.add(r.id);recorded++;if(r.setType==="warmup")warmup++;if(r.setType==="technique")technique++;if(!r.setType)unclassified++;
   const effort=effortBand(r);if(!isPracticeSet(r)&&effort!=="unknown"){rated++;if(effort==="demanding")demanding++;else lighter++;}
-  if(!includeTrainingSet(r,mode))continue;total++;const p=muscleProfile(r.name,r.variant);
+  if(!includeTrainingSet(r,mode))continue;total++;const p=muscleProfile(r.name,r.variant,r.emphasis);
   if(!p){unknown.set(r.name,(unknown.get(r.name)||0)+1);continue;}
-  mapped++;exercises.add(p.name);patterns[p.pattern]=(patterns[p.pattern]||0)+1;
+  mapped++;if(p.personalEmphasis)personalized++;exercises.add(p.name);patterns[p.pattern]=(patterns[p.pattern]||0)+1;
   for(const [id,n] of Object.entries(p.roles)){const g=groups[id]??={sets:0,direct:0,indirect:0,stabilising:0};g.sets+=roleWeight(n);if(n>=4)g.direct++;else if(n>=2)g.indirect++;else g.stabilising++;}
   for(const [id,n] of Object.entries(p.detail))heads[id]=(heads[id]||0)+roleWeight(n);
  }
- return {groups,heads,patterns,unknown:[...unknown].map(([name,sets])=>({name,sets})),mapped,total,recorded,warmup,technique,unclassified,rated,demanding,lighter,exerciseCount:exercises.size,groupCount:Object.values(groups).filter(g=>g.direct>0||g.indirect>0).length};
+ return {groups,heads,patterns,personalized,unknown:[...unknown].map(([name,sets])=>({name,sets})),mapped,total,recorded,warmup,technique,unclassified,rated,demanding,lighter,exerciseCount:exercises.size,groupCount:Object.values(groups).filter(g=>g.direct>0||g.indirect>0).length};
 }

@@ -1,3 +1,4 @@
+import {PersonalEmphasisEditor} from "./PersonalExerciseSettings.jsx";
 import React,{useMemo,useState} from "react";
 import {MUSCLE_GROUPS,MUSCLE_COLOURS,ROLE_LABELS,muscleProfile,muscleTraining,volumeBand} from "./muscleTrainingModel.js";
 import {MUSCLE_LAYERS,ANATOMY_ATTACHMENTS} from "./muscleAnatomyLayers.js";
@@ -65,12 +66,12 @@ function SelectedMuscle({selected,headScore,headBand,weekly,onSelect}){const gro
 function GroupRows({score,headScore,band,headBand,selected,onSelect,weekly=false}){
  return <div className="ft-muscle-groups">{MUSCLE_GROUPS.map(([id,label,heads])=>{const value=score(id),open=selected===id;return <React.Fragment key={id}><button className="ft-muscle-group" type="button" aria-expanded={open} onClick={()=>onSelect(id)}><i style={{background:palette(band(id))}}/><b>{label}</b><small>{weekly?round(value)+" weighted sets":ROLE_LABELS[value||0]}</small><span aria-hidden="true">{open?"−":"+"}</span></button></React.Fragment>})}</div>
 }
-export function ExerciseMuscleDetail({name,variant}){
- const profile=muscleProfile(name,variant),[selected,setSelected]=useState(null);
+export function ExerciseMuscleDetail({name,variant,emphasis,onEmphasisChange,disabled=false}){
+ const profile=muscleProfile(name,variant,emphasis),[selected,setSelected]=useState(null);
  const toggle=id=>setSelected(old=>old===id?null:id);
  if(!profile)return <small>No muscle model for this exercise yet. It will remain unclassified.</small>;
  const band=id=>profile.roles[id]||0;
- return <section className="ft-muscle-panel" aria-label={"Muscles used in "+name}><div className="ft-muscle-topline"><b>{profile.pattern}</b><small>Estimated involvement</small></div><DepthMaps band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/><Legend/><SelectedMuscle selected={selected} headScore={id=>profile.detail[id]} headBand={id=>profile.detail[id]||0} onSelect={toggle}/><GroupRows score={band} headScore={id=>profile.detail[id]} band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/>{profile.changes?.length>0&&<details><summary>Why the emphasis changes</summary>{profile.changes.map(t=><small key={t}>{t}</small>)}</details>}<small>Qualitative anatomical roles, not percentages or measured exertion.</small></section>
+ return <section className="ft-muscle-panel" aria-label={"Muscles used in "+name}><div className="ft-muscle-topline"><b>{profile.pattern}</b><small>{profile.personalEmphasis?"Personal estimate":"Estimated involvement"}</small></div><DepthMaps band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/><Legend/>{onEmphasisChange&&<PersonalEmphasisEditor name={name} variant={variant} emphasis={emphasis} selectedGroup={selected} onChange={onEmphasisChange} disabled={disabled}/>}<SelectedMuscle selected={selected} headScore={id=>profile.detail[id]} headBand={id=>profile.detail[id]||0} onSelect={toggle}/><GroupRows score={band} headScore={id=>profile.detail[id]} band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/>{profile.changes?.length>0&&<details><summary>Why the emphasis changes</summary>{profile.changes.map(t=><small key={t}>{t}</small>)}</details>}<small>Qualitative anatomical roles, not percentages or measured exertion.</small></section>
 }
 export default function MuscleTraining({rows,day}){
  const [period,setPeriod]=useState("week"),[mode,setMode]=useState("working"),[target,setTarget]=useState(10),[selected,setSelected]=useState(null),[showInfo,setShowInfo]=useState(false);
@@ -86,7 +87,7 @@ export default function MuscleTraining({rows,day}){
  <div className="ft-muscle-period">{[["today","Today"],["week","This week"],["7","7 days"],["30","30 days"]].map(([id,label])=><button type="button" key={id} aria-pressed={period===id} onClick={()=>setPeriod(id)}>{label}</button>)}</div>
  <details><summary>Filter sets</summary><div className="ft-muscle-period ft-muscle-effort-modes">{[["all","All sets"],["working","Working sets"],["demanding","Demanding"]].map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} onClick={()=>setMode(id)}>{label}</button>)}</div></details>
  <div className="ft-muscle-topline"><small>{from} – {day}</small><small>{results.mapped}/{results.total} included sets mapped</small></div>
- <small>{results.recorded} recorded · {results.warmup} warm-up · {results.technique} technique · {results.unclassified} unclassified</small>
+ {results.personalized>0&&<small>{results.personalized} included sets use recorded personal emphasis adjustments.</small>}<small>{results.recorded} recorded · {results.warmup} warm-up · {results.technique} technique · {results.unclassified} unclassified</small>
  <small>{results.rated} non-practice sets rated · {results.demanding} demanding · {results.lighter} lighter</small>
  {mode==="working"&&results.unclassified>0&&<small>Unclassified sets are included provisionally; no effort rating is assumed.</small>}
  {mode==="demanding"&&<small>Only hard and maximum-effort non-practice sets, including earlier demanding ratings. Unrated sets are omitted, not assumed easy.</small>}
