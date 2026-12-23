@@ -246,6 +246,7 @@ test("full-body rendered data requires skeleton provenance, lower-body roles and
  coverage.bone=[52734,52735,52748,52788,52789,16586,16587,24474,24475,24477,24478,24480,24481,23464,23465,23467,23468].map(id=>({fma:"FMA"+id,element:"FJ"+id,name:"bone"}));
  const p={schema:2,source:"BodyParts3D 4.0",region:"full-body",attribution:PACK_ATTRIBUTION,width:960,height:960,roles,coverage,missingRoles:FULL_BODY_ROLES.filter(r=>!roles.includes(r)),views:FULL_BODY_VIEWS.map(([id])=>({id,layers}))};
  assert.equal(validateRenderedPack(p),p);assert.equal(viewsForPack(p).length,6);assert.equal(rolesForPack(p),roles);
+ const hd={...p,schema:3,width:1920,height:1920};assert.equal(validateRenderedPack(hd),hd);assert.equal(viewsForPack(hd).length,6);assert.equal(rolesForPack(hd),roles);assert.throws(()=>validateRenderedPack({...hd,width:960,height:960}));assert.throws(()=>validateRenderedPack({...p,width:1920,height:1920}));
  assert.throws(()=>validateRenderedPack({...p,coverage:{...coverage,bone:coverage.bone.slice(1)}}));
  assert.throws(()=>validateRenderedPack({...p,missingRoles:[]}));
  assert.equal(preferredRenderedView(id=>id==="gluteMax"?5:0),"back");
@@ -301,4 +302,36 @@ test("discard only removes newly logged sets from the selected workout",()=>{
  const baseline=row(w,"prior",0),added=row(w,"added",2),unrelated=row(other,"other",3),all=[baseline,added,unrelated],plan={startedAt:w.startMs+60000,discardBaseline:[baseline.id]};
  assert.deepEqual(discardGymSessionRows(all,w,null,plan),[baseline,unrelated]);
  assert.throws(()=>discardGymSessionRows(all,w,null,{startedAt:plan.startedAt}),/safe discard baseline/);
+});
+
+import {REGIONAL_GROUPS,preferredFocusGroup,focusAngle,regionCrop} from "./anatomyRegionalFocus.js";
+test("rendered anatomy close-ups cover every catalogue group with appropriate automatic focus",()=>{
+ assert.deepEqual(REGIONAL_GROUPS.slice(1).map(g=>g[0]),MUSCLE_GROUPS.map(g=>g[0]));
+ assert.equal(preferredFocusGroup(id=>muscleProfile("Bench Press (Barbell)").roles[id]),"chest");
+ assert.equal(preferredFocusGroup(id=>muscleProfile("Lat Pulldown").roles[id]),"back");
+ assert.equal(preferredFocusGroup(id=>muscleProfile("Leg Extension").roles[id]),"quads");
+ assert.equal(preferredFocusGroup(id=>muscleProfile("Seated Calf Raise").roles[id]),"calves");
+ assert.equal(preferredFocusGroup(()=>0),"full");
+ assert.equal(focusAngle("chest","pecMinor"),"front");
+ assert.equal(focusAngle("back","lats"),"back");
+ assert.equal(focusAngle("shoulders","deltRear"),"back");
+ assert.equal(focusAngle("shoulders","deltFront"),"front");
+ assert.equal(focusAngle("calves","soleus"),"back");
+ for(const [group,,heads] of MUSCLE_GROUPS){
+  const layers=heads.map(([role],i)=>({role,x:100+i*12,y:200+i*8,w:25,h:50}));
+  const crop=regionCrop({layers:[...layers,{role:"bone",x:0,y:0,w:960,h:960}]},960,960,group);
+  assert.equal(crop.available,true,group);
+  assert.ok(crop.w<960&&crop.h<960,group);
+  for(const l of layers)assert.ok(crop.x<=l.x&&crop.y<=l.y&&crop.x+crop.w>=l.x+l.w&&crop.y+crop.h>=l.y+l.h,group);
+  assert.ok(["front","back"].includes(focusAngle(group,null)));
+ }
+ assert.deepEqual(regionCrop({layers:[]},640,640,"glutes"),{x:0,y:0,w:640,h:640,available:false});
+ assert.deepEqual(regionCrop({layers:[]},1920,1920,"full"),{x:0,y:0,w:1920,h:1920,available:true});
+ const crop=regionCrop({layers:[{role:"pecClav",x:0,y:1900,w:20,h:20}]},1920,1920,"chest");
+ assert.ok(crop.x===0&&crop.y+crop.h===1920&&crop.available);
+ const rendered=readFileSync(new URL("RenderedAnatomyView.jsx",import.meta.url),"utf8"),main=readFileSync(new URL("MuscleTraining.jsx",import.meta.url),"utf8");
+ assert.ok(rendered.includes('aria-label="Anatomical region"')&&rendered.includes('ctx.translate(-crop.x,-crop.y)')&&rendered.includes('width={crop.w} height={crop.h}'));
+ assert.ok(main.includes('autoGroup={autoGroup}')&&main.includes('onInspect={onInspect} autoFocus'));
+ assert.doesNotThrow(()=>transformSync(rendered,{loader:"jsx"}));
+ assert.doesNotThrow(()=>transformSync(main,{loader:"jsx"}));
 });

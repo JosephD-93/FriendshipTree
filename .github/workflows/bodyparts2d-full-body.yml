@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: bodyparts2d-full-body-v1
+  group: bodyparts2d-full-body-v2
   cancel-in-progress: false
 jobs:
   render:
@@ -26,24 +26,24 @@ jobs:
       - name: Install rendering dependencies
         run: python -m pip install numpy==2.2.6 numba==0.61.2 Pillow==11.3.0
       - name: Resolve licensed source anatomy and render six angles
-        run: python scripts/build-full-body-anatomy.py --out dist-anatomy/bodyparts2d-full-body-v1.json.gz
+        run: python scripts/build-full-body-anatomy.py --size 1920 --out dist-anatomy/bodyparts2d-full-body-v2.json.gz
       - name: Install app reader dependencies
         run: npm ci --ignore-scripts
       - name: Validate actual generated full-body pack
         run: |
-          node --input-type=module -e 'import {readFileSync} from "node:fs";import {decodeRenderedPack} from "./src/design/bodyparts2dPack.js";const p=await decodeRenderedPack(new Blob([readFileSync("dist-anatomy/bodyparts2d-full-body-v1.json.gz")]));console.log("Validated",p.region,p.roles,"unavailable",p.missingRoles);if(p.schema!==2)throw Error("Expected full-body data")'
+          node --input-type=module -e 'import {readFileSync} from "node:fs";import {decodeRenderedPack} from "./src/design/bodyparts2dPack.js";const p=await decodeRenderedPack(new Blob([readFileSync("dist-anatomy/bodyparts2d-full-body-v2.json.gz")]));console.log("Validated",p.region,p.roles,"unavailable",p.missingRoles);if(p.schema!==3||p.width!==1920)throw Error("Expected full-body data")'
       - uses: actions/upload-artifact@v4
         with:
-          name: bodyparts2d-full-body-v1
-          path: dist-anatomy/bodyparts2d-full-body-v1.json.gz
+          name: bodyparts2d-full-body-v2
+          path: dist-anatomy/bodyparts2d-full-body-v2.json.gz
       - name: Publish validated optional anatomy data
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          tag=bodyparts2d-full-body-v1
+          tag=bodyparts2d-full-body-v2
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Immutable version already published."
             exit 0
           fi
-          gh release create "$tag" dist-anatomy/bodyparts2d-full-body-v1.json.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "Optional rendered full-body anatomy v1 (not APK)" --notes "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International. Source https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html . Adaptation: orthographic rasterisation and lighting; separate colourable images. Includes skull, skeleton and required lower-body roles. Exact included and unavailable roles are recorded in the pack."
+          gh release create "$tag" dist-anatomy/bodyparts2d-full-body-v2.json.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "Optional rendered full-body anatomy v2 · high-resolution (not APK)" --notes "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International. Source https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html . Adaptation: orthographic rasterisation and lighting; separate colourable images. 1920 × 1920 source renders for detailed regional crops. Includes skull, skeleton and required lower-body roles. Exact included and unavailable roles are recorded in the pack."
