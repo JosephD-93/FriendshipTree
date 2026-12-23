@@ -31,12 +31,13 @@ export function combinedRecipe(rows,{id,name}){
  return {id,name:name.trim().slice(0,200),icon:rows[0].iconId||"meal",kind:rows[0].kind,ingredients:[],portions,nutrition,favourite:false,components:[{name:name.trim().slice(0,200),iconId:rows[0].iconId||"meal",role:"main"}],combinedIngredients:rows.map(r=>({name:nameOf(r),sourceId:r.id})),inputWeight:grams,...(allQuantified&&ingredients.length?{recipe:{...provenance,servings:1,rows:ingredients,sourceUrl:"",groupPortionsMode:"manual"}}:{nutritionProvenance:provenance})};
 }
 export function makeCombinedBatch(rows,options){
- const {id,name,cookedWeight,day}=options;
+ const {id,name,cookedWeight,day,totalServings=1}=options;
  const recipe=combinedRecipe(rows,{id:"recipe:"+id,name});
  if(rows.some(r=>r.day!==day)||new Set(rows.map(r=>r.id)).size!==rows.length)throw Error("Choose distinct foods from this day");
  const weight=cookedWeight===""||cookedWeight==null?null:Number(cookedWeight);
  if(weight!==null&&(!Number.isFinite(weight)||weight<=0||weight>100000))throw Error("Enter a valid cooked batch weight");
- return {id,day,preparedAt:Date.now(),recipe,cookedWeight:weight,originalIds:rows.map(r=>r.id),discardedFraction:0};
+ const servings=Number(totalServings);if(!Number.isFinite(servings)||servings<=0||servings>1000)throw Error("Enter a positive number of batch servings");
+ return {id,day,preparedAt:Date.now(),recipe,cookedWeight:weight,totalServings:servings,originalIds:rows.map(r=>r.id),discardedFraction:0};
 }
 export function batchRemaining(batch,logs){
  const consumed=logs.filter(r=>r.batchId===batch.id).reduce((s,r)=>s+(valid(r.batchFraction)?r.batchFraction:0),0);
@@ -51,7 +52,7 @@ export function availableBatches(batches,logs){
 export function fractionOfBatch(value,unit,batch){
  const n=Number(value);
  if(!Number.isFinite(n)||n<=0)throw Error("Enter how much you ate");
- const fraction=unit==="percent"?n/100:unit==="grams"?n/(batch.cookedWeight||NaN):n;
+ const fraction=unit==="percent"?n/100:unit==="grams"?n/(batch.cookedWeight||NaN):unit==="servings"?n/(batch.totalServings||1):unit==="fraction"?n:NaN;
  if(!Number.isFinite(fraction)||fraction<=0||fraction>1+EPS)throw Error("Choose a portion up to the whole batch");
  return Math.min(1,fraction);
 }
@@ -78,4 +79,18 @@ export function consumeBatch(logs,batch,options){
  const row=batchFoodLog(batch,options);
  if(logs.some(r=>r.id===row.id))throw Error("Meal already logged");
  return [...logs,row].sort((a,b)=>b.timestamp-a.timestamp);
+}
+
+export function reviseBatchConsumption(logs,batch,id,fraction){
+ const old=logs.find(r=>r.id===id&&r.batchId===batch.id);
+ if(!old)throw Error("Meal no longer exists");
+ const max=batchRemaining(batch,logs.filter(r=>r.id!==id));
+ if(max.overdrawn||fraction>max.remaining+EPS)throw Error("Not enough remaining to increase this portion");
+ const scaled=batchFoodLog(batch,{id,day:old.day,time:old.time,fraction,mealCategory:old.mealCategory});
+ return logs.map(r=>r===old?{...old,...scaled,timestamp:old.timestamp}:r);
+}
+export function discardRemainingBatch(batch,logs){
+ const state=batchRemaining(batch,logs);
+ if(state.overdrawn)throw Error("Batch has conflicting consumption records");
+ return {...batch,discardedFraction:(batch.discardedFraction||0)+state.remaining};
 }
