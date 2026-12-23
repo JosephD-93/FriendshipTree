@@ -266,3 +266,17 @@ test("functional training distinguishes potential benefits, recorded exposure an
  assert.deepEqual(goalSuggestions([],exposure),[]);
  assert.doesNotThrow(()=>transformSync(readFileSync(new URL("FunctionalTraining.jsx",import.meta.url),"utf8"),{loader:"jsx"}));
 });
+
+test("compact gym layout keeps one pinned header and inputs before technique and muscle detail",()=>{
+ const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
+ const gym=read("GymWorkout.jsx"),journal=read("ExerciseJournal.jsx"),workout=read("WorkoutDetails.jsx"),tech=read("PulldownTechnique.jsx"),rendered=read("RenderedAnatomyView.jsx");
+ assert.ok(gym.includes("createPortal(headerControls,headerTarget)")&&gym.includes('aria-label="Add exercises"')&&gym.includes('role="timer"'));
+ assert.ok(!gym.includes('{elapsed&&')&&workout.includes('kind==="strength"?"Gym workout":"Climbing"'));
+ assert.ok(journal.includes("ft-gym-start-time")&&journal.includes("gymHeaderTarget"));
+ assert.ok(gym.indexOf('<div className="ft-gym-table">')<gym.indexOf('<PulldownTechnique compact name={e.name}'));
+ assert.ok(gym.indexOf('<PulldownTechnique compact name={e.name}')<gym.indexOf('<MuscleSummary profile='));
+ assert.ok(gym.includes("setLines(n=>n%3+1)")&&gym.includes("onCollapse={()=>setMuscleOpen(null)}"));
+ assert.ok(tech.includes('changeVariant(name,v,id,next[0])')&&tech.includes("ft-technique-square"));
+ assert.ok(rendered.indexOf("infoOpen&&<div")<rendered.indexOf("Manage anatomy downloads"));
+ for(const file of ["GymWorkout.jsx","ExerciseJournal.jsx","WorkoutDetails.jsx","PulldownTechnique.jsx","TechniqueIcon.jsx","RenderedAnatomyView.jsx"])assert.doesNotThrow(()=>transformSync(read(file),{loader:"jsx"}));
+});
