@@ -50,8 +50,10 @@ export function activeGymTimer(plan,rows,now=Date.now()){
  const start=last?Date.parse(last.createdAt):plan.startedAt;
  const elapsed=Number.isFinite(start)?Math.max(0,Math.floor((now-start)/1000)):0;
  const exercise=last&&plan.exercises.find(e=>gymNameKey(e.name)===gymNameKey(last.name));
- const remaining=last&&plan.skippedRestId!==last.id?Math.max(0,(exercise?.restSeconds??120)-elapsed):0;
- return {last,elapsed,remaining,label:remaining>0?"Rest":last?"Since last set":"Workout"};
+ const target=exercise?.restSeconds??120;
+ const remaining=last&&plan.skippedRestId!==last.id?Math.max(0,target-elapsed):0;
+ const restPhase=!last||target===0?"neutral":elapsed<target-15?"neutral":elapsed<=target+15?"near":"over";
+ return {last,elapsed,remaining,target,restPhase,label:remaining>0?"Rest":last?"Since last set":"Workout"};
 }
 export function editCompletedGymField(rows,id,field,value,expected){
  if(!["kg","reps"].includes(field))throw Error("Unsupported set field");

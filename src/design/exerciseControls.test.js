@@ -261,3 +261,26 @@ test("workout planner selects distinct relevant exercises and honours equipment,
  const known=workoutOptions([row],{...opt,limit:12});assert.ok(known.options.some(e=>e.name==="Romanian Deadlift"&&e.previous?.kg===90));
  for(const name of ["WorkoutPlanner.jsx","ExerciseOverview.jsx","GymWorkout.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(name,import.meta.url),"utf8"),{loader:"jsx"}));
 });
+
+test("rest timer counts from the last logged set and marks the inclusive 15-second target window",()=>{
+ const plan={startedAt:+now-60000,exercises:[{name:"Row",restSeconds:120}]};
+ const record={name:"Row",id:"rest-test",createdAt:now.toISOString()};
+ for(const [seconds,phase] of [[0,"neutral"],[104,"neutral"],[105,"near"],[120,"near"],[135,"near"],[136,"over"],[240,"over"]]){
+  const timer=activeGymTimer(plan,[record],+now+seconds*1000);
+  assert.equal(timer.elapsed,seconds);assert.equal(timer.restPhase,phase);assert.equal(timer.target,120);
+ }
+ assert.equal(activeGymTimer(plan,[],+now).restPhase,"neutral");
+ assert.equal(activeGymTimer({...plan,exercises:[{name:"Row",restSeconds:0}]},[record],+now+200000).restPhase,"neutral");
+ assert.equal(activeGymTimer({...plan,skippedRestId:record.id},[record],+now+10000).remaining,0);
+});
+test("workout header puts bare start time before green session duration and elapsed chair timer; library controls stay outside list",()=>{
+ const src=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("GymWorkout.css",import.meta.url),"utf8"),details=readFileSync(new URL("WorkoutDetails.jsx",import.meta.url),"utf8");
+ assert.ok(details.includes("<strong>Workout</strong>")&&!details.includes("Calendar start"));
+ const row=src.slice(src.indexOf('className="ft-gym-time-row"'),src.indexOf('className="ft-gym-window-actions"'));
+ assert.ok(row.indexOf('className="ft-gym-start-time"')<row.indexOf('className="ft-gym-clock"')&&row.indexOf('className="ft-gym-clock"')<row.indexOf('ft-gym-header-timer'));
+ assert.ok(row.includes('fmt(timer.elapsed)')&&row.includes('timer.restPhase')&&row.includes('M6 12V4'));
+ const controls=src.indexOf('className="ft-gym-library-controls"'),search=src.indexOf('aria-label="Search exercises"'),list=src.indexOf('className="ft-gym-library-list"');
+ assert.ok(controls<search&&search<list);
+ assert.ok(css.includes(".ft-gym-scroll:has(.ft-gym-workout.is-library)")&&css.includes("max-height:none;overflow-y:auto"));
+ assert.doesNotThrow(()=>transformSync(src,{loader:"jsx"}));
+});
