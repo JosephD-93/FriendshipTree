@@ -1,3 +1,4 @@
+import {OLYMPIC_LIFTS,OLYMPIC_ALIASES} from "./olympicWeightlifting.js";
 import {variantProfile} from "./exerciseVariants.js";
 import {effortBand,isPracticeSet,includeTrainingSet} from "./setEffortModel.js";
 // Version 1: anatomical roles, not measured EMG or personal muscle activation.
@@ -131,9 +132,10 @@ family("Trunk stability","Core","Bodyweight","crunch","core:5 glutes:3","oblique
 family("Trunk stability","Core","Bodyweight","crunch","core:5 back:3 shoulders:3","rectus:5 transverse:4 lats:3","Ab Wheel Rollout");
 family("Combined push","Full body","Barbell","squat","quads:5 glutes:4 shoulders:5 triceps:4 core:3","vastLat:5 vastMed:5 vastInt:5 gluteMax:4 deltFront:5 triLateral:4","Thruster");
 family("Combined pull","Full body","Other","overhead","back:4 core:4 shoulders:3 glutes:3","lats:4 rectus:4 oblique:3","Ball Slam");
+for(const e of OLYMPIC_LIFTS)family(e.pattern,"Olympic weightlifting","Barbell",e.pose,e.roles,e.heads,e.name);
 export const MUSCLE_EXERCISES=Object.freeze(catalog);
 // Only explicit aliases, no substring guesses for a personal exercise.
-for(const [alias,name] of [["deadlift","Deadlift (Barbell)"],["rdl","Romanian Deadlift"],["bench press","Bench Press (Barbell)"],["squat","Squat (Barbell)"],["lat pull down","Lat Pulldown"],["pull up","Pull-up"],["push up","Push-up"],["cable flye","Cable Fly"],["leg curls","Leg Curl"],["barbell row","Bent-over Row (Barbell)"]])aliases.set(muscleNameKey(alias),aliases.get(muscleNameKey(name)));
+for(const [alias,name] of [...OLYMPIC_ALIASES,["deadlift","Deadlift (Barbell)"],["rdl","Romanian Deadlift"],["bench press","Bench Press (Barbell)"],["squat","Squat (Barbell)"],["lat pull down","Lat Pulldown"],["pull up","Pull-up"],["push up","Push-up"],["cable flye","Cable Fly"],["leg curls","Leg Curl"],["barbell row","Bent-over Row (Barbell)"]])aliases.set(muscleNameKey(alias),aliases.get(muscleNameKey(name)));
 export function validateMuscleEmphasis(value){if(!value||typeof value!=="object"||Array.isArray(value)||!Object.keys(value).length||Object.entries(value).some(([id,n])=>!HEAD_GROUP.has(id)||!Number.isInteger(n)||n<1||n>5))throw Error("Invalid personal muscle emphasis");return value;}
 export const muscleProfile=(name,variant,emphasis)=>{
  const base=aliases.get(muscleNameKey(name))||null,p=variantProfile(base,variant);
