@@ -15,6 +15,7 @@ sys.path.insert(0,str(HERE))
 render=module("bp2d_render","render-bodyparts2d.py")
 sys.modules["bp2d_render"]=render
 ATTRIBUTION=source.ATTRIBUTION
+import ecorche_supplement as supplemental
 # Explicit FMA concepts from the official IS-A part-name table.
 SKULL=[52734,52735,52736,52738,52739,52740,52788,52789,52892,52893,52748,53645,53646,53647,53648,53649,53650,53655,53656,54737,54738]
 BONES=SKULL+[16202,16586,16587,23464,23465,23467,23468,24474,24475,24477,24478,24480,24481,24486,24487,24482,24483,24497,24498,24500,24501,24507,24508,24509,24510,24511,24512,24513,24514,24515,24516,24521,24522,24523,24524,24525,24526,24528,24529]
@@ -58,8 +59,8 @@ def tables(folder):
         row=line.split("\t")
         if len(row)>=3:elements.setdefault(row[0],set()).add(row[2])
     return names,elements
-def build(folder,out,size=960):
-    names,elements=tables(folder);meshes=[];used={};coverage={};missing=[]
+def build(folder,out,size=960,ecorche=None):
+    names,elements=tables(folder);meshes=[];used={};coverage={};missing=[];reference={}
     with zipfile.ZipFile(folder/source.ARCHIVE) as archive:
         files={pathlib.PurePosixPath(f).stem.upper():f for f in archive.namelist() if f.lower().endswith(".obj")}
         def add(role,ids,required=True,allow_bone_overlap=False):
@@ -136,9 +137,21 @@ def build(folder,out,size=960):
                 continue
             missing.append(role)
             print("Unavailable",role,"no unique bilateral source concept",flush=True)
-    coverage={r:list({(x["fma"],x["element"]):x for x in rows}.values()) for r,rows in coverage.items()}
+        if ecorche is not None:
+            for fid in supplemental.ANCHORS:
+                key="FMA"+str(fid)
+                es=mesh_ids(key)
+                if es:
+                    reference[key]=np.concatenate([np.asarray(source.obj(archive.read(files[e.upper()]))[0],dtype=np.float64).reshape(-1,3) for e in sorted(es)])
+            for role,parts in supplemental.supplements(ecorche,reference,sorted(set(missing)-set(coverage))):
+                for v,i,record in parts:
+                    meshes.append((role,v,render.normals(v,i),i))
+                    coverage.setdefault(role,[]).append(record)
+                print("Supplemented",role,len(parts),"source meshes",flush=True)
+    coverage={r:list({(x.get("fma"),x["element"]):x for x in rows}.values()) for r,rows in coverage.items()}
     roles=["bone"]+sorted(r for r in coverage if r!="bone")
     missing=sorted(set(missing)-set(roles))
+    if ecorche is not None and (missing or len(roles)!=55):raise ValueError("Complete pack requires all 54 muscle roles: "+str(missing))
     # Validate skeleton spans the entire source body and skull and leg bones
     # exist. A bad or cropped source must not publish as full body.
     bone=np.concatenate([v for r,v,_,_ in meshes if r=="bone"])
@@ -151,7 +164,8 @@ def build(folder,out,size=960):
     for id,delta in ANGLES:
         views.append({"id":id,"layers":render.render(meshes,front+delta,roles=roles,size=size)})
         print("Rendered",id,flush=True)
-    pack={"schema":3 if size==1920 else 2,"source":"BodyParts3D 4.0","attribution":ATTRIBUTION,"region":"full-body","width":size,"height":size,"roles":roles,"missingRoles":missing,"coverage":coverage,"views":views}
+    pack={"schema":4 if ecorche is not None else 3 if size==1920 else 2,"source":"BodyParts3D 4.0 + Ecorche" if ecorche is not None else "BodyParts3D 4.0","attribution":supplemental.ATTRIBUTION if ecorche is not None else ATTRIBUTION,"region":"full-body","width":size,"height":size,"roles":roles,"missingRoles":missing,"coverage":coverage,"views":views}
+    if ecorche is not None:pack.update({"licence":"CC BY-SA 4.0","ecorcheRevision":supplemental.REV})
     raw=json.dumps(pack,separators=(",",":"),allow_nan=False).encode()
     out.parent.mkdir(parents=True,exist_ok=True)
     data=gzip.compress(raw,compresslevel=9,mtime=0)
@@ -159,10 +173,16 @@ def build(folder,out,size=960):
     out.write_bytes(data)
     print(f"{len(meshes)} source meshes; {len(roles)} roles; {len(data):,} bytes. Unavailable: {missing}",flush=True)
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--source",type=pathlib.Path);p.add_argument("--out",type=pathlib.Path,required=True);p.add_argument("--size",type=int,choices=[960,1920],default=960);a=p.parse_args()
-    if a.source:build(a.source,a.out,a.size)
+    p=argparse.ArgumentParser();p.add_argument("--source",type=pathlib.Path);p.add_argument("--out",type=pathlib.Path,required=True);p.add_argument("--size",type=int,choices=[960,1920],default=960);p.add_argument("--ecorche",action="store_true");a=p.parse_args()
+    if a.ecorche and a.size!=1920:p.error("Complete pack requires 1920 resolution")
+    if a.source:
+        ep=a.source/"ecorche.glb" if a.ecorche else None
+        if ep is not None and not ep.exists():supplemental.download(ep)
+        build(a.source,a.out,a.size,ep)
     else:
         with tempfile.TemporaryDirectory() as d:
             folder=pathlib.Path(d)
             for file,limit in [(source.ARCHIVE,180*1024*1024),("isa_parts_list_e.txt",2*1024*1024),("isa_element_parts.txt",4*1024*1024)]:source.download(file,folder/file,limit)
-            build(folder,a.out,a.size)
+            ep=folder/"ecorche.glb" if a.ecorche else None
+            if ep is not None:supplemental.download(ep)
+            build(folder,a.out,a.size,ep)
