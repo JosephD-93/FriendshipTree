@@ -1,0 +1,54 @@
+import React,{useEffect,useMemo,useRef,useState} from "react";
+import {MUSCLE_COLOURS,MUSCLE_GROUPS} from "./muscleTrainingModel.js";
+import {PACK_ATTRIBUTION,storedPack,removePack} from "./bodyparts3dPack.js";
+import {RENDERED_PACK_URL,RENDERED_VIEWS,RENDERED_ROLES,preferredRenderedView,renderedLayers,storedRenderedPack,removeRenderedPack,installRenderedPack,decodeRenderedPack,downloadRenderedPack} from "./bodyparts2dPack.js";
+const labels=new Map(MUSCLE_GROUPS.flatMap(([group,,heads])=>heads.map(([id,label])=>[id,{group,label}])));
+const mb=n=>(n/1048576).toFixed(1)+" MB";
+function loadPng(s){return new Promise((ok,fail)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>fail(Error("An anatomical image could not be decoded"));im.src="data:image/png;base64,"+s;});}
+export default function RenderedAnatomyView({headBand,head,selected,onSelect}){
+ const [pack,setPack]=useState(null),[status,setStatus]=useState("loading"),[error,setError]=useState(""),[progress,setProgress]=useState(null),[size,setSize]=useState(0),[oldSize,setOldSize]=useState(0),[angle,setAngle]=useState(()=>preferredRenderedView(headBand)),[bones,setBones]=useState(true),[depth,setDepth]=useState("all"),[isolate,setIsolate]=useState(false);
+ const [images,setImages]=useState(null),canvas=useRef(null),file=useRef(null),task=useRef(null),alive=useRef(true),swipe=useRef(null);
+ const view=pack?.views.find(v=>v.id===angle);
+ const levels=Object.fromEntries(RENDERED_ROLES.filter(r=>r!=="bone").map(r=>[r,headBand(r)||0]));
+ const relevant=Object.keys(levels).filter(id=>levels[id]>0).sort((a,b)=>levels[b]-levels[a]);
+ const options=useMemo(()=>RENDERED_ROLES.filter(r=>r!=="bone").map(id=>({id,label:labels.get(id)?.label||id})),[]);
+ useEffect(()=>{let cancelled=false;alive.current=true;(async()=>{try{const b=await storedRenderedPack();if(cancelled)return;if(!b){setStatus("missing");return;}const p=await decodeRenderedPack(b);if(!cancelled){setPack(p);setSize(b.size);setStatus("ready");}}catch(e){if(!cancelled){setError(e.message);setStatus("missing");}}})();storedPack().then(b=>{if(!cancelled)setOldSize(b?.size||0)}).catch(()=>{});return()=>{cancelled=true;alive.current=false;task.current?.abort();};},[]);
+ useEffect(()=>{let cancelled=false;setImages(null);if(view){Promise.all(view.layers.map(async l=>({...l,bitmap:await loadPng(l.image),outline:await loadPng(l.edge)}))).then(items=>{if(!cancelled)setImages({id:view.id,items})}).catch(e=>{if(!cancelled)setError(e.message)});}return()=>{cancelled=true};},[view]);
+ // Canvas2D only. No WebGL context, frame loop, animation or geometry on device.
+ useEffect(()=>{
+  const el=canvas.current;if(!el||!view||images?.id!==view.id)return;const ctx=el.getContext("2d");if(!ctx)return;
+  ctx.clearRect(0,0,640,640);const scratch=document.createElement("canvas");
+  const layers=renderedLayers({...view,layers:images.items},{bones,depth,isolate:isolate&&head?head:null});
+  for(const l of layers){
+   const level=levels[l.role]||0,bone=l.role==="bone",active=level>0;
+   scratch.width=l.w;scratch.height=l.h;const s=scratch.getContext("2d");if(!s)continue;
+   s.drawImage(l.bitmap,0,0);s.globalCompositeOperation="multiply";s.fillStyle=bone?"#c5cdd2":active?MUSCLE_COLOURS[level]||"#e65a61":"#e1e7ed";s.fillRect(0,0,l.w,l.h);s.globalCompositeOperation="destination-in";s.drawImage(l.bitmap,0,0);
+   ctx.globalAlpha=bone?.82:active?.96:.20;ctx.drawImage(scratch,l.x,l.y);
+   if(!bone){ctx.globalAlpha=active?.38:.90;ctx.drawImage(l.outline,l.x,l.y);}
+  }
+  const chosen=layers.find(l=>l.role===head);if(chosen){ctx.globalAlpha=1;ctx.drawImage(chosen.outline,chosen.x,chosen.y);}
+  ctx.globalAlpha=1;
+ },[view,images,bones,depth,isolate,head,JSON.stringify(levels)]);
+ async function install(blob){const p=await installRenderedPack(blob);if(alive.current){setPack(p);setSize(blob.size);setStatus("ready");setProgress(null);}}
+ async function download(){if(task.current)return;const ctrl=new AbortController();task.current=ctrl;setError("");setStatus("downloading");try{const b=await downloadRenderedPack(ctrl.signal,(n,total)=>{if(alive.current)setProgress([n,total])});if(!ctrl.signal.aborted)await install(b);}catch(e){if(alive.current){setStatus("missing");setError(ctrl.signal.aborted?"Download cancelled.":e.message+". If direct download fails, use the separate file link and import.")}}finally{task.current=null;if(alive.current)setProgress(null)}}
+ async function importFile(e){const b=e.target.files?.[0];e.target.value="";if(!b)return;setStatus("downloading");setError("");try{await install(b)}catch(err){if(alive.current){setStatus("missing");setError(err.message)}}}
+ function next(delta){setAngle(v=>RENDERED_VIEWS[(RENDERED_VIEWS.findIndex(x=>x[0]===v)+delta+RENDERED_VIEWS.length)%RENDERED_VIEWS.length][0]);}
+ function choose(id){const label=labels.get(id);onSelect(label?.group||selected,id||null);if(id&&depth!=="all")setDepth("all");}
+ async function erase(old){try{if(old){await removePack();setOldSize(0);}else{await removeRenderedPack();setPack(null);setSize(0);setStatus("missing");}setError("")}catch(e){setError(e.message)}}
+ return <section className="ft-anatomy-3d ft-anatomy-rendered" aria-label="Rendered 2D anatomy"><div className="ft-muscle-topline"><b>Rendered anatomy · upper torso</b>{size>0&&<small>{mb(size)} installed</small>}</div>
+ {status==="loading"&&<small>Checking local images…</small>}
+ {status==="missing"&&<><small>One optional download. Fixed-angle images rendered from BodyParts3D; no live 3D processing.</small><button type="button" onClick={download}>Download rendered anatomy</button><small><a href={RENDERED_PACK_URL} target="_blank" rel="noreferrer">Download file</a> · <button type="button" onClick={()=>file.current?.click()}>Import file</button></small><input type="file" accept=".gz,application/gzip" ref={file} hidden onChange={importFile}/></>}
+ {status==="downloading"&&<><small>{progress?mb(progress[0])+(progress[1]?" / "+mb(progress[1]):" downloaded"):"Checking images…"}</small>{progress?.[1]>0&&<progress max={progress[1]} value={progress[0]}/>} {task.current&&<button type="button" onClick={()=>task.current?.abort()}>Cancel</button>}</>}
+ {pack&&<><div className="ft-rendered-navigation"><button type="button" aria-label="Previous angle" onClick={()=>next(-1)}>‹</button><select aria-label="Anatomical angle" value={angle} onChange={e=>setAngle(e.target.value)}>{RENDERED_VIEWS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select><button type="button" aria-label="Next angle" onClick={()=>next(1)}>›</button></div>
+ <div onTouchStart={e=>{swipe.current=[e.touches[0].clientX,e.touches[0].clientY]}} onTouchEnd={e=>{const p=swipe.current;swipe.current=null;if(!p)return;const dx=e.changedTouches[0].clientX-p[0],dy=e.changedTouches[0].clientY-p[1];if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)next(dx<0?1:-1)}}>
+ <canvas ref={canvas} width="640" height="640" aria-label={"Pre-rendered anatomy "+angle} style={{visibility:images?.id===angle?"visible":"hidden"}}/></div>{images?.id!==angle&&<small>Loading angle…</small>}
+ <div className="ft-anatomy-material-controls"><label><input type="checkbox" checked={bones} onChange={e=>setBones(e.target.checked)}/> Skeleton</label><label><input type="checkbox" checked={isolate} disabled={!head||!RENDERED_ROLES.includes(head)} onChange={e=>setIsolate(e.target.checked)}/> Isolate muscle</label></div>
+ <div className="ft-rendered-navigation">{[["all","All"],["outer","Outer"],["deep","Deep"]].map(([id,label])=><button type="button" key={id} aria-pressed={depth===id} onClick={()=>{setDepth(id);setIsolate(false)}}>{label}</button>)}</div>
+ {relevant.length?<><small>Involved muscles in this pack</small><div className="ft-rendered-muscles">{relevant.map(id=><button type="button" key={id} aria-pressed={head===id} onClick={()=>choose(id)}><i style={{background:MUSCLE_COLOURS[levels[id]]}}/>{labels.get(id)?.label||id}</button>)}</div></>:<small>No involved muscles are covered by this upper-torso pilot. Use the existing full-body diagrams.</small>}
+ <details><summary>Inspect other muscles</summary><select aria-label="Select a muscle" value={options.some(o=>o.id===head)?head:""} onChange={e=>choose(e.target.value)}><option value="">Choose muscle</option>{options.map(o=><option value={o.id} key={o.id}>{o.label}</option>)}</select></details>
+ <small>Swipe for another angle. Only selected upper-torso structures are included; layer overlap is approximate. No separate tendon images yet.</small></>}
+ {(pack||oldSize>0)&&<details><summary>Manage anatomy downloads</summary>{pack&&<button type="button" onClick={()=>erase(false)}>Remove rendered pack</button>}{oldSize>0&&<button type="button" onClick={()=>erase(true)}>Remove old 3D pack ({mb(oldSize)})</button>}<small>Exercise records are unaffected.</small></details>}
+ {error&&<small role="alert">{error}</small>}
+ <details><summary>ⓘ Anatomical source</summary><small>{PACK_ATTRIBUTION}. <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html" target="_blank" rel="noreferrer">Source</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">Licence</a>. Adaptation: fixed-angle projected geometry, lighting and colourable PNG layers.</small></details>
+ </section>
+}
