@@ -76,3 +76,13 @@ export function makeRatedGymSet(w,event,exercise,set,now=new Date()){return make
 export function editGymSetVariant(rows,id,value,expected){const prior=rows.find(r=>r.id===id&&r.type==="strength");if(!prior)throw Error("Recorded set no longer exists");if(variantKey(prior.name,prior.variant)!==variantKey(prior.name,expected?.variant))throw Error("Set technique changed; reopen it");const next={...prior};if(value===null)delete next.variant;else {const v=normalizeVariant(prior.name,value);if(!v)throw Error("Invalid technique");next.variant=v;}if(variantKey(prior.name,next.variant)!==variantKey(prior.name,prior.variant))delete next.emphasis;return validateExerciseRows(rows.map(r=>r.id===id?next:r));}
 
 export function editGymSetEmphasis(rows,id,value,expected){const prior=rows.find(r=>r.id===id&&r.type==="strength");if(!prior)throw Error("Recorded set no longer exists");if(JSON.stringify(prior.emphasis||{})!==JSON.stringify(expected?.emphasis||{})||variantKey(prior.name,prior.variant)!==variantKey(prior.name,expected?.variant))throw Error("Set emphasis changed; reopen it");const next={...prior};if(value&&Object.keys(value).length)next.emphasis={...value};else delete next.emphasis;return validateExerciseRows(rows.map(r=>r.id===id?next:r));}
+
+// A discard can only remove sets created after an explicitly captured session baseline.
+// Existing records, other workouts, and older sessions with unknown provenance are protected.
+export function discardGymSessionRows(rows,w,event,plan){
+ const matches=sessionExerciseRows(rows,w,event);
+ if(matches.length&&(!Array.isArray(plan.discardBaseline)||!Number.isFinite(plan.startedAt)||plan.startedAt<=0))throw Error("This session has no safe discard baseline. Save it or remove its sets individually.");
+ const protectedIds=new Set(plan.discardBaseline||[]);
+ const remove=new Set(matches.filter(r=>!protectedIds.has(r.id)&&Date.parse(r.createdAt)>=plan.startedAt).map(r=>r.id));
+ return rows.filter(r=>!remove.has(r.id));
+}
