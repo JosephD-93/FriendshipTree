@@ -358,3 +358,34 @@ test("complete anatomy accepts all catalogue roles and explicit supplemental pro
  assert.ok(jsx.includes("Download complete anatomy")&&jsx.includes("ECORCHE_ATTRIBUTION"));
  assert.doesNotThrow(()=>transformSync(jsx,{loader:"jsx"}));
 });
+
+import {OLYMPIC_LIFTS,OLYMPIC_ALIASES,isOlympicExercise} from "./olympicWeightlifting.js";
+import {gymLibrary as olympicGymLibrary} from "./gymWorkoutModel.js";
+import {workoutOptions as olympicWorkoutOptions} from "./workoutPlannerModel.js";
+test("Olympic catalogue maps lifts, variants, aliases and benefits without conflating catch depths",()=>{
+ const library=olympicGymLibrary([]);
+ for(const e of OLYMPIC_LIFTS){
+  assert.ok(library.some(x=>x.name===e.name&&x.muscle==="Olympic weightlifting"&&x.loadType==="external"));
+  const p=muscleProfile(e.name);
+  assert.ok(p&&Object.keys(p.roles).length>=3,e.name);
+  assert.ok(supportsVariant(e.name),e.name);
+  assert.ok(exerciseBenefits(e.name).abilities.includes("strength"),e.name);
+  const v=defaultVariant(e.name);
+  for(const [id,,opts] of variantFields(e.name))for(const [value] of opts){
+   const next=changeVariant(e.name,v,id,value);
+   assert.ok(muscleProfile(e.name,next),e.name);
+  }
+ }
+ for(const [alias,name] of OLYMPIC_ALIASES)assert.equal(muscleProfile(alias).name,name);
+ assert.ok(muscleProfile("Clean").detail.vastLat>muscleProfile("Power Clean").detail.vastLat);
+ assert.ok(muscleProfile("Snatch").detail.vastLat>muscleProfile("Power Snatch").detail.vastLat);
+ assert.ok(muscleProfile("Clean and Press").detail.deltFront>muscleProfile("Clean").detail.deltFront);
+ assert.ok(!muscleProfile("Clean Pull").detail.triLateral);
+ assert.equal(isOlympicExercise("Push Press"),true);
+ assert.equal(isOlympicExercise("Front Squat"),true);
+ assert.ok(supportsVariant("Deadlift")&&supportsVariant("RDL"));
+ assert.equal(defaultVariant("RDL").style,"romanian");
+ const plan=olympicWorkoutOptions([],{day,now:+now,focus:"olympic"});
+ assert.ok(plan.options.length&&plan.options.every(e=>isOlympicExercise(e.name)));
+ assert.ok(olympicWorkoutOptions([],{day,now:+now,focus:"balanced"}).options.every(e=>!OLYMPIC_LIFTS.some(x=>x.name===e.name)));
+});
