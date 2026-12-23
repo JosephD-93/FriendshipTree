@@ -58,7 +58,7 @@ def tables(folder):
         row=line.split("\t")
         if len(row)>=3:elements.setdefault(row[0],set()).add(row[2])
     return names,elements
-def build(folder,out):
+def build(folder,out,size=960):
     names,elements=tables(folder);meshes=[];used={};coverage={};missing=[]
     with zipfile.ZipFile(folder/source.ARCHIVE) as archive:
         files={pathlib.PurePosixPath(f).stem.upper():f for f in archive.namelist() if f.lower().endswith(".obj")}
@@ -119,9 +119,9 @@ def build(folder,out):
     front=0. if pec[2]>trap[2] else np.pi
     views=[]
     for id,delta in ANGLES:
-        views.append({"id":id,"layers":render.render(meshes,front+delta,roles=roles,size=960)})
+        views.append({"id":id,"layers":render.render(meshes,front+delta,roles=roles,size=size)})
         print("Rendered",id,flush=True)
-    pack={"schema":2,"source":"BodyParts3D 4.0","attribution":ATTRIBUTION,"region":"full-body","width":960,"height":960,"roles":roles,"missingRoles":missing,"coverage":coverage,"views":views}
+    pack={"schema":3 if size==1920 else 2,"source":"BodyParts3D 4.0","attribution":ATTRIBUTION,"region":"full-body","width":size,"height":size,"roles":roles,"missingRoles":missing,"coverage":coverage,"views":views}
     raw=json.dumps(pack,separators=(",",":"),allow_nan=False).encode()
     out.parent.mkdir(parents=True,exist_ok=True)
     data=gzip.compress(raw,compresslevel=9,mtime=0)
@@ -129,10 +129,10 @@ def build(folder,out):
     out.write_bytes(data)
     print(f"{len(meshes)} source meshes; {len(roles)} roles; {len(data):,} bytes. Unavailable: {missing}",flush=True)
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--source",type=pathlib.Path);p.add_argument("--out",type=pathlib.Path,required=True);a=p.parse_args()
-    if a.source:build(a.source,a.out)
+    p=argparse.ArgumentParser();p.add_argument("--source",type=pathlib.Path);p.add_argument("--out",type=pathlib.Path,required=True);p.add_argument("--size",type=int,choices=[960,1920],default=960);a=p.parse_args()
+    if a.source:build(a.source,a.out,a.size)
     else:
         with tempfile.TemporaryDirectory() as d:
             folder=pathlib.Path(d)
             for file,limit in [(source.ARCHIVE,180*1024*1024),("isa_parts_list_e.txt",2*1024*1024),("isa_element_parts.txt",4*1024*1024)]:source.download(file,folder/file,limit)
-            build(folder,a.out)
+            build(folder,a.out,a.size)
