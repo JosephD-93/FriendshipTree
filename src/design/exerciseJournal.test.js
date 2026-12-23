@@ -219,3 +219,21 @@ test("pre-rendered anatomy pack validates fixed image dimensions, view roles and
  assert.ok(main.includes('["rendered","Rendered"]')&&!main.includes('import("./BodyParts3DView.jsx")'));
  for(const code of [jsx,main])assert.doesNotThrow(()=>transformSync(code,{loader:"jsx"}));
 });
+
+import {nativeAnatomyBlob,downloadRenderedPack,RENDERED_PACK_URL} from "./bodyparts2dPack.js";
+test("native anatomy download bypasses browser CORS and validates binary response",async()=>{
+ const bytes=new Uint8Array(await new Response(new Blob(["anatomy test"]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+ const data=btoa(String.fromCharCode(...bytes)).replace(/(.{12})/g,"$1\n");
+ const response={status:200,data};
+ assert.deepEqual(new Uint8Array(await nativeAnatomyBlob(response).arrayBuffer()),bytes);
+ assert.throws(()=>nativeAnatomyBlob({status:404,data}));
+ assert.throws(()=>nativeAnatomyBlob({status:200,data:btoa("<html>Not a pack</html>")}));
+ assert.throws(()=>nativeAnatomyBlob({status:200,data:{message:"Not a file"}}));
+ const ctrl=new AbortController(),updates=[];
+ const result=await downloadRenderedPack(ctrl.signal,(n,total)=>updates.push([n,total]),{native:true,request:async opts=>{assert.equal(opts.url,RENDERED_PACK_URL);assert.equal(opts.responseType,"arraybuffer");return response},fetcher:()=>{throw Error("Do not call WebView fetch")}});
+ assert.deepEqual(new Uint8Array(await result.arrayBuffer()),bytes);
+ assert.deepEqual(updates,[[0,0],[bytes.length,bytes.length]]);
+ await assert.rejects(()=>downloadRenderedPack(ctrl.signal,()=>{},{native:true,request:async()=>{ctrl.abort();return response}}),{name:"AbortError"});
+ const web=await downloadRenderedPack(new AbortController().signal,()=>{},{native:false,fetcher:async()=>new Response(bytes)});
+ assert.deepEqual(new Uint8Array(await web.arrayBuffer()),bytes);
+});
