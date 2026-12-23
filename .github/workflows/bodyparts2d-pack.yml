@@ -1,0 +1,55 @@
+name: Optional rendered 2D anatomy pack
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/render-bodyparts2d.py
+      - .github/workflows/bodyparts2d-pack.yml
+      - src/design/bodyparts2dPack.js
+permissions:
+  contents: write
+concurrency:
+  group: bodyparts2d-chest-v1
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download previously validated official-source mesh pack
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p input-anatomy
+          gh release download bodyparts3d-chest-v1 --pattern bodyparts3d-chest-v1.json.gz --dir input-anatomy
+          node --input-type=module -e 'import {readFileSync} from "node:fs";import {decodeAnatomyPack} from "./src/design/bodyparts3dPack.js";await decodeAnatomyPack(new Blob([readFileSync("input-anatomy/bodyparts3d-chest-v1.json.gz")]))'
+      - name: Install offline rasterisation dependencies
+        run: python -m pip install numpy==2.2.6 numba==0.61.2 Pillow==11.3.0
+      - name: Render static layers at fixed angles
+        run: python scripts/render-bodyparts2d.py --source input-anatomy/bodyparts3d-chest-v1.json.gz --out dist-anatomy/bodyparts2d-chest-v1.json.gz
+      - name: Validate actual generated layers using the app reader
+        run: |
+          node --input-type=module -e 'import {readFileSync} from "node:fs";import {decodeRenderedPack} from "./src/design/bodyparts2dPack.js";const p=await decodeRenderedPack(new Blob([readFileSync("dist-anatomy/bodyparts2d-chest-v1.json.gz")]));console.log(p.views.length+" validated views")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bodyparts2d-chest-v1
+          path: dist-anatomy/bodyparts2d-chest-v1.json.gz
+      - name: Publish independent anatomy data
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag=bodyparts2d-chest-v1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Immutable version already published."
+            exit 0
+          fi
+          gh release create "$tag" dist-anatomy/bodyparts2d-chest-v1.json.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "Optional rendered 2D anatomy: chest v1 (not APK)" --notes "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International. Source https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html . Adaptation: fixed-angle orthographic rasterisation and lighting, separate colourable muscle and outline layers. Chest/shoulder pilot only."
