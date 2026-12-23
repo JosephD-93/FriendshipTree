@@ -187,3 +187,15 @@ test("lateral anatomy uses unique valid muscle IDs, projected markers and bounde
 });
 
 test("detailed anatomy preserves white outlines independently of translucent inactive fills",()=>{const jsx=readFileSync(new URL("MuscleTraining.jsx",import.meta.url),"utf8"),underlay=readFileSync(new URL("SkeletalUnderlay.jsx",import.meta.url),"utf8");assert.ok(underlay.includes("INACTIVE_MUSCLE_OPACITY=.20")&&underlay.includes("INACTIVE_OUTLINE_OPACITY=.90"));assert.ok(jsx.includes("SkeletonUnderlay side={side}")&&jsx.includes('SkeletonUnderlay side="side"'));assert.ok(jsx.includes("muscleMaterial(headBand(id)")&&jsx.includes("muscleMaterial(headBand(m.id)"));for(const code of [jsx,underlay])assert.doesNotThrow(()=>transformSync(code,{loader:"jsx"}));});
+
+import {validateAnatomyPack,meshNormals,PACK_ATTRIBUTION,decodeAnatomyPack} from "./bodyparts3dPack.js";
+test("optional anatomy pack validates bounded indexed mesh geometry without loading real assets in CI",async()=>{
+ const roles=["pecClav","pecStern","deltFront","deltSide","deltRear","pecMinor","serratus","trapLower","trapMiddle","trapUpper","rhomboids","bone"],v=[0,0,0,1,0,0,0,1,0],i=[0,1,2];
+ const p={schema:1,source:"BodyParts3D 4.0",region:"chest-shoulders",attribution:PACK_ATTRIBUTION,meshes:roles.map((role,k)=>({id:"FJ"+k,fma:"FMA"+k,name:role,role,v,i}))};
+ assert.equal(validateAnatomyPack(p),p);assert.deepEqual([...meshNormals(v,i)],[0,0,1,0,0,1,0,0,1]);
+ assert.throws(()=>validateAnatomyPack({...p,meshes:p.meshes.slice(1)}));assert.throws(()=>validateAnatomyPack({...p,meshes:[...p.meshes,p.meshes[0]]}));assert.throws(()=>validateAnatomyPack({...p,meshes:[{...p.meshes[0],i:[0,1,3]},...p.meshes.slice(1)]}));
+ const compressed=await new Response(new Blob([JSON.stringify(p)]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
+ assert.deepEqual(await decodeAnatomyPack(compressed),p);
+ await assert.rejects(()=>decodeAnatomyPack(new Blob(["invalid"])));
+ for(const name of ["MuscleTraining.jsx","BodyParts3DView.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(name,import.meta.url),"utf8"),{loader:"jsx"}));
+});
