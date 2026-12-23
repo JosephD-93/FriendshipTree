@@ -152,3 +152,21 @@ test("expanded anatomical attachment coverage and regional zooms retain exact di
  assert.ok(source.includes('aria-label="Restore full body"'));
  assert.doesNotThrow(()=>transformSync(source,{loader:"jsx"}));
 });
+
+import {anatomyLocation} from "./muscleAnatomyLayers.js";
+test("all mapped muscle heads have attachment descriptions and a valid location for list inspection",()=>{
+ for(const [, ,heads] of MUSCLE_GROUPS)for(const [id] of heads){
+  const a=ANATOMY_ATTACHMENTS[id],loc=anatomyLocation(id);
+  assert.ok(a&&loc,id);
+  assert.ok(a.origin&&a.insertion&&a.fibres.length,id);
+  assert.ok(MUSCLE_LAYERS[loc.side][loc.layer].some(([h])=>h===id),id);
+ }
+ assert.equal(anatomyLocation("unknown"),null);
+ assert.deepEqual(anatomyLocation("pecStern"),{side:"front",layer:"outer"});
+ assert.deepEqual(anatomyLocation("teresMajor"),{side:"back",layer:"deep"});
+ const jsx=readFileSync(new URL("MuscleTraining.jsx",import.meta.url),"utf8");
+ assert.ok(jsx.includes('onInspect(group[0],id,true)'));
+ assert.ok(jsx.includes('setLayer(loc.layer);setView(anatomyViewForGroup'));
+ assert.ok(jsx.includes('aria-pressed={inspect?.id===id}'));
+ assert.doesNotThrow(()=>transformSync(jsx,{loader:"jsx"}));
+});

@@ -1,7 +1,7 @@
 import {PersonalEmphasisEditor} from "./PersonalExerciseSettings.jsx";
-import React,{useId,useMemo,useState} from "react";
+import React,{useEffect,useId,useMemo,useState} from "react";
 import {MUSCLE_GROUPS,MUSCLE_COLOURS,ROLE_LABELS,muscleProfile,muscleTraining,volumeBand} from "./muscleTrainingModel.js";
-import {MUSCLE_LAYERS,ANATOMY_ATTACHMENTS,ANATOMY_FIBRES,ANATOMY_TENDONS,ANATOMY_VIEWS,anatomyViewForGroup} from "./muscleAnatomyLayers.js";
+import {MUSCLE_LAYERS,ANATOMY_ATTACHMENTS,ANATOMY_FIBRES,ANATOMY_TENDONS,ANATOMY_VIEWS,anatomyViewForGroup,anatomyLocation} from "./muscleAnatomyLayers.js";
 import {shiftExerciseDay} from "./exerciseJournal.js";
 import "./MuscleTraining.css";
 const round=n=>Number(n.toFixed(2));
@@ -35,16 +35,18 @@ const regions={
 };
 const outline="M75 5 C64 5 59 12 59 23 Q59 31 64 36 L63 39 Q49 38 39 40 C29 40 22 45 19 57 Q17 70 15 84 L12 102 Q8 117 6 133 L4 147 Q4 154 8 157 L10 161 Q15 163 19 158 L25 147 Q33 128 38 111 L42 94 Q43 115 46 128 Q38 143 36 158 Q32 181 36 205 L40 232 Q37 249 40 269 L45 300 L41 310 Q38 317 46 319 L60 319 Q65 317 65 309 L67 280 Q70 257 71 235 L75 211 L79 235 Q80 257 83 280 L85 309 Q85 317 90 319 L104 319 Q112 317 109 310 L105 300 L110 269 Q113 249 110 232 L114 205 Q118 181 114 158 Q112 143 104 128 Q107 115 108 94 L112 111 Q117 128 125 147 L131 158 Q135 163 140 161 L142 157 Q146 154 146 147 L144 133 Q142 117 138 102 L135 84 Q133 70 131 57 C128 45 121 40 111 40 Q101 38 87 39 L86 36 Q91 31 91 23 C91 12 86 5 75 5Z";
 const headIndex=new Map(MUSCLE_GROUPS.flatMap(([group,,heads])=>heads.map(([id,label])=>[id,{group,label}])));
-function DepthMaps({band,headBand,selected,onSelect}){
- const [layer,setLayer]=useState("simple"),[head,setHead]=useState(null),[attachments,setAttachments]=useState(false),[info,setInfo]=useState(false),[view,setView]=useState("full");
+function DepthMaps({band,headBand,selected,onSelect,inspect,onInspect}){
+ const [layer,setLayer]=useState("simple"),[attachments,setAttachments]=useState(false),[info,setInfo]=useState(false),[view,setView]=useState("full");
+ const head=inspect?.id||null;
+ useEffect(()=>{if(!inspect?.fromList)return;const loc=anatomyLocation(inspect.id);if(!loc)return;setLayer(loc.layer);setView(anatomyViewForGroup(headIndex.get(inspect.id)?.group));},[inspect]);
  const currentView=layer==="simple"?"full":view,focusView=anatomyViewForGroup(selected),activeHead=head&&selected===headIndex.get(head)?.group?head:null;
- const select=(group,id)=>{if(head===id&&selected===group){setHead(null);onSelect(group);return}setHead(id);if(selected!==group)onSelect(group)};
- return <><div className="ft-muscle-period ft-muscle-layers">{[["simple","Simple"],["split","Split"],["outer","Outer"],["deep","Deep"]].map(([id,label])=><button type="button" key={id} aria-pressed={layer===id} onClick={()=>{setLayer(id);setHead(null)}}>{label}</button>)}</div>
+ const select=(group,id)=>onInspect(group,id,false);
+ return <><div className="ft-muscle-period ft-muscle-layers">{[["simple","Simple"],["split","Split"],["outer","Outer"],["deep","Deep"]].map(([id,label])=><button type="button" key={id} aria-pressed={layer===id} onClick={()=>{setLayer(id);onInspect(selected,null,false)}}>{label}</button>)}</div>
  {layer!=="simple"&&<div className="ft-anatomy-view-tools"><label><span>View</span><select aria-label="Anatomy view" value={view} onChange={e=>setView(e.target.value)}>{Object.entries(ANATOMY_VIEWS).map(([id,v])=><option key={id} value={id}>{v.label}</option>)}</select></label>{selected&&view!==focusView&&<button type="button" onClick={()=>setView(focusView)}>Focus {groupLabel(selected).toLowerCase()}</button>}{view!=="full"&&<button type="button" aria-label="Restore full body" onClick={()=>setView("full")}>Full body</button>}</div>}
  <div className={"ft-muscle-maps"+(currentView!=="full"?" ft-muscle-closeup":"")}>{["front","back"].map(side=><div key={side}>{layer==="simple"?<BodyMap side={side} band={band} selected={selected} onSelect={onSelect}/>:<AnatomyMap side={side} layer={layer} headBand={headBand} head={activeHead} selected={selected} onSelect={select} attachments={attachments} view={currentView}/>}<small>{side==="front"?"Front":"Back"}</small></div>)}</div>
  {layer!=="simple"&&<label className="ft-muscle-attachment-toggle"><input type="checkbox" checked={attachments} onChange={e=>setAttachments(e.target.checked)}/> Attachments &amp; fibre direction</label>}{attachments&&layer!=="simple"&&<small>Blue = approximate origin region · amber = approximate insertion region. Select an individual muscle for anatomical sites.</small>}{layer==="split"&&<div className="ft-muscle-topline"><small>Left of each figure: superficial</small><small>Right: deeper</small></div>}
  {layer!=="simple"&&<div className="ft-muscle-map-info"><button type="button" aria-label="Anatomy information" aria-expanded={info} onClick={()=>setInfo(v=>!v)}>ⓘ</button>{info&&<small>Illustrative anatomy, not exact boundaries. Grey = no mapped involvement. Fibre and tendon projections are schematic.</small>}</div>}
- {head&&selected===headIndex.get(head)?.group&&layer!=="simple"&&<div className="ft-muscle-head-focus"><i style={{background:palette(headBand(head))}}/><b>{headIndex.get(head)?.label}</b>{ANATOMY_ATTACHMENTS[head]&&!attachments&&<button className="ft-anatomy-attachment-action" type="button" onClick={()=>setAttachments(true)}>Attachments</button>}<button type="button" aria-label="Collapse selected muscle" onClick={()=>{setHead(null);onSelect(selected)}}>−</button></div>}{attachments&&activeHead&&layer!=="simple"&&ANATOMY_ATTACHMENTS[activeHead]&&<div className="ft-muscle-attachment-detail"><small><b>Origin:</b> {ANATOMY_ATTACHMENTS[head].origin}</small><small><b>Insertion:</b> {ANATOMY_ATTACHMENTS[head].insertion}</small><small>Markers are schematic projections; attachment points may be obscured by other tissues.</small></div>}
+ {head&&selected===headIndex.get(head)?.group&&layer!=="simple"&&<div className="ft-muscle-head-focus"><i style={{background:palette(headBand(head))}}/><b>{headIndex.get(head)?.label}</b>{ANATOMY_ATTACHMENTS[head]&&!attachments&&<button className="ft-anatomy-attachment-action" type="button" onClick={()=>setAttachments(true)}>Attachments</button>}<button type="button" aria-label="Collapse selected muscle" onClick={()=>{onInspect(selected,null,false)}}>−</button></div>}{attachments&&activeHead&&layer!=="simple"&&ANATOMY_ATTACHMENTS[activeHead]&&<div className="ft-muscle-attachment-detail"><small><b>Origin:</b> {ANATOMY_ATTACHMENTS[head].origin}</small><small><b>Insertion:</b> {ANATOMY_ATTACHMENTS[head].insertion}</small><small>Representative projections; some attachment sites are hidden or outside this close-up.</small></div>}
  </>;
 }
 function AnatomyMap({side,layer,headBand,head,selected,onSelect,attachments,view="full"}){
@@ -74,28 +76,34 @@ function BodyMap({side,band,selected,onSelect}){
  </svg>
 }
 function Legend({weekly=false}){return <div className="ft-muscle-legend" aria-label="Colour scale">{MUSCLE_COLOURS.slice(1).map((c,i)=><div key={c}><i style={{background:c}}/><small>{["Very low","Low","Medium","High","Very high"][i]}</small></div>)}{weekly&&<small className="ft-muscle-key-note">Grey = no mapped exposure</small>}</div>}
-function MuscleHeads({group,headScore,headBand,weekly=false}){
+function MuscleHeads({group,headScore,headBand,weekly=false,inspect,onInspect}){
  const heads=group[2].filter(([id])=>(headScore(id)||0)>0).sort((a,b)=>(headScore(b[0])||0)-(headScore(a[0])||0));
- return <div className="ft-muscle-heads">{heads.length?heads.map(([id,name])=><div key={id}><i style={{background:palette(headBand(id))}}/><span>{name}</span><small>{weekly?round(headScore(id))+" sets":ROLE_LABELS[headScore(id)]}</small></div>):<small>No individual muscle involvement mapped.</small>}</div>
+ return <div className="ft-muscle-heads">{heads.length?heads.map(([id,name])=><button type="button" className="ft-muscle-head-row" key={id} aria-pressed={inspect?.id===id} onClick={()=>onInspect(group[0],id,true)}><i style={{background:palette(headBand(id))}}/><span>{name}</span><small>{weekly?round(headScore(id))+" sets":ROLE_LABELS[headScore(id)]}</small></button>):<small>No individual muscle involvement mapped.</small>}</div>
 }
-function GroupRows({score,headScore,band,headBand,selected,onSelect,weekly=false}){
+function GroupRows({score,headScore,band,headBand,selected,onSelect,weekly=false,inspect,onInspect}){
  const visible=MUSCLE_GROUPS.filter(([id])=>score(id)>0||id===selected).sort((a,b)=>score(b[0])-score(a[0]));
- return <div className="ft-muscle-groups">{visible.map(group=>{const [id,label]=group,value=score(id),open=selected===id;return <React.Fragment key={id}><button className="ft-muscle-group" type="button" aria-expanded={open} onClick={()=>onSelect(id)}><i style={{background:palette(band(id))}}/><b>{label}</b><small>{weekly?round(value)+" sets":ROLE_LABELS[value||0]}</small><span aria-hidden="true">{open?"−":"+"}</span></button>{open&&<MuscleHeads group={group} headScore={headScore} headBand={headBand} weekly={weekly}/>}</React.Fragment>})}</div>
+ return <div className="ft-muscle-groups">{visible.map(group=>{const [id,label]=group,value=score(id),open=selected===id;return <React.Fragment key={id}><button className="ft-muscle-group" type="button" aria-expanded={open} onClick={()=>onSelect(id)}><i style={{background:palette(band(id))}}/><b>{label}</b><small>{weekly?round(value)+" sets":ROLE_LABELS[value||0]}</small><span aria-hidden="true">{open?"−":"+"}</span></button>{open&&<MuscleHeads group={group} headScore={headScore} headBand={headBand} weekly={weekly} inspect={inspect} onInspect={onInspect}/>}</React.Fragment>})}</div>
+}
+function useMuscleSelection(){
+ const [selected,setSelected]=useState(null),[inspect,setInspect]=useState(null);
+ const toggle=id=>{setSelected(old=>old===id?null:id);setInspect(null)};
+ const onInspect=(group,id,fromList)=>{if(!id){setInspect(null);return;}setSelected(group);setInspect(old=>old?.id===id?null:{id,fromList});};
+ return {selected,inspect,toggle,onInspect};
 }
 export function ExerciseMuscleDetail({name,variant,emphasis,onEmphasisChange,disabled=false,onCollapse}){
- const profile=muscleProfile(name,variant,emphasis),[selected,setSelected]=useState(null),[info,setInfo]=useState(false);
- const toggle=id=>setSelected(old=>old===id?null:id);
+ const profile=muscleProfile(name,variant,emphasis),{selected,inspect,toggle,onInspect}=useMuscleSelection(),[info,setInfo]=useState(false);
  if(!profile)return <small>No muscle model for this exercise yet. It will remain unclassified.</small>;
  const band=id=>profile.roles[id]||0;
- return <section className="ft-muscle-panel" aria-label={"Muscles used in "+name}><div className="ft-muscle-topline"><b>{profile.pattern}</b><div className="ft-muscle-heading-actions"><button type="button" className="ft-muscle-info-toggle" aria-label="About muscle involvement" aria-expanded={info} onClick={()=>setInfo(v=>!v)}>Muscle involvement*</button>{onCollapse&&<button type="button" className="ft-muscle-collapse" aria-label="Collapse muscle details" onClick={onCollapse}>−</button>}</div></div>{info&&<small>*Qualitative estimates{profile.personalEmphasis?" with your personal adjustments":""}, not measured activation or exertion. Grey indicates no mapped involvement.</small>}<DepthMaps band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/><Legend/>{onEmphasisChange&&<PersonalEmphasisEditor name={name} variant={variant} emphasis={emphasis} selectedGroup={selected} onChange={onEmphasisChange} disabled={disabled}/>}<GroupRows score={band} headScore={id=>profile.detail[id]} band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle}/>{profile.changes?.length>0&&<details><summary>Why the emphasis changes</summary>{profile.changes.map(t=><small key={t}>{t}</small>)}</details>}{onCollapse&&<button className="ft-muscle-collapse-footer" type="button" onClick={onCollapse}>Collapse muscle details <span aria-hidden="true">⌃</span></button>}</section>
+ return <section className="ft-muscle-panel" aria-label={"Muscles used in "+name}><div className="ft-muscle-topline"><b>{profile.pattern}</b><div className="ft-muscle-heading-actions"><button type="button" className="ft-muscle-info-toggle" aria-label="About muscle involvement" aria-expanded={info} onClick={()=>setInfo(v=>!v)}>Muscle involvement*</button>{onCollapse&&<button type="button" className="ft-muscle-collapse" aria-label="Collapse muscle details" onClick={onCollapse}>−</button>}</div></div>{info&&<small>*Qualitative estimates{profile.personalEmphasis?" with your personal adjustments":""}, not measured activation or exertion. Grey indicates no mapped involvement.</small>}<DepthMaps band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle} inspect={inspect} onInspect={onInspect}/><Legend/>{onEmphasisChange&&<PersonalEmphasisEditor name={name} variant={variant} emphasis={emphasis} selectedGroup={selected} onChange={onEmphasisChange} disabled={disabled}/>}<GroupRows score={band} headScore={id=>profile.detail[id]} band={band} headBand={id=>profile.detail[id]||0} selected={selected} onSelect={toggle} inspect={inspect} onInspect={onInspect}/>{profile.changes?.length>0&&<details><summary>Why the emphasis changes</summary>{profile.changes.map(t=><small key={t}>{t}</small>)}</details>}{onCollapse&&<button className="ft-muscle-collapse-footer" type="button" onClick={onCollapse}>Collapse muscle details <span aria-hidden="true">⌃</span></button>}</section>
 }
 export default function MuscleTraining({rows,day}){
- const [period,setPeriod]=useState("week"),[mode,setMode]=useState("working"),[target,setTarget]=useState(10),[selected,setSelected]=useState(null),[showInfo,setShowInfo]=useState(false);
+ const [period,setPeriod]=useState("week"),[mode,setMode]=useState("working"),[target,setTarget]=useState(10),[showInfo,setShowInfo]=useState(false);
+ const {selected,inspect,toggle,onInspect}=useMuscleSelection();
  const weekDay=(new Date(day+"T12:00:00").getDay()+6)%7,days=period==="week"?weekDay+1:period==="today"?1:Number(period),from=shiftExerciseDay(day,1-days);
  const results=useMemo(()=>muscleTraining(rows,{from,to:day,mode}),[rows,from,day,mode]);
  // The weekly reference stays fixed during a calendar week; 30-day view scales to duration.
  const goal=period==="30"?target*30/7:target;
- const score=id=>results.groups[id]?.sets||0,band=id=>volumeBand(score(id),goal),headBand=id=>volumeBand(results.heads[id]||0,goal),toggle=id=>setSelected(old=>old===id?null:id);
+ const score=id=>results.groups[id]?.sets||0,band=id=>volumeBand(score(id),goal),headBand=id=>volumeBand(results.heads[id]||0,goal);
  const low=MUSCLE_GROUPS.filter(([id])=>score(id)<goal*.25);
  const recent=useMemo(()=>muscleTraining(rows,{from:shiftExerciseDay(day,-1),to:day,mode}),[rows,day,mode]);
  return <section className="ft-muscle-panel" aria-label="Muscles worked">
@@ -107,10 +115,10 @@ export default function MuscleTraining({rows,day}){
  <small>{results.rated} non-practice sets rated · {results.demanding} demanding · {results.lighter} lighter</small>
  {mode==="working"&&results.unclassified>0&&<small>Unclassified sets are included provisionally; no effort rating is assumed.</small>}
  {mode==="demanding"&&<small>Only hard and maximum-effort non-practice sets, including earlier demanding ratings. Unrated sets are omitted, not assumed easy.</small>}
- <DepthMaps band={band} headBand={headBand} selected={selected} onSelect={toggle}/><Legend weekly/>
+ <DepthMaps band={band} headBand={headBand} selected={selected} onSelect={toggle} inspect={inspect} onInspect={onInspect}/><Legend weekly/>
  <label className="ft-muscle-target">Weekly colour reference <select value={target} onChange={e=>setTarget(Number(e.target.value))}>{[5,8,10,12,15,20].map(n=><option key={n} value={n}>{n} weighted sets</option>)}</select></label>
  {showInfo&&<div className="ft-muscle-explanation"><small>Direct roles count 1, indirect roles 0.5, stabilising roles 0.25 per completed set. The 0.25 is an app-specific approximation; these values do not measure effort, muscle growth, fatigue or strength. All sets shows every completed set; Working excludes marked warm-ups and technique sets but includes unclassified history. Demanding filters to explicitly rated hard/maximum effort (legacy RIR 0–3 or RPE 7–10); these are descriptive categories, not physiological stimulus multipliers. <a href="https://pubmed.ncbi.nlm.nih.gov/38970765/">Proximity-to-failure evidence</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/">ACSM guidance</a>. The weekly colour reference is a display setting, not a prescription. <a href="https://pubmed.ncbi.nlm.nih.gov/41343037/">Fractional-set research</a> · <a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/11-chapter-review">Anatomy reference</a>.</small></div>}
- <GroupRows score={score} headScore={id=>results.heads[id]} band={band} headBand={headBand} selected={selected} onSelect={toggle} weekly/>
+ <GroupRows score={score} headScore={id=>results.heads[id]} band={band} headBand={headBand} selected={selected} onSelect={toggle} inspect={inspect} onInspect={onInspect} weekly/>
  <div className="ft-muscle-topline"><b>Training variety</b><small>{results.exerciseCount} exercises · {results.groupCount}/{MUSCLE_GROUPS.length} groups</small></div>
  <div className="ft-muscle-patterns">{Object.entries(results.patterns).sort((a,b)=>b[1]-a[1]).map(([name,n])=><div key={name}><span>{name}</span><i><i style={{width:100*n/Math.max(1,results.mapped)+"%"}}/></i><b>{n}</b></div>)}</div>
  {results.mapped>0&&low.length>0&&<details><summary>Lower recorded exposure · {low.length} groups</summary><small>{low.map(g=>g[1]).join(", ")}. This does not establish a weakness or imply that all groups need equal volume.</small></details>}
