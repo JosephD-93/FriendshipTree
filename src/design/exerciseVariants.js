@@ -34,7 +34,7 @@ export function normalizeVariant(name,value){
  return out;
 }
 export function validateExerciseVariant(row){
- if(row.variant!==undefined){const v=normalizeVariant(row.name,row.variant);if(!v||variantFields(row.name).some(([id])=>row.variant[id]!==v[id]))throw Error("Invalid exercise variation");}
+ if(row.variant!==undefined){const v=normalizeVariant(row.name,row.variant);const legacyRhythmOnly=(olympicLift(olympicName(row.name))||/^(deadlift|rdl)$/i.test(String(row.name).trim()))&&Object.keys(row.variant||{}).length>0&&Object.keys(row.variant||{}).every(k=>k==="tempo"||k==="focus");if(!v||!legacyRhythmOnly&&variantFields(row.name).some(([id])=>row.variant[id]!==v[id]))throw Error("Invalid exercise variation");}
  return row;
 }
 export function changeVariant(name,current,id,value){
