@@ -38,6 +38,20 @@ def obj(data):
             for j in range(1,len(face)-1):indices.extend([face[0],face[j],face[j+1]])
     if not vertices or not indices: raise ValueError("Empty mesh")
     return vertices,indices
+def pack_mesh(file_id,fma,name,role,vertices,indices,index):
+    # The old APK accepts numeric FJ-shaped keys only. These are package-local
+    # identifiers, not source ontology identifiers. Keep the original element
+    # ID verbatim as sourceId for provenance, including any archive suffix.
+    # Use a reserved numerical range so these cannot be confused with FJ IDs.
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}",file_id):
+        raise ValueError("Unexpected source element ID: "+repr(file_id))
+    name=name.strip()
+    if not name or len(name.encode("utf-16-le"))//2>150:
+        raise ValueError("Invalid source name for "+fma+": "+repr(name))
+    if len(vertices)<9 or len(vertices)%3 or len(indices)<3 or len(indices)%3:
+        raise ValueError("Invalid mesh dimensions: "+file_id)
+    return {"id":"FJ"+str(900000000+index),"sourceId":file_id,"fma":fma,"name":name,"role":role,"v":vertices,"i":indices}
+
 def build(source,out):
     names={}
     for line in (source/"isa_parts_list_e.txt").read_text(encoding="utf-8-sig").splitlines()[1:]:
@@ -60,7 +74,7 @@ def build(source,out):
                     if not member: raise ValueError("Missing source mesh: "+file_id)
                     if z.getinfo(member).file_size>32*1024*1024: raise ValueError("Oversized mesh")
                     vertices,indices=obj(z.read(member))
-                    meshes.append({"id":file_id,"fma":fma,"name":names[fma],"role":role,"v":vertices,"i":indices})
+                    meshes.append(pack_mesh(file_id,fma,names[fma],role,vertices,indices,len(meshes)))
                     used.add(file_id)
     raw=json.dumps({"schema":1,"source":"BodyParts3D 4.0","attribution":ATTRIBUTION,"region":"chest-shoulders","meshes":meshes},separators=(",",":"),allow_nan=False).encode()
     if len(raw)>100*1024*1024:raise ValueError("Expanded pack too large")
