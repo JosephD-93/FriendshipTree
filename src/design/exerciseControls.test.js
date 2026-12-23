@@ -63,7 +63,7 @@ test("gym inline fields and global minimise control are present",()=>{
  assert.match(src,/<CompletedCell record=\{s.actual\} field="kg"/);
  assert.match(src,/<CompletedCell record=\{s.actual\} field="reps"/);
  assert.doesNotMatch(src,/Edit completed set/);
- assert.match(details,/Minimise gym workout/);assert.match(dock,/Resume gym workout/);
+ assert.match(src,/aria-label="Minimise gym workout" onClick=\{\(\)=>\{setEndConfirm\(false\);onClose\(\)\}\}/);assert.match(src,/createPortal\(headerControls,headerTarget\)/);assert.match(details,/gymHeaderTarget=\{kind==="strength"\?gymHeaderTarget:undefined\}/);assert.match(details,/onGymClose=\{kind==="strength"\?onClose:undefined\}/);assert.match(dock,/Resume gym workout/);
  assert.doesNotThrow(()=>transformSync(dock,{loader:"jsx"}));
 });
 
