@@ -77,6 +77,21 @@ export function editGymSetVariant(rows,id,value,expected){const prior=rows.find(
 
 export function editGymSetEmphasis(rows,id,value,expected){const prior=rows.find(r=>r.id===id&&r.type==="strength");if(!prior)throw Error("Recorded set no longer exists");if(JSON.stringify(prior.emphasis||{})!==JSON.stringify(expected?.emphasis||{})||variantKey(prior.name,prior.variant)!==variantKey(prior.name,expected?.variant))throw Error("Set emphasis changed; reopen it");const next={...prior};if(value&&Object.keys(value).length)next.emphasis={...value};else delete next.emphasis;return validateExerciseRows(rows.map(r=>r.id===id?next:r));}
 
+// Apply a technique correction only to the selected exercise in this session.
+export function applyGymTechniqueScope(rows,w,event,name,setup,scope){
+ if(!["future","all"].includes(scope))throw Error("Choose which sets to update");
+ if(scope==="future")return rows;
+ const selected=sessionExerciseRows(rows,w,event).filter(r=>gymNameKey(r.name)===gymNameKey(name));
+ let next=rows;
+ for(const r of selected){
+  next=editGymSetVariant(next,r.id,setup.variant??null,r);
+  if(Object.hasOwn(setup,"emphasis")){
+   const updated=next.find(x=>x.id===r.id);
+   next=editGymSetEmphasis(next,r.id,setup.emphasis,updated);
+  }
+ }
+ return next;
+}
 // A discard can only remove sets created after an explicitly captured session baseline.
 // Existing records, other workouts, and older sessions with unknown provenance are protected.
 export function discardGymSessionRows(rows,w,event,plan){
