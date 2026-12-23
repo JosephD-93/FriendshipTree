@@ -56,12 +56,41 @@ public final class ExerciseControls extends AppWidgetProvider {
  static String localDay(long start){return Instant.ofEpochMilli(start).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString();}
  static void validateRange(JSONObject r)throws Exception{if(!r.has("repMin")&&!r.has("repMax"))return;int lo=r.getInt("repMin"),hi=r.getInt("repMax");if(r.getDouble("repMin")!=lo||r.getDouble("repMax")!=hi||lo<1||hi>500||lo>hi)throw new Exception("Invalid target rep range");}
  static String repLabel(JSONObject r){return r.optInt("reps")+" reps"+(r.has("repMin")?" · "+r.optInt("repMin")+"–"+r.optInt("repMax")+" target":"");}
+ static String techniqueKey(String name){return name.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");}
+ static void applyTechnique(JSONObject row,JSONObject setup)throws JSONException{
+  for(String field:new String[]{"variant","emphasis"}){
+   JSONObject value=setup.optJSONObject(field);
+   if(value==null)row.remove(field);else row.put(field,new JSONObject(value.toString()));
+  }
+ }
+ static void patchTechniqueTemplates(JSONArray templates,String key,JSONObject setup)throws JSONException{
+  if(templates==null)return;
+  for(int i=0;i<templates.length();i++){JSONObject row=templates.getJSONObject(i);if(key.equals(techniqueKey(row.optString("name"))))applyTechnique(row,setup);}
+ }
+ // Only patch technique metadata. Keep the current exercise, weight, reps,
+ // rest clock, session timer and queue unchanged. Invalidate stale actions.
+ static synchronized void updateTechnique(Context c,JSONArray expectedKeys,long expectedStart,String name,JSONObject setup)throws Exception{
+  JSONObject s=state(c);if(!active(s)||!gym(s))throw new Exception("Live gym controls are no longer active");
+  if(sessionStart(s)!=expectedStart||!sessionKeys(s).toString().equals(expectedKeys.toString()))throw new Exception("Different workout session");
+  String key=techniqueKey(name);if(key.isEmpty()||key.length()>100||setup.toString().length()>5000)throw new Exception("Invalid technique");
+  Iterator<String> fields=setup.keys();while(fields.hasNext()){String field=fields.next();if(!Arrays.asList("variant","emphasis").contains(field)||setup.optJSONObject(field)==null)throw new Exception("Invalid technique field");}
+  JSONObject overrides=s.optJSONObject("techniqueOverrides");if(overrides==null)overrides=new JSONObject();
+  if(!overrides.has(key)&&overrides.length()>=100)throw new Exception("Too many technique overrides");
+  overrides.put(key,new JSONObject(setup.toString()));s.put("techniqueOverrides",overrides);
+  patchTechniqueTemplates(s.optJSONArray("templates"),key,setup);
+  JSONArray routines=s.optJSONArray("routineOptions");if(routines!=null)for(int i=0;i<routines.length();i++)patchTechniqueTemplates(routines.getJSONObject(i).optJSONArray("templates"),key,setup);
+  s.put("revision",s.optLong("revision")+1);commit(c,s,queue(c));render(c);
+ }
  static synchronized void selectGym(Context c,String token,long revision,int routineIndex,String originalName,JSONObject edit)throws Exception{
   JSONObject s=state(c);if(!active(s)||!gym(s)||!token.equals(s.optString("token"))||revision!=s.optLong("revision"))throw new Exception("Workout changed. Close and reopen controls.");
   validateRange(edit);String name=edit.getString("name").trim();if(name.isEmpty()||name.length()>100)throw new Exception("Enter an exercise name");
   JSONArray templates=s.getJSONArray("templates");double step=s.optDouble("step",2.5);int rest=s.optInt("restSeconds",90);
   if(routineIndex>=0){JSONObject routine=s.getJSONArray("routineOptions").getJSONObject(routineIndex);templates=routine.getJSONArray("templates");step=routine.getDouble("step");rest=routine.getInt("restSeconds");}
   JSONObject row=new JSONObject(edit.toString());row.put("id","template");row.put("type","strength");row.put("sessionKeys",sessionKeys(s));row.put("startMs",sessionStart(s));row.put("day",s.optString("sessionDay",localDay(sessionStart(s))));row.put("createdAt",Instant.now().toString());row.put("notes","");
+  // The native picker edits weight/reps, not technique. Copy the selected
+  // named template's metadata, never that of an unrelated renamed exercise.
+  for(int i=0;i<templates.length();i++){JSONObject old=templates.getJSONObject(i);if(techniqueKey(name).equals(techniqueKey(old.optString("name")))){applyTechnique(row,old);break;}}
+  JSONObject overrides=s.optJSONObject("techniqueOverrides");if(overrides!=null&&overrides.optJSONObject(techniqueKey(name))!=null)applyTechnique(row,overrides.getJSONObject(techniqueKey(name)));
   JSONArray next=new JSONArray();int selection=-1;
   for(int i=0;i<templates.length();i++){JSONObject old=templates.getJSONObject(i);String oldName=old.optString("name");if(oldName.equalsIgnoreCase(name)||(!originalName.isEmpty()&&oldName.equalsIgnoreCase(originalName))){if(selection<0){selection=next.length();next.put(row);}}else next.put(old);}
   if(selection<0){if(next.length()>=12)throw new Exception("This list has 12 exercises. Select an existing exercise or use the app to change the list.");selection=next.length();next.put(row);}

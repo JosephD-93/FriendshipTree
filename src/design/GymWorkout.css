@@ -139,3 +139,14 @@
 .ft-gym-dialog .ft-gym-end-warning .ft-gym-action{align-self:flex-end}
 .ft-gym-dialog .ft-gym-scroll>div{min-width:0}
 @media(max-width:380px){.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{flex:1 1 190px}}
+
+.ft-gym-technique-dialog{box-sizing:border-box;width:min(390px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:16px;border:1px solid var(--gym-border,#888);border-radius:var(--gym-r,14px);background:var(--hd-surface,#202124);color:inherit;box-shadow:0 12px 40px #0006}
+.ft-gym-technique-dialog::backdrop{background:#0009}
+.ft-gym-technique-dialog[open]{display:grid;gap:10px}
+.ft-gym-technique-dialog h3,.ft-gym-technique-dialog p{margin:0}
+.ft-gym-technique-dialog p{font-size:12px;opacity:.8;line-height:1.4}
+.ft-gym-technique-dialog>button{display:grid;text-align:left;gap:5px;border:1px solid var(--gym-border,#888);border-radius:10px;padding:12px;min-height:44px;background:transparent;color:inherit}
+.ft-gym-technique-dialog>button:first-of-type{border-color:var(--gym-good,#36a26a)}
+.ft-gym-technique-dialog>button>small{font-size:12px;line-height:1.4;opacity:.85}
+.ft-gym-technique-dialog>button:last-child{justify-content:center}
+.ft-gym-technique-dialog>small[role=alert]{color:var(--ft-health-bad,#da626a)}

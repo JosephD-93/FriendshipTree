@@ -50,6 +50,8 @@ const names={
 const key=n=>String(n||"").trim().toLowerCase().replace(/[\u2010-\u2015]/g,"-").replace(/\s+/g," ");
 const familyMap=new Map(Object.entries(names).flatMap(([id,list])=>list.split("|").map(n=>[key(n),id])));
 export const MOVEMENT_VARIANT_NAMES=Object.values(names).flatMap(n=>n.split("|"));
+familyMap.set("deadlift","hinge");
+familyMap.set("rdl","hinge");
 export const movementFamily=name=>familyMap.get(key(name))||null;
 export function movementFields(name){const family=movementFamily(name);if(!family)return [];
  // Do not show cable attachment choices for dumbbell, barbell or bodyweight rows.
@@ -66,7 +68,7 @@ export function movementDefaults(name){
  if(f==="press"){if(/low incline/.test(n))put("angle","low");else if(/incline/.test(n))put("angle","incline");if(/floor press/.test(n))put("range","shortened");}
  if(f==="overhead"){if(/seated|machine/.test(n))put("support","seated");if(/landmine/.test(n))put("path","forward");}
  if(f==="squat"){if(/low-bar/.test(n))put("position","low");else if(/front squat/.test(n))put("position","front");else if(/goblet|dumbbell/.test(n))put("position","goblet");else if(/hack|belt|smith/.test(n))put("position","machine");else if(/bodyweight|pistol/.test(n))put("position","bodyweight");if(/sumo/.test(n))put("stance","wide");}
- if(f==="hinge"){if(/sumo/.test(n)){put("style","sumo");put("stance","wide")}else if(/romanian/.test(n)){put("style","romanian");put("start","hang");put("knees","less")}else if(/stiff-leg/.test(n)){put("style","stiff");put("start","hang");put("knees","less")}else if(/trap bar/.test(n))put("style","trap");else if(/good morning/.test(n)){put("style","goodMorning");put("start","hang")}if(/deficit/.test(n))put("start","deficit");}
+ if(f==="hinge"){if(/sumo/.test(n)){put("style","sumo");put("stance","wide")}else if(/romanian|^rdl$/.test(n)){put("style","romanian");put("start","hang");put("knees","less")}else if(/stiff-leg/.test(n)){put("style","stiff");put("start","hang");put("knees","less")}else if(/trap bar/.test(n))put("style","trap");else if(/good morning/.test(n)){put("style","goodMorning");put("start","hang")}if(/deficit/.test(n))put("start","deficit");}
  if(f==="fly"){if(/low-to-high/.test(n))put("path","high");if(/high-to-low/.test(n))put("path","low");if(/incline/.test(n))put("angle","incline");else if(/dumbbell/.test(n))put("angle","flat");else if(/machine|pec deck/.test(n))put("angle","machine");}
  if(f==="curl"){if(/incline|bayesian/.test(n))put("shoulder","behind");if(/preacher|concentration|high cable/.test(n))put("shoulder","front");if(/preacher|concentration/.test(n))put("support","supported");}
  if(f==="triceps"){if(/overhead/.test(n))put("shoulder","overhead");if(/skull crusher|lying/.test(n))put("shoulder","front");if(/kickback/.test(n))put("shoulder","behind");if(/rope/.test(n))put("attachment","rope");if(/straight-bar/.test(n))put("attachment","straight");if(/single-arm/.test(n))put("attachment","single");}

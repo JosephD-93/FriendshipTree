@@ -1,3 +1,4 @@
+import {olympicLift,olympicFields,olympicDefaults,applyOlympicVariant,OLYMPIC_ALIASES} from "./olympicWeightlifting.js";
 import {movementFields,movementDefaults,applyMovementVariant} from "./movementVariants.js";
 // Technique descriptors and conservative biomechanical hypotheses, not EMG coefficients.
 // Grip-width studies: https://pubmed.ncbi.nlm.nih.gov/24662157/
@@ -15,9 +16,10 @@ export const PULLDOWN_FIELDS=[
 export const isPulldown=name=>/^(?:(?:wide-grip|neutral-grip|close-grip|single-arm) )?lat pull\s?down$/i.test(String(name||"").trim());
 const base={attachment:"straight",width:"medium",grip:"pronated",path:"chest",posture:"upright",elbows:"natural",range:"full"};
 export function defaultPulldown(name){return {...base,...(/^wide-grip/i.test(name)?{attachment:"wideBar",width:"wide"}:/^neutral-grip/i.test(name)?{attachment:"neutralBar",grip:"neutral"}:/^close-grip/i.test(name)?{attachment:"vHandle",width:"narrow",grip:"neutral"}:/^single-arm/i.test(name)?{attachment:"single",width:"single",grip:"neutral"}:{})};}
-export const variantFields=name=>isPulldown(name)?PULLDOWN_FIELDS:movementFields(name);
+const olympicName=name=>OLYMPIC_ALIASES.find(([alias])=>alias.toLowerCase()===String(name||"").trim().toLowerCase())?.[1]||name;
+export const variantFields=name=>isPulldown(name)?PULLDOWN_FIELDS:olympicLift(olympicName(name))?olympicFields(olympicName(name)):movementFields(name);
 export const supportsVariant=name=>variantFields(name).length>0;
-export const defaultVariant=name=>isPulldown(name)?defaultPulldown(name):movementDefaults(name);
+export const defaultVariant=name=>isPulldown(name)?defaultPulldown(name):olympicLift(olympicName(name))?olympicDefaults(olympicName(name)):movementDefaults(name);
 export const CONTRACTION_FOCUS=["balanced","eccentric","concentric","isometric"];
 export const validTempo=value=>typeof value==="string"&&/^(?:[0-9]|1[0-9]|20)(?:-(?:[0-9]|1[0-9]|20)){3}$/.test(value)&&value!=="0-0-0-0";
 export function normalizeVariant(name,value){
@@ -32,7 +34,7 @@ export function normalizeVariant(name,value){
  return out;
 }
 export function validateExerciseVariant(row){
- if(row.variant!==undefined){const v=normalizeVariant(row.name,row.variant);if(!v||variantFields(row.name).some(([id])=>row.variant[id]!==v[id]))throw Error("Invalid exercise variation");}
+ if(row.variant!==undefined){const v=normalizeVariant(row.name,row.variant);const legacyRhythmOnly=(olympicLift(olympicName(row.name))||/^(deadlift|rdl)$/i.test(String(row.name).trim()))&&Object.keys(row.variant||{}).length>0&&Object.keys(row.variant||{}).every(k=>k==="tempo"||k==="focus");if(!v||!legacyRhythmOnly&&variantFields(row.name).some(([id])=>row.variant[id]!==v[id]))throw Error("Invalid exercise variation");}
  return row;
 }
 export function changeVariant(name,current,id,value){
@@ -73,4 +75,4 @@ export function pulldownProfile(baseProfile,variant){
  return {...baseProfile,roles,detail,variant:v,changes};
 }
 
-export function variantProfile(profile,variant){if(!profile||!variant)return profile;const v=normalizeVariant(profile.name,variant);if(!v)return profile;return isPulldown(profile.name)?pulldownProfile(profile,v):applyMovementVariant(profile,v);}
+export function variantProfile(profile,variant){if(!profile||!variant)return profile;const v=normalizeVariant(profile.name,variant);if(!v)return profile;return isPulldown(profile.name)?pulldownProfile(profile,v):olympicLift(profile.name)?applyOlympicVariant(profile,v):applyMovementVariant(profile,v);}
