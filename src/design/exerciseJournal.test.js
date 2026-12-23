@@ -237,3 +237,18 @@ test("native anatomy download bypasses browser CORS and validates binary respons
  const web=await downloadRenderedPack(new AbortController().signal,()=>{},{native:false,fetcher:async()=>new Response(bytes)});
  assert.deepEqual(new Uint8Array(await web.arrayBuffer()),bytes);
 });
+
+import {FULL_BODY_ROLES,REQUIRED_FULL_ROLES,FULL_BODY_VIEWS,viewsForPack,rolesForPack} from "./bodyparts2dPack.js";
+test("full-body rendered data requires skeleton provenance, lower-body roles and six angles while preserving chest reader",()=>{
+ const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAQ0KPbQAAAAASUVORK5CYII=";
+ const roles=REQUIRED_FULL_ROLES, layers=roles.map(role=>({role,x:0,y:0,w:1,h:1,image:png,edge:png}));
+ const coverage=Object.fromEntries(roles.map(r=>[r,[{fma:"FMA1",element:"FJ1",name:r}]]));
+ coverage.bone=[52734,52735,52748,52788,52789,16586,16587,24474,24475,24477,24478,24480,24481,23464,23465,23467,23468].map(id=>({fma:"FMA"+id,element:"FJ"+id,name:"bone"}));
+ const p={schema:2,source:"BodyParts3D 4.0",region:"full-body",attribution:PACK_ATTRIBUTION,width:960,height:960,roles,coverage,missingRoles:FULL_BODY_ROLES.filter(r=>!roles.includes(r)),views:FULL_BODY_VIEWS.map(([id])=>({id,layers}))};
+ assert.equal(validateRenderedPack(p),p);assert.equal(viewsForPack(p).length,6);assert.equal(rolesForPack(p),roles);
+ assert.throws(()=>validateRenderedPack({...p,coverage:{...coverage,bone:coverage.bone.slice(1)}}));
+ assert.throws(()=>validateRenderedPack({...p,missingRoles:[]}));
+ assert.equal(preferredRenderedView(id=>id==="gluteMax"?5:0),"back");
+ assert.equal(preferredRenderedView(id=>id==="vastLat"?5:0),"front");
+ assert.doesNotThrow(()=>transformSync(readFileSync(new URL("RenderedAnatomyView.jsx",import.meta.url),"utf8"),{loader:"jsx"}));
+});

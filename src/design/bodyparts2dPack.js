@@ -1,29 +1,44 @@
 import {Capacitor,CapacitorHttp} from "@capacitor/core";
 import {PACK_ATTRIBUTION} from "./bodyparts3dPack.js";
 export const RENDERED_PACK_URL="https://github.com/JosephD-93/FriendshipTree/releases/download/bodyparts2d-chest-v1/bodyparts2d-chest-v1.json.gz";
+export const FULL_BODY_PACK_URL="https://github.com/JosephD-93/FriendshipTree/releases/download/bodyparts2d-full-body-v1/bodyparts2d-full-body-v1.json.gz";
 export const RENDERED_VIEWS=[["front","Front"],["back","Back"],["sideA","Side 1"],["sideB","Side 2"],["oblique","Oblique"]];
 export const RENDERED_ROLES=["bone","pecClav","pecStern","deltFront","deltSide","deltRear","pecMinor","serratus","trapLower","trapMiddle","trapUpper","rhomboids"];
-const DEEP=new Set(["pecMinor","serratus","rhomboids"]);
+export const FULL_BODY_VIEWS=[...RENDERED_VIEWS,["obliqueBack","Rear oblique"]];
+export const REQUIRED_FULL_ROLES=[...RENDERED_ROLES,"gluteMax","gluteMed","gluteMin","rectFem","vastLat","vastMed","vastInt","bfLong","bfShort","semiT","semiM","gastMed","gastLat","soleus","tibAnt"];
+export const FULL_BODY_ROLES=[...REQUIRED_FULL_ROLES,"lats","teresMajor","erectors","multifidus","supra","infra","teresMinor","subscap","biLong","biShort","brachialis","brachioradialis","triLong","triLateral","triMedial","grip","wristFlex","wristExt","rectus","oblique","internalOblique","transverse","addLong","addMagnus","addBrevis","gracilis","iliopsoas","sartorius"];
+const DEEP=new Set(["pecMinor","serratus","rhomboids","gluteMin","vastInt","bfShort","semiM","soleus","multifidus","supra","subscap","brachialis","triMedial","internalOblique","transverse","addBrevis","iliopsoas"]);
+export const viewsForPack=p=>p?.schema===2?FULL_BODY_VIEWS:RENDERED_VIEWS;
+export const rolesForPack=p=>p?.schema===2?p.roles:RENDERED_ROLES;
 const MAX=25*1024*1024,EXPANDED=40*1024*1024,DB="ft_optional_rendered_anatomy",STORE="packs",KEY="chest-v1";
 function validPng(s,w,h){
  if(typeof s!=="string"||s.length<44||s.length>3*1024*1024||s.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(s))return false;
  try{const b=atob(s.slice(0,44));const u=i=>((b.charCodeAt(i)*16777216)+(b.charCodeAt(i+1)<<16)+(b.charCodeAt(i+2)<<8)+b.charCodeAt(i+3));return b.slice(0,8)==="\x89PNG\r\n\x1a\n"&&b.slice(12,16)==="IHDR"&&u(16)===w&&u(20)===h;}catch{return false;}
 }
 export function validateRenderedPack(p){
- if(!p||p.schema!==1||p.source!=="BodyParts3D 4.0"||p.region!=="chest-shoulders"||p.attribution!==PACK_ATTRIBUTION||p.width!==640||p.height!==640||!Array.isArray(p.views)||p.views.length!==RENDERED_VIEWS.length)throw Error("Unsupported rendered anatomy package");
+ if(!p||p.source!=="BodyParts3D 4.0"||p.attribution!==PACK_ATTRIBUTION)throw Error("Unsupported rendered anatomy package");
+ const full=p.schema===2,viewList=full?FULL_BODY_VIEWS:RENDERED_VIEWS,roles=full?p.roles:RENDERED_ROLES;
+ if(full){
+  if(p.region!=="full-body"||p.width!==960||p.height!==960||!Array.isArray(roles)||roles.length>FULL_BODY_ROLES.length||new Set(roles).size!==roles.length||roles.some(r=>!FULL_BODY_ROLES.includes(r))||REQUIRED_FULL_ROLES.some(r=>!roles.includes(r)))throw Error("Incomplete full-body anatomy");
+  if(!Array.isArray(p.missingRoles)||new Set(p.missingRoles).size!==p.missingRoles.length||p.missingRoles.some(r=>!FULL_BODY_ROLES.includes(r)||roles.includes(r))||FULL_BODY_ROLES.some(r=>!roles.includes(r)&&!p.missingRoles.includes(r)))throw Error("Invalid anatomy coverage");
+  if(!p.coverage||typeof p.coverage!=="object"||roles.some(r=>!Array.isArray(p.coverage[r])||!p.coverage[r].length||p.coverage[r].length>400||p.coverage[r].some(x=>!x||!/^FMA\d+$/.test(x.fma)||typeof x.element!=="string"||!/^[A-Za-z0-9_.-]{1,100}$/.test(x.element)||typeof x.name!=="string"||!x.name||x.name.length>200)))throw Error("Missing anatomical source provenance");
+  const bones=new Set(p.coverage.bone.map(x=>x.fma));
+  for(const id of [52734,52735,52748,52788,52789,16586,16587,24474,24475,24477,24478,24480,24481,23464,23465,23467,23468])if(!bones.has("FMA"+id))throw Error("Full-body skeleton is incomplete");
+ }else if(p.schema!==1||p.region!=="chest-shoulders"||p.width!==640||p.height!==640)throw Error("Unsupported rendered anatomy package");
+ if(!Array.isArray(p.views)||p.views.length!==viewList.length)throw Error("Invalid anatomy views");
  const seen=new Set();
  for(const view of p.views){
-  if(!view||!RENDERED_VIEWS.some(([id])=>id===view.id)||seen.has(view.id)||!Array.isArray(view.layers)||view.layers.length!==RENDERED_ROLES.length||view.layers[0]?.role!=="bone")throw Error("Invalid anatomy view");
-  seen.add(view.id);const roles=new Set();
+  if(!view||!viewList.some(([id])=>id===view.id)||seen.has(view.id)||!Array.isArray(view.layers)||view.layers.length!==roles.length||view.layers[0]?.role!=="bone")throw Error("Invalid anatomy view");
+  seen.add(view.id);const found=new Set();
   for(const layer of view.layers){
-   if(!layer||!RENDERED_ROLES.includes(layer.role)||roles.has(layer.role)||![layer.x,layer.y,layer.w,layer.h].every(Number.isInteger)||layer.x<0||layer.y<0||layer.w<=0||layer.h<=0||layer.x+layer.w>p.width||layer.y+layer.h>p.height||!validPng(layer.image,layer.w,layer.h)||!validPng(layer.edge,layer.w,layer.h))throw Error("Invalid rendered muscle layer");
-   roles.add(layer.role);
+   if(!layer||!roles.includes(layer.role)||found.has(layer.role)||![layer.x,layer.y,layer.w,layer.h].every(Number.isInteger)||layer.x<0||layer.y<0||layer.w<=0||layer.h<=0||layer.x+layer.w>p.width||layer.y+layer.h>p.height||!validPng(layer.image,layer.w,layer.h)||!validPng(layer.edge,layer.w,layer.h))throw Error("Invalid rendered muscle layer");
+   found.add(layer.role);
   }
  }
  return p;
 }
 export function preferredRenderedView(headBand){
- const front=["pecClav","pecStern","deltFront","pecMinor","serratus"].reduce((n,id)=>n+(headBand(id)||0),0),back=["deltRear","trapUpper","trapMiddle","trapLower","rhomboids"].reduce((n,id)=>n+(headBand(id)||0),0);
+ const front=["pecClav","pecStern","deltFront","pecMinor","serratus","rectFem","vastLat","vastMed","vastInt","tibAnt","biLong","biShort","brachialis","rectus","oblique","addLong","addMagnus","addBrevis","iliopsoas","sartorius"].reduce((n,id)=>n+(headBand(id)||0),0),back=["deltRear","trapUpper","trapMiddle","trapLower","rhomboids","lats","erectors","gluteMax","gluteMed","gluteMin","bfLong","bfShort","semiT","semiM","gastMed","gastLat","soleus","triLong","triLateral","triMedial"].reduce((n,id)=>n+(headBand(id)||0),0);
  return back>front?"back":"front";
 }
 export function renderedLayers(view,{bones=true,depth="all",isolate=null}={}){
@@ -53,17 +68,18 @@ export function nativeAnatomyBlob(response){
  const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
  return new Blob([bytes],{type:"application/gzip"});
 }
-export async function downloadRenderedPack(signal,progress=()=>{},{native=Capacitor.isNativePlatform(),request=options=>CapacitorHttp.get(options),fetcher=globalThis.fetch}={}){
+export async function downloadRenderedPack(signal,progress=()=>{},{url=RENDERED_PACK_URL,native=Capacitor.isNativePlatform(),request=options=>CapacitorHttp.get(options),fetcher=globalThis.fetch}={}){
+ if(![RENDERED_PACK_URL,FULL_BODY_PACK_URL].includes(url))throw Error("Unknown anatomy download");
  if(signal?.aborted)throw new DOMException("Download cancelled","AbortError");
  if(native){
   // GitHub release redirects need not allow the Android WebView origin.
   // Call native HTTP only here: don't globally patch fetch or affect sync.
   progress(0,0);
-  const response=await request({url:RENDERED_PACK_URL,responseType:"arraybuffer",connectTimeout:15000,readTimeout:45000,headers:{Accept:"application/octet-stream","Accept-Encoding":"identity"}});
+  const response=await request({url,responseType:"arraybuffer",connectTimeout:15000,readTimeout:45000,headers:{Accept:"application/octet-stream","Accept-Encoding":"identity"}});
   if(signal?.aborted)throw new DOMException("Download cancelled","AbortError");
   const blob=nativeAnatomyBlob(response);progress(blob.size,blob.size);return blob;
  }
- const res=await fetcher(RENDERED_PACK_URL,{signal,cache:"no-store"});if(!res.ok||!res.body)throw Error("Rendered anatomy pack unavailable ("+res.status+")");
+ const res=await fetcher(url,{signal,cache:"no-store"});if(!res.ok||!res.body)throw Error("Rendered anatomy pack unavailable ("+res.status+")");
  const total=Number(res.headers.get("content-length"))||0;if(total>MAX)throw Error("Anatomy download exceeds size limit");
  const reader=res.body.getReader();let size=0,parts=[];
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX)throw Error("Anatomy download exceeds size limit");parts.push(value);progress(size,total)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}

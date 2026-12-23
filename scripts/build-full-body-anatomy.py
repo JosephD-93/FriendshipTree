@@ -3,15 +3,14 @@ Use the official IS-A ontology and source mesh archive; never invent geometry.
 Mandatory phase-one bones and leg muscles must all resolve. Additional roles
 are included only when every requested component resolves.
 """
-import argparse,gzip,importlib.util,json,pathlib,re,tempfile,zipfile
+import argparse,gzip,importlib.util,json,pathlib,re,sys,tempfile,zipfile
 import numpy as np
 HERE=pathlib.Path(__file__).parent
 def module(name,file):
     spec=importlib.util.spec_from_file_location(name,HERE/file)
-    obj=importlib.util.module_from_spec(spec);spec.loader.exec_module(obj);return obj
+    obj=importlib.util.module_from_spec(spec);sys.modules[name]=obj;spec.loader.exec_module(obj);return obj
 source=module("bp3d_source","build-bodyparts3d-pack.py")
 # Use a normal import path so numba cache can resolve this module.
-import sys
 sys.path.insert(0,str(HERE))
 render=module("bp2d_render","render-bodyparts2d.py")
 sys.modules["bp2d_render"]=render
@@ -71,7 +70,7 @@ def build(folder,out):
                 if fma not in names or not es or any(e.upper() not in files for e in es):
                     if required:raise ValueError("Missing required anatomy concept "+fma+" for "+role)
                     missing.append(role);print("Unavailable",role,fma,flush=True);return False
-                for e in es:chosen[e]=fma
+                for e in es:chosen.setdefault(e,fma)
             if not chosen:
                 if required:raise ValueError("No elements for "+role)
                 missing.append(role);return False
@@ -89,7 +88,7 @@ def build(folder,out):
                 v=np.asarray(v,dtype=np.float64).reshape(-1,3);i=np.asarray(i,dtype=np.int32).reshape(-1,3)
                 new.append((e,fma,(role,v,render.normals(v,i),i)))
             for e,fma,mesh in new:used[e]=role;meshes.append(mesh)
-            coverage.setdefault(role,[]).extend({"fma":fma,"element":e,"name":names[fma]} for e,fma,_ in new)
+            coverage.setdefault(role,[]).extend({"fma":"FMA"+str(fid),"element":e,"name":names["FMA"+str(fid)]} for fid in ids for e in sorted(elements["FMA"+str(fid)]))
             print(role,len(new),"new meshes",flush=True);return True
         for role,ids in source.SPEC:add(role,ids)
         add("bone",BONES)
@@ -107,6 +106,7 @@ def build(folder,out):
                 if len(matches)!=1:break
                 candidates.extend(matches)
             add(role,candidates if len(candidates)==2 else [],False)
+    coverage={r:list({(x["fma"],x["element"]):x for x in rows}.values()) for r,rows in coverage.items()}
     roles=["bone"]+sorted(r for r in coverage if r!="bone")
     missing=sorted(set(missing)-set(roles))
     # Validate skeleton spans the entire source body and skull and leg bones
