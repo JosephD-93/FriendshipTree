@@ -17,6 +17,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Check source identifier conversion against the installed APK format
+        run: |
+          python3 - <<'PY'
+          import importlib.util, re
+          spec=importlib.util.spec_from_file_location("pack_builder","scripts/build-bodyparts3d-pack.py")
+          module=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(module)
+          a=module.pack_mesh("FJ1234_1","FMA34690"," clavicular part ","pecClav",[0,0,0,1,0,0,0,1,0],[0,1,2],0)
+          b=module.pack_mesh("FJ1234","FMA34690","clavicular part","pecClav",[0,0,0,1,0,0,0,1,0],[0,1,2],1)
+          assert re.fullmatch(r"FJ\d+",a["id"]) and a["id"]!=b["id"]
+          assert a["sourceId"]=="FJ1234_1" and a["name"]=="clavicular part"
+          PY
       - name: Build from official licensed meshes
         run: python3 scripts/build-bodyparts3d-pack.py --out dist-anatomy/bodyparts3d-chest-v1.json.gz
       - uses: actions/setup-node@v4
@@ -24,7 +36,7 @@ jobs:
           node-version: '22'
       - name: Validate the actual compressed package with the app reader
         run: |
-          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {decodeAnatomyPack} from "./src/design/bodyparts3dPack.js"; const data=await decodeAnatomyPack(new Blob([readFileSync("dist-anatomy/bodyparts3d-chest-v1.json.gz")])); console.log(data.meshes.length+" validated meshes")'
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import {decodeAnatomyPack} from "./src/design/bodyparts3dPack.js"; const data=await decodeAnatomyPack(new Blob([readFileSync("dist-anatomy/bodyparts3d-chest-v1.json.gz")])); console.log(data.meshes.length+" validated meshes"); console.log(data.meshes.map(({id,sourceId,fma,name,role})=>({id,sourceId,fma,name,role})))'
       - uses: actions/upload-artifact@v4
         with:
           name: bodyparts3d-chest-v1
