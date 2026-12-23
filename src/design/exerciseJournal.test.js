@@ -273,7 +273,7 @@ test("compact gym layout keeps one pinned header and inputs before technique and
  const gym=read("GymWorkout.jsx"),journal=read("ExerciseJournal.jsx"),workout=read("WorkoutDetails.jsx"),tech=read("PulldownTechnique.jsx"),rendered=read("RenderedAnatomyView.jsx");
  assert.ok(gym.includes("createPortal(headerControls,headerTarget)")&&gym.includes('aria-label="Add exercises"')&&gym.includes('role="timer"'));
  assert.ok(gym.includes('aria-label="Session duration"')&&workout.includes('<strong>Workout</strong>')&&workout.includes("ft-gym-scroll")&&gym.includes("createPortal(addBar,footerTarget)"));
- assert.ok(journal.includes("ft-gym-start-time")&&journal.includes("gymHeaderTarget"));
+ assert.ok(gym.includes("ft-gym-start-time")&&journal.includes("gymHeaderTarget"));
  assert.ok(gym.indexOf('<div className="ft-gym-table">')<gym.indexOf('<PulldownTechnique compact name={e.name}'));
  assert.ok(gym.indexOf('<PulldownTechnique compact name={e.name}')<gym.indexOf('<MuscleSummary profile='));
  assert.ok(gym.includes("setLines(n=>n%3+1)")&&gym.includes("onCollapse={()=>setMuscleOpen(null)}"));
