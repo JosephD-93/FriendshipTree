@@ -133,3 +133,9 @@
 .ft-tempo-editor label{display:grid;gap:3px;font-size:10px;text-align:center;min-width:0}
 .ft-tempo-editor input{width:100%;min-width:0;text-align:center;border:1px solid var(--gym-border);border-radius:6px;background:var(--gym-field);color:inherit;padding:5px 1px}
 @media(max-width:380px){.ft-gym-dialog>.ft-daily-actions-head{flex-wrap:wrap}.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-heading{flex:1}.ft-gym-dialog .ft-gym-header-controls{flex:1 1 190px}}
+
+.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{flex:1 1 auto}
+.ft-exercise-scroll{display:contents}
+.ft-gym-dialog .ft-gym-end-warning .ft-gym-action{align-self:flex-end}
+.ft-gym-dialog .ft-gym-scroll>div{min-width:0}
+@media(max-width:380px){.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{flex:1 1 190px}}
