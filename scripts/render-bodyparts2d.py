@@ -46,26 +46,26 @@ def png(im):
     b=io.BytesIO();im.save(b,format="PNG",optimize=True)
     return base64.b64encode(b.getvalue()).decode("ascii")
 
-def render(meshes,angle):
+def render(meshes,angle,roles=ROLES,size=SIZE):
     c,s=np.cos(angle),np.sin(angle)
     rot=np.array([[c,0,s],[0,1,0],[-s,0,c]])
     transformed=[(role,v@rot.T,n@rot.T,f) for role,v,n,f in meshes]
     allv=np.concatenate([v for _,v,_,_ in transformed])
     lo,hi=allv.min(axis=0),allv.max(axis=0)
-    centre=(lo+hi)/2;scale=(SIZE-28)/max(hi[0]-lo[0],hi[1]-lo[1],1)
+    centre=(lo+hi)/2;scale=(size-28)/max(hi[0]-lo[0],hi[1]-lo[1],1)
     layers=[]
-    for role in ROLES:
-        depth=np.full((SIZE,SIZE),-np.inf);light=np.zeros((SIZE,SIZE),dtype=np.uint8)
+    for role in roles:
+        depth=np.full((size,size),-np.inf);light=np.zeros((size,size),dtype=np.uint8)
         for r,v,n,f in transformed:
             if r!=role:continue
-            p=v.copy();p[:,0]=(v[:,0]-centre[0])*scale+SIZE/2;p[:,1]=(centre[1]-v[:,1])*scale+SIZE/2
+            p=v.copy();p[:,0]=(v[:,0]-centre[0])*scale+size/2;p[:,1]=(centre[1]-v[:,1])*scale+size/2
             raster(p,n,f,depth,light)
         mask=np.isfinite(depth)
         if not mask.any():raise ValueError("Missing projected layer: "+role)
         # Precompute a crisp, independent silhouette boundary, including holes.
         alpha=Image.fromarray(mask.astype(np.uint8)*255)
         border=np.asarray(alpha)-np.asarray(alpha.filter(ImageFilter.MinFilter(3)))
-        rgba=np.zeros((SIZE,SIZE,4),dtype=np.uint8)
+        rgba=np.zeros((size,size,4),dtype=np.uint8)
         rgba[:,:,:3]=light[:,:,None];rgba[:,:,3]=np.asarray(alpha)
         image=Image.fromarray(rgba,"RGBA");box=alpha.getbbox()
         edge=np.zeros_like(rgba);edge[:,:,:3]=255;edge[:,:,3]=border
