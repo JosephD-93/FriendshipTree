@@ -275,7 +275,9 @@ test("rest timer counts from the last logged set and marks the inclusive 15-seco
 });
 test("workout header puts bare start time before green session duration and elapsed chair timer; library controls stay outside list",()=>{
  const src=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("GymWorkout.css",import.meta.url),"utf8"),details=readFileSync(new URL("WorkoutDetails.jsx",import.meta.url),"utf8");
- assert.ok(details.includes("<strong>Workout</strong>")&&!details.includes("Calendar start"));
+ assert.ok(src.includes("<strong>Workout</strong>")&&!details.includes("Calendar start"));
+ assert.ok(details.includes("ft-gym-top-header")&&details.includes("ft-gym-header-host")&&src.includes("ft-gym-header-grid"));
+ assert.ok(css.includes(".ft-gym-header-grid>.ft-gym-end-warning{grid-column:1/-1;grid-row:3")&&css.includes("grid-template-columns:minmax(0,1fr) auto"));
  const row=src.slice(src.indexOf('className="ft-gym-time-row"'),src.indexOf('className="ft-gym-window-actions"'));
  assert.ok(row.indexOf('className="ft-gym-start-time"')<row.indexOf('className="ft-gym-clock"')&&row.indexOf('className="ft-gym-clock"')<row.indexOf('ft-gym-header-timer'));
  assert.ok(row.includes('fmt(timer.elapsed)')&&row.includes('timer.restPhase')&&row.includes('M6 12V4'));
