@@ -150,3 +150,36 @@
 .ft-gym-technique-dialog>button>small{font-size:12px;line-height:1.4;opacity:.85}
 .ft-gym-technique-dialog>button:last-child{justify-content:center}
 .ft-gym-technique-dialog>small[role=alert]{color:var(--ft-health-bad,#da626a)}
+
+/* Keep the title and controls compact at phone widths. The start and two
+   timers share one row; the close controls occupy the title row. */
+.ft-gym-dialog>.ft-daily-actions-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;padding:3px 0 8px}
+.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-heading{grid-column:1;grid-row:1;min-width:0;gap:2px}
+.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{display:contents}
+.ft-gym-dialog .ft-gym-heading strong{white-space:nowrap}
+.ft-gym-dialog .ft-gym-window-actions{grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.ft-gym-dialog .ft-gym-time-row{grid-column:1/-1;grid-row:2;display:flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0;flex-wrap:nowrap}
+.ft-gym-dialog .ft-gym-time-row .ft-gym-start-time{margin:0;flex:none;white-space:nowrap;font-size:var(--ft-ui-caption,12px);font-variant-numeric:tabular-nums}
+.ft-gym-dialog .ft-gym-time-row .ft-gym-clock{margin-left:auto;padding:4px 8px}
+.ft-gym-dialog .ft-gym-time-row .ft-gym-header-timer{padding:4px 8px;gap:4px;flex:none;min-height:28px}
+.ft-gym-dialog .ft-gym-end-warning{grid-column:1/-1;grid-row:3}
+.ft-gym-time-row{display:flex;align-items:center;gap:6px;min-width:0}
+.ft-gym-window-actions{display:flex;align-items:center;gap:5px}
+.ft-gym-header-timer.is-neutral{color:#fff;border-color:color-mix(in srgb,#fff 55%,transparent);background:color-mix(in srgb,#263444 85%,transparent)}
+.ft-gym-header-timer.is-near{color:#f2ba50;border-color:#f2ba50;background:color-mix(in srgb,#f2ba50 10%,#263444)}
+.ft-gym-header-timer.is-over{color:#ff8585;border-color:#ff8585;background:color-mix(in srgb,#ff8585 10%,#263444)}
+.ft-gym-header-timer svg{flex:none}
+@media(max-width:360px){.ft-gym-dialog .ft-gym-time-row{gap:4px}.ft-gym-dialog .ft-gym-time-row .ft-gym-clock,.ft-gym-dialog .ft-gym-time-row .ft-gym-header-timer{padding:4px 6px;font-size:12px}.ft-gym-dialog .ft-gym-time-row .ft-gym-start-time{font-size:12px}}
+/* Exercise selection gets the available viewport instead of competing with
+   the workout's scrolled position, summary, and a second scrolling list. */
+.ft-gym-library-controls{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;min-width:0}
+.ft-gym-dialog .ft-gym-scroll:has(.ft-gym-workout.is-library){display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.ft-gym-dialog .ft-gym-scroll:has(.ft-gym-workout.is-library)>:not(.ft-swim-body),
+.ft-gym-dialog .ft-swim-body:has(>.ft-gym-workout.is-library)>:not(.ft-gym-workout){display:none}
+.ft-gym-dialog .ft-gym-scroll:has(.ft-gym-workout.is-library)>.ft-swim-body,
+.ft-gym-dialog .ft-gym-workout.is-library,
+.ft-gym-dialog .ft-gym-workout.is-library>.ft-gym-library{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;overflow:hidden}
+.ft-gym-dialog .ft-gym-workout.is-library>.ft-gym-library>.ft-gym-library-list{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain}
+.ft-gym-dialog .ft-gym-library-list>.ft-gym-library-item{flex:0 0 auto}
+.ft-gym-dialog .ft-gym-library-footer{flex:0 0 auto}
+.ft-gym-dialog:has(.ft-gym-workout.is-library){height:min(760px,calc(100dvh - 40px));max-height:calc(100dvh - 40px)}
