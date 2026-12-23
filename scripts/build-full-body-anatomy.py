@@ -41,12 +41,12 @@ EXTRA={
 NAMED={
  "lats":["latissimus dorsi","latissimus dorsi muscle"],
  "erectors":["erector spinae","erector spinae muscle"],
- "multifidus":["multifidus","multifidus muscle"],
+ "multifidus":["multifidus","multifidus muscle","multifidi"],
  "subscap":["subscapularis","subscapularis muscle"],
  "rectus":["rectus abdominis","rectus abdominis muscle"],
  "oblique":["external oblique","external abdominal oblique","external oblique muscle of abdomen"],
- "internalOblique":["internal oblique","internal abdominal oblique","internal oblique muscle of abdomen"],
- "transverse":["transversus abdominis","transverse abdominal muscle","transversus abdominis muscle"],
+ "internalOblique":["internal oblique","internal abdominal oblique","internal oblique muscle of abdomen","internal abdominal oblique muscle","internal oblique muscle"],
+ "transverse":["transversus abdominis","transverse abdominal muscle","transversus abdominis muscle","transverse muscle of abdomen","transverse abdominal muscle of abdomen"],
 }
 ANGLES=[("front",0),("back",np.pi),("sideA",np.pi/2),("sideB",-np.pi/2),("oblique",np.pi/4),("obliqueBack",3*np.pi/4)]
 def tables(folder):
@@ -99,13 +99,43 @@ def build(folder,out,size=960):
                 add("bone",[int(fma[3:])],False)
         for role,ids in REQUIRED.items():add(role,ids)
         for role,ids in EXTRA.items():add(role,ids,False)
+        # Some atlas concepts only expose a generic (bilateral) source mesh.
+        # Accept exact anatomical names only; require both sides of the body
+        # to be represented before using a generic concept. Never mirror a
+        # unilateral mesh or substitute neighbouring tissue.
+        bone_vertices=np.concatenate([v for r,v,_,_ in meshes if r=="bone"])
+        mid_x=(bone_vertices[:,0].min()+bone_vertices[:,0].max())/2
+        def mesh_ids(fma):
+            es=elements.get(fma,set())
+            return es if es and all(e.upper() in files for e in es) else set()
+        def spans_both_sides(fma):
+            xs=[]
+            for e in mesh_ids(fma):
+                member=files[e.upper()]
+                if archive.getinfo(member).file_size>32*1024*1024:return False
+                vertices,_=source.obj(archive.read(member))
+                xs.append(np.asarray(vertices,dtype=np.float64).reshape(-1,3)[:,0])
+            if not xs:return False
+            x=np.concatenate(xs)
+            if not np.isfinite(x).all():return False
+            lo,hi=x.min(),x.max()
+            span=hi-lo
+            return span>0 and min(mid_x-lo,hi-mid_x)>=.25*span
         for role,aliases in NAMED.items():
             candidates=[]
             for side in ("right","left"):
-                matches=[int(fma[3:]) for fma,name in names.items() if name in {side+" "+a for a in aliases} and elements.get(fma)]
+                terms={term for a in aliases for term in (side+" "+a,a+" of "+side+" side",a+" ("+side+")",a+", "+side)}
+                matches=[int(fma[3:]) for fma,name in names.items() if name in terms and mesh_ids(fma)]
                 if len(matches)!=1:break
                 candidates.extend(matches)
-            add(role,candidates if len(candidates)==2 else [],False)
+            if len(candidates)==2:
+                if add(role,candidates,False):continue
+            generic=[fma for fma,name in names.items() if name in aliases and mesh_ids(fma) and spans_both_sides(fma)]
+            if len(generic)==1 and add(role,[int(generic[0][3:])],False):
+                print("Resolved bilateral aggregate",role,generic[0],flush=True)
+                continue
+            missing.append(role)
+            print("Unavailable",role,"no unique bilateral source concept",flush=True)
     coverage={r:list({(x["fma"],x["element"]):x for x in rows}.values()) for r,rows in coverage.items()}
     roles=["bone"]+sorted(r for r in coverage if r!="bone")
     missing=sorted(set(missing)-set(roles))
