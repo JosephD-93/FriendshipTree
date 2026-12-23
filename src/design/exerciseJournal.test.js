@@ -170,3 +170,18 @@ test("all mapped muscle heads have attachment descriptions and a valid location 
  assert.ok(jsx.includes('aria-pressed={inspect?.id===id}'));
  assert.doesNotThrow(()=>transformSync(jsx,{loader:"jsx"}));
 });
+
+import {LATERAL_LAYERS,LATERAL_VIEWS,lateralLocation} from "./lateralAnatomy.js";
+test("lateral anatomy uses unique valid muscle IDs, projected markers and bounded regional views",()=>{
+ const known=new Set(MUSCLE_GROUPS.flatMap(g=>g[2].map(h=>h[0])));
+ for(const [depth,shapes] of Object.entries(LATERAL_LAYERS)){
+  const ids=new Set();
+  for(const m of shapes){assert.ok(known.has(m.id)&&!ids.has(m.id),m.id);ids.add(m.id);assert.equal(lateralLocation(m.id),depth);assert.ok(m.d.startsWith("M")&&m.fibres.length&&m.o.length&&m.i.length);for(const [x,y] of [...m.o,...m.i])assert.ok(x>=0&&x<=150&&y>=0&&y<=326);}
+ }
+ assert.equal(lateralLocation("gluteMed"),"outer");assert.equal(lateralLocation("iliopsoas"),"deep");assert.equal(lateralLocation("unknown"),null);
+ for(const [x,y,w,h] of Object.values(LATERAL_VIEWS).map(v=>v.split(" ").map(Number)))assert.ok(x>=0&&y>=0&&w>0&&h>0&&x+w<=150&&y+h<=326);
+ const jsx=readFileSync(new URL("MuscleTraining.jsx",import.meta.url),"utf8");
+ assert.ok(jsx.includes('orientation==="side"')&&jsx.includes('className="ft-muscle-selection" d={focus.d}'));
+ assert.ok(jsx.includes('aria-label="Reverse side view"'));
+ assert.doesNotThrow(()=>transformSync(jsx,{loader:"jsx"}));
+});
