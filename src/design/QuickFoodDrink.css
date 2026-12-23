@@ -331,3 +331,9 @@
 .ft-food-page-scroll{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;gap:9px;min-width:0;min-height:0;padding:8px;box-sizing:border-box}
 .ft-food-bounded .ft-food-page-scroll{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
 @media(orientation:landscape) and (max-height:600px){.ft-food-day.ft-food-bounded{max-height:72dvh}.ft-food-fixed-header{padding-top:4px;gap:3px}.ft-food-drink .ft-cal-tabs.ft-food-local-nav>button{min-height:32px;flex-direction:row;font-size:clamp(10px,2.6vw,12px)}.ft-food-drink .ft-cal-tabs.ft-food-local-nav>button svg{width:16px;height:16px}}
+
+.ft-food-text-entry{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ft-food-text-entry label{display:grid;gap:6px;min-width:0}
+.ft-food-text-entry textarea{font:inherit;color:var(--fd-ink);background:var(--fd-bg);border:1px solid var(--fd-grid);border-radius:var(--ft-ui-radius,12px);padding:10px;min-height:112px;width:100%;box-sizing:border-box;resize:vertical}
+.ft-food-text-entry>small{color:var(--fd-muted);line-height:1.45}
+.ft-food-text-action{width:100%;min-height:42px;text-align:center}
