@@ -1,4 +1,5 @@
 // Curated qualitative benefits, not measurements or prescriptions.
+import {OLYMPIC_LIFTS,olympicLift,OLYMPIC_ALIASES} from "./olympicWeightlifting.js";
 import {muscleProfile,muscleNameKey} from "./muscleTrainingModel.js";
 export const ABILITIES={strength:"Strength",endurance:"Muscular endurance",aerobic:"Aerobic fitness",balance:"Balance",trunk:"Trunk control",ankle:"Foot and ankle capacity",singleLeg:"Single-leg control",wrist:"Wrist loading tolerance",overhead:"Overhead control",mobility:"Active mobility",power:"Power",coordination:"Coordination",grip:"Grip capacity"};
 export const GOALS=[["running","Running",["aerobic","ankle","singleLeg","strength","endurance"]],["handstand","Handstands",["wrist","overhead","balance","trunk","coordination"]],["gymnastics","Gymnastics",["strength","power","mobility","coordination","trunk","overhead"]],["longevity","Functional health",["strength","aerobic","balance","mobility","trunk"]],["climbing","Climbing",["grip","strength","trunk","coordination"]]];
@@ -29,10 +30,10 @@ const entries=[
  ["Climbing",["grip","coordination","strength"],"Climbing challenges grip and movement coordination."],
  ["Swimming",["aerobic","endurance"],"Sustained swimming can support aerobic fitness depending on intensity."]
 ];
-export const BENEFIT_EXERCISES=entries.map(([name,abilities,reason])=>({name,abilities,reason}));
+export const BENEFIT_EXERCISES=[...entries,...OLYMPIC_LIFTS.map(e=>[e.name,e.abilities,e.reason]),["Push Press",["strength","power","coordination","overhead","trunk"],"Leg drive followed by overhead pressing."]].map(([name,abilities,reason])=>({name,abilities,reason}));
 const exact=new Map(BENEFIT_EXERCISES.map(e=>[muscleNameKey(e.name),e]));
 export function exerciseBenefits(name,variant){
- const e=exact.get(muscleNameKey(name));if(e)return e;
+ const e=exact.get(muscleNameKey(name))||exact.get(muscleNameKey(OLYMPIC_ALIASES.find(([alias])=>muscleNameKey(alias)===muscleNameKey(name))?.[1]));if(e)return e;
  const p=muscleProfile(name,variant);if(!p)return null;
  const abilities=["strength"];if(p.pattern==="Trunk stability"||p.pattern==="Anti-rotation")abilities.push("trunk");
  if(p.pattern==="Grip")abilities.push("grip");if(p.pattern==="Ankle plantarflexion"||p.pattern==="Ankle dorsiflexion")abilities.push("ankle");
@@ -49,5 +50,5 @@ export function goalExposure(rows,{from,to,now=Date.now()}={}){
 }
 export function goalSuggestions(goalIds,exposure){
  const wanted=new Set(GOALS.filter(([id])=>goalIds.includes(id)).flatMap(g=>g[2]));
- return BENEFIT_EXERCISES.map(e=>({...e,missing:e.abilities.filter(a=>wanted.has(a)&&!exposure[a])})).filter(e=>e.missing.length).sort((a,b)=>b.missing.length-a.missing.length||a.name.localeCompare(b.name)).slice(0,5);
+ return BENEFIT_EXERCISES.filter(e=>!olympicLift(e.name)).map(e=>({...e,missing:e.abilities.filter(a=>wanted.has(a)&&!exposure[a])})).filter(e=>e.missing.length).sort((a,b)=>b.missing.length-a.missing.length||a.name.localeCompare(b.name)).slice(0,5);
 }
