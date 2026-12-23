@@ -70,7 +70,7 @@ test("gym inline fields and global minimise control are present",()=>{
 import {MUSCLE_EXERCISES,MUSCLE_GROUPS,MUSCLE_COLOURS,muscleProfile,muscleTraining,volumeBand,roleWeight} from "./muscleTrainingModel.js";
 import {GYM_LIBRARY} from "./gymWorkoutModel.js";
 test("expanded gym catalogue maps all built-in exercise names and preserves qualitative roles",()=>{
- assert.equal(MUSCLE_EXERCISES.length,226);
+ assert.equal(MUSCLE_EXERCISES.length,251);
  assert.ok(GYM_LIBRARY.length>=226);
  assert.ok(GYM_LIBRARY.every(e=>muscleProfile(e.name)));
  assert.equal(new Set(MUSCLE_EXERCISES.map(e=>e.name.toLowerCase())).size,MUSCLE_EXERCISES.length);
