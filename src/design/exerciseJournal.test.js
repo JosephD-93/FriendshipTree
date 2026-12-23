@@ -199,3 +199,23 @@ test("optional anatomy pack validates bounded indexed mesh geometry without load
  await assert.rejects(()=>decodeAnatomyPack(new Blob(["invalid"])));
  for(const name of ["MuscleTraining.jsx","BodyParts3DView.jsx"])assert.doesNotThrow(()=>transformSync(readFileSync(new URL(name,import.meta.url),"utf8"),{loader:"jsx"}));
 });
+
+import {validateRenderedPack,decodeRenderedPack,RENDERED_VIEWS,RENDERED_ROLES,preferredRenderedView,renderedLayers} from "./bodyparts2dPack.js";
+test("pre-rendered anatomy pack validates fixed image dimensions, view roles and layer selection",async()=>{
+ const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAQ0KPbQAAAAASUVORK5CYII=";
+ const layers=RENDERED_ROLES.map(role=>({role,x:0,y:0,w:1,h:1,image:png,edge:png}));
+ const p={schema:1,source:"BodyParts3D 4.0",region:"chest-shoulders",attribution:PACK_ATTRIBUTION,width:640,height:640,views:RENDERED_VIEWS.map(([id])=>({id,layers}))};
+ assert.equal(validateRenderedPack(p),p);
+ assert.throws(()=>validateRenderedPack({...p,views:p.views.slice(1)}));
+ assert.throws(()=>validateRenderedPack({...p,views:[{id:"front",layers:[{...layers[0],w:2},...layers.slice(1)]},...p.views.slice(1)]}));
+ assert.equal(preferredRenderedView(id=>id==="pecStern"?5:0),"front");
+ assert.equal(preferredRenderedView(id=>id==="trapMiddle"?5:0),"back");
+ assert.deepEqual(renderedLayers(p.views[0],{bones:false,isolate:"pecStern"}).map(x=>x.role),["pecStern"]);
+ assert.ok(renderedLayers(p.views[0],{depth:"deep"}).some(x=>x.role==="pecMinor"));
+ assert.ok(!renderedLayers(p.views[0],{depth:"outer"}).some(x=>x.role==="pecMinor"));
+ const blob=await new Response(new Blob([JSON.stringify(p)]).stream().pipeThrough(new CompressionStream("gzip"))).blob();assert.deepEqual(await decodeRenderedPack(blob),p);
+ const jsx=readFileSync(new URL("RenderedAnatomyView.jsx",import.meta.url),"utf8"),main=readFileSync(new URL("MuscleTraining.jsx",import.meta.url),"utf8");
+ assert.ok(jsx.includes('getContext("2d")')&&!jsx.includes('getContext("webgl')&&!jsx.includes("requestAnimationFrame"));
+ assert.ok(main.includes('["rendered","Rendered"]')&&!main.includes('import("./BodyParts3DView.jsx")'));
+ for(const code of [jsx,main])assert.doesNotThrow(()=>transformSync(code,{loader:"jsx"}));
+});

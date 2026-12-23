@@ -18,7 +18,7 @@ export default function RenderedAnatomyView({headBand,head,selected,onSelect}){
  useEffect(()=>{
   const el=canvas.current;if(!el||!view||images?.id!==view.id)return;const ctx=el.getContext("2d");if(!ctx)return;
   ctx.clearRect(0,0,640,640);const scratch=document.createElement("canvas");
-  const layers=renderedLayers({...view,layers:images.items},{bones,depth,isolate:isolate&&head?head:null});
+  const layers=renderedLayers({...view,layers:images.items},{bones,depth,isolate:isolate&&RENDERED_ROLES.includes(head)?head:null});
   for(const l of layers){
    const level=levels[l.role]||0,bone=l.role==="bone",active=level>0;
    scratch.width=l.w;scratch.height=l.h;const s=scratch.getContext("2d");if(!s)continue;
@@ -42,7 +42,7 @@ export default function RenderedAnatomyView({headBand,head,selected,onSelect}){
  {pack&&<><div className="ft-rendered-navigation"><button type="button" aria-label="Previous angle" onClick={()=>next(-1)}>‹</button><select aria-label="Anatomical angle" value={angle} onChange={e=>setAngle(e.target.value)}>{RENDERED_VIEWS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select><button type="button" aria-label="Next angle" onClick={()=>next(1)}>›</button></div>
  <div onTouchStart={e=>{swipe.current=[e.touches[0].clientX,e.touches[0].clientY]}} onTouchEnd={e=>{const p=swipe.current;swipe.current=null;if(!p)return;const dx=e.changedTouches[0].clientX-p[0],dy=e.changedTouches[0].clientY-p[1];if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)next(dx<0?1:-1)}}>
  <canvas ref={canvas} width="640" height="640" aria-label={"Pre-rendered anatomy "+angle} style={{visibility:images?.id===angle?"visible":"hidden"}}/></div>{images?.id!==angle&&<small>Loading angle…</small>}
- <div className="ft-anatomy-material-controls"><label><input type="checkbox" checked={bones} onChange={e=>setBones(e.target.checked)}/> Skeleton</label><label><input type="checkbox" checked={isolate} disabled={!head||!RENDERED_ROLES.includes(head)} onChange={e=>setIsolate(e.target.checked)}/> Isolate muscle</label></div>
+ <div className="ft-anatomy-material-controls"><label><input type="checkbox" checked={bones} onChange={e=>setBones(e.target.checked)}/> Skeleton</label><label><input type="checkbox" checked={isolate&&!!head&&RENDERED_ROLES.includes(head)} disabled={!head||!RENDERED_ROLES.includes(head)} onChange={e=>setIsolate(e.target.checked)}/> Isolate muscle</label></div>
  <div className="ft-rendered-navigation">{[["all","All"],["outer","Outer"],["deep","Deep"]].map(([id,label])=><button type="button" key={id} aria-pressed={depth===id} onClick={()=>{setDepth(id);setIsolate(false)}}>{label}</button>)}</div>
  {relevant.length?<><small>Involved muscles in this pack</small><div className="ft-rendered-muscles">{relevant.map(id=><button type="button" key={id} aria-pressed={head===id} onClick={()=>choose(id)}><i style={{background:MUSCLE_COLOURS[levels[id]]}}/>{labels.get(id)?.label||id}</button>)}</div></>:<small>No involved muscles are covered by this upper-torso pilot. Use the existing full-body diagrams.</small>}
  <details><summary>Inspect other muscles</summary><select aria-label="Select a muscle" value={options.some(o=>o.id===head)?head:""} onChange={e=>choose(e.target.value)}><option value="">Choose muscle</option>{options.map(o=><option value={o.id} key={o.id}>{o.label}</option>)}</select></details>
