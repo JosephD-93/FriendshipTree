@@ -18,10 +18,15 @@ export function defaultPulldown(name){return {...base,...(/^wide-grip/i.test(nam
 export const variantFields=name=>isPulldown(name)?PULLDOWN_FIELDS:movementFields(name);
 export const supportsVariant=name=>variantFields(name).length>0;
 export const defaultVariant=name=>isPulldown(name)?defaultPulldown(name):movementDefaults(name);
+export const CONTRACTION_FOCUS=["balanced","eccentric","concentric","isometric"];
+export const validTempo=value=>typeof value==="string"&&/^(?:[0-9]|1[0-9]|20)(?:-(?:[0-9]|1[0-9]|20)){3}$/.test(value)&&value!=="0-0-0-0";
 export function normalizeVariant(name,value){
  const fields=variantFields(name);
- if(!fields.length||!value||typeof value!=="object"||Array.isArray(value))return null;
- if(Object.keys(value).some(k=>!fields.some(f=>f[0]===k)))return null;
+ if(!value||typeof value!=="object"||Array.isArray(value))return null;
+ if(!fields.length&&!Object.hasOwn(value,"tempo")&&!Object.hasOwn(value,"focus"))return null;
+ if(Object.keys(value).some(k=>k!=="tempo"&&k!=="focus"&&!fields.some(f=>f[0]===k)))return null;
+ if(Object.hasOwn(value,"tempo")&&!validTempo(value.tempo))return null;
+ if(Object.hasOwn(value,"focus")&&!CONTRACTION_FOCUS.includes(value.focus))return null;
  const out={...defaultVariant(name),...value};
  if(fields.some(([id,,options])=>!options.some(([v])=>v===out[id])))return null;
  return out;
@@ -47,8 +52,8 @@ export function changeVariant(name,current,id,value){
  }
  return normalizeVariant(name,next)||next;
 }
-export const variantKey=(name,v)=>{const n=normalizeVariant(name,v);return n?variantFields(name).map(([id])=>n[id]).join("|"):""};
-export function variantLabel(name,v){const n=normalizeVariant(name,v);return n?variantFields(name).slice(0,5).map(([id,,options])=>options.find(x=>x[0]===n[id])?.[1]).join(" · "):"Unspecified technique";}
+export const variantKey=(name,v)=>{const n=normalizeVariant(name,v);return n?[...variantFields(name).map(([id])=>n[id]),...(n.tempo?["tempo:"+n.tempo]:[]),...(n.focus?["focus:"+n.focus]:[])].join("|"):""};
+export function variantLabel(name,v){const n=normalizeVariant(name,v);return n?[...variantFields(name).slice(0,5).map(([id,,options])=>options.find(x=>x[0]===n[id])?.[1]),n.tempo,n.focus].filter(Boolean).join(" · "):"Unspecified technique";}
 export function pulldownProfile(baseProfile,variant){
  if(!baseProfile||!isPulldown(baseProfile.name)||!variant)return baseProfile;
  const v=normalizeVariant(baseProfile.name,variant);if(!v)return baseProfile;

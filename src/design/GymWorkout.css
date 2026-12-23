@@ -103,3 +103,39 @@
 .ft-gym-workout .ft-gym-details-toggle{padding:6px 8px;min-height:32px;border:1px solid var(--gym-border,var(--swim-grid));border-radius:8px;background:transparent;font-size:var(--ft-ui-caption,12px);white-space:nowrap}
 
 .ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{margin-left:auto}.ft-gym-dialog>.ft-daily-actions-head>div{flex:0 0 auto}.ft-gym-dialog>.ft-daily-actions-head>strong{flex:1 0 auto}
+
+/* Header and add bar sit outside the scroll container, including historical sessions. */
+.ft-gym-dialog.ft-daily-actions{display:flex!important;flex-direction:column;overflow:hidden!important;min-height:0}
+.ft-gym-dialog>.ft-daily-actions-head{position:relative;top:auto;flex:0 0 auto;display:flex;align-items:flex-start;flex-wrap:nowrap;gap:6px;padding:4px 0 8px}
+.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-heading{flex:1 1 auto;min-width:80px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.ft-gym-heading strong{font-size:var(--ft-ui-heading,16px);line-height:1.2}
+.ft-gym-heading small{font-size:11px;color:var(--ft-ui-muted,currentColor);line-height:1.3;overflow-wrap:anywhere}
+.ft-gym-dialog .ft-gym-header-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;flex:1 1 auto;min-width:0;gap:4px}
+.ft-gym-dialog .ft-gym-header-timer{border:1px solid var(--gym-border);border-radius:999px;padding:4px 6px}
+.ft-gym-dialog .ft-gym-header-timer .ft-gym-header-icon{padding:0;min-width:20px;min-height:20px}
+.ft-gym-dialog .ft-gym-action{width:34px;min-width:34px;height:34px;display:inline-grid;place-items:center;padding:3px;border:1px solid currentColor;border-radius:10px;font-size:22px;font-weight:650;flex:none}
+.ft-gym-action.is-green{color:var(--ft-health-good,#36a26a)!important;background:color-mix(in srgb,var(--ft-health-good,#36a26a) 14%,var(--hd-surface))!important}
+.ft-gym-action.is-red{color:var(--ft-health-bad,#da626a)!important;background:color-mix(in srgb,var(--ft-health-bad,#da626a) 14%,var(--hd-surface))!important}
+.ft-gym-end-icon{display:grid;place-items:center;position:relative;width:25px;height:25px}
+.ft-gym-end-icon>span{position:absolute;right:-3px;bottom:-3px;border-radius:50%;background:var(--hd-surface);display:grid;place-items:center;width:14px;height:14px}
+.ft-gym-end-warning{flex:1 0 100%;display:flex;align-items:center;gap:6px;padding:7px;border:1px solid var(--gym-border);border-radius:10px}
+.ft-gym-end-warning>div{flex:1;display:grid;gap:3px}.ft-gym-end-warning small{font-size:11px;line-height:1.35}
+.ft-gym-end-warning>div>button{align-self:start;justify-self:start;font-size:11px;padding:2px;text-decoration:underline}
+.ft-gym-dialog .ft-gym-scroll{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto;display:grid;gap:10px}
+.ft-gym-dialog .ft-gym-footer{flex:0 0 auto;border-top:1px solid var(--gym-border);padding-top:8px}
+.ft-gym-footer:empty{display:none}
+.ft-gym-dialog .ft-gym-add-bar{width:100%!important;min-height:42px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px dashed var(--gym-good);border-radius:var(--gym-r);color:var(--gym-good-text);background:color-mix(in srgb,var(--gym-good) 10%,var(--hd-surface));font-weight:650}
+.ft-technique-compact>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:5px}
+.ft-technique-compact>summary::-webkit-details-marker{display:none}
+.ft-technique-compact>summary::after{content:"⌄";margin-left:auto}.ft-technique-compact[open]>summary::after{content:"⌃"}
+.ft-tempo-editor{display:grid;gap:6px;padding:7px;border:1px solid var(--gym-border);border-radius:var(--gym-r)}
+.ft-tempo-editor>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.ft-tempo-editor label{display:grid;gap:3px;font-size:10px;text-align:center;min-width:0}
+.ft-tempo-editor input{width:100%;min-width:0;text-align:center;border:1px solid var(--gym-border);border-radius:6px;background:var(--gym-field);color:inherit;padding:5px 1px}
+@media(max-width:380px){.ft-gym-dialog>.ft-daily-actions-head{flex-wrap:wrap}.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-heading{flex:1}.ft-gym-dialog .ft-gym-header-controls{flex:1 1 190px}}
+
+.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{flex:1 1 auto}
+.ft-exercise-scroll{display:contents}
+.ft-gym-dialog .ft-gym-end-warning .ft-gym-action{align-self:flex-end}
+.ft-gym-dialog .ft-gym-scroll>div{min-width:0}
+@media(max-width:380px){.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{flex:1 1 190px}}

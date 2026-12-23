@@ -271,7 +271,7 @@ test("compact gym layout keeps one pinned header and inputs before technique and
  const read=name=>readFileSync(new URL(name,import.meta.url),"utf8");
  const gym=read("GymWorkout.jsx"),journal=read("ExerciseJournal.jsx"),workout=read("WorkoutDetails.jsx"),tech=read("PulldownTechnique.jsx"),rendered=read("RenderedAnatomyView.jsx");
  assert.ok(gym.includes("createPortal(headerControls,headerTarget)")&&gym.includes('aria-label="Add exercises"')&&gym.includes('role="timer"'));
- assert.ok(!gym.includes('{elapsed&&')&&workout.includes('kind==="strength"?"Gym workout":"Climbing"'));
+ assert.ok(gym.includes('aria-label="Session duration"')&&workout.includes('<strong>Gym workout</strong>')&&workout.includes("ft-gym-scroll")&&gym.includes("createPortal(addBar,footerTarget)"));
  assert.ok(journal.includes("ft-gym-start-time")&&journal.includes("gymHeaderTarget"));
  assert.ok(gym.indexOf('<div className="ft-gym-table">')<gym.indexOf('<PulldownTechnique compact name={e.name}'));
  assert.ok(gym.indexOf('<PulldownTechnique compact name={e.name}')<gym.indexOf('<MuscleSummary profile='));
@@ -279,4 +279,26 @@ test("compact gym layout keeps one pinned header and inputs before technique and
  assert.ok(tech.includes('changeVariant(name,v,id,next[0])')&&tech.includes("ft-technique-square"));
  assert.ok(rendered.indexOf("infoOpen&&<div")<rendered.indexOf("Manage anatomy downloads"));
  for(const file of ["GymWorkout.jsx","ExerciseJournal.jsx","WorkoutDetails.jsx","PulldownTechnique.jsx","TechniqueIcon.jsx","RenderedAnatomyView.jsx"])assert.doesNotThrow(()=>transformSync(read(file),{loader:"jsx"}));
+});
+
+test("tempo and contraction focus are optional, validated and distinguish comparable technique",()=>{
+ const name="Lat Pulldown",old=defaultVariant(name);
+ assert.deepEqual(normalizeVariant(name,old),old);
+ const v=changeVariant(name,old,"tempo","3-1-1-0"),focused=changeVariant(name,v,"focus","eccentric");
+ assert.equal(focused.tempo,"3-1-1-0");assert.equal(focused.focus,"eccentric");
+ assert.notEqual(variantKey(name,old),variantKey(name,focused));
+ assert.equal(normalizeVariant(name,{...old,tempo:"21-1-1-0"}),null);
+ assert.equal(normalizeVariant(name,{...old,focus:"invalid"}),null);
+ assert.deepEqual(normalizeVariant("My custom row",{tempo:"2-0-2-0",focus:"isometric"}),{tempo:"2-0-2-0",focus:"isometric"});
+});
+
+import {discardGymSessionRows} from "./gymWorkoutModel.js";
+test("discard only removes newly logged sets from the selected workout",()=>{
+ const w={id:"a",workoutType:"strength",startMs:Date.parse("2026-01-01T12:00:00Z"),endMs:Date.parse("2026-01-01T13:00:00Z")};
+ const other={...w,id:"b",startMs:w.startMs-3600000,endMs:w.endMs-3600000};
+ const draft={name:"Lat Pulldown",loadType:"external",kg:20,reps:8};
+ const row=(workout,id,minutes)=>makeExerciseRow({w:workout,draft,id,now:new Date(w.startMs+minutes*60000)});
+ const baseline=row(w,"prior",0),added=row(w,"added",2),unrelated=row(other,"other",3),all=[baseline,added,unrelated],plan={startedAt:w.startMs+60000,discardBaseline:[baseline.id]};
+ assert.deepEqual(discardGymSessionRows(all,w,null,plan),[baseline,unrelated]);
+ assert.throws(()=>discardGymSessionRows(all,w,null,{startedAt:plan.startedAt}),/safe discard baseline/);
 });
