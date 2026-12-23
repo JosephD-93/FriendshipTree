@@ -15,7 +15,7 @@ const same=(a,b)=>canonical(a)===canonical(b);
 const defaults=defaultLibrary(),groupIds=GROUPS.map(g=>g[0]),cronoDefault={foods:[],days:{},aliases:{},mealAliases:{},threshold:null,overrides:{}};
 function libRows(d){
  const out=[];
- for(const type of ["ingredients","presets","collections"]){const values=d[type]??[];if(!Array.isArray(values))throw Error("Invalid food library");for(const v of values){if(!v||typeof v.id!=="string"||!v.id)throw Error("Invalid food library ID");out.push(row(type,v.id,v));}}
+ for(const type of ["ingredients","presets","collections","batches"]){const values=d[type]??[];if(!Array.isArray(values))throw Error("Invalid food library");for(const v of values){if(!v||typeof v.id!=="string"||!v.id)throw Error("Invalid food library ID");out.push(row(type,v.id,v));}}
  for(const [id,v] of Object.entries(d.nutritionProfiles??{}))out.push(row("profile",id,v));
  const visible=d.visible??defaults.visible;if(!Array.isArray(visible))throw Error("Invalid visible groups");
  for(const id of groupIds)if(visible.includes(id)!==defaults.visible.includes(id))out.push(row("visible",id,visible.includes(id)));
@@ -48,7 +48,7 @@ export function decodeNutritionRows(collection,rows){
  for(const r of rows){
   const {type,key,value:v}=r;if(typeof key!=="string"||!key||r.id!==row(type,key,v).id||["__proto__","prototype","constructor"].includes(key))throw Error("Invalid nutrition sync record");
   if(collection==="foodLibrary"){
-   if(["ingredients","presets","collections"].includes(type)&&object(v)&&v.id===key)lib[type].push(v);
+   if(["ingredients","presets","collections","batches"].includes(type)&&object(v)&&v.id===key)lib[type].push(v);
    else if(type==="profile"&&object(v))lib.nutritionProfiles[key]=v;
    else if(type==="visible"&&groupIds.includes(key)&&typeof v==="boolean")lib.visible=v?[...new Set([...lib.visible,key])]:lib.visible.filter(id=>id!==key);
    else if(type==="favourite"&&/^(coffee|tea|juice|fizzy|water):[012]$/.test(key)&&v===true)lib.drinkFavourites.push(key);

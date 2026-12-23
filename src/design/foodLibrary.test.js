@@ -335,3 +335,41 @@ test("text food entry opens standard recipe review instead of immediately writin
  assert.match(builder,/initialRows\?\.length\?withIds\(initialRows\)/);
  for(const source of [picker,builder])parse(source,{sourceType:"module",plugins:["jsx"]});
 });
+
+import {makeCombinedBatch,combineFoodLogs,consumeBatch,batchRemaining,availableBatches,reviseBatchConsumption,discardRemainingBatch,fractionOfBatch,canCombineFood} from "./foodBatchModel.js";
+import {nutritionSyncRows,decodeNutritionRows} from "../services/nutritionRecordSync.js";
+test("combined batch replaces only selected meals, scales complete and partial nutrients, and preserves leftovers across days",()=>{
+ const day="2026-12-17",now=new Date("2026-12-20T15:00:00Z"),base={day,time:"12:00",timestamp:Date.parse(day+"T12:00:00Z"),kind:"meal",mealCategory:"lunch"};
+ const a={...base,id:"a",note:"Rice",nutrition:{kcal:400,protein:10},portions:{grains:2},recipeReference:{partial:{iron:2},estimated:{iron:1},direct:{iron:1}}};
+ const b={...base,id:"b",note:"Beans",nutrition:{kcal:200,protein:15,iron:3},portions:{beans:3}};
+ const other={...base,id:"other",kind:"drink"};
+ const batch=makeCombinedBatch([a,b],{id:"batch",name:"Rice and beans",day,cookedWeight:600,totalServings:4});
+ assert.equal(batch.recipe.nutrition.kcal,600);assert.equal(batch.recipe.nutrition.iron,undefined);assert.equal(batch.recipe.nutritionProvenance.partial.iron,5);
+ assert.equal(batch.recipe.nutritionProvenance.direct.iron,4);
+ assert.equal(availableBatches([batch],[a,b,other]).length,0);
+ assert.equal(fractionOfBatch(150,"grams",batch),.25);assert.equal(fractionOfBatch(1,"servings",batch),.25);
+ const logs=combineFoodLogs([a,b,other],[a,b],batch,{id:"meal1",day,time:"12:00",fraction:.25,mealCategory:"lunch",now});
+ assert.equal(logs.length,2);assert.ok(logs.includes(other));
+ const first=logs.find(r=>r.id==="meal1");
+ assert.equal(first.nutrition.kcal,150);assert.equal(first.recipeReference.partial.iron,1.25);assert.equal(first.portions.beans,.75);
+ assert.equal(batchRemaining(batch,logs).remaining,.75);
+ const next=consumeBatch(logs,batch,{id:"meal2",day:"2026-12-18",time:"18:00",fraction:.5,mealCategory:"dinner",now});
+ assert.equal(batchRemaining(batch,next).remaining,.25);
+ assert.throws(()=>consumeBatch(next,batch,{id:"bad",day,time:"12:00",fraction:.5,now}));
+ const revised=reviseBatchConsumption(next,batch,"meal1",.5);
+ assert.equal(batchRemaining(batch,revised).remaining,0);
+ assert.equal(availableBatches([batch],revised).length,0);
+ assert.equal(batchRemaining(batch,revised.filter(r=>r.id!=="meal1")).remaining,.5);
+ assert.equal(batchRemaining(discardRemainingBatch(batch,next),next).remaining,0);
+ assert.throws(()=>combineFoodLogs([a,{...b,note:"changed"}],[a,b],batch,{id:"bad",day,time:"12:00",fraction:.25,now}));
+ assert.equal(canCombineFood({...a,private:true}),false);
+ assert.equal(canCombineFood(first),false);
+ const storage={getItem:key=>key==="ft_food_library_v1"?JSON.stringify({...defaultLibrary(),batches:[batch]}):null};
+ assert.deepEqual(decodeNutritionRows("foodLibrary",nutritionSyncRows(storage,"foodLibrary")).batches,[batch]);
+});
+test("batch controls use the existing daily diary and food picker",()=>{
+ const daily=readFileSync(new URL("DailyFoodOverview.jsx",import.meta.url),"utf8"),picker=readFileSync(new URL("QuickFoodDrink.jsx",import.meta.url),"utf8");
+ assert.ok(daily.includes("Combine foods")&&daily.includes("BatchConsumptionEditor"));
+ assert.ok(picker.indexOf("<LeftoverPicker")<picker.indexOf('Saved matches":"Previous meals'));
+ for(const name of ["DailyFoodOverview.jsx","QuickFoodDrink.jsx","FoodBatchPanel.jsx"])parse(readFileSync(new URL(name,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
+});
