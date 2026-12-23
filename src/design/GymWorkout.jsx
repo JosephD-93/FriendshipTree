@@ -80,7 +80,8 @@ export default function GymWorkout({w,event,rows,current,onHistory,headerTarget,
   if(available){
    const state=await workoutControlsStatus();
    if(state.active&&state.sessionKeys.some(k=>exerciseSessionKeys(w,event).includes(k)))await updateWorkoutTechnique({sessionKeys:exerciseSessionKeys(w,event),startMs:w.startMs,name,setup});
-   await drainExerciseControls();
+   // A drain already in flight may have claimed its queue before the native patch.
+   await drainExerciseControls();await drainExerciseControls();
   }
   const latest=readExerciseRowsStrict();
   if(!emphasisOnly&&scope==="all"){
