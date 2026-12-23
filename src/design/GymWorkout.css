@@ -86,3 +86,18 @@
 .ft-gym-workout .ft-gym-table-head,.ft-gym-workout .ft-gym-set{grid-template-columns:23px minmax(40px,1fr) minmax(38px,.9fr) minmax(34px,.75fr) 36px;gap:3px}.ft-gym-workout .ft-gym-effort-dot{display:grid;place-items:center;min-width:28px;min-height:35px;padding:0;background:transparent;border:0;touch-action:manipulation}.ft-gym-effort-circle{width:14px;height:14px;border-radius:50%;border:1.5px solid;display:block}.ft-gym-effort-pending{opacity:.45;font-size:12px}.ft-gym-workout .ft-gym-table-head>span:nth-child(5){font-size:8px;letter-spacing:0}.ft-gym-workout .ft-gym-effort-editor button[aria-pressed=true]{color:#e8b56e}
 
 .ft-gym-workout .ft-gym-effort-dot.is-pending .ft-gym-effort-circle{border-style:dashed;opacity:.65}.ft-gym-workout .ft-gym-effort-info{display:grid;place-items:center;background:transparent;border:0;padding:0;min-height:28px}.ft-gym-effort-key{display:flex;flex-wrap:wrap;gap:6px 10px;padding:7px 4px;font-size:11px}.ft-gym-effort-key>span{display:inline-flex;align-items:center;gap:4px}.ft-gym-effort-key i{display:block;width:10px;height:10px;border-radius:50%}.ft-gym-effort-key>small{flex-basis:100%;opacity:.8;line-height:1.4}
+
+/* One pinned workout header; no elapsed-duration duplicate. */
+.ft-gym-dialog>.ft-daily-actions-head{position:sticky;top:0;z-index:12;background:var(--hd-surface);padding:7px 0;border-bottom:1px solid var(--gym-border);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.ft-gym-dialog>.ft-daily-actions-head>strong{font-size:var(--ft-ui-heading,16px);white-space:nowrap;flex:1 0 auto}
+.ft-gym-dialog>.ft-daily-actions-head>div{display:flex;align-items:center;gap:3px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+.ft-gym-header-controls{display:inline-flex;align-items:center;gap:4px;flex:none}
+.ft-gym-header-timer{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ft-gym-header-controls .ft-gym-header-icon{display:grid;place-items:center;background:transparent;border:0;padding:4px;min-width:30px;min-height:32px;color:inherit}
+.ft-gym-start-time{display:block;font-size:var(--ft-ui-caption,12px);opacity:.75;margin-top:-4px}
+.ft-gym-session-actions{display:flex;gap:6px;align-items:center}.ft-gym-session-actions>button{flex:1!important;min-width:0}
+.ft-gym-muscle-summary{display:flex;align-items:center;gap:5px;min-width:0;margin-top:5px}
+.ft-gym-workout .ft-gym-muscle-lines{display:flex;align-items:center;gap:7px;min-width:0;flex:1!important;text-align:left;background:transparent;border:0;padding:5px 0}
+.ft-gym-line-symbol{display:grid;gap:3px;width:16px;flex:none}.ft-gym-line-symbol i{display:block;height:2px;width:15px;background:currentColor;border-radius:2px;opacity:.8}
+.ft-gym-muscle-copy{display:grid;gap:2px;min-width:0;font-size:var(--ft-ui-caption,11px)}.ft-gym-muscle-copy>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ft-gym-workout .ft-gym-details-toggle{padding:6px 8px;min-height:32px;border:1px solid var(--gym-border,var(--swim-grid));border-radius:8px;background:transparent;font-size:var(--ft-ui-caption,12px);white-space:nowrap}
