@@ -275,12 +275,26 @@ test("rest timer counts from the last logged set and marks the inclusive 15-seco
 });
 test("workout header puts bare start time before green session duration and elapsed chair timer; library controls stay outside list",()=>{
  const src=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("GymWorkout.css",import.meta.url),"utf8"),details=readFileSync(new URL("WorkoutDetails.jsx",import.meta.url),"utf8");
- assert.ok(details.includes("<strong>Workout</strong>")&&!details.includes("Calendar start"));
- const row=src.slice(src.indexOf('className="ft-gym-time-row"'),src.indexOf('className="ft-gym-window-actions"'));
+ assert.ok(src.includes("<strong>Workout</strong>")&&!details.includes("Calendar start"));
+ const row=src.slice(src.indexOf('className="ft-gym-time-row"'),src.indexOf('{active&&endConfirm&&<div className="ft-gym-end-warning"'));
  assert.ok(row.indexOf('className="ft-gym-start-time"')<row.indexOf('className="ft-gym-clock"')&&row.indexOf('className="ft-gym-clock"')<row.indexOf('ft-gym-header-timer'));
  assert.ok(row.includes('fmt(timer.elapsed)')&&row.includes('timer.restPhase')&&row.includes('M6 12V4'));
  const controls=src.indexOf('className="ft-gym-library-controls"'),search=src.indexOf('aria-label="Search exercises"'),list=src.indexOf('className="ft-gym-library-list"');
  assert.ok(controls<search&&search<list);
  assert.ok(css.includes(".ft-gym-scroll:has(.ft-gym-workout.is-library)")&&css.includes("max-height:none;overflow-y:auto"));
  assert.doesNotThrow(()=>transformSync(src,{loader:"jsx"}));
+});
+
+test("gym header isolates the title, timers and confirmation; completed workouts close directly",()=>{
+ const gym=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),details=readFileSync(new URL("WorkoutDetails.jsx",import.meta.url),"utf8"),css=readFileSync(new URL("GymWorkout.css",import.meta.url),"utf8");
+ assert.ok(details.includes('<header className="ft-gym-pinned-header" ref={setGymHeaderTarget}/>'));
+ const header=gym.slice(gym.indexOf("const headerControls="),gym.indexOf("const addBar="));
+ const title=header.indexOf('className="ft-gym-title-row"'),buttons=header.indexOf('className="ft-gym-window-actions"'),timer=header.indexOf('className="ft-gym-time-row"'),warning=header.indexOf('className="ft-gym-end-warning"');
+ assert.ok(title>=0&&title<buttons&&buttons<timer&&timer<warning);
+ assert.ok(header.includes('className="ft-gym-header-layout"'));
+ assert.ok(header.includes('{active&&endConfirm&&')&&header.includes('aria-label="Close workout" disabled={busy} onClick={onClose}'));
+ assert.ok(gym.includes('const active=!plan.finishedAt&&'));
+ assert.ok(!css.includes(".ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{display:contents}"));
+ assert.doesNotThrow(()=>transformSync(gym,{loader:"jsx"}));
+ assert.doesNotThrow(()=>transformSync(details,{loader:"jsx"}));
 });
