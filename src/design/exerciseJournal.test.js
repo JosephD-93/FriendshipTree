@@ -335,3 +335,26 @@ test("rendered anatomy close-ups cover every catalogue group with appropriate au
  assert.doesNotThrow(()=>transformSync(rendered,{loader:"jsx"}));
  assert.doesNotThrow(()=>transformSync(main,{loader:"jsx"}));
 });
+
+import {ECORCHE_ATTRIBUTION,ECORCHE_REVISION,COMPLETE_PACK_URL} from "./bodyparts2dPack.js";
+test("complete anatomy accepts all catalogue roles and explicit supplemental provenance, rejects partial or misattributed packs",()=>{
+ const png="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAIAAAUAAQ0KPbQAAAAASUVORK5CYII=";
+ const roles=FULL_BODY_ROLES, layers=roles.map(role=>({role,x:0,y:0,w:1,h:1,image:png,edge:png}));
+ assert.deepEqual(new Set(roles.filter(r=>r!=="bone")),new Set(MUSCLE_GROUPS.flatMap(g=>g[2].map(([id])=>id))));
+ const coverage=Object.fromEntries(roles.map(r=>[r,[{fma:"FMA1",element:"FJ1",name:r}]]));
+ coverage.bone=[52734,52735,52748,52788,52789,16586,16587,24474,24475,24477,24478,24480,24481,23464,23465,23467,23468].map(id=>({fma:"FMA"+id,element:"FJ"+id,name:"bone"}));
+ for(const [i,r] of ["lats","erectors","multifidus","rectus","internalOblique","transverse"].entries())coverage[r]=[{element:"ecorche-node-"+i,name:r,dataset:"Ecorche",upstream:"Z-Anatomy"}];
+ const p={schema:4,source:"BodyParts3D 4.0 + Ecorche",attribution:ECORCHE_ATTRIBUTION,licence:"CC BY-SA 4.0",ecorcheRevision:ECORCHE_REVISION,region:"full-body",width:1920,height:1920,roles,coverage,missingRoles:[],views:FULL_BODY_VIEWS.map(([id])=>({id,layers}))};
+ assert.equal(validateRenderedPack(p),p);
+ assert.equal(rolesForPack(p).length,55);
+ assert.equal(viewsForPack(p).length,6);
+ assert.throws(()=>validateRenderedPack({...p,licence:"CC BY 4.0"}));
+ assert.throws(()=>validateRenderedPack({...p,ecorcheRevision:"unverified"}));
+ assert.throws(()=>validateRenderedPack({...p,roles:roles.filter(r=>r!=="lats"),missingRoles:["lats"]}));
+ assert.throws(()=>validateRenderedPack({...p,coverage:{...coverage,lats:[{element:"ecorche-node-0",name:"Latissimus dorsi",dataset:"Unknown",upstream:"Z-Anatomy"}]}}));
+ assert.throws(()=>validateRenderedPack({...p,coverage:{...coverage,pecClav:coverage.lats}}));
+ assert.ok(COMPLETE_PACK_URL.endsWith("bodyparts2d-full-body-v3.json.gz"));
+ const jsx=readFileSync(new URL("RenderedAnatomyView.jsx",import.meta.url),"utf8");
+ assert.ok(jsx.includes("Download complete anatomy")&&jsx.includes("ECORCHE_ATTRIBUTION"));
+ assert.doesNotThrow(()=>transformSync(jsx,{loader:"jsx"}));
+});
