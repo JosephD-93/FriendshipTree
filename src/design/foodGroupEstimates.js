@@ -20,7 +20,7 @@ export function classifyFoodGroup(name){
  if(/^(lettuce|spinach|rocket|arugula|chard|collards|leafy greens)\b/.test(n))return {group:"greens",grams:80};
  if(/^(tomatoes|tomato|onions?|carrots?|peppers?|bell peppers?|cucumbers?|courgettes?|zucchini|aubergines?|eggplant|mushrooms?|celery|asparagus|beetroot|beets|leeks|green beans|squash|pumpkin|peas green)\b/.test(n))return {group:"vegetables",grams:80};
  if(/^(chickpeas?|garbanzo beans|lentils?|black beans|kidney beans|pinto beans|navy beans|white beans|butter beans|edamame|soybeans|split peas|beans (?:black|kidney|white|pinto|navy))\b/.test(n))return {group:"beans",grams:80};
- if(/^(wholemeal bread|whole wheat bread|wholegrain bread|bread whole wheat|bread wholemeal|brown rice|rice brown|cooked oats|oatmeal cooked|quinoa cooked|cooked quinoa|whole wheat pasta|wholemeal pasta)\b/.test(n))return {group:"grains",grams:/bread/.test(n)?40:100};
+ if(/^(?:seeded )?(whole grain bread|wholemeal bread|whole wheat bread|wholegrain bread|bread whole wheat|bread wholemeal|brown rice|rice brown|cooked oats|oatmeal cooked|quinoa cooked|cooked quinoa|whole wheat pasta|wholemeal pasta)\b/.test(n))return {group:"grains",grams:/bread/.test(n)?40:100};
  if(/^(white bread|bread white|plain roll|white rice|rice white|pasta cooked|cooked pasta|bread rolls?)\b/.test(n))return {group:"refined",grams:/bread|roll/.test(n)?40:100};
  if(/^(almonds?|walnuts?|cashews?|pistachios?|hazelnuts?|peanuts?|pumpkin seeds?|sunflower seeds?|chia seeds?|nuts almonds|nuts walnuts)\b/.test(n))return {group:"nuts",grams:28};
  if(/^(flaxseeds?|flax seeds?|linseeds?)\b/.test(n))return {group:"flax",grams:7};
