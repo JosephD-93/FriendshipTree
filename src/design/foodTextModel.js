@@ -56,7 +56,7 @@ export function parseFoodText(text,{profiles={},presets=[],id=()=>crypto.randomU
   const profile=exactProfile(name,profiles),basis=profile?.basis||"g";
   const personalOrReference=profile?servingChoices(profile,basis).filter(p=>!p.id.startsWith("fixed-")&&[household,"1 "+household,size,size+" "+household,"1 "+size+" "+household].filter(Boolean).some(l=>norm(l)===norm(p.label))):[];
   if(personalOrReference.length===1&&Number.isFinite(count))return {...measured(original,name,personalOrReference[0].amount*count,basis,profile,true),id:id()};
-  const matches=defaults.find(([pattern,unit])=>pattern.test(norm(name))&&(household===unit||household==="item"&&unit==="item"||household==="item"&&!hasCount));
+  const matches=defaults.find(([pattern,unit])=>pattern.test(norm(name))&&(household===unit||household==="item"&&unit==="item"||household==="item"&&(!hasCount||unit==="cup")));
   if(matches&&Number.isFinite(count)){
    const [,unit,base,basis]=matches;let weight=base;
    if(size)weight*=size==="small"?.75:size==="large"?4/3:1;
