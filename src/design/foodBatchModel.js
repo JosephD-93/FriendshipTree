@@ -47,7 +47,7 @@ export function batchRemaining(batch,logs){
 }
 export function availableBatches(batches,logs){
  const ids=new Set(logs.map(r=>r.id));
- return (batches||[]).filter(b=>b?.recipe&&b.originalIds?.every(id=>!ids.has(id))&&batchRemaining(b,logs).remaining>EPS).sort((a,b)=>b.preparedAt-a.preparedAt);
+ return (batches||[]).filter(b=>b?.recipe&&b.trackLeftovers!==false&&b.originalIds?.every(id=>!ids.has(id))&&batchRemaining(b,logs).remaining>EPS).sort((a,b)=>b.preparedAt-a.preparedAt);
 }
 export function fractionOfBatch(value,unit,batch){
  const n=Number(value);
