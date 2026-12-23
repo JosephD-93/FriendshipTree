@@ -373,3 +373,17 @@ test("batch controls use the existing daily diary and food picker",()=>{
  assert.ok(picker.indexOf("<LeftoverPicker")<picker.indexOf('Saved matches":"Previous meals'));
  for(const name of ["DailyFoodOverview.jsx","QuickFoodDrink.jsx","FoodBatchPanel.jsx"])parse(readFileSync(new URL(name,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
 });
+
+test("text meal handles real dictated household measures and source-backed matches",()=>{
+ let i=0;const result=parseFoodText("3 slices of seeded whole grain bread, 4 table spoons of hummus, half a packet of better nature smoke tempeh, 3 teaspoons paprika powder, 5 t spoons of vegan greed pesto",{id:()=>String(++i)});
+ assert.deepEqual(result.rows.map(r=>r.amount),[120,60,110,6.9,25]);
+ assert.ok(result.rows.every(r=>r.profile&&r.amountEstimated));
+ assert.equal(result.rows[2].profile.name,"Better Nature Smoky Tempeh");
+ assert.equal(result.rows[2].profile.nutrients.protein,20);
+ assert.ok(result.rows[4].profile.name.includes("Vegan"));
+ assert.equal(parseFoodText("half a packet of unknown product",{id:()=>String(++i)}).rows[0].amount,"");
+ const builder=readFileSync(new URL("./RecipeBuilder.jsx",import.meta.url),"utf8");
+ assert.match(builder,/initialRows\?\.length&&!autoTextLookup\.current/);
+ assert.match(builder,/await searchPackagedFoods\(q\)/);
+ parse(builder,{sourceType:"module",plugins:["jsx"]});
+});
