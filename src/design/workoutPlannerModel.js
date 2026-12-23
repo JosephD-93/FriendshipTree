@@ -1,8 +1,9 @@
+import {olympicLift,isOlympicExercise} from "./olympicWeightlifting.js";
 import {MUSCLE_EXERCISES,MUSCLE_GROUPS,muscleNameKey,muscleProfile,muscleTraining} from "./muscleTrainingModel.js";
 import {normalizeStrengthGoal,STRENGTH_GOALS} from "./strengthGoalModel.js";
 import {shiftExerciseDay} from "./exerciseJournal.js";
 import {isPracticeSet} from "./setEffortModel.js";
-export const PLANNER_FOCUS=[["goal","Strength goal"],["balanced","Balanced"],["upper","Upper body"],["lower","Lower body"],["push","Push"],["pull","Pull"],["core","Core"]];
+export const PLANNER_FOCUS=[["goal","Strength goal"],["balanced","Balanced"],["upper","Upper body"],["lower","Lower body"],["push","Push"],["pull","Pull"],["core","Core"],["olympic","Olympic weightlifting"]];
 const focusGroups={upper:["chest","back","shoulders","biceps","triceps","forearms"],lower:["glutes","quads","hamstrings","adductors","calves","shin","hipFlexors"],push:["chest","shoulders","triceps"],pull:["back","biceps","forearms"],core:["core"],balanced:MUSCLE_GROUPS.map(g=>g[0])};
 const canonical=n=>muscleNameKey(muscleProfile(n)?.name||n);
 const label=id=>MUSCLE_GROUPS.find(g=>g[0]===id)?.[1]||id;
@@ -20,6 +21,8 @@ export function workoutOptions(rows,{day,now=Date.now(),goal=null,recovery=null,
  const all=[],deferred=[];
  for(const e of MUSCLE_EXERCISES){
   const k=canonical(e.name);if(exclude.has(k)||equipment.length&&!equipment.includes(e.equipment))continue;
+  if(focus==="olympic"&&!isOlympicExercise(e.name))continue;
+  if(focus!=="olympic"&&olympicLift(e.name)&&!history.has(k))continue;
   const relevant=focusIds.filter(id=>(e.roles[id]||0)>=4);
   const exact=focus==="goal"&&goalNames.has(k);
   if(!relevant.length&&!exact)continue;
@@ -31,7 +34,7 @@ export function workoutOptions(rows,{day,now=Date.now(),goal=null,recovery=null,
   const gapScore=gaps.reduce((s,id)=>s+Math.max(0,1-(weekly.groups[id]?.sets||0)/normalized.targets[id]),0);
   // Scores are ordering heuristics only, never a readiness or suitability percentage.
   const score=(exact?9:0)+(focus==="goal"&&relatedNames.has(k)?3:0)+gapScore*4+(prior?6:0)+Math.min(2,relevant.length)-recent.length*4-mild.length*3;
-  const reasons=[...(exact?["Matches your strength goal"]:[]),...(gaps.length?["Below your personal target: "+gaps.map(label).join(", ")]:[]),...(prior?["Previously logged"]:["New exercise option"]),...(recent.length?["Recent demanding exposure: "+recent.map(label).join(", ")]:[]),...(mild.length?["Mild soreness: "+mild.map(label).join(", ")]:[])];
+  const reasons=[...(exact?["Matches your strength goal"]:[]),...(gaps.length?["Below your personal target: "+gaps.map(label).join(", ")]:[]),...(prior?["Previously logged"]:["New exercise option"]),...(olympicLift(e.name)?["Technical lift: practise with appropriate coaching"]:[]),...(recent.length?["Recent demanding exposure: "+recent.map(label).join(", ")]:[]),...(mild.length?["Mild soreness: "+mild.map(label).join(", ")]:[])];
   const caution=recent.length>0||mild.length>0;
   all.push({name:e.name,equipment:e.equipment,loadType:e.loadType,pattern:e.pattern,groups:relevant.map(label),score,caution,reasons,previous:prior?{day:prior.day,kg:prior.kg,reps:prior.reps,loadType:prior.loadType}:null});
  }
