@@ -1,0 +1,36 @@
+name: Optional BodyParts3D anatomy pack
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/build-bodyparts3d-pack.py
+      - .github/workflows/bodyparts3d-pack.yml
+permissions:
+  contents: write
+concurrency:
+  group: optional-bodyparts3d-pack-v1
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build from official licensed meshes
+        run: python3 scripts/build-bodyparts3d-pack.py --out dist-anatomy/bodyparts3d-chest-v1.json.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bodyparts3d-chest-v1
+          path: dist-anatomy/bodyparts3d-chest-v1.json.gz
+      - name: Publish optional data, not an Android release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag=bodyparts3d-chest-v1
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Version 1 already published; never overwrite an installed pack version."
+            exit 0
+          fi
+          gh release create "$tag" dist-anatomy/bodyparts3d-chest-v1.json.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "Optional anatomy data: BodyParts3D chest v1 (not APK)" --notes "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International. Source: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html . Converted from OBJ to compressed indexed geometry; axis conversion and coordinate rounding. Optional chest/shoulder pilot, not a complete atlas."
