@@ -164,3 +164,25 @@ export const ANATOMY_VIEWS={
 };
 const groupView={chest:"torso",back:"torso",shoulders:"arms",biceps:"arms",triceps:"arms",forearms:"arms",core:"torso",glutes:"hips",quads:"hips",hamstrings:"hips",adductors:"hips",hipFlexors:"hips",calves:"calves",shin:"calves"};
 export function anatomyViewForGroup(id){return groupView[id]||"full";}
+
+// Remaining catalogue structures, including composite muscle groups.
+// Grouped forearm markers are representative, not one shared anatomical origin.
+Object.assign(ANATOMY_ATTACHMENTS,{
+ erectors:site("back","outer","Common posterior attachment to sacrum, iliac crest and lumbar spinous processes.","Multiple attachments on ribs, vertebral processes and, for longissimus capitis, mastoid process.",[[55,132],[60,129]],[[53,84],[59,89]],ANATOMY_FIBRES.erectors),
+ multifidus:site("back","deep","Sacrum and posterior pelvic landmarks; vertebral articular, transverse and mammillary processes.","Spinous processes of vertebrae two to four levels above.",[[69,129],[66,112],[66,94]],[[72,110],[72,93],[72,81]],["M66 128 L72 111","M65 112 L72 95","M65 96 L72 81"]),
+ grip:site("front","deep","Finger flexor group: medial humeral epicondyle, radius, ulna and interosseous membrane, depending on muscle.","Middle or distal finger phalanges via separate tendons.",[[23,112],[29,120]],[[16,155]],["M25 114 Q23 135 17 151","M29 117 Q26 137 19 151"]),
+ wristFlex:site("front","outer","Wrist flexor group: chiefly medial epicondyle of humerus.","Different carpal and metacarpal attachments; palmar aponeurosis for palmaris longus.",[[30,111]],[[17,151],[20,148]],ANATOMY_FIBRES.wristFlex),
+ wristExt:site("back","outer","Wrist extensor group: lateral epicondyle or lateral supracondylar ridge of humerus.","Bases of second, third or fifth metacarpals, depending on muscle.",[[23,108],[29,112]],[[16,151],[21,148]],["M23 111 Q20 130 16 150","M29 113 Q26 133 21 148"]),
+ oblique:site("front","outer","External surfaces of ribs 5–12.","Linea alba, pubic tubercle and anterior iliac crest.",[[44,92],[47,99]],[[59,117],[49,135]],ANATOMY_FIBRES.oblique),
+ internalOblique:site("front","deep","Thoracolumbar fascia, iliac crest and lateral inguinal ligament.","Lower ribs, linea alba and pubic region via aponeurosis.",[[43,126],[49,133]],[[56,88],[59,106]],["M43 125 Q50 110 56 88","M47 130 Q54 119 59 107"]),
+ transverse:site("front","deep","Inner lower costal cartilages, thoracolumbar fascia, iliac crest and inguinal ligament.","Linea alba and pubic region via aponeurosis.",[[60,84],[61,112],[61,128]],[[73,86],[73,111],[73,129]],["M60 88 L73 88","M60 104 L73 104","M61 120 L73 120"]),
+ addMagnus:site("back","deep","Adductor part: pubic and ischial rami. Hamstring part: ischial tuberosity.","Linea aspera and medial supracondylar line; hamstring part to adductor tubercle.",[[70,151],[65,164]],[[67,201],[66,226]],["M70 151 Q66 176 67 201","M65 165 Q66 195 66 226"]),
+ addBrevis:site("front","deep","Body and inferior ramus of pubis.","Proximal linea aspera and pectineal line of femur.",[[72,149]],[[67,179]],["M72 151 Q69 164 67 178"]),
+ iliopsoas:site("front","deep","Psoas major: lower thoracic and lumbar vertebral region. Iliacus: iliac fossa.","Lesser trochanter of femur through a shared distal tendon.",[[55,114],[60,130]],[[60,154]],["M55 114 Q58 135 60 154","M64 132 Q62 145 60 154"])
+});
+export function anatomyLocation(id){
+ const a=ANATOMY_ATTACHMENTS[id];
+ if(a)return {side:a.side,layer:a.layer};
+ for(const side of ["front","back"])for(const layer of ["outer","deep"])if(MUSCLE_LAYERS[side][layer].some(([h])=>h===id))return {side,layer};
+ return null;
+}
