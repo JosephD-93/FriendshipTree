@@ -1,15 +1,22 @@
 name: Optional full-body rendered anatomy pack
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/ecorche_supplement.py
+      - scripts/build-full-body-anatomy.py
+      - src/design/bodyparts2dPack.js
+      - .github/workflows/bodyparts2d-full-body.yml
   push:
     branches: [main]
     paths:
+      - scripts/ecorche_supplement.py
       - scripts/build-full-body-anatomy.py
       - .github/workflows/bodyparts2d-full-body.yml
 permissions:
   contents: write
 concurrency:
-  group: bodyparts2d-full-body-v2
+  group: bodyparts2d-full-body-v3
   cancel-in-progress: false
 jobs:
   render:
@@ -26,24 +33,32 @@ jobs:
       - name: Install rendering dependencies
         run: python -m pip install numpy==2.2.6 numba==0.61.2 Pillow==11.3.0
       - name: Resolve licensed source anatomy and render six angles
-        run: python scripts/build-full-body-anatomy.py --size 1920 --out dist-anatomy/bodyparts2d-full-body-v2.json.gz
+        run: python scripts/build-full-body-anatomy.py --size 1920 --ecorche --out dist-anatomy/bodyparts2d-full-body-v3.json.gz
       - name: Install app reader dependencies
         run: npm ci --ignore-scripts
       - name: Validate actual generated full-body pack
         run: |
-          node --input-type=module -e 'import {readFileSync} from "node:fs";import {decodeRenderedPack} from "./src/design/bodyparts2dPack.js";const p=await decodeRenderedPack(new Blob([readFileSync("dist-anatomy/bodyparts2d-full-body-v2.json.gz")]));console.log("Validated",p.region,p.roles,"unavailable",p.missingRoles);if(p.schema!==3||p.width!==1920)throw Error("Expected full-body data")'
+          node --input-type=module -e 'import {readFileSync} from "node:fs";import {decodeRenderedPack} from "./src/design/bodyparts2dPack.js";const p=await decodeRenderedPack(new Blob([readFileSync("dist-anatomy/bodyparts2d-full-body-v3.json.gz")]));console.log("Validated",p.region,p.roles,"unavailable",p.missingRoles);if(p.schema!==4||p.width!==1920||p.roles.length!==55||p.missingRoles.length)throw Error("Expected all 54 muscle structures")'
+      - name: Include upstream credit and licence
+        run: |
+          set -euo pipefail
+          base=https://raw.githubusercontent.com/Charleeh/ecorche/320805e06aee51e2e6f6b22533eb2a59d43f2d4d
+          curl --fail --location --retry 2 "$base/ATTRIBUTION.md" -o dist-anatomy/ATTRIBUTION.md
+          curl --fail --location --retry 2 "$base/LICENSES/CC-BY-SA-4.0.txt" -o dist-anatomy/CC-BY-SA-4.0.txt
+          cp scripts/complete-anatomy-credits.md dist-anatomy/FriendshipTree-anatomy-credits.md
       - uses: actions/upload-artifact@v4
         with:
-          name: bodyparts2d-full-body-v2
-          path: dist-anatomy/bodyparts2d-full-body-v2.json.gz
+          name: bodyparts2d-full-body-v3
+          path: dist-anatomy/
       - name: Publish validated optional anatomy data
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          tag=bodyparts2d-full-body-v2
+          tag=bodyparts2d-full-body-v3
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Immutable version already published."
             exit 0
           fi
-          gh release create "$tag" dist-anatomy/bodyparts2d-full-body-v2.json.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "Optional rendered full-body anatomy v2 · high-resolution (not APK)" --notes "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International. Source https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html . Adaptation: orthographic rasterisation and lighting; separate colourable images. 1920 × 1920 source renders for detailed regional crops. Includes skull, skeleton and required lower-body roles. Exact included and unavailable roles are recorded in the pack."
+          gh release create "$tag" dist-anatomy/* --target "$GITHUB_SHA" --prerelease --latest=false --title "Optional complete HD anatomy v3 (not APK)" --notes-file dist-anatomy/FriendshipTree-anatomy-credits.md
