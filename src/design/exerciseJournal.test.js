@@ -252,3 +252,17 @@ test("full-body rendered data requires skeleton provenance, lower-body roles and
  assert.equal(preferredRenderedView(id=>id==="vastLat"?5:0),"front");
  assert.doesNotThrow(()=>transformSync(readFileSync(new URL("RenderedAnatomyView.jsx",import.meta.url),"utf8"),{loader:"jsx"}));
 });
+
+import {ABILITIES,GOALS,exerciseBenefits,goalExposure,goalSuggestions} from "./functionalTraining.js";
+test("functional training distinguishes potential benefits, recorded exposure and missing coverage",()=>{
+ assert.ok(exerciseBenefits("Single-leg Romanian Deadlift").abilities.includes("singleLeg"));
+ assert.ok(exerciseBenefits("Wall Handstand").abilities.includes("wrist"));
+ assert.equal(exerciseBenefits("Unknown custom movement"),null);
+ assert.ok(GOALS.every(g=>g[2].every(a=>Object.hasOwn(ABILITIES,a))));
+ const row={id:"a",type:"strength",name:"Bird Dog",reps:10,day:"2026-12-20",createdAt:"2026-12-20T12:00:00Z"};
+ const exposure=goalExposure([row,row,{...row,id:"b"},{...row,id:"c",name:"Single-leg Calf Raise",setType:"warmup"},{...row,id:"d",day:"2026-12-21",createdAt:"2026-12-24T12:00:00Z"}],{from:"2026-12-19",to:"2026-12-23",now:Date.parse("2026-12-23T13:00:00Z")});
+ assert.equal(exposure.trunk,1);assert.equal(exposure.ankle,undefined);
+ assert.ok(goalSuggestions(["handstand"],exposure).every(e=>e.missing.length&&!e.missing.includes("trunk")));
+ assert.deepEqual(goalSuggestions([],exposure),[]);
+ assert.doesNotThrow(()=>transformSync(readFileSync(new URL("FunctionalTraining.jsx",import.meta.url),"utf8"),{loader:"jsx"}));
+});
