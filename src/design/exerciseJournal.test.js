@@ -389,3 +389,32 @@ test("Olympic catalogue maps lifts, variants, aliases and benefits without confl
  assert.ok(plan.options.length&&plan.options.every(e=>isOlympicExercise(e.name)));
  assert.ok(olympicWorkoutOptions([],{day,now:+now,focus:"balanced"}).options.every(e=>!OLYMPIC_LIFTS.some(x=>x.name===e.name)));
 });
+
+import {applyGymTechniqueScope} from "./gymWorkoutModel.js";
+test("technique scope preserves previous sets by default and only corrects the selected exercise in this session",()=>{
+ const name="Deadlift (Barbell)",before=defaultVariant(name),after=changeVariant(name,before,"grip","hook");
+ const a=makeRatedGymSet(w,event,{name,variant:before},{id:"scope-a",loadType:"external",kg:65,reps:6},now);
+ const b=makeRatedGymSet(w,event,{name,variant:before},{id:"scope-b",loadType:"external",kg:75,reps:4},now);
+ const c=make({name:"Front Squat",loadType:"external",kg:50,reps:5},"scope-c");
+ const old={...a,id:"scope-old",sessionKeys:["event:other","calendar-exercise:other"]};
+ const rows=[a,b,c,old];
+ assert.equal(applyGymTechniqueScope(rows,w,event,name,{variant:after},"future"),rows);
+ const updated=applyGymTechniqueScope(rows,w,event,name,{variant:after},"all");
+ assert.deepEqual(updated,[{...a,variant:after},{...b,variant:after},c,old]);
+ assert.deepEqual(a.variant,before);
+ const cleared=applyGymTechniqueScope(updated,w,event,name,{},"all");
+ assert.equal(cleared[0].variant,undefined);
+ assert.deepEqual(cleared.slice(2),[c,old]);
+ assert.throws(()=>applyGymTechniqueScope(rows,w,event,name,{variant:after},"unknown"));
+ const jsx=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8");
+ assert.ok(jsx.includes("Future sets only")&&jsx.includes("All sets in this workout")&&jsx.includes("await updateWorkoutTechnique"));
+ assert.ok(!jsx.includes("Finish live controls before changing the exercise technique"));
+ assert.doesNotThrow(()=>transformSync(jsx,{loader:"jsx"}));
+});
+test("native technique metadata patch is independent of rest, load and queue history",()=>{
+ const java=readFileSync(new URL("../../android/app/src/main/java/io/github/josephd93/friendshiptree/ExerciseControls.java",import.meta.url),"utf8");
+ const patch=java.slice(java.indexOf("static synchronized void updateTechnique"),java.indexOf("static synchronized void selectGym"));
+ assert.ok(patch.includes("sessionStart(s)!=expectedStart")&&patch.includes("techniqueOverrides")&&patch.includes('s.put("revision"')&&patch.includes("commit(c,s,queue(c))"));
+ assert.ok(!patch.includes('s.put("startedAt"')&&!patch.includes('s.put("restStart"')&&!patch.includes('s.put("index"'));
+ assert.ok(java.includes("applyTechnique(row,old)")&&java.includes("applyTechnique(row,overrides.getJSONObject"));
+});
