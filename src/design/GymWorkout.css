@@ -101,3 +101,5 @@
 .ft-gym-line-symbol{display:grid;gap:3px;width:16px;flex:none}.ft-gym-line-symbol i{display:block;height:2px;width:15px;background:currentColor;border-radius:2px;opacity:.8}
 .ft-gym-muscle-copy{display:grid;gap:2px;min-width:0;font-size:var(--ft-ui-caption,11px)}.ft-gym-muscle-copy>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ft-gym-workout .ft-gym-details-toggle{padding:6px 8px;min-height:32px;border:1px solid var(--gym-border,var(--swim-grid));border-radius:8px;background:transparent;font-size:var(--ft-ui-caption,12px);white-space:nowrap}
+
+.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{margin-left:auto}.ft-gym-dialog>.ft-daily-actions-head>div{flex:0 0 auto}.ft-gym-dialog>.ft-daily-actions-head>strong{flex:1 0 auto}
