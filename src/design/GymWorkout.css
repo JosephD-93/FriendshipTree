@@ -88,9 +88,9 @@
 .ft-gym-workout .ft-gym-effort-dot.is-pending .ft-gym-effort-circle{border-style:dashed;opacity:.65}.ft-gym-workout .ft-gym-effort-info{display:grid;place-items:center;background:transparent;border:0;padding:0;min-height:28px}.ft-gym-effort-key{display:flex;flex-wrap:wrap;gap:6px 10px;padding:7px 4px;font-size:11px}.ft-gym-effort-key>span{display:inline-flex;align-items:center;gap:4px}.ft-gym-effort-key i{display:block;width:10px;height:10px;border-radius:50%}.ft-gym-effort-key>small{flex-basis:100%;opacity:.8;line-height:1.4}
 
 /* One pinned workout header; no elapsed-duration duplicate. */
-.ft-gym-dialog>.ft-daily-actions-head{position:sticky;top:0;z-index:12;background:var(--hd-surface);padding:7px 0;border-bottom:1px solid var(--gym-border);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-.ft-gym-dialog>.ft-daily-actions-head>strong{font-size:var(--ft-ui-heading,16px);white-space:nowrap;flex:1 0 auto}
-.ft-gym-dialog>.ft-daily-actions-head>div{display:flex;align-items:center;gap:3px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+
+
+
 .ft-gym-header-controls{display:inline-flex;align-items:center;gap:4px;flex:none}
 .ft-gym-header-timer{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ft-gym-header-controls .ft-gym-header-icon{display:grid;place-items:center;background:transparent;border:0;padding:4px;min-width:30px;min-height:32px;color:inherit}
@@ -102,15 +102,15 @@
 .ft-gym-muscle-copy{display:grid;gap:2px;min-width:0;font-size:var(--ft-ui-caption,11px)}.ft-gym-muscle-copy>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ft-gym-workout .ft-gym-details-toggle{padding:6px 8px;min-height:32px;border:1px solid var(--gym-border,var(--swim-grid));border-radius:8px;background:transparent;font-size:var(--ft-ui-caption,12px);white-space:nowrap}
 
-.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{margin-left:auto}.ft-gym-dialog>.ft-daily-actions-head>div{flex:0 0 auto}.ft-gym-dialog>.ft-daily-actions-head>strong{flex:1 0 auto}
+
 
 /* Header and add bar sit outside the scroll container, including historical sessions. */
 .ft-gym-dialog.ft-daily-actions{display:flex!important;flex-direction:column;overflow:hidden!important;min-height:0}
-.ft-gym-dialog>.ft-daily-actions-head{position:relative;top:auto;flex:0 0 auto;display:flex;align-items:flex-start;flex-wrap:nowrap;gap:6px;padding:4px 0 8px}
-.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-heading{flex:1 1 auto;min-width:80px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+
+
 .ft-gym-heading strong{font-size:var(--ft-ui-heading,16px);line-height:1.2}
 .ft-gym-heading small{font-size:11px;color:var(--ft-ui-muted,currentColor);line-height:1.3;overflow-wrap:anywhere}
-.ft-gym-dialog .ft-gym-header-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;flex:1 1 auto;min-width:0;gap:4px}
+
 .ft-gym-dialog .ft-gym-header-timer{border:1px solid var(--gym-border);border-radius:999px;padding:4px 6px}
 .ft-gym-dialog .ft-gym-header-timer .ft-gym-header-icon{padding:0;min-width:20px;min-height:20px}
 .ft-gym-dialog .ft-gym-action{width:34px;min-width:34px;height:34px;display:inline-grid;place-items:center;padding:3px;border:1px solid currentColor;border-radius:10px;font-size:22px;font-weight:650;flex:none}
@@ -132,13 +132,13 @@
 .ft-tempo-editor>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 .ft-tempo-editor label{display:grid;gap:3px;font-size:10px;text-align:center;min-width:0}
 .ft-tempo-editor input{width:100%;min-width:0;text-align:center;border:1px solid var(--gym-border);border-radius:6px;background:var(--gym-field);color:inherit;padding:5px 1px}
-@media(max-width:380px){.ft-gym-dialog>.ft-daily-actions-head{flex-wrap:wrap}.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-heading{flex:1}.ft-gym-dialog .ft-gym-header-controls{flex:1 1 190px}}
 
-.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{flex:1 1 auto}
+
+
 .ft-exercise-scroll{display:contents}
 .ft-gym-dialog .ft-gym-end-warning .ft-gym-action{align-self:flex-end}
 .ft-gym-dialog .ft-gym-scroll>div{min-width:0}
-@media(max-width:380px){.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{flex:1 1 190px}}
+
 
 .ft-gym-technique-dialog{box-sizing:border-box;width:min(390px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:16px;border:1px solid var(--gym-border,#888);border-radius:var(--gym-r,14px);background:var(--hd-surface,#202124);color:inherit;box-shadow:0 12px 40px #0006}
 .ft-gym-technique-dialog::backdrop{background:#0009}
@@ -153,16 +153,16 @@
 
 /* Keep the title and controls compact at phone widths. The start and two
    timers share one row; the close controls occupy the title row. */
-.ft-gym-dialog>.ft-daily-actions-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;padding:3px 0 8px}
-.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-heading{grid-column:1;grid-row:1;min-width:0;gap:2px}
-.ft-gym-dialog>.ft-daily-actions-head>.ft-gym-header-controls{display:contents}
+
+
+
 .ft-gym-dialog .ft-gym-heading strong{white-space:nowrap}
-.ft-gym-dialog .ft-gym-window-actions{grid-column:2;grid-row:1;display:flex;align-items:center;justify-content:flex-end;gap:6px}
-.ft-gym-dialog .ft-gym-time-row{grid-column:1/-1;grid-row:2;display:flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0;flex-wrap:nowrap}
+
+
 .ft-gym-dialog .ft-gym-time-row .ft-gym-start-time{margin:0;flex:none;white-space:nowrap;font-size:var(--ft-ui-caption,12px);font-variant-numeric:tabular-nums}
 .ft-gym-dialog .ft-gym-time-row .ft-gym-clock{margin-left:auto;padding:4px 8px}
 .ft-gym-dialog .ft-gym-time-row .ft-gym-header-timer{padding:4px 8px;gap:4px;flex:none;min-height:28px}
-.ft-gym-dialog .ft-gym-end-warning{grid-column:1/-1;grid-row:3}
+
 .ft-gym-time-row{display:flex;align-items:center;gap:6px;min-width:0}
 .ft-gym-window-actions{display:flex;align-items:center;gap:5px}
 .ft-gym-header-timer.is-neutral{color:#fff;border-color:color-mix(in srgb,#fff 55%,transparent);background:color-mix(in srgb,#263444 85%,transparent)}
@@ -183,3 +183,27 @@
 .ft-gym-dialog .ft-gym-library-list>.ft-gym-library-item{flex:0 0 auto}
 .ft-gym-dialog .ft-gym-library-footer{flex:0 0 auto}
 .ft-gym-dialog:has(.ft-gym-workout.is-library){height:min(760px,calc(100dvh - 40px));max-height:calc(100dvh - 40px)}
+
+/* Dedicated header: never inherits the swimming/daily flex header layout.
+   Three actual block rows; no flattened portal children or grid placement. */
+.ft-gym-dialog>.ft-gym-pinned-header,.ft-gym-workout>.ft-gym-pinned-header{
+ position:relative;display:block;flex:0 0 auto;width:100%;min-width:0;max-width:100%;
+ box-sizing:border-box;padding:3px 0 9px;border-bottom:1px solid var(--gym-border);
+ background:var(--hd-surface);z-index:12;
+}
+.ft-gym-pinned-header .ft-gym-header-layout{display:flex;flex-direction:column;gap:7px;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.ft-gym-pinned-header .ft-gym-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;width:100%}
+.ft-gym-pinned-header .ft-gym-heading{display:flex;flex:1 1 0;flex-direction:column;min-width:0;gap:2px;align-items:flex-start}
+.ft-gym-pinned-header .ft-gym-heading strong{white-space:nowrap;line-height:1.2}
+.ft-gym-pinned-header .ft-gym-heading small{max-width:100%;overflow-wrap:anywhere}
+.ft-gym-pinned-header .ft-gym-window-actions{display:flex;flex:0 0 auto;align-items:center;gap:6px}
+.ft-gym-pinned-header .ft-gym-time-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px;min-width:0;width:100%;box-sizing:border-box}
+.ft-gym-pinned-header .ft-gym-time-row .ft-gym-start-time{margin:0;flex:0 0 auto;white-space:nowrap}
+.ft-gym-pinned-header .ft-gym-time-row .ft-gym-clock{margin-left:0;flex:0 0 auto}
+.ft-gym-pinned-header .ft-gym-time-row .ft-gym-header-timer{flex:0 0 auto;max-width:100%;box-sizing:border-box}
+.ft-gym-pinned-header .ft-gym-header-icon{display:grid;place-items:center;background:transparent;border:0;padding:0;min-width:20px;min-height:20px;color:inherit}
+.ft-gym-pinned-header .ft-gym-end-warning{display:flex;flex:0 0 auto;align-items:flex-start;gap:8px;width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:9px}
+.ft-gym-pinned-header .ft-gym-end-warning>div{display:flex;flex:1 1 0;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;max-width:100%}
+.ft-gym-pinned-header .ft-gym-end-warning b,.ft-gym-pinned-header .ft-gym-end-warning small{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.ft-gym-pinned-header .ft-gym-end-warning>div>button{white-space:normal;text-align:left;max-width:100%}
+.ft-gym-pinned-header .ft-gym-end-warning>.ft-gym-action{flex:0 0 34px;align-self:flex-end}
