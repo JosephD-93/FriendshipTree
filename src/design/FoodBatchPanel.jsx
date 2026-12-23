@@ -59,23 +59,24 @@ export function LeftoverPicker({batches,logs,day,time,mealCategory,palette,onLog
  const [picked,setPicked]=useState(null),[value,setValue]=useState(""),[unit,setUnit]=useState("percent"),[error,setError]=useState(""),lock=useRef(false);
  const available=availableBatches(batches,logs),batch=available.find(b=>b.id===picked),state=batch&&batchRemaining(batch,logs);
  let fraction=null;try{if(batch)fraction=fractionOfBatch(value,unit,batch)}catch{}
- const choose=b=>{setPicked(b.id);setUnit("percent");setValue(String(fmt(batchRemaining(b,logs).remaining*100)));setError("")};
+ const choose=b=>{setPicked(b.id);setUnit("percent");setValue(String(batchRemaining(b,logs).remaining*100));setError("")};
  const consume=()=>{if(lock.current)return;lock.current=true;try{
   const current=latestLogs(),latest=readFoodLibrary().batches.find(b=>b.id===picked);if(!latest)throw Error("Batch is no longer available");
   const portion=fractionOfBatch(value,unit,latest),id=crypto.randomUUID(),next=consumeBatch(current,latest,{id,day,time,fraction:portion,mealCategory});
   saveQuickLogs(next);setPicked(null);onLogged(next.find(r=>r.id===id));
  }catch(e){setError(e.message)}finally{lock.current=false}};
  const dispose=()=>{if(!batch||!window.confirm("Remove the remaining food from leftovers without logging it as eaten?"))return;try{const d=readFoodLibrary(),current=latestLogs(),latest=d.batches.find(b=>b.id===batch.id);if(!latest)throw Error("Batch no longer exists");saveFoodLibrary({...d,batches:d.batches.map(b=>b.id===latest.id?discardRemainingBatch(b,current):b)});setPicked(null);setError("")}catch(e){setError(e.message)}};
+ const toggleFrozen=()=>{if(!batch)return;try{const d=readFoodLibrary();saveFoodLibrary({...d,batches:d.batches.map(b=>b.id===batch.id?{...b,frozen:!b.frozen}:b)})}catch(e){setError(e.message)}};
  const conflicts=(batches||[]).filter(b=>batchRemaining(b,logs).overdrawn);
  if(!available.length&&!conflicts.length)return null;
  return <section className="ft-food-batch-panel" aria-label="Leftovers"><strong>Leftovers</strong>
  {conflicts.length>0&&<small role="alert">Some batches have more than 100% logged. Check the portions on both devices.</small>}
- {available.map(b=>{const remaining=batchRemaining(b,logs).remaining;return <button key={b.id} type="button" className="ft-food-saved-row" aria-expanded={picked===b.id} onClick={()=>choose(b)}><FoodIcon id={b.recipe.icon} palette={palette} width={29}/><span><b>{b.recipe.name}</b><small>Prepared {b.day} · {fmt(remaining*100)}% left{b.cookedWeight?" · "+fmt(b.cookedWeight*remaining)+" g":""}</small></span><Plus size={18}/></button>})}
- {batch&&<><PortionFields batch={batch} value={value} unit={unit} onValue={setValue} onUnit={setUnit} max={state.remaining}/><button type="button" className="ft-food-primary" disabled={!time||fraction===null||fraction>state.remaining+1e-8} onClick={consume}><Check size={18}/> Log portion</button><button type="button" onClick={dispose}>Discard remaining food</button></>}
+ {available.map(b=>{const remaining=batchRemaining(b,logs).remaining;return <button key={b.id} type="button" className="ft-food-saved-row" aria-expanded={picked===b.id} onClick={()=>choose(b)}><FoodIcon id={b.recipe.icon} palette={palette} width={29}/><span><b>{b.recipe.name}</b><small>Prepared {b.day}{b.frozen?" · Frozen":""} · {fmt(remaining*100)}% left{b.cookedWeight?" · "+fmt(b.cookedWeight*remaining)+" g":""}</small></span><Plus size={18}/></button>})}
+ {batch&&<><PortionFields batch={batch} value={value} unit={unit} onValue={setValue} onUnit={setUnit} max={state.remaining}/><button type="button" className="ft-food-primary" disabled={!time||fraction===null||fraction>state.remaining+1e-8} onClick={consume}><Check size={18}/> Log portion</button><button type="button" onClick={toggleFrozen}>{batch.frozen?"Mark as thawed":"Mark as frozen"}</button><button type="button" onClick={dispose}>Discard remaining food</button></>}
  {error&&<small role="alert">{error}</small>}</section>
 }
 export function BatchConsumptionEditor({row,batch,onSaved,onClose}){
- const [value,setValue]=useState(String(fmt(row.batchFraction*100))),[unit,setUnit]=useState("percent"),[error,setError]=useState("");
+ const [value,setValue]=useState(String(row.batchFraction*100)),[unit,setUnit]=useState("percent"),[error,setError]=useState("");
  const max=batchRemaining(batch,readQuickLogs().filter(r=>r.id!==row.id)).remaining;
  return <section className="ft-food-batch-panel"><div className="ft-food-day-heading"><strong>{batch.recipe.name}</strong><button type="button" onClick={onClose} aria-label="Close portion editor"><X size={18}/></button></div>
  <PortionFields batch={batch} value={value} unit={unit} onValue={setValue} onUnit={setUnit} max={max}/>
