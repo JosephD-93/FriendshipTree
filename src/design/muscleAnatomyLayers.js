@@ -112,3 +112,55 @@ export const ANATOMY_TENDONS={
  front:["M26 103 Q24 111 23 117 L27 116 30 103Z","M53 224 Q56 229 60 226 L61 236 Q56 241 51 236Z","M51 293 L49 305 53 305 57 293Z"],
  back:["M48 225 Q48 232 45 238 L48 239 52 227Z","M56 226 L55 237 59 239 62 227Z","M50 284 Q54 290 58 283 L55 305 50 305Z"]
 };
+
+// Additional attachment sites from standard gross anatomy. Markers remain
+// illustrative projected sites, including attachments hidden beneath other tissue.
+// https://openstax.org/books/anatomy-and-physiology-2e/pages/11-5-muscles-of-the-pectoral-girdle-and-upper-limbs
+// https://openstax.org/books/anatomy-and-physiology-2e/pages/11-6-appendicular-muscles-of-the-pelvic-girdle-and-lower-limbs
+// https://teachmeanatomy.info/upper-limb/muscles/upper-arm/
+// https://teachmeanatomy.info/lower-limb/muscles/leg/posterior-compartment/
+const site=(side,layer,origin,insertion,o,i,fibres)=>({side,layer,origin,insertion,o,i,fibres});
+Object.assign(ANATOMY_ATTACHMENTS,{
+ deltFront:site("front","outer","Lateral third of clavicle.","Deltoid tuberosity of humerus.",[[40,43]],[[28,69]],ANATOMY_FIBRES.deltFront),
+ deltSide:site("front","outer","Acromion of scapula.","Deltoid tuberosity of humerus.",[[26,43]],[[27,69]],["M25 49 Q21 59 26 72"]),
+ pecMinor:site("front","deep","Anterior surfaces of ribs near their costal cartilages, typically ribs 3–5.","Coracoid process of scapula.",[[60,70],[65,75]],[[43,48]],["M65 74 Q53 65 46 49","M58 70 Q49 60 46 49"]),
+ supra:site("back","deep","Supraspinous fossa of scapula.","Superior facet of greater tubercle of humerus.",[[61,44]],[[37,48]],["M62 45 Q49 43 40 48"]),
+ subscap:site("front","deep","Subscapular fossa on anterior surface of scapula.","Lesser tubercle of humerus.",[[43,48],[41,59]],[[29,56]],["M42 48 Q36 51 30 56","M40 59 Q35 60 30 56"]),
+ teresMinor:site("back","deep","Lateral border of scapula.","Inferior facet of greater tubercle of humerus.",[[56,73]],[[38,63]],["M55 74 Q46 73 40 65"]),
+ rhomboids:site("back","deep","Lower cervical and upper thoracic spinous processes.","Medial border of scapula.",[[72,47],[72,70]],[[60,64]],["M71 50 L62 59","M71 64 L62 68"]),
+ brachialis:site("front","deep","Distal half of anterior humerus.","Ulnar tuberosity and coronoid process.",[[30,77]],[[25,112]],["M30 73 Q32 92 25 109"]),
+ brachioradialis:site("front","outer","Lateral supracondylar ridge of humerus.","Distal radius near styloid process.",[[24,104]],[[15,149]],ANATOMY_FIBRES.brachioradialis),
+ triLong:site("back","outer","Infraglenoid tubercle of scapula.","Olecranon of ulna via common triceps tendon.",[[38,65]],[[26,114]],ANATOMY_FIBRES.triLong),
+ triLateral:site("back","outer","Posterior humerus above radial groove.","Olecranon of ulna via common triceps tendon.",[[28,69]],[[26,114]],ANATOMY_FIBRES.triLateral),
+ triMedial:site("back","deep","Posterior humerus below radial groove.","Olecranon of ulna via common triceps tendon.",[[33,82]],[[26,114]],["M32 79 Q30 98 26 109"]),
+ rectus:site("front","outer","Pubic crest and pubic symphysis.","Xiphoid process and fifth to seventh costal cartilages.",[[67,134]],[[67,78]],["M65 130 L65 81","M70 130 L70 81"]),
+ serratus:site("front","outer","Outer surfaces of upper ribs.","Anterior aspect of medial scapular border (hidden from front).",[[44,78],[44,87],[44,94]],[[53,65]],ANATOMY_FIBRES.serratus),
+ gluteMed:site("back","outer","Outer ilium between anterior and posterior gluteal lines.","Lateral surface of greater trochanter.",[[48,135],[62,132]],[[40,150]],["M62 134 Q49 140 42 148","M52 134 L42 148"]),
+ gluteMin:site("back","deep","Outer ilium between anterior and inferior gluteal lines.","Anterior surface of greater trochanter.",[[53,135],[65,139]],[[41,152]],["M65 140 Q52 144 42 152"]),
+ vastLat:site("front","outer","Greater trochanter and lateral linea aspera of femur.","Patella via quadriceps tendon; tibial tuberosity via patellar ligament.",[[42,155],[42,181]],[[56,236]],ANATOMY_FIBRES.vastLat),
+ vastMed:site("front","outer","Intertrochanteric line and medial linea aspera of femur.","Patella via quadriceps tendon; tibial tuberosity via patellar ligament.",[[64,171],[67,191]],[[56,236]],ANATOMY_FIBRES.vastMed),
+ vastInt:site("front","deep","Anterior and lateral surfaces of femoral shaft.","Patella via quadriceps tendon; tibial tuberosity via patellar ligament.",[[53,160],[55,179]],[[56,236]],["M53 158 Q54 192 56 228","M58 160 Q59 197 56 228"]),
+ semiT:site("back","outer","Ischial tuberosity.","Upper medial tibia at pes anserinus.",[[57,174]],[[65,240]],ANATOMY_FIBRES.semiT),
+ semiM:site("back","outer","Ischial tuberosity.","Posterior medial tibial condyle.",[[66,174]],[[65,235]],["M68 175 Q69 201 65 221"]),
+ bfShort:site("back","deep","Lateral lip of linea aspera and lateral supracondylar line of femur.","Head of fibula.",[[47,182],[48,199]],[[48,238]],["M47 182 Q51 207 48 229"]),
+ gastMed:site("back","outer","Posterior femur above medial condyle.","Calcaneus via Achilles tendon.",[[62,235]],[[54,305]],ANATOMY_FIBRES.gastMed),
+ gastLat:site("back","outer","Posterior femur above lateral condyle.","Calcaneus via Achilles tendon.",[[45,235]],[[54,305]],ANATOMY_FIBRES.gastLat),
+ soleus:site("back","deep","Posterior proximal fibula and soleal line of tibia.","Calcaneus via Achilles tendon.",[[45,247],[63,245]],[[54,305]],["M46 247 Q48 275 54 296","M61 248 Q62 277 55 296"]),
+ tibAnt:site("front","outer","Lateral tibial condyle and upper lateral tibia, interosseous membrane.","Medial cuneiform and base of first metatarsal.",[[53,242]],[[53,308]],ANATOMY_FIBRES.tibAnt),
+ sartorius:site("front","outer","Anterior superior iliac spine.","Upper medial tibia at pes anserinus.",[[42,144]],[[65,240]],["M43 145 Q54 180 65 223"]),
+ addLong:site("front","outer","Body of pubis.","Middle third of linea aspera of femur.",[[71,151]],[[65,183]],["M71 152 L66 181"]),
+ gracilis:site("front","outer","Body and inferior ramus of pubis.","Upper medial tibia at pes anserinus.",[[72,150]],[[66,240]],["M71 188 L69 226"])
+});
+// Shared regional zooms use the same vector paths, no altered anatomy or scores.
+// Full view remains default; zooming is an optional display operation.
+export const ANATOMY_VIEWS={
+ full:{label:"Full body",viewBox:"0 0 150 326"},
+ upper:{label:"Upper body",viewBox:"0 22 150 140"},
+ lower:{label:"Lower body",viewBox:"22 128 106 198"},
+ torso:{label:"Torso",viewBox:"22 26 106 119"},
+ arms:{label:"Arms & shoulders",viewBox:"0 30 150 132"},
+ hips:{label:"Hips & thighs",viewBox:"26 125 98 120"},
+ calves:{label:"Lower legs",viewBox:"29 224 92 100"}
+};
+const groupView={chest:"torso",back:"torso",shoulders:"arms",biceps:"arms",triceps:"arms",forearms:"arms",core:"torso",glutes:"hips",quads:"hips",hamstrings:"hips",adductors:"hips",hipFlexors:"hips",calves:"calves",shin:"calves"};
+export function anatomyViewForGroup(id){return groupView[id]||"full";}

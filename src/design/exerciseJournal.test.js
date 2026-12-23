@@ -135,3 +135,20 @@ test("detailed muscle drawings use known fibres and shape-following selection; e
  assert.ok(technique.includes('details.current.open=false'));
  for(const source of [jsx,gym,technique])assert.doesNotThrow(()=>transformSync(source,{loader:"jsx"}));
 });
+
+import {ANATOMY_VIEWS,anatomyViewForGroup} from "./muscleAnatomyLayers.js";
+test("expanded anatomical attachment coverage and regional zooms retain exact diagram paths",()=>{
+ assert.ok(Object.keys(ANATOMY_ATTACHMENTS).length>=40);
+ for(const [id,a] of Object.entries(ANATOMY_ATTACHMENTS)){
+  assert.ok(MUSCLE_LAYERS[a.side][a.layer].some(x=>x[0]===id),id);
+  assert.ok(a.o.length&&a.i.length&&a.fibres.length,id);
+  for(const [x,y] of [...a.o,...a.i])assert.ok(x>=0&&x<=75&&y>=0&&y<=326,id);
+ }
+ for(const [id] of MUSCLE_GROUPS)assert.ok(ANATOMY_VIEWS[anatomyViewForGroup(id)]);
+ for(const {viewBox} of Object.values(ANATOMY_VIEWS)){const [x,y,w,h]=viewBox.split(" ").map(Number);assert.ok(x>=0&&y>=0&&w>0&&h>0&&x+w<=150&&y+h<=326);}
+ assert.equal(anatomyViewForGroup("chest"),"torso");assert.equal(anatomyViewForGroup("calves"),"calves");
+ const source=readFileSync(new URL("MuscleTraining.jsx",import.meta.url),"utf8");
+ assert.ok(source.includes("viewBox={ANATOMY_VIEWS[view]?.viewBox||ANATOMY_VIEWS.full.viewBox}"));
+ assert.ok(source.includes('aria-label="Restore full body"'));
+ assert.doesNotThrow(()=>transformSync(source,{loader:"jsx"}));
+});
