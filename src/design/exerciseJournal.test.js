@@ -280,3 +280,14 @@ test("compact gym layout keeps one pinned header and inputs before technique and
  assert.ok(rendered.indexOf("infoOpen&&<div")<rendered.indexOf("Manage anatomy downloads"));
  for(const file of ["GymWorkout.jsx","ExerciseJournal.jsx","WorkoutDetails.jsx","PulldownTechnique.jsx","TechniqueIcon.jsx","RenderedAnatomyView.jsx"])assert.doesNotThrow(()=>transformSync(read(file),{loader:"jsx"}));
 });
+
+test("tempo and contraction focus are optional, validated and distinguish comparable technique",()=>{
+ const name="Lat Pulldown",old=defaultVariant(name);
+ assert.deepEqual(normalizeVariant(name,old),old);
+ const v=changeVariant(name,old,"tempo","3-1-1-0"),focused=changeVariant(name,v,"focus","eccentric");
+ assert.equal(focused.tempo,"3-1-1-0");assert.equal(focused.focus,"eccentric");
+ assert.notEqual(variantKey(name,old),variantKey(name,focused));
+ assert.equal(normalizeVariant(name,{...old,tempo:"21-1-1-0"}),null);
+ assert.equal(normalizeVariant(name,{...old,focus:"invalid"}),null);
+ assert.deepEqual(normalizeVariant("My custom row",{tempo:"2-0-2-0",focus:"isometric"}),{tempo:"2-0-2-0",focus:"isometric"});
+});
