@@ -185,3 +185,5 @@ test("lateral anatomy uses unique valid muscle IDs, projected markers and bounde
  assert.ok(jsx.includes('aria-label="Reverse side view"'));
  assert.doesNotThrow(()=>transformSync(jsx,{loader:"jsx"}));
 });
+
+test("detailed anatomy preserves white outlines independently of translucent inactive fills",()=>{const jsx=readFileSync(new URL("MuscleTraining.jsx",import.meta.url),"utf8"),underlay=readFileSync(new URL("SkeletalUnderlay.jsx",import.meta.url),"utf8");assert.ok(underlay.includes("INACTIVE_MUSCLE_OPACITY=.20")&&underlay.includes("INACTIVE_OUTLINE_OPACITY=.90"));assert.ok(jsx.includes("SkeletonUnderlay side={side}")&&jsx.includes('SkeletonUnderlay side="side"'));assert.ok(jsx.includes("muscleMaterial(headBand(id)")&&jsx.includes("muscleMaterial(headBand(m.id)"));for(const code of [jsx,underlay])assert.doesNotThrow(()=>transformSync(code,{loader:"jsx"}));});
