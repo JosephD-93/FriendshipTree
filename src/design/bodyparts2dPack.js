@@ -1,3 +1,4 @@
+import {Capacitor,CapacitorHttp} from "@capacitor/core";
 import {PACK_ATTRIBUTION} from "./bodyparts3dPack.js";
 export const RENDERED_PACK_URL="https://github.com/JosephD-93/FriendshipTree/releases/download/bodyparts2d-chest-v1/bodyparts2d-chest-v1.json.gz";
 export const RENDERED_VIEWS=[["front","Front"],["back","Back"],["sideA","Side 1"],["sideB","Side 2"],["oblique","Oblique"]];
@@ -42,8 +43,27 @@ async function access(mode,fn){
 export const storedRenderedPack=()=>access("readonly",s=>s.get(KEY));
 export const removeRenderedPack=()=>access("readwrite",s=>s.delete(KEY));
 export async function installRenderedPack(blob){const p=await decodeRenderedPack(blob);await access("readwrite",s=>s.put(blob,KEY));return p;}
-export async function downloadRenderedPack(signal,progress){
- const res=await fetch(RENDERED_PACK_URL,{signal,cache:"no-store"});if(!res.ok||!res.body)throw Error("Rendered anatomy pack unavailable ("+res.status+")");
+export function nativeAnatomyBlob(response){
+ if(response?.status!==200)throw Error("Anatomy download failed (HTTP "+(response?.status??"unknown")+")");
+ if(typeof response.data!=="string"||response.data.length>Math.ceil(MAX/3)*4+MAX/10)throw Error("Invalid or oversized native anatomy response");
+ const encoded=response.data.replace(/\s/g,"");
+ if(!encoded||encoded.length>Math.ceil(MAX/3)*4||encoded.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded))throw Error("Invalid anatomy download encoding");
+ const raw=atob(encoded);
+ if(raw.length<18||raw.length>MAX||raw.charCodeAt(0)!==31||raw.charCodeAt(1)!==139||raw.charCodeAt(2)!==8)throw Error("Downloaded file is not a supported gzip anatomy pack");
+ const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ return new Blob([bytes],{type:"application/gzip"});
+}
+export async function downloadRenderedPack(signal,progress=()=>{},{native=Capacitor.isNativePlatform(),request=options=>CapacitorHttp.get(options),fetcher=globalThis.fetch}={}){
+ if(signal?.aborted)throw new DOMException("Download cancelled","AbortError");
+ if(native){
+  // GitHub release redirects need not allow the Android WebView origin.
+  // Call native HTTP only here: don't globally patch fetch or affect sync.
+  progress(0,0);
+  const response=await request({url:RENDERED_PACK_URL,responseType:"arraybuffer",connectTimeout:15000,readTimeout:45000,headers:{Accept:"application/octet-stream","Accept-Encoding":"identity"}});
+  if(signal?.aborted)throw new DOMException("Download cancelled","AbortError");
+  const blob=nativeAnatomyBlob(response);progress(blob.size,blob.size);return blob;
+ }
+ const res=await fetcher(RENDERED_PACK_URL,{signal,cache:"no-store"});if(!res.ok||!res.body)throw Error("Rendered anatomy pack unavailable ("+res.status+")");
  const total=Number(res.headers.get("content-length"))||0;if(total>MAX)throw Error("Anatomy download exceeds size limit");
  const reader=res.body.getReader();let size=0,parts=[];
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX)throw Error("Anatomy download exceeds size limit");parts.push(value);progress(size,total)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
