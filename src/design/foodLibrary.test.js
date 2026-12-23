@@ -309,3 +309,29 @@ test("food notebook uses a single close toggle and keeps page tabs outside the s
  assert.match(tools,/id==="food"&&panel==="food"/);assert.match(tools,/panel!=="food"&&<header>/);
  assert.match(css,/\.ft-food-bounded \.ft-food-page-scroll\{[^}]*overflow-y:auto/);
 });
+
+import {parseFoodText} from "./foodTextModel.js";
+test("plain food descriptions translate counts, fractions, and explicit quantities without inventing nutrients",()=>{
+ let i=0;const options={id:()=>String(++i),profiles:{}};
+ const result=parseFoodText("Two slices of wholemeal toast, half an avocado and a banana",options);
+ assert.deepEqual(result.rows.map(r=>[r.name.toLowerCase(),r.amount,r.unit,r.amountEstimated]),[["wholemeal bread",80,"g",true],["avocado",75,"g",true],["banana",120,"g",true]]);
+ const measured=parseFoodText("200 g cooked rice and 250 ml oat milk, tomatoes 100g",options);
+ assert.deepEqual(measured.rows.map(r=>[r.amount,r.unit,r.amountEstimated]),[[200,"g",false],[250,"ml",false],[100,"g",false]]);
+ assert.equal(measured.rows[2].profile?.name,"Tomatoes, red, ripe, raw");
+ const drink=parseFoodText("a coffee",options);assert.equal(drink.rows[0].amount,250);assert.equal(drink.rows[0].unit,"ml");
+ const uncertain=parseFoodText("a bowl of curry and some rice",options);
+ assert.ok(uncertain.rows.every(r=>r.amount===""));
+ assert.equal(parseFoodText("mac and cheese",options).rows.length,1);
+ assert.equal(parseFoodText("one and a half bananas",options).rows[0].amount,180);
+ assert.equal(parseFoodText("3/4 avocado",options).rows[0].amount,112.5);
+ assert.throws(()=>parseFoodText(" ",options));
+ assert.throws(()=>parseFoodText("a".repeat(3001),options));
+});
+test("text food entry opens standard recipe review instead of immediately writing records",()=>{
+ const picker=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8"),builder=readFileSync(new URL("./RecipeBuilder.jsx",import.meta.url),"utf8");
+ assert.match(picker,/Describe your meal in text/);
+ assert.match(picker,/initialRows=\{textReview\?\.rows\}/);
+ assert.match(picker,/initialSearchOpen=\{!recipeInitial&&!textReview\}/);
+ assert.match(builder,/initialRows\?\.length\?withIds\(initialRows\)/);
+ for(const source of [picker,builder])parse(source,{sourceType:"module",plugins:["jsx"]});
+});
