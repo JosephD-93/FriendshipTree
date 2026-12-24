@@ -6,6 +6,7 @@
 const record=(id,name,nutrients,detail="SR Legacy",aliases=[])=>({id:"usda:"+id,source:"USDA FoodData Central",sourceId:String(id),url:"https://fdc.nal.usda.gov/food-details/"+id+"/nutrients",name,detail,basis:"g",nutrients,aliases,offline:true});
 const label=(id,name,grams,values,aliases)=>record(id,name,Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v*100/grams])),"Branded label · rounded serving converted to 100 g",aliases);
 export const LOCAL_NUTRITION_PROFILES=[
+ record(171711,"Blueberries, raw",{kcal:57,protein:.74,carbs:14.49,fat:.33,fiber:2.4,sodium:1,vitaminC:9.7,folate:6},"SR Legacy; raw edible portion",["blueberries","blueberry"]),
  record(173944,"Bananas, raw",{kcal:89,protein:1.09,carbs:22.84,fat:.33,fiber:2.6,sugar:12.23,potassium:358,magnesium:27,folate:20,phosphorus:22,calcium:5,iron:.26},"SR Legacy; raw edible portion",["banana","bananas"]),
  {id:"reference:unsweetened-soy-drink",name:"Unsweetened soy milk",source:"Manufacturer label equivalent",url:"https://www.alpro.com/en-gb/products/drinks/soya-no-sugars",basis:"ml",nutrients:{kcal:33,fat:1.9,saturated:.3,carbs:0,sugar:0,fiber:.6,protein:3.3,sodium:36},aliases:["unsweetened soya milk","unsweetened soy drink","unsweetened soya drink"],detail:"Alpro Soya No Sugars example per 100 ml; generic equivalent only; fortification omitted until exact brand confirmed",offline:true},
 
