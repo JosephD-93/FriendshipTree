@@ -31,7 +31,7 @@ jobs:
           with gzip.open("fixture.jsonl.gz","wt") as f:
               for row in rows: f.write(json.dumps(row)+"\n")
           PY
-          python scripts/build-uk-product-pack.py --input fixture.jsonl.gz --output fixture.zip
+          python scripts/build-uk-product-pack.py --format jsonl --input fixture.jsonl.gz --output fixture.zip
           python - <<'PY'
           import json, zipfile
           with zipfile.ZipFile("fixture.zip") as z:
@@ -39,6 +39,23 @@ jobs:
               assert p["license"]=="ODbL-1.0" and p["country"]=="en:united-kingdom"
               assert len(p["products"])==1 and p["products"][0]["nutriments"]["fat_100g"]==0
               assert "Open Food Facts" in z.read("ATTRIBUTION.txt").decode()
+          PY
+          python - <<'PY'
+          import gzip, csv
+          with gzip.open("fixture.tsv.gz","wt",newline="") as f:
+              w=csv.writer(f,delimiter="\t")
+              w.writerow(["code","product_name","countries_en","proteins_100g","fat_100g","ingredients_text"])
+              w.writerow(["0123456789012","UK product","United Kingdom,France","12","0","Chickpeas (60%), water"])
+              w.writerow(["87654321","Non UK product","France","15","2",""])
+          PY
+          python scripts/build-uk-product-pack.py --input fixture.tsv.gz --output fixture-tsv.zip
+          python - <<'PY'
+          import json, zipfile
+          with zipfile.ZipFile("fixture-tsv.zip") as z:
+              p=json.loads(z.read("uk-product-pack.json"))
+              assert len(p["products"])==1 and p["products"][0]["code"]=="0123456789012"
+              assert p["products"][0]["nutriments"]["fat_100g"]==0
+              assert p["products"][0]["ingredients_text"]=="Chickpeas (60%), water"
           PY
   publish:
     needs: validate

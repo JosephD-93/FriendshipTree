@@ -1,5 +1,5 @@
 import {packageServingChoices} from "./foodServingModel.js";
-import {declaredIngredientComposition} from "./preparedFoodComposition.js";
+import {declaredIngredientComposition,declaredCompositionFromText} from "./preparedFoodComposition.js";
 // Nutrient amounts are per 100 g (or explicitly per 100 ml) in these units.
 // IDs, rather than translated nutrient names, identify USDA fields.
 import {EXTRA_NUTRIENTS} from "./nutrientGroups.js";
@@ -34,7 +34,7 @@ export function openFoodProfile(product){
  if(nutrients.kcal===undefined){const v=convertNutrient(n.energy_100g,"kJ","kcal");if(v!==null)nutrients.kcal=v}
  // OFF uses _100g for its per-100-g or per-100-ml normalization.
  // User must confirm the actual basis printed on the label; never infer density.
- const declared=declaredIngredientComposition(product.ingredients);
+ const declared=declaredIngredientComposition(product.ingredients)||declaredCompositionFromText(product.ingredients_text);
  return { ...(declared?{composition:declared.rows,compositionSource:declared.source}:{}),portionChoices:packageServingChoices(product),id:"off:"+id,source:"Open Food Facts",sourceId:id,url:"https://world.openfoodfacts.org/product/"+id,name:product.product_name,detail:product.brands||"",basis:null,nutrients,updatedAt:new Date().toISOString(),license:"ODbL"};
 }
 import {combineReference,cleanReference,EMPTY_CALC} from "./compositeNutrition.js";

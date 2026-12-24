@@ -9,6 +9,9 @@ const groups=[
  ["wholemeal",/\b(wholemeal|whole wheat|wholegrain|whole grain)\b.*\b(bread|toast)\b|\bbread\b.*\b(wholemeal|whole wheat|wholegrain|whole grain)\b/,/\b(flour|mix|sandwich|croutons|crumbs)\b/],
  ["paprika",/\bpaprika\b/,/\b(chips|crisps|sauce|chicken|potato|seasoning mix)\b/],
  ["peanut butter",/\bpeanut butter\b/,/\b(powder|bar|cups|candy|chocolate|sandwich)\b/],
+ ["oats",/\b(?:rolled oats|porridge oats|oat flakes|oats raw|oats dry)\b/,/\b(cooked|instant|flavoured|bar|biscuit|milk|drink|granola)\b/],
+ ["chickpeas",/\b(?:chickpeas|garbanzo beans)\b.*\b(?:cooked|boiled|canned|tinned|drained)\b|\b(?:cooked|boiled|canned|tinned|drained)\b.*\bchickpeas\b/,/\b(dry|raw|flour|roasted|hummus|curry)\b/],
+ ["lentils",/\blentils\b.*\b(?:cooked|boiled|canned|tinned|drained)\b|\b(?:cooked|boiled|canned|tinned|drained)\b.*\blentils\b/,/\b(dry|raw|flour|soup|curry)\b/],
  ["tofu",/\btofu\b/,/\b(fried|silken|dessert|burger|breaded|sandwich)\b/]
 ];
 function group(p){const n=norm(p?.name);return groups.find(([,yes,no])=>yes.test(n)&&!no.test(n))?.[0]||null}
