@@ -52,3 +52,6 @@
 .ft-location-dialog small{font-size:var(--ft-ui-caption,12px)}
 .ft-location-dialog .ft-location-edit,.ft-location-dialog .ft-map-tools,.ft-location-dialog .ft-location-map:not(.ft-map-expanded){border-radius:var(--ft-ui-card-radius,14px)}
 .ft-location-dialog button:focus-visible{outline:2px solid var(--ft-ui-accent,currentColor);outline-offset:2px}
+
+/* Primary controls stay together; selected-place tools and maintenance have their own levels. */
+.ft-map-primary-tools{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.ft-map-primary-tools button{min-height:36px;font-size:12px;white-space:nowrap}.ft-map-primary-tools button[aria-label="Zoom in"],.ft-map-primary-tools button[aria-label="Zoom out"]{min-width:36px;font-size:18px;line-height:1}.ft-map-selection{border:1px solid var(--loc-grid);border-radius:10px;padding:7px;gap:6px}.ft-location-workspace .ft-place-editor-heading{position:sticky;top:0;z-index:2;background:var(--loc-bg);padding:5px 0}.ft-location-workspace details.ft-location-edit>summary{cursor:pointer;font-weight:600;min-height:24px}.ft-location-workspace details.ft-location-edit[open]>summary{margin-bottom:5px}.ft-adventure-place-shortcuts{padding:5px 0;gap:6px}.ft-adventure-place-shortcuts button{display:inline-flex;align-items:center;gap:5px}.ft-location-workspace input[type=range]{width:100%;accent-color:var(--loc-text)}
