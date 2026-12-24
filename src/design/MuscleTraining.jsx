@@ -1,3 +1,4 @@
+import TrainingBalance from "./TrainingBalance.jsx";
 import {SkeletonUnderlay,MuscleRelief,muscleMaterial} from "./SkeletalUnderlay.jsx";
 import {LATERAL_OUTLINE,LATERAL_ARM,LATERAL_LAYERS,LATERAL_TENDONS,LATERAL_VIEWS,lateralLocation} from "./lateralAnatomy.js";
 import {PersonalEmphasisEditor} from "./PersonalExerciseSettings.jsx";
@@ -128,7 +129,7 @@ export default function MuscleTraining({rows,day}){
  const low=MUSCLE_GROUPS.filter(([id])=>score(id)<goal*.25);
  const recent=useMemo(()=>muscleTraining(rows,{from:shiftExerciseDay(day,-1),to:day,mode}),[rows,day,mode]);
  return <section className="ft-muscle-panel" aria-label="Muscles worked">
- <FunctionalTraining rows={rows} day={day}/><div className="ft-muscle-topline"><strong>Muscles worked</strong><button type="button" aria-label="Muscle model information" onClick={()=>setShowInfo(v=>!v)}>ⓘ</button></div>
+ <FunctionalTraining rows={rows} day={day}/><details className="ft-muscle-balance-disclosure"><summary>Personal training balance</summary><TrainingBalance rows={rows} day={day}/></details><div className="ft-muscle-topline"><strong>Muscles worked</strong><button type="button" aria-label="Muscle model information" onClick={()=>setShowInfo(v=>!v)}>ⓘ</button></div>
  <div className="ft-muscle-period">{[["today","Today"],["week","This week"],["7","7 days"],["30","30 days"]].map(([id,label])=><button type="button" key={id} aria-pressed={period===id} onClick={()=>setPeriod(id)}>{label}</button>)}</div>
  <details><summary>Filter sets</summary><div className="ft-muscle-period ft-muscle-effort-modes">{[["all","All sets"],["working","Working sets"],["demanding","Demanding"]].map(([id,label])=><button key={id} type="button" aria-pressed={mode===id} onClick={()=>setMode(id)}>{label}</button>)}</div></details>
  <div className="ft-muscle-topline"><small>{from} – {day}</small><small>{results.mapped}/{results.total} included sets mapped</small></div>

@@ -1,6 +1,8 @@
 import {MUSCLE_GROUPS,muscleProfile,roleWeight} from "./muscleTrainingModel.js";
 import {isPracticeSet,perceivedEffort} from "./setEffortModel.js";
 import {shiftExerciseDay} from "./exerciseJournal.js";
+import {markBackupMutation} from "../services/backupMutationJournal.js";
+import {markSyncHint} from "../services/syncMutationJournal.js";
 import {readSleepArchive} from "./sleepArchive.js";
 import {sleepBlocks} from "./dailyActivityModel.js";
 import {readVitals,readinessFromSources,sleepDurationTarget} from "./sleepInsights.js";
@@ -16,7 +18,7 @@ export function setSoreness(day,id,value,storage=globalThis.localStorage){
  const history=readRecoveryCheckins(storage),next={...history[day]};
  if(value==="")delete next[id];else next[id]=value;
  if(Object.keys(next).length)history[day]=next;else delete history[day];
- storage.setItem(RECOVERY_KEY,JSON.stringify(history));if(typeof window!=="undefined")window.dispatchEvent(new Event(RECOVERY_EVENT));return history;
+ const before=storage.getItem(RECOVERY_KEY),after=JSON.stringify(history);storage.setItem(RECOVERY_KEY,after);markBackupMutation(RECOVERY_KEY,before,after,storage);markSyncHint(RECOVERY_KEY,before,after,storage);if(typeof window!=="undefined")window.dispatchEvent(new Event(RECOVERY_EVENT));return history;
 }
 const validMinutes=n=>Number.isFinite(n)&&n>0&&n<=1440;
 export function recoverySleep(day,google={},storage=globalThis.localStorage){
