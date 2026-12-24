@@ -1,4 +1,5 @@
 import {productProfileFromText} from "./productPageNutrition.js";
+import {readOfflinePack} from "./offlineNutritionPack.js";
 import {Capacitor,CapacitorHttp} from "@capacitor/core";
 import {usdaProfile,openFoodProfile,recipeFromStructuredData} from "./recipeNutrition.js";
 import {cacheKey,readNutritionCache,writeNutritionCache,nutritionUsage,recordNutritionUsage,cachedNutritionProfiles} from "./nutritionCache.js";
@@ -57,6 +58,8 @@ export async function fetchSurveyFood(id,key=readUSDAKey()){
 export async function fetchUSDA(id,key=readUSDAKey()){return fetchSurveyFood(id,key)}
 export async function findBarcode(code){
  const id=String(code||"").trim();if(!/^\d{8,14}$/.test(id))throw Error("Enter the 8–14 digits printed under the barcode");
+ const local=await readOfflinePack().catch(()=>({}));
+ if(local["off:"+id])return local["off:"+id];
  return cached("barcode-composition-v3",id,async()=>{
   const data=await get("https://world.openfoodfacts.org/api/v2/product/"+id+".json?fields=code,product_name,brands,nutriments,nutrition_data_per,ingredients,serving_size,serving_quantity,serving_quantity_unit,product_quantity,product_quantity_unit");
   const profile=openFoodProfile(data.product);if(data.status!==1||!profile)throw Error("Product not found in Open Food Facts");return profile;
