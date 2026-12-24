@@ -9,11 +9,11 @@ export function reconstructionTimeline(entries=[],records=[],places=[]){
   if(anchors.some(r=>r.id!==a.id&&r.id!==b.id&&(overlap(r,a)||overlap(r,b))))return false;
   if(a.kind==="location")return !!a.placeId&&a.placeId===b.placeId&&a.title===b.title&&!["uncertain","unidentified"].includes(a.state)&&!["uncertain","unidentified"].includes(b.state);
   const aa=byId.get(a.recordId),bb=byId.get(b.recordId);
-  return !!aa?.mode&&aa.mode===bb?.mode&&aa.mode!=="unknown"&&aa.mode!=="vehicle"&&a.title===b.title;
+  return !!aa?.mode&&aa.mode===bb?.mode&&aa.mode!=="unknown"&&aa.mode!=="vehicle"&&(a.title===b.title||(!aa.from&&!aa.to&&a.title.toLowerCase()===aa.mode)||(!bb.from&&!bb.to&&b.title.toLowerCase()===bb.mode));
  };
  for(const r of anchors){
   const g=groups.at(-1);
-  if(g&&compatible(g.members.at(-1),r)){g.end=r.end;g.members.push(r);g.state=g.members.every(m=>m.state==="confirmed")?"confirmed":g.members.some(m=>["uncertain","unidentified"].includes(m.state))?"uncertain":"inferred";}
+  if(g&&compatible(g.members.at(-1),r)){g.end=r.end;if(g.kind==="journey"&&r.title.includes(" → ")&&!g.title.includes(" → "))g.title=r.title;g.members.push(r);g.state=g.members.every(m=>m.state==="confirmed")?"confirmed":g.members.some(m=>["uncertain","unidentified"].includes(m.state))?"uncertain":"inferred";}
   else groups.push({...r,members:[r]});
  }
  const wifi=entries.filter(r=>r.kind==="wifi"&&r.placeId);
@@ -42,7 +42,8 @@ export function reconstructionLanes(rows,scale=3){
 export function quickConfirmable(row,records,places,limit){
  if(!row||row.state!=="inferred"||!["location","journey"].includes(row.kind)||row.end>limit)return false;
  const r=records.find(r=>r.id===row.recordId);
- if(!r||r.start!==row.start||r.end!==row.end||r.gap||r.finished===false||r.ambiguous||r.reviewOnly||r.manualEdit||r.corrected||r.route||r.railService)return false;
+ if(!r||r.start!==row.start||r.end!==row.end||r.gap||r.finished===false||r.ambiguous||r.reviewOnly||r.bestEstimate||r.manualReview||r.manualEdit||r.corrected||r.route||r.railService)return false;
+ if((r.journey?"journey":"location")!==row.kind||r.placeId!==row.placeId||String(r.name||r.title||"Unidentified")!==row.title)return false;
  if(records.some(o=>o.id!==r.id&&!o.gap&&overlap(o,r)))return false;
  return r.journey?["walking","running","cycling","car","bus","train"].includes(r.mode):r.status==="recognised"&&places.some(p=>p.id===r.placeId&&p.status==="recognised");
 }
