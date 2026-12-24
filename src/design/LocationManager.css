@@ -55,3 +55,26 @@
 
 /* Primary controls stay together; selected-place tools and maintenance have their own levels. */
 .ft-map-primary-tools{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.ft-map-primary-tools button{min-height:36px;font-size:12px;white-space:nowrap}.ft-map-primary-tools button[aria-label="Zoom in"],.ft-map-primary-tools button[aria-label="Zoom out"]{min-width:36px;font-size:18px;line-height:1}.ft-map-selection{border:1px solid var(--loc-grid);border-radius:10px;padding:7px;gap:6px}.ft-location-workspace .ft-place-editor-heading{position:sticky;top:0;z-index:2;background:var(--loc-bg);padding:5px 0}.ft-location-workspace details.ft-location-edit>summary{cursor:pointer;font-weight:600;min-height:24px}.ft-location-workspace details.ft-location-edit[open]>summary{margin-bottom:5px}.ft-adventure-place-shortcuts{padding:5px 0;gap:6px}.ft-adventure-place-shortcuts button{display:inline-flex;align-items:center;gap:5px}.ft-location-workspace input[type=range]{width:100%;accent-color:var(--loc-text)}
+
+/* Place editing: the map stays visible while the adjacent editor scrolls. */
+.ft-location-boundary-workspace .ft-map-boundary-controls{border-color:var(--ft-ui-accent,var(--loc-grid));align-content:start}
+.ft-location-boundary-workspace .ft-map-boundary-controls input[type=range]{box-sizing:border-box;margin:0;min-height:32px}
+.ft-location-boundary-workspace .ft-map-boundary-controls details>button{display:block;width:100%;text-align:left;margin-top:5px}
+.ft-location-boundary-workspace .ft-boundary-status{overflow-wrap:anywhere}
+.ft-location-boundary-workspace .ft-location-map-pane{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ft-location-boundary-workspace .ft-map-plot-workspace{flex:1 1 0;min-height:0;height:100%;gap:4px}
+.ft-location-boundary-workspace .ft-map-plot-workspace>.ft-location-map:not(.ft-map-expanded){flex:1 1 0;min-height:0;min-width:0;aspect-ratio:auto;position:relative}
+.ft-location-boundary-workspace .ft-map-plot-workspace>.ft-location-map:not(.ft-map-expanded)>svg{position:absolute;inset:0;width:100%;height:100%;max-height:none}
+.ft-location-boundary-workspace .ft-map-plot-workspace>.ft-map-tools{position:absolute;inset:auto 0 0;z-index:5;max-height:85%;overflow:auto;overscroll-behavior:contain;box-shadow:0 -4px 20px #0005}
+.ft-location-boundary-workspace .ft-location-side-pane{display:block;min-height:0;overflow:auto;overscroll-behavior:contain}
+.ft-location-boundary-workspace .ft-location-side-pane>*{margin-bottom:8px}
+@media(max-width:799px){
+ .ft-location-boundary-workspace{height:94dvh;max-height:94dvh;box-sizing:border-box;grid-template-rows:auto minmax(0,40dvh) minmax(0,1fr);overflow:hidden;gap:6px;padding:8px}
+ .ft-location-boundary-workspace .ft-map-selection{padding:3px 6px}
+ .ft-location-boundary-workspace .ft-location-side-pane{padding-right:2px}
+}
+@media(min-width:600px) and (max-width:799px) and (orientation:landscape){
+ .ft-location-boundary-workspace{width:100%;grid-template-columns:minmax(0,1.2fr) minmax(230px,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .ft-location-boundary-workspace>header{grid-column:1/-1}
+ .ft-location-boundary-workspace .ft-location-map-pane{border-right:1px solid var(--loc-grid);padding-right:6px}
+}
