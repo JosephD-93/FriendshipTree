@@ -1,5 +1,5 @@
 import React from "react";
-import {Palette,Map,UserRound,SlidersHorizontal,Filter,ListChecks,Bell,Database,Shield,Info,Sparkles,Trash2,Lightbulb,ChevronDown} from "lucide-react";
+import {Palette,Map,UserRound,SlidersHorizontal,Filter,ListChecks,Bell,Database,Download,Shield,Info,Sparkles,Trash2,Lightbulb,ChevronDown} from "lucide-react";
 import "./SettingsControls.css";
 export const SETTINGS_SECTIONS={
  appearance:{title:"Appearance & display",description:"Studio, dark mode and text",Icon:Palette},
@@ -10,6 +10,7 @@ export const SETTINGS_SECTIONS={
  tasks:{title:"Tasks & planner",description:"Layout, completion and sorting",Icon:ListChecks},
  notifications:{title:"Notifications & shortcuts",description:"Permissions and wellbeing shortcut",Icon:Bell},
  data:{title:"Data, sync & backup",description:"Accounts, locations, recovery and photos",Icon:Database},
+ downloads:{title:"Manage downloads",description:"Anatomy, food databases and text recognition",Icon:Download},
  assistant:{title:"Garden assistant",description:"Character, AI provider and keys",Icon:Sparkles},
  security:{title:"Privacy & security",description:"PIN and automatic locking",Icon:Shield},
  developer:{title:"App information",description:"Version, build and diagnostics",Icon:Info},

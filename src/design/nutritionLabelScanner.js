@@ -2,9 +2,9 @@ import {Capacitor,registerPlugin} from "@capacitor/core";
 const scanner=registerPlugin("BloodDocumentScan");
 // Reuse the existing local ML Kit scanner without adding a second model.
 export const nutritionScannerAvailable=()=>Capacitor.getPlatform()==="android"&&Capacitor.isPluginAvailable("BloodDocumentScan");
-export async function prepareNutritionScanner(){
+export async function prepareNutritionScanner({download=true}={}){
  if(!nutritionScannerAvailable())throw Error("Photo recognition requires the Android app");
- return scanner.prepare({download:true});
+ return scanner.prepare({download});
 }
 export async function readNutritionPhoto(file){
  if(!file||!/^image\//i.test(file.type)&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name||""))throw Error("Choose a photo of a nutrition label");
