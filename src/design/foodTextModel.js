@@ -2,6 +2,7 @@
 // measured servings or nutrient data. Unsupported wording remains editable.
 import {parseIngredientLine,savedIngredientPortions} from "./recipeNutrition.js";
 import {LOCAL_NUTRITION_PROFILES} from "./nutritionSeed.js";
+import {preferredProfile,supplementRows} from "./personalFoodModel.js";
 import {servingChoices} from "./foodSearchModel.js";
 const norm=s=>String(s||"").normalize("NFKC").toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9]+/g," ").trim();
 const words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,half:.5,quarter:.25,a:1,an:1};
@@ -29,7 +30,7 @@ const cleanName=s=>s.trim().replace(/^(?:of\s+|an?\s+|the\s+)/i,"").trim();
 const normalizeFood=s=>s.replace(/\bvegan greed pesto\b/i,"vegan green pesto").replace(/\bbetter nature smoke(?:d)? tempeh\b/i,"Better Nature Smoky Tempeh").replace(/^(wholemeal|wholegrain|whole grain|whole wheat|white) toast$/i,(_,x)=>x+" bread").replace(/^whole grain bread$/i,"wholegrain bread");
 const pluralName=s=>norm(s).replace(/\b(avocados|bananas|apples|pears|oranges|clementines|carrots|onions|kiwis)\b/g,x=>x.slice(0,-1)).replace(/\btomatoes\b/g,"tomato");
 const profileKey=s=>pluralName(s);
-export function exactProfile(name,profiles,basis){const k=profileKey(name);const candidates=[...new Map([...LOCAL_NUTRITION_PROFILES,...Object.values(profiles||{})].filter(p=>p?.id&&p.nutrients&&[ "g","ml"].includes(p.basis)&&(!basis||basis===p.basis)).map(p=>[p.id,p])).values()].filter(p=>[p.name,...(p.aliases||[])].some(n=>profileKey(n)===k));const stored=candidates.filter(p=>Object.hasOwn(profiles||{},p.id));return stored.length===1?stored[0]:candidates.length===1?candidates[0]:null}
+export function exactProfile(name,profiles,basis){const preferred=preferredProfile(name,profiles,basis);if(preferred)return preferred;const k=profileKey(name);const candidates=[...new Map([...LOCAL_NUTRITION_PROFILES,...Object.values(profiles||{})].filter(p=>p?.id&&p.nutrients&&[ "g","ml"].includes(p.basis)&&(!basis||basis===p.basis)).map(p=>[p.id,p])).values()].filter(p=>[p.name,...(p.aliases||[])].some(n=>profileKey(n)===k));const stored=candidates.filter(p=>Object.hasOwn(profiles||{},p.id));return stored.length===1?stored[0]:candidates.length===1?candidates[0]:null}
 function measured(original,name,amount,unit,profile=null,estimated=false){return {original,name,amount:Number.isFinite(amount)&&amount>0&&amount<=10000?Number(amount.toFixed(3)):"",unit,profile,matchQuality:"equivalent",amountEstimated:estimated}}
 function splitFoodText(text){
  let s=String(text||"").trim().replace(/^\s*(?:for (?:breakfast|lunch|dinner|a snack)\s*[:,]?\s*)?(?:i (?:had|ate|drank)|i've (?:had|eaten))\s+/i,"");
@@ -72,5 +73,5 @@ export function parseFoodText(text,{profiles={},presets=[],id=()=>crypto.randomU
   return {...measured(original,name,NaN,basis,profile,true),id:id(),textQuantity:count,textMeasure:household};
  });
  const name=parts.join(" + ").slice(0,200);
- return {name,rows};
+ return {name,rows:supplementRows(rows,{...Object.fromEntries(LOCAL_NUTRITION_PROFILES.map(p=>[p.id,p])),...profiles})};
 }

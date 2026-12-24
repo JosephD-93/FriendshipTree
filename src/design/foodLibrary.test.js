@@ -387,3 +387,45 @@ test("text meal handles real dictated household measures and source-backed match
  assert.match(builder,/await searchPackagedFoods\(q\)/);
  parse(builder,{sourceType:"module",plugins:["jsx"]});
 });
+
+import {preferredProfile,setPreferredFood,supplementProfile,supplementRows} from "./personalFoodModel.js";
+import {parseProductNutrition,productProfileFromText} from "./productPageNutrition.js";
+import {parseUKProductPack} from "./ukProductPack.js";
+test("preferred product names are unique and override generic text matches",()=>{
+ const p={id:"brand-a",name:"Favourite wholemeal bread",basis:"g",nutrients:{protein:10,kcal:240},portionChoices:[{label:"slice",amount:42,unit:"g"}]};
+ const q={...p,id:"brand-b",name:"Another bread"};
+ let profiles=setPreferredFood({},p,"bread");
+ assert.equal(preferredProfile("Bread",profiles).id,p.id);
+ profiles=setPreferredFood(profiles,q,"bread");
+ assert.equal(preferredProfile("bread",profiles).id,q.id);
+ assert.deepEqual(profiles[p.id].preferredNames,[]);
+ assert.equal(preferredProfile("bread",profiles,"ml"),null);
+ const rows=parseFoodText("2 slices of bread",{profiles,id:()=>"a"}).rows;
+ assert.equal(rows[0].profile.id,q.id);assert.equal(rows[0].amount,84);
+});
+test("supplementation only fills missing compatible minerals without changing known label values",()=>{
+ const primary={id:"product",name:"Smoked tempeh",basis:"g",nutrients:{kcal:168,protein:20,fat:7.8,sodium:260,calcium:120,zinc:0}};
+ const ref={id:"reference",name:"Tempeh",basis:"g",source:"UK CoFID",nutrients:{kcal:180,protein:19,fat:8,sodium:3,calcium:80,zinc:3,magnesium:70,phosphorus:200,b12:5,iron:4}};
+ const fallback=supplementProfile(primary,{ref});
+ assert.deepEqual(fallback.nutrients,{magnesium:70,phosphorus:200});
+ const rows=supplementRows([{name:primary.name,amount:100,unit:"g",profile:primary}],{ref});
+ const calc=calculateRecipe(rows,1);
+ assert.equal(calc.perServing.magnesium,70);assert.equal(calc.estimated.magnesium,1);
+ assert.equal(calc.perServing.calcium,120);assert.equal(calc.perServing.zinc,0);assert.equal(calc.perServing.sodium,260);assert.equal(calc.perServing.b12,undefined);
+ assert.equal(supplementProfile({...primary,name:"Tempeh burger"},{ref}),null);
+ assert.equal(supplementProfile(primary,{ref:{...ref,nutrients:{...ref.nutrients,fat:40}}}),null);
+});
+test("product page import uses explicit label units, preserves zero, and leaves unknowns blank",()=>{
+ const text="Typical values per 100 g\nEnergy 700 kJ / 168 kcal\nFat 7.8 g\nOf which saturates 1.7 g\nProtein 20 g\nSalt 0.65 g\nCalcium 120 mg\nIron 2.1 mg\nPhosphorus 179 mg\nSugar 0 g";
+ const data=parseProductNutrition(text);
+ assert.equal(data.basis,"g");assert.equal(data.nutrients.kcal,168);assert.equal(data.nutrients.sodium,260);assert.equal(data.nutrients.sugar,0);assert.equal(data.nutrients.phosphorus,179);assert.equal(data.nutrients.b12,undefined);
+ const p=productProfileFromText({name:"Smoky tempeh",url:"https://example.com/product",text,id:"example"});assert.equal(p.id,"web:example");
+ assert.throws(()=>parseProductNutrition("Protein 20 g\nFat 7.8 g\nSalt 1 g"));
+});
+test("UK product packs preserve source identity, unknown basis and missing nutrients",()=>{
+ const pack={schema:1,source:"Open Food Facts",license:"ODbL-1.0",country:"en:united-kingdom",products:[{code:"12345678",product_name:"Example",nutriments:{proteins_100g:12,fat_100g:0}}]};
+ const p=parseUKProductPack(pack)["off:12345678"];
+ assert.equal(p.basis,null);assert.equal(p.nutrients.protein,12);assert.equal(p.nutrients.fat,0);assert.equal(p.nutrients.iron,undefined);
+ assert.throws(()=>parseUKProductPack({...pack,license:"unknown"}));
+ for(const path of ["UsualFoods.jsx","FoodLibraryPanel.jsx","RecipeBuilder.jsx","FoodSearchChoices.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
+});
