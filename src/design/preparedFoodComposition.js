@@ -37,3 +37,20 @@ export function declaredIngredientComposition(ingredients){
  if(sum<100)rows.push({name:"Unspecified ingredients",grams:100-sum});
  return {rows,source:"Open Food Facts declared ingredient percentages; remaining mass unspecified"};
 }
+
+// TSV exports retain ingredient label text but not the structured ingredient
+// array. Accept only explicit top-level percentages; never assume proportions
+// from order, or add nested percentages to their parent.
+export function declaredCompositionFromText(text){
+ if(typeof text!=="string"||!text.trim()||text.length>3000)return null;
+ const parts=[];let depth=0,start=0;
+ for(let i=0;i<text.length;i++){const ch=text[i];if(ch==="("||ch==="[")depth++;else if(ch===")"||ch==="]"){if(--depth<0)return null}else if(ch===","&&depth===0&&!(/\d/.test(text[i-1]||"")&&/\d/.test(text[i+1]||""))){parts.push(text.slice(start,i));start=i+1}}
+ if(depth!==0)return null;parts.push(text.slice(start));
+ const rows=parts.flatMap(part=>{
+  const m=part.trim().match(/^([^()[\]%]+?)\s*(?:\(\s*(\d+(?:[.,]\d+)?)\s*%\s*\)|(\d+(?:[.,]\d+)?)\s*%)$/);
+  if(!m)return [];const name=m[1].replace(/^ingredients\s*:\s*/i,"").trim(),percent=Number((m[2]||m[3]).replace(",","."));
+  return name&&percent>0&&percent<=100?[{text:name,percent}]:[];
+ });
+ const result=declaredIngredientComposition(rows);
+ return result?{...result,source:"Declared ingredient percentages from label text; remaining mass unspecified"}:null;
+}
