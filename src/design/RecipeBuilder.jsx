@@ -2,6 +2,7 @@ import React,{useState,useRef,useEffect} from "react";
 import {Plus,Search,X,Check,Link2,ScanBarcode,Calculator,ChevronDown,Star,Info} from "lucide-react";
 import FoodIcon from "./FoodIcon.jsx";
 import {nutrientCount,servingChoices} from "./foodSearchModel.js";
+import {supplementRows,supplementProfile} from "./personalFoodModel.js";
 import {exactProfile} from "./foodTextModel.js";
 import {MEALS,GROUPS,normalisePortions} from "./foodLibrary.js";
 import {RECIPE_FIELDS,calculateRecipe,parseIngredientLine,makeRecipePreset,savedIngredientMatches,savedIngredientPortions,labelNutritionProfile} from "./recipeNutrition.js";
@@ -24,11 +25,11 @@ export default function RecipeBuilder({library,palette:p,onSave,onCache,onLog,da
  const selectRow=(r,mode="direct")=>{setEditRow(r.id);setSelected(r.id);setMatchMode(mode);setQuery(r.lookupQuery||r.name);setBarcode("");setResults([]);setError("")};
  const selectedRow=rows.find(r=>r.id===selected);
  const terms=query.toLowerCase().trim().split(/[^a-z0-9]+/).filter(Boolean);const cache=[...new Map([...LOCAL_NUTRITION_PROFILES,...Object.values(library.nutritionProfiles||{})].map(p=>[p.id,p])).values()].filter(v=>!terms.length||terms.some(t=>(v.name+" "+v.detail+" "+(v.aliases||[]).join(" ")).toLowerCase().includes(t))).sort((a,b)=>{const score=v=>terms.filter(t=>(v.name+" "+(v.aliases||[]).join(" ")).toLowerCase().includes(t)).length;return score(b)-score(a)}).slice(0,12);
- const apply=(profile,id=selected)=>{if(!id)return;const row=rows.find(r=>r.id===id);if(!row)return;const tagged={...profile,aliases:[...new Set([...(profile.aliases||[]),row.name].filter(Boolean))]};change(id,matchMode==="fallback"?{equivalentProfile:tagged}:{profile:tagged,matchQuality:matchMode==="equivalent"||profile.offline?"equivalent":"direct",equivalentProfile:null,name:row.name.trim()||profile.name});if(rememberMatch)onCache(tagged);setResults([]);setSelected(null);setNotice("Matched "+profile.name)};
+ const apply=(profile,id=selected)=>{if(!id)return;const row=rows.find(r=>r.id===id);if(!row)return;const tagged={...profile,aliases:[...new Set([...(profile.aliases||[]),row.name].filter(Boolean))]};change(id,matchMode==="fallback"?{equivalentProfile:tagged}:{profile:tagged,matchQuality:matchMode==="equivalent"||profile.offline?"equivalent":"direct",equivalentProfile:supplementProfile(profile,{...Object.fromEntries(LOCAL_NUTRITION_PROFILES.map(p=>[p.id,p])),...library.nutritionProfiles}),name:row.name.trim()||profile.name});if(rememberMatch)onCache(tagged);setResults([]);setSelected(null);setNotice("Matched "+profile.name)};
  const matchUSDA=profile=>run(async()=>apply(await fetchUSDA(profile.sourceId,apiKey),selected));
  const reusable=savedIngredientMatches(rows,{...Object.fromEntries(LOCAL_NUTRITION_PROFILES.map(p=>[p.id,p])),...library.nutritionProfiles}),reuse=()=>{const byId=new Map(reusable.map(m=>[m.rowId,m]));setRows(old=>old.map(r=>{const m=byId.get(r.id);return m&&!r.profile?{...r,profile:m.profile,matchQuality:m.matchQuality}:r}));setNotice(reusable.length+" saved matches applied as estimates. Review each match before logging.")};
  const findComponentMatches=()=>run(async()=>{
-  const hydrated=hydrateIngredientRows(rows,library.nutritionProfiles);setRows(hydrated);
+  const hydrated=supplementRows(hydrateIngredientRows(rows,library.nutritionProfiles),{...Object.fromEntries(LOCAL_NUTRITION_PROFILES.map(p=>[p.id,p])),...library.nutritionProfiles});setRows(hydrated);
   const pending=hydrated.filter(r=>!r.profile&&r.name.trim()).slice(0,12);
   if(!pending.length){setNotice("Available food matches applied. Review nutrient coverage and sources.");return}
   let errors=0;
@@ -36,7 +37,7 @@ export default function RecipeBuilder({library,palette:p,onSave,onCache,onLog,da
    const r=pending[i],q=r.lookupQuery||r.name;setLookupProgress((i+1)+"/"+pending.length+" · "+r.name);
    const candidates=[...LOCAL_NUTRITION_PROFILES,...Object.values(library.nutritionProfiles||{})];
    const exact=exactProfile(q,library.nutritionProfiles,r.unit);
-   if(exact){change(r.id,{profile:exact,matchQuality:"equivalent"});continue}
+   if(exact){change(r.id,{profile:exact,matchQuality:"equivalent",equivalentProfile:supplementProfile(exact,{...Object.fromEntries(LOCAL_NUTRITION_PROFILES.map(p=>[p.id,p])),...library.nutritionProfiles})});continue}
    const cached=rankIngredientCandidates(q,candidates).filter(p=>p.basis===r.unit);
    let remote=[];
    // Try the packaged product first for multiword names and USDA equivalents
@@ -45,7 +46,7 @@ export default function RecipeBuilder({library,palette:p,onSave,onCache,onLog,da
     if(!remote.some(p=>p.basis===r.unit)){try{remote=[...remote,...await searchUSDA(q,apiKey)]}catch{errors++}}}
    const pool=[...new Map([...cached,...remote].filter(p=>p.basis===r.unit).map(p=>[p.id,p])).values()];
    const found=exactProfile(q,Object.fromEntries(pool.map(p=>[p.id,p])),r.unit);
-   if(found){change(r.id,{profile:found,matchQuality:"equivalent"});continue}
+   if(found){change(r.id,{profile:found,matchQuality:"equivalent",equivalentProfile:supplementProfile(found,{...Object.fromEntries(LOCAL_NUTRITION_PROFILES.map(p=>[p.id,p])),...library.nutritionProfiles})});continue}
    const matches=r.unit==="g"?rankIngredientCandidates(q,pool):pool.filter(p=>p.basis===r.unit).slice(0,4);
    setSuggestedMatches(old=>({...old,[r.id]:matches}));
   }setNotice("Food matches checked automatically. Review proposed equivalents and quantities."+(errors?" Some online lookups failed; local estimates remain available.":""))}finally{setLookupProgress("")}
@@ -53,7 +54,7 @@ export default function RecipeBuilder({library,palette:p,onSave,onCache,onLog,da
  const autoTextLookup=useRef(false);
  useEffect(()=>{if(initialRows?.length&&!autoTextLookup.current){autoTextLookup.current=true;void findComponentMatches()}},[]);
 
- const acceptComponent=(r,p)=>run(async()=>{const profile=p.source==="USDA FoodData Central"&&!p.offline?await fetchUSDA(p.sourceId,apiKey):p;if(profile.basis!==r.unit)throw Error("Check the weight basis");const measures=servingChoices(profile,r.unit).filter(p=>!p.id.startsWith("fixed-")&&(["pack","packet","can","tin"].includes(r.textMeasure)?/^(whole package|package|1 package)$/i.test(p.label):p.label.toLowerCase()===r.textMeasure||p.label.toLowerCase()==="1 "+r.textMeasure));const amount=!r.amount&&measures.length===1&&r.textQuantity>0?measures[0].amount*r.textQuantity:r.amount;change(r.id,{profile,matchQuality:"equivalent",amount});if(rememberMatch)onCache(profile);setSuggestedMatches(old=>{const next={...old};delete next[r.id];return next})});
+ const acceptComponent=(r,p)=>run(async()=>{const profile=p.source==="USDA FoodData Central"&&!p.offline?await fetchUSDA(p.sourceId,apiKey):p;if(profile.basis!==r.unit)throw Error("Check the weight basis");const measures=servingChoices(profile,r.unit).filter(p=>!p.id.startsWith("fixed-")&&(["pack","packet","can","tin"].includes(r.textMeasure)?/^(whole package|package|1 package)$/i.test(p.label):p.label.toLowerCase()===r.textMeasure||p.label.toLowerCase()==="1 "+r.textMeasure));const amount=!r.amount&&measures.length===1&&r.textQuantity>0?measures[0].amount*r.textQuantity:r.amount;change(r.id,{profile,matchQuality:"equivalent",amount,equivalentProfile:supplementProfile(profile,{...Object.fromEntries(LOCAL_NUTRITION_PROFILES.map(p=>[p.id,p])),...library.nutritionProfiles})});if(rememberMatch)onCache(profile);setSuggestedMatches(old=>{const next={...old};delete next[r.id];return next})});
  const loadModel=m=>{setSearchOpen(false);setName(m.name);setIcon(m.icon);setKind("meal");setRows(modelRows(m));setPortions({});setManualGroups(false);setServings("1");setSourceUrl(m.sourceUrl);setReference({...m.reference,values:{...m.reference.values}});setPresetId(null);setSelected(null);setEditRow(null);setRememberRecipe(true);setFitMessage("");setSuggestedMatches({});setNotice("Equivalent ingredient profiles loaded automatically. Estimated nutrients are marked with *. Review portions and sources; incomplete totals remain partial.")};
  const selectSurvey=m=>run(async()=>{const p=await fetchSurveyFood(m.sourceId,apiKey);setSurvey(p);setSurveyGrams(p.portionChoices?.[0]?.grams?String(p.portionChoices[0].grams):"")});
  const applySurvey=()=>{try{const ref=profileReference(survey,surveyGrams);setReference(ref);setName(survey.name);setIcon("meal");setServings("1");setRows(hydrateIngredientRows(compositionRows(survey,Number(surveyGrams))));setPortions({});setManualGroups(false);setPresetId(null);setSelected(null);setRememberRecipe(true);setSurvey(null);setSearchOpen(false);setNotice("Equivalent prepared-food profile loaded. All its values are estimates for your actual meal.");setError("")}catch(e){setError(e.message)}};
