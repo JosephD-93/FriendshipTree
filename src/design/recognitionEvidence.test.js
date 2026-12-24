@@ -30,3 +30,20 @@ test("individual records and the overview associate the same raw evidence withou
  const stay=observationsForRecord(day,{id:"home-stay",placeId:"home",start:0,end:60},observations,[{stayId:"home-stay",merchant:"Shop",minute:40,supported:false}]);
  assert.equal(stay.length,2);assert.equal(stay[0].relationship,"Matching saved place");assert.match(stay[1].relationship,/not proof/);
 });
+
+import {reconstructionSnapshot} from "./reconstructionSnapshot.js";
+import {groupJournalEvidence} from "./journalEvidenceFusion.js";
+test("day export preserves replayable grouping, queue and timing without nested personal data",()=>{
+ const stay={id:"record:private-address-id",recordId:"private-address-id",placeId:"private-place-id",kind:"location",start:600,end:660,title:"Cafe",state:"confirmed",detail:"Explicit correction"};
+ const photo={id:"photo:private-image-key",kind:"photo",start:620,end:620,title:"Journal photo",state:"observed",captureVerified:true,dataUrl:"SECRET_IMAGE"};
+ const message={id:"social:private-message-key",socialId:"private-message-key",kind:"social",start:630,end:630,title:"Person",state:"uncertain",detail:"Incoming contact",social:{body:"SECRET_MESSAGE"}};
+ const entries=[stay,photo,message],groups=groupJournalEvidence(entries),model={entries,groups,queue:[message],covered:60,uncovered:900,limit:960};
+ const result=reconstructionSnapshot({day:"2026-12-24",model,records:[{id:stay.recordId,placeId:stay.placeId,start:600,end:660,status:"recognised",points:[{lat:1,lng:2}],name:"SECRET_RECORD"},{id:"other-day",name:"SECRET_OTHER"}],deferred:[message.id],appVersion:"4.4.54",capturedAt:"2026-12-24T16:00:00Z"});
+ const json=JSON.stringify(result);
+ assert.doesNotMatch(json,/SECRET_|private-address-id|private-place-id|private-image-key|private-message-key|other-day/);
+ assert.equal(result.counts.entries,3);assert.equal(result.counts.deferred,1);assert.equal(result.counts.review,0);
+ assert.equal(result.recordDiagnostics.length,1);assert.equal(result.recordDiagnostics[0].id,result.entries[0].recordId);
+ assert.deepEqual(result.entries.map(r=>[r.start,r.end]),[[600,660],[620,620],[630,630]]);
+ assert.deepEqual(groupJournalEvidence(result.entries).map(g=>[g.primary.id,g.evidence.map(e=>e.id)]),result.baseline.groups.map(g=>[g.primary.id,g.evidence.map(e=>e.id)]));
+ assert.equal(model.entries[1].dataUrl,"SECRET_IMAGE");
+});
