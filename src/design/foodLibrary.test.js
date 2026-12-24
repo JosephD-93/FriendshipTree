@@ -208,7 +208,7 @@ test("McPlant local equivalents populate micronutrients immediately and preserve
  const legacy=rows.map(r=>({...r,profile:null,equivalentProfile:null}));assert.ok(hydrateIngredientRows(legacy).every(r=>r.profile));
  const user={basis:"g",id:"user",nutrients:{potassium:999}};assert.equal(hydrateIngredientRows([{...legacy[0],profile:user}])[0].profile,user);
  assert.equal(hydrateIngredientRows([{name:"Unknown sauce",unit:"g",amount:10}])[0].profile,undefined);
- assert.ok(LOCAL_NUTRITION_PROFILES.every(p=>/^https:\/\/fdc\.nal\.usda\.gov\//.test(p.url)));
+ assert.ok(LOCAL_NUTRITION_PROFILES.every(p=>p.source==="USDA FoodData Central"?/^https:\/\/fdc\.nal\.usda\.gov\//.test(p.url):p.source==="Manufacturer label"&&/^https:\/\/(www\.betternaturetempeh\.co|www\.organicorealfoods\.com)\//.test(p.url)));
 });
 test("UK fries portions use UK published macros and US equivalents only for remaining nutrients",()=>{
  const models=findMealModels("McDonalds fries");assert.equal(models.length,3);
