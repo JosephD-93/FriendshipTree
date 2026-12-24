@@ -465,3 +465,15 @@ test("supplementation distinguishes dry from cooked ingredients",()=>{
  assert.equal(supplementProfile(a,{b}).nutrients.magnesium,40);
  assert.equal(supplementProfile(a,{b:{...b,name:"Chickpeas, dry"}}),null);
 });
+
+test("main meal component confirmations return to the picker without closing dinner",()=>{
+ const source=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8");
+ parse(source,{sourceType:"module",plugins:["jsx"]});
+ assert.match(source,/const continueMeal=\["breakfast","lunch","dinner"\]\.includes\(mealCategory\)/);
+ const reset=source.slice(source.indexOf(" const afterMealComponent="),source.indexOf(" const saveFood="));
+ assert.match(reset,/if\(!continueMeal\)\{onClose\?\.\(\);return\}/);
+ assert.match(reset,/setSearch\(""\)/);assert.match(reset,/setMode\("food"\)/);
+ const recipe=source.slice(source.indexOf(" const logRecipe="),source.indexOf(" const confirmPreset="));
+ assert.match(recipe,/afterMealComponent\(\)/);assert.doesNotMatch(recipe,/onClose\?\.\(\)/);
+ assert.match(source,/added to \{mealCategory\}/);
+});
