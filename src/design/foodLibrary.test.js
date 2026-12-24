@@ -450,3 +450,18 @@ test("photo import requires explicit review and reuses local recognition without
  assert.doesNotMatch(scanner,/fetch\(|https:\/\//);
  parse(src,{sourceType:"module",plugins:["jsx"]});
 });
+
+import {declaredCompositionFromText} from "./preparedFoodComposition.js";
+test("offline UK pack uses declared top-level ingredient shares and keeps the rest unknown",()=>{
+ const composition=declaredCompositionFromText("Ingredients: Chickpeas (60%), water, tahini (12%), seasoning (salt, paprika 5%)");
+ assert.deepEqual(composition.rows,[{name:"Chickpeas",grams:60},{name:"tahini",grams:12},{name:"Unspecified ingredients",grams:28}]);
+ assert.equal(declaredCompositionFromText("Beans, water, oil"),null);
+ const profile=openFoodProfile({code:"0123456789012",product_name:"Example hummus",nutriments:{proteins_100g:8},ingredients_text:"Chickpeas (60%), water, tahini (12%)"});
+ assert.equal(profile.composition[0].grams,60);assert.equal(profile.basis,null);
+});
+test("supplementation distinguishes dry from cooked ingredients",()=>{
+ const a={id:"a",name:"Cooked chickpeas",basis:"g",nutrients:{protein:8,kcal:150,fat:3}};
+ const b={id:"b",name:"Chickpeas, boiled",source:"UK CoFID",basis:"g",nutrients:{protein:8,kcal:145,fat:3,magnesium:40}};
+ assert.equal(supplementProfile(a,{b}).nutrients.magnesium,40);
+ assert.equal(supplementProfile(a,{b:{...b,name:"Chickpeas, dry"}}),null);
+});
