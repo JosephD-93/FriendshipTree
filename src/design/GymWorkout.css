@@ -207,3 +207,5 @@
 .ft-gym-pinned-header .ft-gym-end-warning b,.ft-gym-pinned-header .ft-gym-end-warning small{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 .ft-gym-pinned-header .ft-gym-end-warning>div>button{white-space:normal;text-align:left;max-width:100%}
 .ft-gym-pinned-header .ft-gym-end-warning>.ft-gym-action{flex:0 0 34px;align-self:flex-end}
+
+.ft-gym-pr-mark{color:#e9b66c;font-size:9px;font-weight:800;line-height:1;letter-spacing:.02em}
