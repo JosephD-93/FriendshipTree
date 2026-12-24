@@ -1,0 +1,65 @@
+name: Publish UK packaged food database
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/build-uk-product-pack.py
+      - .github/workflows/uk-product-pack.yml
+  pull_request:
+    paths:
+      - scripts/build-uk-product-pack.py
+      - .github/workflows/uk-product-pack.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate small source fixture and attribution
+        run: |
+          python - <<'PY'
+          import gzip, json
+          rows=[{"code":"12345678","product_name":"UK food","countries_tags":["en:united-kingdom"],"nutriments":{"proteins_100g":10,"energy-kcal_100g":200,"fat_100g":0}},{"code":"87654321","product_name":"Non-UK food","countries_tags":["en:france"],"nutriments":{"proteins_100g":9}}]
+          with gzip.open("fixture.jsonl.gz","wt") as f:
+              for row in rows: f.write(json.dumps(row)+"\n")
+          PY
+          python scripts/build-uk-product-pack.py --input fixture.jsonl.gz --output fixture.zip
+          python - <<'PY'
+          import json, zipfile
+          with zipfile.ZipFile("fixture.zip") as z:
+              p=json.loads(z.read("uk-product-pack.json"))
+              assert p["license"]=="ODbL-1.0" and p["country"]=="en:united-kingdom"
+              assert len(p["products"])==1 and p["products"][0]["nutriments"]["fat_100g"]==0
+              assert "Open Food Facts" in z.read("ATTRIBUTION.txt").decode()
+          PY
+  publish:
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate UK database subset
+        run: python scripts/build-uk-product-pack.py
+      - name: Publish validated optional database
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view uk-product-pack-v1 >/dev/null 2>&1; then
+            gh release upload uk-product-pack-v1 uk-product-pack.zip --clobber
+          else
+            gh release create uk-product-pack-v1 uk-product-pack.zip --title "Optional UK packaged food database v1" --notes "Up to 30,000 UK packaged food records from Open Food Facts (ODbL 1.0). Source and attribution included in the ZIP. Not a complete UK catalogue; check labels. Separate from app APK."
+          fi
