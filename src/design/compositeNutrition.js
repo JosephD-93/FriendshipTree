@@ -30,4 +30,6 @@ export function fitCompositePortions(rows,reference,servings=1){const ref=cleanR
 }
 
 // Search relevance is not identity: candidates require explicit review.
-export function rankIngredientCandidates(query,profiles){const words=s=>[...new Set(String(s||"").toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>1))],q=words(query);if(!q.length)return [];return profiles.filter(p=>p?.basis==="g"&&Object.keys(p.nutrients||{}).length).map(p=>{const n=words(p.name),overlap=q.filter(w=>n.includes(w)).length;return {p,score:overlap/q.length-.12*(n.length-overlap)/Math.max(n.length,1)}}).filter(x=>x.score>=.35).sort((a,b)=>b.score-a.score).slice(0,4).map(x=>x.p)}
+export function rankIngredientCandidates(query,profiles,basis="g"){const words=s=>[...new Set(String(s||"").toLowerCase().replace(/\bsoya\b/g,"soy").replace(/\bbananas\b/g,"banana").replace(/\bblueberry\b/g,"blueberries").split(/[^a-z0-9]+/).filter(w=>w.length>1))],q=words(query);if(!q.length)return [];
+ const simpleFruit=q.length===1&&["banana","blueberries"].includes(q[0]);
+ return profiles.filter(p=>p?.basis===basis&&Object.keys(p.nutrients||{}).length).map(p=>{const n=words(p.name),overlap=q.filter(w=>n.includes(w)).length,alias=(p.aliases||[]).some(a=>words(a).join(" ")===q.join(" "));if(simpleFruit&&(!n.includes(q[0])||n.some(w=>!([q[0],"raw","fresh","flesh","only","peeled","unsweetened","frozen"].includes(w)))))return {p,score:-1};return {p,score:alias?2:overlap/q.length-.12*(n.length-overlap)/Math.max(n.length,1)}}).filter(x=>x.score>=.65).sort((a,b)=>b.score-a.score).slice(0,4).map(x=>x.p)}
