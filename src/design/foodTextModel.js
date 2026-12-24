@@ -61,7 +61,7 @@ export function parseFoodText(text,{profiles={},presets=[],lessons=[],id=()=>cry
   let name=normalizeFood(cleanName(measure?measure[2]:description)),size="";
   const sizeMatch=name.match(/^(small|medium|large)\s+(.+)$/i);if(sizeMatch){size=sizeMatch[1].toLowerCase();name=normalizeFood(sizeMatch[2])}
   const selected=match(name),profile=selected.profile,basis=profile?.basis||"g";
-  const metadata={textName:name,textQuantity:hasCount||measure?count:null,textMeasure:hasCount||measure?household:"",textSize:size,matchQuality:selected.quality,learnedMatch:!!selected.learned};
+  const metadata={textName:name,textPortionEligible:!!(hasCount||measure),textQuantity:hasCount||measure?count:null,textMeasure:hasCount||measure?household:"",textSize:size,matchQuality:selected.quality,learnedMatch:!!selected.learned};
   const remembered=learnedPortion(name,profile,metadata.textMeasure,size,lessons);
   if(remembered!==null&&Number.isFinite(count))return {...measured(original,name,remembered*count,basis,profile,true),...metadata,learnedPortion:true,id:id()};
   const personalOrReference=profile?servingChoices(profile,basis).filter(p=>!p.id.startsWith("fixed-")&&[...(["pack","packet","can","tin"].includes(household)?["whole package","1 package","package"]:[]),household,"1 "+household,size,size+" "+household,"1 "+size+" "+household].filter(Boolean).some(l=>norm(l)===norm(p.label))):[];
