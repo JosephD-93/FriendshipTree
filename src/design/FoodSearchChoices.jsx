@@ -39,7 +39,7 @@ export default function FoodSearchChoices({query,profiles,palette:p,onSelect,dis
  const previewRows=selection&&total!==null&&basis==="g"?compositionRows({...selection,basis},total,()=>"preview"):[];
  const groupPreview=estimateFoodGroups(previewRows,1);
  const addMeasure=()=>{try{savePersonalServing(selection.id,basis,customLabel,customWeight);setSelection({...selection});setPortionId("0");setQuantity("1");setCustomOpen(false);setError("")}catch(e){setError(e.message)}};
- const confirm=()=>{try{onSelect(profilePreset(selection,total,basis))}catch(e){setError(e.message)}};
+ const confirm=()=>{try{onSelect(profilePreset(selection,total,basis,undefined,profiles))}catch(e){setError(e.message)}};
  if(term.length<2&&!barcodeOpen)return null;
  return <section className="ft-food-search-results" aria-label="Food search results"><div className="ft-food-section-heading"><strong>{barcodeOpen?"Food barcode":"Food matches"}</strong>{barcodeOpen&&<button type="button" className="ft-food-icon-action" aria-label="Close barcode" onClick={onCloseBarcode}><X size={18}/></button>}</div>
  {barcodeOpen&&!selection&&<div className="ft-food-selection-preview"><button type="button" className="ft-food-secondary" disabled={loading||disabled} onClick={scan}><ScanBarcode size={18}/> Scan with camera</button><label>Barcode digits<input aria-label="Barcode digits" inputMode="numeric" value={barcode} onChange={e=>setBarcode(e.target.value.replace(/[^0-9]/g,"").slice(0,14))}/></label><button type="button" disabled={loading||disabled||barcode.length<8} onClick={()=>lookup(barcode)}>Find product · Open Food Facts</button></div>}
