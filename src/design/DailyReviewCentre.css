@@ -28,3 +28,6 @@
 .ft-recon-details{display:grid;gap:6px;border:1px solid var(--loc-grid);border-radius:8px;padding:8px;background:var(--loc-surface)}
 .ft-recon-detail-row{display:grid;gap:4px;border-top:1px solid var(--loc-grid);padding-top:5px;overflow-wrap:anywhere}.ft-recon-detail-row button{justify-self:start}
 @media(min-width:650px){.ft-recon-grid{--recon-template:48px minmax(130px,1fr) 52px repeat(var(--recon-rails),34px)}.ft-recon-bubble-label b,.ft-recon-bubble-label small{font-size:12px}}
+
+.ft-recon-grid[style*="--recon-rails: 0"]{--recon-template:36px minmax(65px,1fr) minmax(25px,36px)}
+@media(min-width:650px){.ft-recon-grid[style*="--recon-rails: 0"]{--recon-template:48px minmax(130px,1fr) 52px}}
