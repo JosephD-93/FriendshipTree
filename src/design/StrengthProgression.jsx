@@ -4,11 +4,11 @@ import {progressionSeries} from "./strengthProgressionModel.js";
 import {EFFORT_LEVELS} from "./setEffortModel.js";
 import "./MuscleTraining.css";
 const fmt=v=>Number(v.toFixed(1));
-export default function StrengthProgression({rows,name,loadType="external",initialReps=5,to="9999-12-31",names,target,variant}){
+export default function StrengthProgression({rows,name,loadType="external",initialReps=5,to="9999-12-31",names,target,variant,exactName=false}){
  const [selectedMode,setMode]=useState("load"),[rep,setRep]=useState(initialReps),[selectedDay,setSelectedDay]=useState("");
  const mode=loadType==="bodyweight"?"reps":loadType==="assisted"?"load":selectedMode;
  const options=[...new Set(rows.filter(r=>r.type==="strength"&&r.loadType===loadType&&(names||[name]).includes(r.name)&&(!supportsVariant(name)||variantKey(r.name,r.variant)===variantKey(name,variant))).map(r=>r.reps).filter(n=>Number.isInteger(n)&&n>0).concat([initialReps]))].sort((a,b)=>a-b);
- const s=progressionSeries(rows,{name,names,loadType,mode,reps:rep,to,variant}),pts=s.points,unit=mode==="reps"?"reps":"kg";
+ const s=progressionSeries(rows,{name,names,loadType,mode,reps:rep,to,variant,exactName}),pts=s.points,unit=mode==="reps"?"reps":"kg";
  const goal=Number.isFinite(target)&&target>0&&["estimate","single"].includes(mode)?target:null;
  const vals=pts.map(p=>p.value).concat(goal?[goal]:[]),min=vals.length?Math.min(...vals):0,max=vals.length?Math.max(...vals):1,pad=Math.max(1,(max-min)*.15),lo=Math.max(0,min-pad),hi=max+pad;
  const start=pts.length?Date.parse(pts[0].day+"T12:00:00Z"):0,end=pts.length?Date.parse(pts.at(-1).day+"T12:00:00Z"):1,x=p=>34+252*(end===start?.5:(Date.parse(p.day+"T12:00:00Z")-start)/(end-start)),y=v=>111-90*(v-lo)/(hi-lo||1);
