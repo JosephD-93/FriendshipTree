@@ -1,5 +1,6 @@
 // Fixed official sources. Update release metadata here, never redownload on startup.
 export const NUTRITION_PACKS=[
+ {id:"off-uk",name:"UK packaged foods · Open Food Facts",version:"1",size:"Up to 20 MB",url:"https://github.com/JosephD-93/FriendshipTree/releases/download/uk-product-pack-v1/uk-product-pack.zip",format:"off-uk",description:"UK branded products · separate ODbL database; check package basis"},
  {id:"cofid",name:"UK CoFID",version:"2021-03",size:"4.42 MB",url:"https://assets.publishing.service.gov.uk/media/60538b91e90e07527df82ae4/McCance_Widdowsons_Composition_of_Foods_Integrated_Dataset_2021..xlsx",format:"xlsx",description:"UK foods · official workbook"},
  {id:"foundation",name:"USDA Foundation Foods",version:"2026-10",size:"681 KB",url:"https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_foundation_food_json_2026-10-29.zip",format:"json",description:"Detailed analytical nutrient profiles"},
  {id:"sr",name:"USDA SR Legacy",version:"2018-04",size:"6.7 MB",url:"https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip",format:"csv",description:"Extensive generic food catalogue"}

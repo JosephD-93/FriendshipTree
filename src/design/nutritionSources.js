@@ -1,3 +1,4 @@
+import {productProfileFromText} from "./productPageNutrition.js";
 import {Capacitor,CapacitorHttp} from "@capacitor/core";
 import {usdaProfile,openFoodProfile,recipeFromStructuredData} from "./recipeNutrition.js";
 import {cacheKey,readNutritionCache,writeNutritionCache,nutritionUsage,recordNutritionUsage,cachedNutritionProfiles} from "./nutritionCache.js";
@@ -73,3 +74,13 @@ export async function importRecipeURL(value){
 
 // Legacy full-text endpoint; explicit user search only, with barcode lookup as fallback.
 export async function searchPackagedFoods(query){const term=String(query||"").trim().slice(0,100);if(!term)throw Error("Enter a product name");const params=new URLSearchParams({search_terms:term,search_simple:"1",action:"process",json:"1",page_size:"12",fields:"code,product_name,brands,nutriments,nutrition_data_per,ingredients,serving_size,serving_quantity,serving_quantity_unit,product_quantity,product_quantity_unit"});return cached("off-search-composition-v3",term,async()=>{const data=await get("https://uk.openfoodfacts.org/cgi/search.pl?"+params);return (Array.isArray(data.products)?data.products:[]).map(openFoodProfile).filter(Boolean)},7*86400000);}
+
+export async function importProductURL(value,name){
+ let url;try{url=new URL(value)}catch{throw Error("Enter a valid HTTPS product link")}
+ if(url.protocol!=="https:"||url.username||url.password||url.port||!url.hostname.includes(".")||/^\d|^\[|\.local$|\.internal$|\.localhost$/.test(url.hostname))throw Error("Use a public HTTPS product page");
+ const html=await get(url.href,true);if(html.length>3000000)throw Error("Product page too large; paste its nutrition table instead");
+ // Do not execute page content, inject HTML, or follow embedded links.
+ const title=html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1]?.replace(/<[^>]+>/g," ").trim();
+ const text=html.replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi,"").replace(/<\/?(?:p|div|tr|li|h[1-6])\b[^>]*>|<br\b[^>]*>/gi,"\n").replace(/<[^>]+>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&micro;|&#181;/gi,"µ").replace(/&amp;/gi,"&").replace(/[ \t]+/g," ");
+ return productProfileFromText({name:name?.trim()||title,url:url.href,text,id:encodeURIComponent(url.href)});
+}

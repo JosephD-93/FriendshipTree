@@ -208,7 +208,7 @@ test("McPlant local equivalents populate micronutrients immediately and preserve
  const legacy=rows.map(r=>({...r,profile:null,equivalentProfile:null}));assert.ok(hydrateIngredientRows(legacy).every(r=>r.profile));
  const user={basis:"g",id:"user",nutrients:{potassium:999}};assert.equal(hydrateIngredientRows([{...legacy[0],profile:user}])[0].profile,user);
  assert.equal(hydrateIngredientRows([{name:"Unknown sauce",unit:"g",amount:10}])[0].profile,undefined);
- assert.ok(LOCAL_NUTRITION_PROFILES.every(p=>/^https:\/\/fdc\.nal\.usda\.gov\//.test(p.url)));
+ assert.ok(LOCAL_NUTRITION_PROFILES.every(p=>p.source==="USDA FoodData Central"?/^https:\/\/fdc\.nal\.usda\.gov\//.test(p.url):p.source==="Manufacturer label"&&/^https:\/\/(www\.betternaturetempeh\.co|www\.organicorealfoods\.com)\//.test(p.url)));
 });
 test("UK fries portions use UK published macros and US equivalents only for remaining nutrients",()=>{
  const models=findMealModels("McDonalds fries");assert.equal(models.length,3);
@@ -308,4 +308,145 @@ test("food notebook uses a single close toggle and keeps page tabs outside the s
  assert.ok(src.indexOf('className="ft-food-fixed-header"')<src.indexOf('className="ft-food-page-scroll"'));
  assert.match(tools,/id==="food"&&panel==="food"/);assert.match(tools,/panel!=="food"&&<header>/);
  assert.match(css,/\.ft-food-bounded \.ft-food-page-scroll\{[^}]*overflow-y:auto/);
+});
+
+import {parseFoodText} from "./foodTextModel.js";
+test("plain food descriptions translate counts, fractions, and explicit quantities without inventing nutrients",()=>{
+ let i=0;const options={id:()=>String(++i),profiles:{}};
+ const result=parseFoodText("Two slices of wholemeal toast, half an avocado and a banana",options);
+ assert.deepEqual(result.rows.map(r=>[r.name.toLowerCase(),r.amount,r.unit,r.amountEstimated]),[["wholemeal bread",80,"g",true],["avocado",75,"g",true],["banana",120,"g",true]]);
+ const measured=parseFoodText("200 g cooked rice and 250 ml oat milk, tomatoes 100g",options);
+ assert.deepEqual(measured.rows.map(r=>[r.amount,r.unit,r.amountEstimated]),[[200,"g",false],[250,"ml",false],[100,"g",false]]);
+ assert.equal(measured.rows[2].profile?.name,"Tomatoes, red, ripe, raw");
+ const drink=parseFoodText("a coffee",options);assert.equal(drink.rows[0].amount,250);assert.equal(drink.rows[0].unit,"ml");
+ const uncertain=parseFoodText("a bowl of curry and some rice",options);
+ assert.ok(uncertain.rows.every(r=>r.amount===""));
+ assert.equal(parseFoodText("mac and cheese",options).rows.length,1);
+ assert.equal(parseFoodText("one and a half bananas",options).rows[0].amount,180);
+ assert.equal(parseFoodText("3/4 avocado",options).rows[0].amount,112.5);
+ assert.throws(()=>parseFoodText(" ",options));
+ assert.throws(()=>parseFoodText("a".repeat(3001),options));
+});
+test("text food entry opens standard recipe review instead of immediately writing records",()=>{
+ const picker=readFileSync(new URL("./QuickFoodDrink.jsx",import.meta.url),"utf8"),builder=readFileSync(new URL("./RecipeBuilder.jsx",import.meta.url),"utf8");
+ assert.match(picker,/Describe your meal in text/);
+ assert.match(picker,/initialRows=\{textReview\?\.rows\}/);
+ assert.match(picker,/initialSearchOpen=\{!recipeInitial&&!textReview\}/);
+ assert.match(builder,/initialRows\?\.length\?withIds\(initialRows\)/);
+ for(const source of [picker,builder])parse(source,{sourceType:"module",plugins:["jsx"]});
+});
+
+import {makeCombinedBatch,combineFoodLogs,consumeBatch,batchRemaining,availableBatches,reviseBatchConsumption,discardRemainingBatch,fractionOfBatch,canCombineFood} from "./foodBatchModel.js";
+import {nutritionSyncRows,decodeNutritionRows} from "../services/nutritionRecordSync.js";
+test("combined batch replaces only selected meals, scales complete and partial nutrients, and preserves leftovers across days",()=>{
+ const day="2026-12-17",now=new Date("2026-12-20T15:00:00Z"),base={day,time:"12:00",timestamp:Date.parse(day+"T12:00:00Z"),kind:"meal",mealCategory:"lunch"};
+ const a={...base,id:"a",note:"Rice",nutrition:{kcal:400,protein:10},portions:{grains:2},recipeReference:{partial:{iron:2},estimated:{iron:1},direct:{iron:1}}};
+ const b={...base,id:"b",note:"Beans",nutrition:{kcal:200,protein:15,iron:3},portions:{beans:3}};
+ const other={...base,id:"other",kind:"drink"};
+ const batch=makeCombinedBatch([a,b],{id:"batch",name:"Rice and beans",day,cookedWeight:600,totalServings:4});
+ assert.equal(batch.recipe.nutrition.kcal,600);assert.equal(batch.recipe.nutrition.iron,undefined);assert.equal(batch.recipe.nutritionProvenance.partial.iron,5);
+ assert.equal(batch.recipe.nutritionProvenance.direct.iron,4);
+ assert.equal(availableBatches([batch],[a,b,other]).length,0);
+ assert.equal(fractionOfBatch(150,"grams",batch),.25);assert.equal(fractionOfBatch(1,"servings",batch),.25);
+ const logs=combineFoodLogs([a,b,other],[a,b],batch,{id:"meal1",day,time:"12:00",fraction:.25,mealCategory:"lunch",now});
+ assert.equal(logs.length,2);assert.ok(logs.includes(other));
+ const first=logs.find(r=>r.id==="meal1");
+ assert.equal(first.nutrition.kcal,150);assert.equal(first.recipeReference.partial.iron,1.25);assert.equal(first.portions.beans,.75);
+ assert.equal(batchRemaining(batch,logs).remaining,.75);
+ const next=consumeBatch(logs,batch,{id:"meal2",day:"2026-12-18",time:"18:00",fraction:.5,mealCategory:"dinner",now});
+ assert.equal(batchRemaining(batch,next).remaining,.25);
+ assert.throws(()=>consumeBatch(next,batch,{id:"bad",day,time:"12:00",fraction:.5,now}));
+ const revised=reviseBatchConsumption(next,batch,"meal1",.5);
+ assert.equal(batchRemaining(batch,revised).remaining,0);
+ assert.equal(availableBatches([batch],revised).length,0);
+ assert.equal(batchRemaining(batch,revised.filter(r=>r.id!=="meal1")).remaining,.5);
+ assert.equal(batchRemaining(discardRemainingBatch(batch,next),next).remaining,0);
+ assert.throws(()=>combineFoodLogs([a,{...b,note:"changed"}],[a,b],batch,{id:"bad",day,time:"12:00",fraction:.25,now}));
+ assert.equal(canCombineFood({...a,private:true}),false);
+ assert.equal(canCombineFood(first),false);
+ const storage={getItem:key=>key==="ft_food_library_v1"?JSON.stringify({...defaultLibrary(),batches:[batch]}):null};
+ assert.deepEqual(decodeNutritionRows("foodLibrary",nutritionSyncRows(storage,"foodLibrary")).batches,[batch]);
+});
+test("batch controls use the existing daily diary and food picker",()=>{
+ const daily=readFileSync(new URL("DailyFoodOverview.jsx",import.meta.url),"utf8"),picker=readFileSync(new URL("QuickFoodDrink.jsx",import.meta.url),"utf8");
+ assert.ok(daily.includes("Combine foods")&&daily.includes("BatchConsumptionEditor"));
+ assert.ok(picker.indexOf("<LeftoverPicker")<picker.indexOf('Saved matches":"Previous meals'));
+ for(const name of ["DailyFoodOverview.jsx","QuickFoodDrink.jsx","FoodBatchPanel.jsx"])parse(readFileSync(new URL(name,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
+});
+
+test("text meal handles real dictated household measures and source-backed matches",()=>{
+ let i=0;const result=parseFoodText("3 slices of seeded whole grain bread, 4 table spoons of hummus, half a packet of better nature smoke tempeh, 3 teaspoons paprika powder, 5 t spoons of vegan greed pesto",{id:()=>String(++i)});
+ assert.deepEqual(result.rows.map(r=>r.amount),[120,60,110,6.9,25]);
+ assert.ok(result.rows.every(r=>r.profile&&r.amountEstimated));
+ assert.equal(result.rows[2].profile.name,"Better Nature Smoky Tempeh");
+ assert.equal(result.rows[2].profile.nutrients.protein,20);
+ assert.ok(result.rows[4].profile.name.includes("Vegan"));
+ assert.equal(parseFoodText("half a packet of unknown product",{id:()=>String(++i)}).rows[0].amount,"");
+ const builder=readFileSync(new URL("./RecipeBuilder.jsx",import.meta.url),"utf8");
+ assert.match(builder,/initialRows\?\.length&&!autoTextLookup\.current/);
+ assert.match(builder,/await searchPackagedFoods\(q\)/);
+ parse(builder,{sourceType:"module",plugins:["jsx"]});
+});
+
+import {preferredProfile,setPreferredFood,supplementProfile,supplementRows} from "./personalFoodModel.js";
+import {parseProductNutrition,productProfileFromText} from "./productPageNutrition.js";
+import {parseUKProductPack} from "./ukProductPack.js";
+test("preferred product names are unique and override generic text matches",()=>{
+ const p={id:"brand-a",name:"Favourite wholemeal bread",basis:"g",nutrients:{protein:10,kcal:240},portionChoices:[{label:"slice",amount:42,unit:"g"}]};
+ const q={...p,id:"brand-b",name:"Another bread"};
+ let profiles=setPreferredFood({},p,"bread");
+ assert.equal(preferredProfile("Bread",profiles).id,p.id);
+ profiles=setPreferredFood(profiles,q,"bread");
+ assert.equal(preferredProfile("bread",profiles).id,q.id);
+ assert.deepEqual(profiles[p.id].preferredNames,[]);
+ assert.equal(preferredProfile("bread",profiles,"ml"),null);
+ const rows=parseFoodText("2 slices of bread",{profiles,id:()=>"a"}).rows;
+ assert.equal(rows[0].profile.id,q.id);assert.equal(rows[0].amount,84);
+});
+test("supplementation only fills missing compatible minerals without changing known label values",()=>{
+ const primary={id:"product",name:"Smoked tempeh",basis:"g",nutrients:{kcal:168,protein:20,fat:7.8,sodium:260,calcium:120,zinc:0}};
+ const ref={id:"reference",name:"Tempeh",basis:"g",source:"UK CoFID",nutrients:{kcal:180,protein:19,fat:8,sodium:3,calcium:80,zinc:3,magnesium:70,phosphorus:200,b12:5,iron:4}};
+ const fallback=supplementProfile(primary,{ref});
+ assert.deepEqual(fallback.nutrients,{magnesium:70,phosphorus:200});
+ const rows=supplementRows([{name:primary.name,amount:100,unit:"g",profile:primary}],{ref});
+ const calc=calculateRecipe(rows,1);
+ assert.equal(calc.perServing.magnesium,70);assert.equal(calc.estimated.magnesium,1);
+ assert.equal(calc.perServing.calcium,120);assert.equal(calc.perServing.zinc,0);assert.equal(calc.perServing.sodium,260);assert.equal(calc.perServing.b12,undefined);
+ assert.equal(supplementProfile({...primary,name:"Tempeh burger"},{ref}),null);
+ assert.equal(supplementProfile(primary,{ref:{...ref,nutrients:{...ref.nutrients,fat:40}}}),null);
+});
+test("product page import uses explicit label units, preserves zero, and leaves unknowns blank",()=>{
+ const text="Typical values per 100 g\nEnergy 700 kJ / 168 kcal\nFat 7.8 g\nOf which saturates 1.7 g\nProtein 20 g\nSalt 0.65 g\nCalcium 120 mg\nIron 2.1 mg\nPhosphorus 179 mg\nSugar 0 g";
+ const data=parseProductNutrition(text);
+ assert.equal(data.basis,"g");assert.equal(data.nutrients.kcal,168);assert.equal(data.nutrients.sodium,260);assert.equal(data.nutrients.sugar,0);assert.equal(data.nutrients.phosphorus,179);assert.equal(data.nutrients.b12,undefined);
+ const p=productProfileFromText({name:"Smoky tempeh",url:"https://example.com/product",text,id:"example"});assert.equal(p.id,"web:example");
+ assert.throws(()=>parseProductNutrition("Protein 20 g\nFat 7.8 g\nSalt 1 g"));
+});
+test("UK product packs preserve source identity, unknown basis and missing nutrients",()=>{
+ const pack={schema:1,source:"Open Food Facts",license:"ODbL-1.0",country:"en:united-kingdom",products:[{code:"12345678",product_name:"Example",nutriments:{proteins_100g:12,fat_100g:0}}]};
+ const p=parseUKProductPack(pack)["off:12345678"];
+ assert.equal(p.basis,null);assert.equal(p.nutrients.protein,12);assert.equal(p.nutrients.fat,0);assert.equal(p.nutrients.iron,undefined);
+ assert.throws(()=>parseUKProductPack({...pack,license:"unknown"}));
+ for(const path of ["UsualFoods.jsx","FoodLibraryPanel.jsx","RecipeBuilder.jsx","FoodSearchChoices.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
+});
+
+import {normalizeLabelPhotoText,photoLabelProfile} from "./productPageNutrition.js";
+test("nutrition label photo recognises adjacent split rows and keeps unknown values blank",()=>{
+ const text="Nutrition information\nPer 100 g\nEnergy\n700 kJ / 168 kcal\nFat\n7.8 g\nProtein 20 g\nSalt\n0.65 g\nCalcium 120 mg";
+ const normalized=normalizeLabelPhotoText(text);
+ assert.ok(normalized.includes("Protein 20 g")&&normalized.includes("Fat 7.8 g"));
+ const p=photoLabelProfile({name:"Smoky tempeh",text,id:"photo-test"});
+ assert.equal(p.id,"photo:photo-test");assert.equal(p.source,"Package label (photo)");
+ assert.equal(p.basis,"g");assert.equal(p.nutrients.kcal,168);assert.equal(p.nutrients.protein,20);assert.equal(p.nutrients.sodium,260);assert.equal(p.nutrients.calcium,120);assert.equal(p.nutrients.iron,undefined);
+ assert.throws(()=>photoLabelProfile({name:"Food",text:"Per serving\nPer 100 g\nProtein 20 g\nFat 7 g\nSalt 1 g",id:"x"}),/Serving column/);
+ assert.throws(()=>photoLabelProfile({name:"Food",text:"Protein 20 g\nFat 7 g\nSalt 1 g",id:"x"}),/per 100/);
+ const liquid=photoLabelProfile({name:"Drink",text:"Per 100 ml\nProtein 1 g\nFat 0 g\nCarbohydrates 4 g",id:"liquid"});
+ assert.equal(liquid.basis,"ml");assert.equal(liquid.nutrients.fat,0);
+});
+test("photo import requires explicit review and reuses local recognition without uploading images",()=>{
+ const src=readFileSync(new URL("./UsualFoods.jsx",import.meta.url),"utf8"),scanner=readFileSync(new URL("./nutritionLabelScanner.js",import.meta.url),"utf8");
+ assert.match(src,/capture="environment"/);assert.match(src,/Choose photo/);assert.match(src,/Extract nutrients/);assert.match(src,/isPhoto&&!reviewed/);
+ assert.match(scanner,/registerPlugin\("BloodDocumentScan"\)/);assert.match(scanner,/scanner.scan\(\{base64,kind:"image"\}\)/);
+ assert.doesNotMatch(scanner,/fetch\(|https:\/\//);
+ parse(src,{sourceType:"module",plugins:["jsx"]});
 });

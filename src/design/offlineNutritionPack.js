@@ -2,6 +2,7 @@ import {Capacitor} from "@capacitor/core";
 import {Filesystem,Directory} from "@capacitor/filesystem";
 import {NUTRITION_PACKS,zipEntries,archiveText} from "./nutritionPackArchive.js";
 import {parseSRArchive,parseCoFIDArchive} from "./nutritionPackParsers.js";
+import {parseUKProductPack} from "./ukProductPack.js";
 import {usdaProfile} from "./recipeNutrition.js";
 import {usdaServingChoices} from "./foodServingModel.js";
 import {surveyComposition} from "./foodGroupEstimates.js";
@@ -52,7 +53,9 @@ async function install(id,profiles,version){
 export async function removeOfflinePack(id){await persist(id,null)}
 export async function importOfflinePack(file){
  if(!file||file.size>MAX_BYTES)throw Error("Choose an unzipped JSON file smaller than 80 MB. Start with Foundation Foods.");
- const data=JSON.parse(await file.text()),profiles=parseUSDAOfflinePack(data);
+ const data=JSON.parse(await file.text());
+ if(data?.source==="Open Food Facts")return (await install("off-uk",parseUKProductPack(data),"Imported · "+file.name)).count;
+ const profiles=parseUSDAOfflinePack(data);
  const id=data.FoundationFoods?"foundation":data.SRLegacyFoods?"sr":"usda";
  return (await install(id,profiles,"Imported · "+file.name)).count;
 }
@@ -78,7 +81,8 @@ export async function downloadOfflinePack(id,onProgress=()=>{}){
   onProgress("Preparing offline nutrient records…",null);
   const entries=zipEntries(bytes);
   let profiles;
-  if(pack.format==="json"){
+  if(pack.format==="off-uk"){profiles=parseUKProductPack(JSON.parse(await archiveText(entries,"uk-product-pack.json")));}
+  else if(pack.format==="json"){
    const name=[...entries.keys()].find(k=>/\.json$/i.test(k)&&/food/i.test(k));if(!name)throw Error("Missing food JSON in archive");
    profiles=parseUSDAOfflinePack(JSON.parse(new TextDecoder().decode(await entries.get(name)())));
   }else if(pack.format==="csv")profiles=await parseSRArchive(entries);
