@@ -429,3 +429,24 @@ test("UK product packs preserve source identity, unknown basis and missing nutri
  assert.throws(()=>parseUKProductPack({...pack,license:"unknown"}));
  for(const path of ["UsualFoods.jsx","FoodLibraryPanel.jsx","RecipeBuilder.jsx","FoodSearchChoices.jsx"])parse(readFileSync(new URL("./"+path,import.meta.url),"utf8"),{sourceType:"module",plugins:["jsx"]});
 });
+
+import {normalizeLabelPhotoText,photoLabelProfile} from "./productPageNutrition.js";
+test("nutrition label photo recognises adjacent split rows and keeps unknown values blank",()=>{
+ const text="Nutrition information\nPer 100 g\nEnergy\n700 kJ / 168 kcal\nFat\n7.8 g\nProtein 20 g\nSalt\n0.65 g\nCalcium 120 mg";
+ const normalized=normalizeLabelPhotoText(text);
+ assert.ok(normalized.includes("Protein 20 g")&&normalized.includes("Fat 7.8 g"));
+ const p=photoLabelProfile({name:"Smoky tempeh",text,id:"photo-test"});
+ assert.equal(p.id,"photo:photo-test");assert.equal(p.source,"Package label (photo)");
+ assert.equal(p.basis,"g");assert.equal(p.nutrients.kcal,168);assert.equal(p.nutrients.protein,20);assert.equal(p.nutrients.sodium,260);assert.equal(p.nutrients.calcium,120);assert.equal(p.nutrients.iron,undefined);
+ assert.throws(()=>photoLabelProfile({name:"Food",text:"Per serving\nPer 100 g\nProtein 20 g\nFat 7 g\nSalt 1 g",id:"x"}),/Serving column/);
+ assert.throws(()=>photoLabelProfile({name:"Food",text:"Protein 20 g\nFat 7 g\nSalt 1 g",id:"x"}),/per 100/);
+ const liquid=photoLabelProfile({name:"Drink",text:"Per 100 ml\nProtein 1 g\nFat 0 g\nCarbohydrates 4 g",id:"liquid"});
+ assert.equal(liquid.basis,"ml");assert.equal(liquid.nutrients.fat,0);
+});
+test("photo import requires explicit review and reuses local recognition without uploading images",()=>{
+ const src=readFileSync(new URL("./UsualFoods.jsx",import.meta.url),"utf8"),scanner=readFileSync(new URL("./nutritionLabelScanner.js",import.meta.url),"utf8");
+ assert.match(src,/capture="environment"/);assert.match(src,/Choose photo/);assert.match(src,/Extract nutrients/);assert.match(src,/isPhoto&&!reviewed/);
+ assert.match(scanner,/registerPlugin\("BloodDocumentScan"\)/);assert.match(scanner,/scanner.scan\(\{base64,kind:"image"\}\)/);
+ assert.doesNotMatch(scanner,/fetch\(|https:\/\//);
+ parse(src,{sourceType:"module",plugins:["jsx"]});
+});
