@@ -25,3 +25,30 @@ export function productProfileFromText({name,url,text,id}){
  const data=parseProductNutrition(text);
  return {id:"web:"+id,name:name.trim().slice(0,200),source:"Manufacturer / retailer page",url:url||"",...data,updatedAt:new Date().toISOString(),detail:"Imported label · review against packaging"};
 }
+
+// OCR may break a row between its label and value. Only join an adjacent
+// numeric line to a recognised label, never guess a whole column's order.
+export function normalizeLabelPhotoText(text){
+ const lines=String(text||"").replace(/\u00a0/g," ").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+ const out=[];
+ const labelOnly=new RegExp("^(?:"+labels.map(([pattern])=>pattern).join("|")+")\\s*[:–-]?$","i");
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i];
+  if(labelOnly.test(line)&&/^\d+(?:[.,]\d+)?\s*(?:kcal|kj|mg|[µμu]g|g)\b/i.test(lines[i+1]||"")){
+   out.push(line+" "+lines[++i]);continue;
+  }
+  out.push(line);
+ }
+ return out.join("\n");
+}
+export function photoLabelProfile({name,text,id}){
+ const normalized=normalizeLabelPhotoText(text);
+ // Reject layouts where a serving column may precede the per-100 column.
+ // Users can edit the recognised text to retain only the per-100 values.
+ const lines=normalized.split("\n"),header=lines.findIndex(s=>/\bper\s*100\s*(g|ml)\b/i.test(s));
+ if(header<0)throw Error("Confirm the label says per 100 g or per 100 ml in the recognised text");
+ if(lines.slice(Math.max(0,header-2),header).some(s=>/\bper\s+(?:serving|portion|pack|slice)\b/i.test(s))||/\bper\s+(?:serving|portion|pack|slice)\b.*\bper\s*100\s*(g|ml)\b/i.test(lines[header]))
+  throw Error("Serving column may come first. Edit the text to keep only the per-100 values");
+ const p=productProfileFromText({name,text:normalized,id});
+ return {...p,id:"photo:"+id,source:"Package label (photo)",detail:"On-device text recognition · verify against original label"};
+}
