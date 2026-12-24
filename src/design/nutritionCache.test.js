@@ -9,7 +9,7 @@ test("offline USDA JSON retains numeric nutrient values and leaves missing unkno
 
 import {csvRows,csvObjects,zipEntries,NUTRITION_PACKS} from "./nutritionPackArchive.js";
 import {cofidProfilesFromSheets,parseSRArchive} from "./nutritionPackParsers.js";
-test("official packs are independent and have fixed version identifiers",()=>{assert.equal(new Set(NUTRITION_PACKS.map(x=>x.id)).size,3);assert.ok(NUTRITION_PACKS.every(x=>x.url.startsWith("https://")&&x.version));});
+test("official packs are independent and have fixed version identifiers",()=>{assert.equal(new Set(NUTRITION_PACKS.map(x=>x.id)).size,4);assert.ok(NUTRITION_PACKS.every(x=>x.url.startsWith("https://")&&x.version));});
 test("CSV preserves quoted commas, quotes, line breaks and blank values",()=>{assert.deepEqual([...csvRows('a,b\r\n"one, two","three""four"\r\n"line\nbreak",\r\n')],[["a","b"],["one, two",'three"four'],["line\nbreak",""]]);assert.deepEqual([...csvObjects("id,value\n1,0\n2,\n")],[{id:"1",value:"0"},{id:"2",value:""}]);});
 test("invalid or truncated ZIP is rejected before decoding",()=>{assert.throws(()=>zipEntries(new Uint8Array(8)),/ZIP/);});
 test("CoFID joins by food code and preserves zero, traces and basis",()=>{
