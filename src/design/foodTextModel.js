@@ -4,6 +4,7 @@ import {parseIngredientLine,savedIngredientPortions} from "./recipeNutrition.js"
 import {LOCAL_NUTRITION_PROFILES} from "./nutritionSeed.js";
 import {preferredProfile,supplementRows} from "./personalFoodModel.js";
 import {servingChoices} from "./foodSearchModel.js";
+import {learnedFood,learnedPortion} from "./foodLearningModel.js";
 const norm=s=>String(s||"").normalize("NFKC").toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9]+/g," ").trim();
 const words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,half:.5,quarter:.25,a:1,an:1};
 const quantity=s=>{if(Object.hasOwn(words,s))return words[s];if(/^\d+\/\d+$/.test(s)){const [a,b]=s.split("/").map(Number);return b?a/b:NaN}return Number(s)};
@@ -40,16 +41,17 @@ function splitFoodText(text){
  s=s.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|\d+) and a half\b/gi,(_,n)=>String((words[n.toLowerCase()]||Number(n))+.5));
  return s.split(/\r?\n|[,;+]|\s+(?:and|with|plus)\s+/i).map(v=>v.replace(/FTDISH(\d+)TOKEN/g,(_,i)=>protectedDishes[Number(i)]).replace(/^\s*[-•]\s*/,"").trim()).filter(Boolean);
 }
-export function parseFoodText(text,{profiles={},presets=[],id=()=>crypto.randomUUID()}={}){
+export function parseFoodText(text,{profiles={},presets=[],lessons=[],id=()=>crypto.randomUUID()}={}){
  if(typeof text!=="string"||!text.trim())throw Error("Describe what you ate");
  if(text.length>3000)throw Error("Keep the meal description under 3,000 characters");
  const parts=splitFoodText(text);if(!parts.length||parts.length>30)throw Error("Enter up to 30 foods per meal");
+ const match=(name,basis)=>{const preferred=preferredProfile(name,profiles,basis);if(preferred)return {profile:preferred,quality:"direct"};const learned=learnedFood(name,lessons,profiles,basis);return learned?{...learned,learned:true}:{profile:exactProfile(name,profiles,basis),quality:"equivalent"}};
  const rows=parts.map(original=>{
   // First use the existing explicit mass/volume parser (including fractions).
   let explicit=parseIngredientLine(original);
   if(!explicit.amount){const tail=original.match(/^(.+?)\s+\(?([\d.]+\s*(?:kg|g|ml|l|grams?|millilitres?|litres?|oz|lbs?))\)?$/i);if(tail)explicit=parseIngredientLine(tail[2]+" "+tail[1])}
   if(!explicit.amount){const leading=original.match(new RegExp("^("+numberPattern+")\\s+(.*)$","i"));if(leading){const n=countValue(leading[1]);if(Number.isFinite(n))explicit=parseIngredientLine(n+" "+leading[2])}}
-  if(explicit.amount){const name=normalizeFood(cleanName(explicit.name));return {...measured(original,name,Number(explicit.amount),explicit.unit,exactProfile(name,profiles,explicit.unit)),id:id()}}
+  if(explicit.amount){const name=normalizeFood(cleanName(explicit.name)),m=match(name,explicit.unit);return {...measured(original,name,Number(explicit.amount),explicit.unit,m.profile),matchQuality:m.quality,textName:name,learnedMatch:!!m.learned,id:id()}}
   let count=1,description=original,hasCount=false;
   const m=original.match(countPattern);if(m){count=countValue(m[1]);description=cleanName(m[2]);hasCount=true}
   description=description.replace(/\btable\s+spoons?\b/gi,"tablespoons").replace(/\btea\s+spoons?\b/gi,"teaspoons").replace(/\bt\s+spoons?\b/gi,"teaspoons");
@@ -58,19 +60,22 @@ export function parseFoodText(text,{profiles={},presets=[],id=()=>crypto.randomU
   household=({tbsp:"tablespoon",tsp:"teaspoon",mugs:"cup",mug:"cup",glasses:"glass",pieces:"piece",slices:"slice",cups:"cup",handfuls:"handful",tablespoons:"tablespoon",teaspoons:"teaspoon",bowls:"bowl",servings:"serving",portions:"portion",scoops:"scoop",packs:"pack",packets:"packet",cans:"can",tins:"tin"})[household]||household;
   let name=normalizeFood(cleanName(measure?measure[2]:description)),size="";
   const sizeMatch=name.match(/^(small|medium|large)\s+(.+)$/i);if(sizeMatch){size=sizeMatch[1].toLowerCase();name=normalizeFood(sizeMatch[2])}
-  const profile=exactProfile(name,profiles),basis=profile?.basis||"g";
+  const selected=match(name),profile=selected.profile,basis=profile?.basis||"g";
+  const metadata={textName:name,textQuantity:hasCount||measure?count:null,textMeasure:hasCount||measure?household:"",textSize:size,matchQuality:selected.quality,learnedMatch:!!selected.learned};
+  const remembered=learnedPortion(name,profile,metadata.textMeasure,size,lessons);
+  if(remembered!==null&&Number.isFinite(count))return {...measured(original,name,remembered*count,basis,profile,true),...metadata,learnedPortion:true,id:id()};
   const personalOrReference=profile?servingChoices(profile,basis).filter(p=>!p.id.startsWith("fixed-")&&[...(["pack","packet","can","tin"].includes(household)?["whole package","1 package","package"]:[]),household,"1 "+household,size,size+" "+household,"1 "+size+" "+household].filter(Boolean).some(l=>norm(l)===norm(p.label))):[];
-  if(personalOrReference.length===1&&Number.isFinite(count))return {...measured(original,name,personalOrReference[0].amount*count,basis,profile,true),id:id()};
+  if(personalOrReference.length===1&&Number.isFinite(count))return {...measured(original,name,personalOrReference[0].amount*count,basis,profile,true),...metadata,id:id()};
   const matches=defaults.find(([pattern,unit])=>pattern.test(norm(name))&&(household===unit||household==="item"&&unit==="item"||household==="item"&&(!hasCount||unit==="cup")));
   if(matches&&Number.isFinite(count)){
    const [,unit,base,basis]=matches;let weight=base;
    if(size)weight*=size==="small"?.75:size==="large"?4/3:1;
-   return {...measured(original,name,weight*count,basis,exactProfile(name,profiles,basis),true),id:id()};
+   const m=match(name,basis);return {...measured(original,name,weight*count,basis,m.profile,true),...metadata,matchQuality:m.quality,learnedMatch:!!m.learned,id:id()};
   }
-  if(!hasCount&&!measure&&!size){const prior=savedIngredientPortions({name,unit:basis,profile},presets);if(prior.length===1)return {...measured(original,name,prior[0].amount,basis,profile,true),id:id()}}
+  if(!hasCount&&!measure&&!size){const prior=savedIngredientPortions({name,unit:basis,profile},presets);if(prior.length===1)return {...measured(original,name,prior[0].amount,basis,profile,true),...metadata,id:id()}}
   // Unknown amount remains blank, not zero or an invented weight. Keep the
   // user's original phrase visible in the editor for manual clarification.
-  return {...measured(original,name,NaN,basis,profile,true),id:id(),textQuantity:count,textMeasure:household};
+  return {...measured(original,name,NaN,basis,profile,true),...metadata,id:id(),textQuantity:count,textMeasure:household};
  });
  const name=parts.join(" + ").slice(0,200);
  return {name,rows:supplementRows(rows,{...Object.fromEntries(LOCAL_NUTRITION_PROFILES.map(p=>[p.id,p])),...profiles})};
