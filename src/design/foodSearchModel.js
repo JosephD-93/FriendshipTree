@@ -33,7 +33,7 @@ export function localFoodChoices(query,profiles={}){
  if(norm(query).length<2)return [];
  const models=findMealModels(query).map(model=>({id:"model:"+model.id,name:model.name,source:"UK meal model",detail:model.reference?.weight?model.reference.weight+" g · estimated composition":"1 burger · estimated composition",model,count:nutrientCount(model.reference?.values)}));
  const preferred=preferredProfile(query,profiles);
- const matches=[...new Map([...findLocalProfiles(query),...Object.values(profiles).filter(p=>foodQueryMatches([p.name,p.detail,...(p.aliases||[]),...(p.preferredNames||[])].join(" "),query))].filter(p=>p?.id&&Object.keys(p.nutrients||{}).length).map(p=>[p.id,p])).values()].map(profile=>profileChoice(profile));
+ const matches=[...new Map([...findLocalProfiles(query),...Object.values(profiles).filter(p=>foodQueryMatches([p.name,p.detail,...(p.aliases||[]),...(p.preferredNames||[])].join(" "),query))].filter(p=>p?.id&&Object.keys(p.nutrients||{}).length).map(p=>[p.id,p])).values()].map(profile=>profileChoice(profile)).sort((a,b)=>{const score=x=>Number(norm(x.name)===norm(query))*100+Number(foodQueryMatches(x.name,query))*20+Math.min(x.count,40)/4;return score(b)-score(a)||a.name.localeCompare(b.name)});
  return [...(preferred?[profileChoice(preferred)]:[]),...models,...matches.filter(m=>m.id!==preferred?.id)].slice(0,20);
 }
 export function profileChoice(profile){return {id:profile.id,name:profile.name,source:profile.source==="Open Food Facts"?"OFF":profile.source==="USDA FoodData Central"?"USDA":profile.source||"Saved profile",detail:profile.detail||"Choose serving",profile,count:nutrientCount(profile.nutrients)};}
