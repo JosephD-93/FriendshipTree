@@ -31,7 +31,7 @@ export function estimateFoodGroups(rows,servings=1){
  const portions={},weights={},unclassified=[],missingWeights=[],contributors={};const count=Number(servings);
  if(!Number.isFinite(count)||count<=0)return {portions,weights,unclassified,missingWeights,contributors};
  for(const row of rows||[]){
-  const amount=Number(row.amount);if(!(amount>0)||!Number.isFinite(amount)||row.unit!=="g"){unclassified.push(row.name);missingWeights.push(row.name);continue}
+  const amount=Number(row.amount);if(!(amount>0)||!Number.isFinite(amount)||row.unit!=="g"){unclassified.push(row.name);if(!(amount>0)||!Number.isFinite(amount))missingWeights.push(row.name);continue}
   const group=classifyFoodGroup(row.name)||(!row.name?.trim()?classifyFoodGroup(row.profile?.name):null);
   if(!group){unclassified.push(row.name);continue}
   const g=amount/count;(contributors[group.group]??=[]).push({name:row.name,grams:g,portions:g/group.grams,estimated:!!row.amountEstimated});weights[group.group]=(weights[group.group]||0)+g;portions[group.group]=(portions[group.group]||0)+g/group.grams;
