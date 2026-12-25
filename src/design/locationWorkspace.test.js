@@ -50,7 +50,10 @@ test("Adventure distinguishes explicit confirmation from inference and evidence 
  assert.equal(reviewState({status:"recognised"}),"inferred");assert.equal(reviewState({manualEdit:true}),"confirmed");assert.equal(reviewState({journey:true,mode:"vehicle"}),"uncertain");assert.equal(reviewState({gap:true}),"unidentified");
  assert.deepEqual(recordSources({wifiEvidence:true,points:[{}],carCoverage:10}),["gps","wifi","bluetooth"]);assert.deepEqual(recordSources({status:"recognised"}),[]);
  const viewer=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8"),component=readFileSync(new URL("./AdventureEvidence.jsx",import.meta.url),"utf8");parse(viewer,{sourceType:"module",plugins:["jsx"]});parse(component,{sourceType:"module",plugins:["jsx"]});
- assert.match(viewer,/<EvidenceGrid/);assert.match(viewer,/<SocialMarkers/);
+ assert.match(viewer,/<EvidenceGrid/);assert.match(viewer,/social=\{social.rows\}/);
+ const timeline=readFileSync(new URL("./ReconstructionTimeline.jsx",import.meta.url),"utf8"),projection=readFileSync(new URL("./reconstructionTimeline.js",import.meta.url),"utf8");
+ assert.match(timeline,/projection.rails\[id\]/);assert.match(timeline,/next.kind==="social"/);assert.match(timeline,/onOpen\(members\[0\]\)/);
+ assert.match(projection,/markers:ordered\(entries.filter/);
 });
 test("social review does not invent a duration or confuse confirmed and unconfirmed calls",()=>{
  const day="2026-12-01",ts=+new Date(day+"T10:00:00"),now=ts+3600000,status={links:{a:"p"},sessions:[{id:"c",identity:"a",app:"com.whatsapp",kind:"call",start:ts,end:ts+30000}]},people=[{id:"p",label:"P"}];

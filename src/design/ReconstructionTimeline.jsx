@@ -20,7 +20,7 @@ export default function ReconstructionTimeline({model,records,places,onOpen,onRe
  const dayspan=Math.min(1440,Math.max(60,Math.ceil(model.limit/60)*60)),height=dayspan*scale;
  const eligible=r=>canConfirmRecords&&quickConfirmable(r,records,places,model.limit);
  const allEligible=projection.groups.flatMap(g=>g.members.filter(eligible));
- const show=r=>{setNotice("");const members=r.members||[r];if(members.length===1&&(r.kind==="location"||r.kind==="journey")&&members[0].recordId){setSelected(null);onOpen(members[0]);return}setSelected(r)};
+ const show=r=>{setNotice("");const members=r.members||[r];if(members.length===1&&((r.kind==="location"||r.kind==="journey")&&members[0].recordId||r.kind==="social"&&members[0].socialId)){setSelected(null);onOpen(members[0]);return}setSelected(r)};
  const active=selected&&(projection.groups.find(g=>g.id===selected.id)||queue.find(r=>r.id===selected.id)||model.entries.find(r=>r.id===selected.id));
  const doConfirm=rows=>{try{onConfirmRecords(rows);setNotice(rows.length+" record"+(rows.length===1?"":"s")+" confirmed. Original evidence retained.");setSelected(null)}catch(e){setNotice(e.message||String(e))}};
  const bulk=()=>{if(allEligible.length&&window.confirm("Confirm "+allEligible.length+" recognised location / journey estimates for this day as shown? Unknown locations, conflicts, unverified social contacts and other suggestions remain for individual review."))doConfirm(allEligible)};

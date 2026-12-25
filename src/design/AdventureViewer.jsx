@@ -10,7 +10,7 @@ import {adventureOwner} from "./adventureViewOwner.js";
 import {adventureMapLinks,readRouteStyle,nextRouteStyle} from "./minimalAdventureMap.js";
 import {PREFERENCES_EVENT} from "./sharedPreferences.js";
 import WalletEvidencePanel from "./WalletEvidencePanel.jsx";
-import {useAdventureEvidence,EvidenceGrid,EvidenceIcons,SocialMarkers,SocialEditor} from "./AdventureEvidence.jsx";
+import {useAdventureEvidence,EvidenceGrid,EvidenceIcons,SocialEditor} from "./AdventureEvidence.jsx";
 import {reviewState,needsReview} from "./adventurePresentation.js";
 import JourneyRecordEditor from "./JourneyRecordEditor.jsx";
 import TravelEvidenceSettings from "./TravelEvidenceSettings.jsx";
