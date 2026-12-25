@@ -1,14 +1,14 @@
 import {weekMinutes} from "./calendarWeek.js";
 import {locationClearance} from "./locationBoundaries.js";
 import {locationVisitDetails} from "./locationHistory.js";
-export const STAY_BRIDGE_MINUTES=30, SUPPORTED_BRIDGE_MINUTES=60, SCHOOL_SUPPORTED_BRIDGE_MINUTES=90;
+export const STAY_BRIDGE_MINUTES=120, SUPPORTED_BRIDGE_MINUTES=120, SCHOOL_SUPPORTED_BRIDGE_MINUTES=180;
 const overlap=(a,b,c,d)=>Math.max(0,Math.min(b,d)-Math.max(a,c));
 const known=r=>r.status==="recognised"&&!r.ambiguous&&!r.reviewOnly;
 const unique=items=>[...new Map(items.map(r=>[r.id,r])).values()];
 const hasCoords=p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lng);
 const at=(day,m)=>{const d=new Date(day+"T00:00:00");d.setMinutes(m);return +d};
 const minutes=(day,t)=>{const d=new Date(t),begin=new Date(day+"T00:00:00"),end=new Date(begin);end.setDate(end.getDate()+1);return t<=+begin?0:t>=+end?1440:d.getHours()*60+d.getMinutes()};
-const isTravel=m=>["vehicle","car","cycling"].includes(m.mode);
+const isTravel=m=>["vehicle","car","cycling","running","train","bus"].includes(m.mode);
 const pointAccuracy=p=>Number.isFinite(p.accuracy)&&p.accuracy>0?p.accuracy:35;
 function departure(points,place,day,start,end){
  if(!hasCoords(place))return false;
@@ -83,7 +83,7 @@ export function consolidateAdventureStays({day,stays=[],journeys=[],places=[],po
    while(k<result.length&&!known(result[k]))k++;
    if(k===result.length)break;
    const b=result[k],gap=b.start-a.end,between=result.slice(j,k);
-   if(b.placeId!==a.placeId||b.manualReview||b.manualEdit||gap<0)break;
+   if(b.placeId!==a.placeId||b.manualReview||b.manualEdit||gap<0||between.some(r=>r.end>b.start||r.start<a.end))break;
    const support=net.filter(w=>w.placeId===place.id&&overlap(a.end,b.start,w.start,w.end)>0);
    const covered=mergeCoverage(support,a.end,b.start);
    const stationary=motion.some(m=>["walking","still"].includes(m.mode)&&overlap(at(day,a.end),at(day,b.start),m.start,m.end)>=gap*60000*.8);
@@ -91,9 +91,9 @@ export function consolidateAdventureStays({day,stays=[],journeys=[],places=[],po
    const inside=points.filter(p=>p.t>=at(day,a.end)&&p.t<at(day,b.start)&&Number.isFinite(p.accuracy)&&p.accuracy>0&&p.accuracy<=35&&locationClearance(p,place)>=p.accuracy);
    const distributed=inside.length>=3&&Math.max(...inside.map(p=>p.t))-Math.min(...inside.map(p=>p.t))>=gap*60000*.5;
    const corroborated=school&&(covered>=gap*.8||stationary||distributed);
-   const max=hasCoords(place)?(corroborated?SCHOOL_SUPPORTED_BRIDGE_MINUTES:covered>=gap*.8||stationary||school||distributed?SUPPORTED_BRIDGE_MINUTES:STAY_BRIDGE_MINUTES):10;
+   const max=corroborated?SCHOOL_SUPPORTED_BRIDGE_MINUTES:covered>=gap*.8||stationary||school||distributed?SUPPORTED_BRIDGE_MINUTES:STAY_BRIDGE_MINUTES;
    if(gap>max||blocked(a.end,b.start,place,between))break;
-   a=combine(day,place,[a,...between,b],a.start,b.end,support,now);if(school)a={...a,schoolEvidence:true};
+   a=combine(day,place,[a,...between,b],a.start,b.end,support,now);if(gap>0)a={...a,bestEstimate:true,recognitionReason:"Same recognised place before and after missing location evidence; intervening time estimated"};if(school)a={...a,schoolEvidence:true};
    j=k+1;
   }
   out.push(a);i=j;

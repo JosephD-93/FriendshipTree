@@ -21,9 +21,9 @@ test("does not bridge a journey, departure, different recognised place, manual c
  assert.equal(run([a,b],{reviews:[{day,start:515,end:520,action:"ignore"}]}).length,2);
  assert.equal(run([a,unknown(515,520,53.01),b]).length,3);
 });
-test("short unobserved gaps are inferred, longer gaps need independent supporting evidence",()=>{
+test("same-place gaps up to two hours are inferred without extra evidence",()=>{
  const a=stay(500,510),b=stay(555,565);
- assert.equal(run([a,b]).length,2);
+ assert.equal(run([a,b]).length,1);assert.equal(run([a,b])[0].bestEstimate,true);assert.equal(run([a,b])[0].estimatedGapMinutes,45);
  const r=run([a,b],{wifi:wifi(510,555,"network")});assert.equal(r.length,1);assert.equal(r[0].wifiEvidence,true);assert.equal(r[0].estimatedGapMinutes,0);
  assert.equal(run([a,stay(700,710)],{wifi:wifi(510,700,"network")}).length,2);
  assert.equal(run([a,b],{wifi:wifi(510,555,"network"),motion:[{mode:"vehicle",start:time(520),end:time(525)}]}).length,2);
@@ -38,3 +38,7 @@ test("exact access-point links can fill empty indoor periods but shared network 
 
 import {reconcileSiteContinuity} from "./stayContinuity.js";
 test("short precise within-site movement is absorbed only with anchors and no contradictory evidence",()=>{const j={id:"j",start:510,end:515,mode:"walking",distance:80,points:[{t:time(510),lat:53,lng:-2,accuracy:8},{t:time(512),lat:53.0002,lng:-2,accuracy:8},{t:time(515),lat:53,lng:-2,accuracy:8}]},args={day,stays:[stay(500,510),stay(515,540)],places:[work,other],journeys:[j],now:time(1200)};const r=reconcileSiteContinuity(args);assert.equal(r.stays.length,1);assert.equal(r.journeys.length,0);assert.equal(r.stays[0].internalMovement[0].id,"j");assert.equal(reconcileSiteContinuity({...args,journeys:[{...j,corrected:true}]}).journeys.length,1);assert.equal(reconcileSiteContinuity({...args,motion:[{mode:"vehicle",start:time(510),end:time(515)}]}).journeys.length,1);assert.equal(reconcileSiteContinuity({...args,stays:[stay(500,510),stay(515,540,other)]}).journeys.length,1);assert.equal(reconcileSiteContinuity({...args,journeys:[{...j,evidence:"Matching Health Connect workout"}]}).journeys.length,1);});
+
+test("unknown interval between the same recognised place becomes one estimated stay, unless contradicted",()=>{
+ const a=stay(500,520),b=stay(600,620),u=unknown(520,600);const r=run([a,u,b]);assert.equal(r.length,1);assert.equal(r[0].start,500);assert.equal(r[0].end,620);assert.equal(r[0].estimatedGapMinutes,80);assert.equal(r[0].bestEstimate,true);assert.equal(run([a,u,b],{journeys:[{start:550,end:560}]}).length,3);assert.equal(run([a,u,b],{motion:[{mode:"train",start:time(540),end:time(550)}]}).length,3);
+});
