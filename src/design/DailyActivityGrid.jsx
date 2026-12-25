@@ -1,4 +1,3 @@
-import ChristmasSnow from "./ChristmasSnow.jsx";
 import {storedJournalStatements} from "./journalLocationEvidence.js";
 import {DAILY_REVIEW_EVENT} from "./dailyReview.js";
 import {JourneyArrow} from "./JourneyArrow.jsx";
@@ -204,7 +203,6 @@ function DailyAttendeeRail({groups,people,at,cut,height,scale,palette}){
  </aside>;
 }
 export default function DailyActivityGrid({day,palette:p,now,events=[],locationTasks=[],locationEvents=[],setLocationTasks,setLocationEvents,healthData,healthLoading,onRefreshHealth,gestures,hourFormat="24",hourPosition="center",onOpenHealth,onCreate,onChange,onShortTitle,person={id:"me"},appearance,onAppearance,condensed=false,calendarPhotos=[],attendancePhotos=calendarPhotos,journalNotes,photoSettings,onDateStep,onToday,people=[],onTagPhoto,foodDiaryEntries=[],onDeleteFoodDiaryEntry}){
- const snowRoot=useRef(null);
  const privateCards=usePrivateCards(day);
  const [quickFoodLogs,setQuickFoodLogs]=useState(()=>readQuickLogs());
  useEffect(()=>{const refresh=()=>setQuickFoodLogs(readQuickLogs());const storage=e=>{if(e.key===null||e.key===QUICK_LOG_KEY)refresh()};window.addEventListener(QUICK_LOG_EVENT,refresh);window.addEventListener("storage",storage);refresh();return()=>{window.removeEventListener(QUICK_LOG_EVENT,refresh);window.removeEventListener("storage",storage)}},[]);
@@ -313,13 +311,13 @@ export default function DailyActivityGrid({day,palette:p,now,events=[],locationT
  const removeSelectedTask=scope=>{if(!selectedTask||!setLocationTasks)return;if(scope!=="one"&&!window.confirm("Remove the selected task occurrences? Location history and unrelated tasks will be kept."))return;if(scope!=="one"){saveTemplates(localStorage,suppressLocationTaskOccurrences(readTemplates(localStorage),selectedTask,scope));window.dispatchEvent(new Event(TEMPLATE_EVENT));}setLocationTasks(prev=>removeLocationTaskOccurrences(prev,selectedTask,scope));setSelected(null)};
  const canTick=c=>c.event&&!c.event.schoolDay&&editable(c.event)&&c.event.plannerStatus!=="completed"&&(c.event.locationDetected||day<now.date||day===now.date&&c.end<=now.minute);
  const confirmTick=(e,c)=>{e.stopPropagation();onChange(c.event.id,v=>changeEvent(v,"confirm"));};
- return <section ref={snowRoot} className="ft-daily-page-content" style={{...panel(p),background:p.background,border:0,borderRadius:0,padding:0,overflow:activity&&wide?"visible":"hidden",minWidth:0}}>{person.id==="me"&&<ChristmasSnow day={day} root={snowRoot}/>}<header className="ft-daily-inline-date">
+ return <section className="ft-daily-page-content" style={{...panel(p),background:p.background,border:0,borderRadius:0,padding:0,overflow:activity&&wide?"visible":"hidden",minWidth:0}}><header className="ft-daily-inline-date">
  <button type="button" aria-label="Previous day" onClick={()=>onDateStep?.(-1)}><ChevronLeft size={20}/></button>
  <strong>{new Date(day+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</strong>
  <button type="button" aria-label="Next day" onClick={()=>onDateStep?.(1)}><ChevronRight size={20}/></button>
  {day!==(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")})()&&<button type="button" className="ft-daily-inline-today" onClick={onToday}>Today</button>}
  </header>
- <div style={{padding:"0 10px 5px",display:"flex",justifyContent:"flex-end"}}><button type="button" style={btn(p)} onClick={()=>setExerciseOverview(true)}>Exercise overview</button></div>
+ <div style={{padding:"0 10px 5px",display:"flex",justifyContent:"flex-end"}}><button data-ft-snow-surface type="button" style={btn(p)} onClick={()=>setExerciseOverview(true)}>Exercise overview</button></div>
  <div style={{padding:"0 10px 8px",color:p.text}}><DailyReviewPanel key={day} selectedDay={day} compact tasks={locationTasks} events={events} people={people} calendarNow={now}/></div>
  {condensed&&moodLane&&<MoodDayList day={day} events={events} compact/>}
  {events.filter(e=>weekMinutes(e.startTime)===null).map((e,i)=><button data-ft-snow-surface key={e.id??i} style={{...btn(p),width:"100%"}} onClick={()=>open(e,null)}>{e.title} · All day</button>)}

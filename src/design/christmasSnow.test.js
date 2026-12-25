@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS} from "./christmasSnow.js";
+import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,roofCling} from "./christmasSnow.js";
 test("snow only activates on Christmas dates and can be disabled",()=>{
  assert.equal(christmasDay("2026-12-25"),true);assert.equal(christmasDay("2026-12-24"),false);assert.equal(christmasDay("2026-12-26"),false);
  assert.equal(snowEnabled({getItem:()=>null}),true);assert.equal(snowEnabled({getItem:()=>"off"}),false);
@@ -15,4 +15,30 @@ test("powder deposition is bounded and decreases toward bottom",()=>{
 test("shake requires repeated strong impulses and enforces cooldown",()=>{
  const hit=shakeDetector();assert.equal(hit(18,0),false);assert.equal(hit(18,40),false);assert.equal(hit(4,100),false);assert.equal(hit(19,180),true);assert.equal(hit(20,400),false);assert.equal(hit(18,1800),false);assert.equal(hit(18,1950),true);
  assert.equal(shakeMagnitude({x:3,y:4,z:0}),5);assert.equal(shakeMagnitude({x:null,y:4,z:0}),0);
+});
+
+test("nearby toolbar buttons join only once both have accumulated powder",()=>{
+ const a={group:"tools",x:10,y:50,width:44,mean:6},b={group:"tools",x:60,y:50,width:44,mean:6};
+ assert.ok(snowBridge(a,b)>0);
+ assert.equal(snowBridge(a,{...b,mean:2}),0);
+ assert.equal(snowBridge(a,{...b,x:72}),0);
+ assert.equal(snowBridge(a,{...b,y:100}),0);
+ assert.equal(snowBridge(a,{...b,group:"other"}),0);
+ assert.equal(snowBridge(a,{...b,group:null}),0);
+ assert.ok(snowBridge(a,{...b,mean:3})<snowBridge(a,b));
+ assert.equal(SCROLL_SETTLE_MS,180);
+});
+
+test("selected tab roof follows full page width and only the selected raised tab",()=>{
+ const page={left:0,right:360},tab={left:72,right:140,top:20,bottom:60};
+ const r=notebookRoof(page,tab);
+ assert.deepEqual(r.segments,[{part:"left",x:0,y:60,width:72},{part:"top",x:72,y:20,width:68},{part:"right",x:140,y:60,width:220}]);
+ assert.equal(r.segments.reduce((n,p)=>n+p.width,0),360);
+ assert.deepEqual(notebookRoof(page,{...tab,left:0,right:68}).segments.map(p=>p.part),["top","right"]);
+ assert.deepEqual(notebookRoof(page,{...tab,left:292,right:360}).segments.map(p=>p.part),["left","top"]);
+ assert.equal(notebookRoof(page,{...tab,right:72}),null);
+ assert.ok(cornerPowder(6,0,60)>cornerPowder(6,30,60));
+ assert.equal(cornerPowder(6,30,60),6);
+ assert.equal(cornerPowder(0,0,60),0);
+ assert.ok(roofCling(12)<=2.8);
 });
