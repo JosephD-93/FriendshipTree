@@ -28,7 +28,7 @@ test("map tools are collapsible and do not participate in the tablet canvas sizi
 
 test("location activity creator uses explicit palette colours and stacked fields in either window",()=>{const creator=readFileSync(new URL("./LocationActivityCreator.jsx",import.meta.url),"utf8"),detection=readFileSync(new URL("./ActivityDetection.jsx",import.meta.url),"utf8"),theme=readFileSync(new URL("./LocationActivityCreator.css",import.meta.url),"utf8");parse(creator,{sourceType:"module",plugins:["jsx"]});assert.match(creator,/style=\{locationActivityTheme\(palette\)\}/);assert.match(detection,/className="ft-location-activity-picker" style=\{locationActivityTheme\(palette\)\}/);assert.match(creator,/aria-pressed=\{kind===type\}/);assert.match(theme,/width:100%;min-width:0;max-width:100%;min-height:44px/);assert.match(theme,/background:var\(--lac-field\);color:var\(--lac-text\)/);assert.match(theme,/color:var\(--lac-on-accent\)/);});
 
-test("Adventure editor keeps save and cancel outside the scrollable form and discards on outside clicks",()=>{
+test("Adventure editor keeps save and cancel fixed; outside clicks dismiss only outside full-screen reconstruction",()=>{
  const viewer=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8"),editor=readFileSync(new URL("./JourneyRecordEditor.jsx",import.meta.url),"utf8"),style=readFileSync(new URL("./AdventureReview.css",import.meta.url),"utf8");
  parse(viewer,{sourceType:"module",plugins:["jsx"]});parse(editor,{sourceType:"module",plugins:["jsx"]});
  const heading=viewer.indexOf('className="ft-adventure-sheet-heading"'),body=viewer.indexOf('className="ft-adventure-sheet-body"');
@@ -39,7 +39,7 @@ test("Adventure editor keeps save and cancel outside the scrollable form and dis
  assert.match(editor,/Object\.keys\(initial\)\.some/);
  assert.match(editor,/<form id=\{formId\}/);
  assert.match(editor,/onSubmit=\{e=>\{e\.preventDefault\(\);if\(valid\)onSave\(draft\)\}\}/);
- assert.match(viewer,/onClickCapture=\{e=>\{if\(!sheetOpen/);
+ assert.match(viewer,/onClickCapture=\{e=>\{if\(reconFull&&!mapReview\)return;if\(!sheetOpen/);
  assert.match(viewer,/e\.target\.closest\("\.ft-adventure-editor-sheet"\)/);
  assert.match(viewer,/const next=saveAdventureEdit\(edits,edit\)/);assert.match(viewer,/if\(newPlace\)writeLocations\(PLACES_KEY,\[\.\.\.priorPlaces,newPlace\]\)/);assert.match(viewer,/persistEdits\(next\)/);assert.match(editor,/Create new location/);
  assert.match(style,/\.ft-adventure-sheet-heading\{[^}]*flex-shrink:0/);
@@ -185,3 +185,13 @@ test("travel and internal movement use the theme foreground while uncertain stop
 });
 
 test("Journey Tidier and transport picker share the daily journey glyphs",()=>{const viewer=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8"),editor=readFileSync(new URL("./JourneyRecordEditor.jsx",import.meta.url),"utf8");assert.match(viewer,/<JourneyArrow mode=\{m.mode\}\/>/);assert.match(editor,/<JourneyModeIcon mode=\{mode\} size=\{22\}\/>/);assert.doesNotMatch(viewer,/React\.createElement\(journeyIcon/);});
+
+test("full-screen reconstruction keeps original editor and independent scrolling",()=>{
+ const read=p=>readFileSync(new URL("./"+p,import.meta.url),"utf8"),viewer=read("AdventureViewer.jsx"),centre=read("DailyReviewCentre.jsx"),timeline=read("ReconstructionTimeline.jsx"),style=read("DailyReviewCentre.css");
+ for(const jsx of [viewer,centre,timeline,read("JourneyRecordEditor.jsx")])parse(jsx,{sourceType:"module",plugins:["jsx"]});
+ assert.ok(viewer.includes("fullScreen={reconFull}"));
+ assert.ok(viewer.includes("if(!activeId||!sheetOpen||reconFull)return"));
+ assert.ok(timeline.includes("onOpen(members[0])"));
+ assert.ok(timeline.includes("!fullScreen&&<div className=\"ft-recon-track ft-recon-place\""));
+ assert.ok(style.includes(".full-screen .ft-recon-scroll{flex:1;min-height:0;max-height:none"));
+});

@@ -47,3 +47,10 @@ export function quickConfirmable(row,records,places,limit){
  if(records.some(o=>o.id!==r.id&&!o.gap&&overlap(o,r)))return false;
  return r.journey?["walking","running","cycling","car","bus","train"].includes(r.mode):r.status==="recognised"&&places.some(p=>p.id===r.placeId&&p.status==="recognised");
 }
+
+ // Allocate widths locally: a conflict at noon must not halve every card all day.
+ export function reconstructionClusterLanes(rows,scale=3){
+  const result=[];let cluster=[],end=-Infinity;
+  const flush=()=>{if(!cluster.length)return;const lanes=reconstructionLanes(cluster,scale),count=Math.max(1,...lanes.map(p=>p.lane+1));result.push(...lanes.map(p=>({...p,count})));cluster=[];end=-Infinity};
+  for(const row of ordered(rows)){const start=row.start*scale;if(start>=end)flush();cluster.push(row);end=Math.max(end,start+16,row.end*scale)}flush();return result;
+ }

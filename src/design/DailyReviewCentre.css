@@ -31,3 +31,27 @@
 
 .ft-recon-grid[style*="--recon-rails: 0"]{--recon-template:36px minmax(65px,1fr) minmax(25px,36px)}
 @media(min-width:650px){.ft-recon-grid[style*="--recon-rails: 0"]{--recon-template:48px minmax(130px,1fr) 52px}}
+
+/* Full-screen reconstruction is a flex workspace with one scrolling timeline. */
+.ft-daily-review-centre.recon-workspace{min-height:0}
+.recon-full>.recon-workspace{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;margin:0;padding:0;border:0;border-radius:0;gap:0}
+.recon-full .ft-recon-compact-heading,.recon-full .ft-recon-section-tabs,.recon-full .ft-recon-export{display:none}
+.ft-recon-timeline.full-screen{display:flex;flex:1;flex-direction:column;min-height:0;gap:5px;padding:6px 4px 0;box-sizing:border-box;position:relative}
+.full-screen>.ft-recon-toolbar,.full-screen>.ft-recon-status,.full-screen>.ft-recon-toggles{flex:none}
+.full-screen>.ft-recon-toolbar:first-child{padding:0 3px}
+.ft-recon-status{display:flex;align-items:center;gap:5px;justify-content:space-between;min-height:30px}
+.ft-recon-status small{min-width:0}
+.ft-recon-status button{display:flex;align-items:center;white-space:nowrap;gap:2px}
+.full-screen .ft-recon-toggles{align-items:center}.full-screen .ft-recon-toggles>small{margin-right:auto}
+.full-screen .ft-recon-grid{display:flex;flex:1;min-height:0;flex-direction:column;border-radius:8px 8px 0 0}
+.full-screen .ft-recon-scroll{flex:1;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden}
+.full-screen .ft-recon-head{flex:none;font-size:11px;padding:8px 2px}
+.full-screen .ft-recon-hour small{font-size:10px}
+.full-screen .ft-recon-bubble-label{padding:4px 5px;gap:3px}
+.full-screen .ft-recon-bubble-label b{font-size:13px;line-height:1.16;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.full-screen .ft-recon-bubble-label small{font-size:11px;white-space:normal;font-variant-numeric:tabular-nums}
+.full-screen .ft-recon-bubble[data-selected=true]{outline:2px solid var(--ft-ui-accent,#39c4a7);outline-offset:-2px}
+.full-screen .ft-recon-tick{flex-basis:22px;padding-top:4px}
+.full-screen .ft-recon-details{position:absolute;z-index:6;bottom:0;left:3px;right:3px;max-height:65%;overflow:auto;overscroll-behavior:contain;padding:12px;border-radius:15px 15px 0 0;box-shadow:0 -8px 28px #0008;background:var(--loc-bg)}
+.full-screen .ft-recon-activity-track{background:color-mix(in srgb,var(--loc-surface) 55%,transparent)}
+.full-screen .ft-recon-activity-track .ft-recon-bubble-label b{font-size:10px}
