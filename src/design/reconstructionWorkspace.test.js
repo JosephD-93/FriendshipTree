@@ -54,3 +54,12 @@ test("one Day in order workspace switches between compact record and proportiona
  for(const source of [viewer,centre,timeline,editor])parse(source,{sourceType:"module",plugins:["jsx"]});
  assert.match(viewer,/renderCompactRecord=\{renderCompactRecord\}/);assert.doesNotMatch(viewer,/className="ft-adventure-review"|className="ft-confirmation-label"/);assert.match(timeline,/Day in order view/);assert.match(timeline,/compactEvidenceOverlaps\(r,m\)/);assert.match(editor,/data-kind=\{draft.kind\}/);
 });
+
+test("Day in order shares Daily compression button and exposes activity creation from selected stays",()=>{
+ const read=p=>readFileSync(new URL("./"+p,import.meta.url),"utf8"),timeline=read("ReconstructionTimeline.jsx"),viewer=read("AdventureViewer.jsx"),css=read("DailyReviewCentre.css");
+ for(const s of [timeline,viewer])parse(s,{sourceType:"module",plugins:["jsx"]});
+ assert.match(timeline,/<CalendarCompressionButton compressed=\{compact\}/);
+ assert.doesNotMatch(timeline,/>Select records<\/button>/);
+ assert.match(viewer,/\+ Activity \/ event/);assert.match(viewer,/<StopReview key=\{chosen.id\} initialManual/);
+ assert.match(css,/compact-events:not\(\.full-screen\) \.ft-recon-scroll\{max-height:none/);
+});
