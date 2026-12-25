@@ -317,7 +317,7 @@ export default function DailyActivityGrid({day,palette:p,now,events=[],locationT
  <button type="button" aria-label="Next day" onClick={()=>onDateStep?.(1)}><ChevronRight size={20}/></button>
  {day!==(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")})()&&<button type="button" className="ft-daily-inline-today" onClick={onToday}>Today</button>}
  </header>
- <div style={{padding:"0 10px 5px",display:"flex",justifyContent:"flex-end"}}><button data-ft-snow-surface type="button" style={btn(p)} onClick={()=>setExerciseOverview(true)}>Exercise overview</button></div>
+ 
  <div style={{padding:"0 10px 8px",color:p.text}}><DailyReviewPanel key={day} selectedDay={day} compact tasks={locationTasks} events={events} people={people} calendarNow={now}/></div>
  {condensed&&moodLane&&<MoodDayList day={day} events={events} compact/>}
  {events.filter(e=>weekMinutes(e.startTime)===null).map((e,i)=><button data-ft-snow-surface key={e.id??i} style={{...btn(p),width:"100%"}} onClick={()=>open(e,null)}>{e.title} · All day</button>)}

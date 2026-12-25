@@ -1,0 +1,7 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {dailyCoach,plannedActivities} from "./dailyCoachModel.js";
+const day="2026-12-25",now=+new Date(day+"T12:00:00"),base={day,today:day,recovery:{hasSleep:true,hasReadiness:true,groups:[],wholeBody:[]}};
+test("low recovery and unusual recorded steps change advisory focus",()=>{assert.equal(dailyCoach({...base,recovery:{...base.recovery,wholeBody:["Low readiness"]}}).mode,"adapt");assert.equal(dailyCoach({...base,steps:20000,stepHistory:[8000,9000,10000,11000,12000]}).highSteps,true);assert.equal(dailyCoach({...base,steps:20000,stepHistory:[8000]}).highSteps,false)});
+test("pain takes precedence; future and historical days do not claim readiness",()=>{assert.equal(dailyCoach({...base,recovery:{groups:[{status:"pain"}]}}).mode,"recover");assert.equal(dailyCoach({...base,today:"2026-12-26",recovery:{groups:[{status:"pain"}]}}).mode,"review")});
+test("only future public timed exercise plans count; a long walk is not automatically recovery",()=>{const e={id:"a",date:"2026-12-26",title:"Long walk",startTime:"09:00",endTime:"12:00"};const plans=plannedActivities([e,{...e,id:"b",private:true},{...e,id:"c",plannerStatus:"completed"},{...e,id:"d",date:day,startTime:"08:00",endTime:"10:00"}],day,now);assert.equal(plans.length,1);assert.equal(dailyCoach({...base,plans}).mode,"adapt");assert.match(dailyCoach({...base,plans}).outlook[1].note,/not automatically recovery/);assert.equal(e.title,"Long walk")});
