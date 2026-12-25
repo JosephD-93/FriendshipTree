@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,roofCling,snowSupport,snowRuns,driftDepth,releasedSnowCount} from "./christmasSnow.js";
+import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,roofCling,snowSupport,snowRuns,driftDepth,releasedSnowCount,bridgeProfile} from "./christmasSnow.js";
 test("snow only activates on Christmas dates and can be disabled",()=>{
  assert.equal(christmasDay("2026-12-25"),true);assert.equal(christmasDay("2026-12-24"),false);assert.equal(christmasDay("2026-12-26"),false);
  assert.equal(snowEnabled({getItem:()=>null}),true);assert.equal(snowEnabled({getItem:()=>"off"}),false);
@@ -62,4 +62,16 @@ test("tab foot drifts rise only where snow is present and shaking releases local
  assert.ok(releasedSnowCount(8,.8,3)>releasedSnowCount(2,.2,3));
  const pile=new Float32Array([0,2,8]);dustAfterShake(pile);
  assert.equal(pile[0],0);assert.ok(Math.abs(pile[2]-.8)<1e-6);
+});
+
+test("snow lips must actually touch before bridging, then U-shaped sag fills progressively",()=>{
+ assert.equal(bridgeProfile(6,3,3,0,0).joined,false);
+ assert.equal(bridgeProfile(6,7,7,0,20).joined,false);
+ assert.equal(bridgeProfile(6,10,0,0,0).joined,false);
+ const early=bridgeProfile(6,5,5,0,0),mid=bridgeProfile(6,7,7,0,0),full=bridgeProfile(6,10,10,0,0);
+ assert.ok(early.joined&&early.sag>0);
+ assert.ok(mid.joined&&mid.sag<early.sag&&mid.fill>early.fill);
+ assert.ok(full.joined&&full.sag===0&&full.fill===1);
+ assert.ok(early.thickness<full.thickness);
+ assert.equal(bridgeProfile(14,20,20,0,0).joined,false);
 });
