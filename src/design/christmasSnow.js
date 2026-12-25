@@ -70,9 +70,18 @@ export function releasedSnowCount(before,after,spacing){
 // those lips intersect in both horizontal reach and vertical extent.
 export function bridgeProfile(gap,leftDepth,rightDepth,leftTop,rightTop){
  const a=Math.max(0,leftDepth),b=Math.max(0,rightDepth);
- const l=a*.65,r=b*.65;
- const overlap=l+r-gap,vertical=Math.min(leftTop+a,rightTop+b)-Math.max(leftTop,rightTop);
- const joined=gap>0&&gap<=12&&a>.35&&b>.35&&overlap>0&&vertical>0;
- const fill=joined?clamp(overlap/7,0,1):0;
- return {leftReach:l,rightReach:r,joined,fill,sag:joined?Math.min(gap*.8,vertical*.8)*(1-fill):0,thickness:joined?Math.min(vertical,Math.max(.2,overlap*.8)):0};
+ const l=a*.65,r=b*.65,overlap=l+r-gap;
+ let contact=0,contactSag=0;
+ if(gap>0&&gap<=12&&a>.35&&b>.35&&overlap>0){
+  const from=Math.max(0,gap-r),to=Math.min(gap,l);
+  for(let i=0;i<=32;i++){
+   const x=from+(to-from)*i/32,u=x/gap;
+   const la=a/2*Math.sqrt(Math.max(0,1-(x/l)**2)),rb=b/2*Math.sqrt(Math.max(0,1-((gap-x)/r)**2));
+   const top=Math.max(leftTop+a/2-la,rightTop+b/2-rb);
+   const bottom=Math.min(leftTop+a/2+la,rightTop+b/2+rb);
+   if(bottom-top>contact){contact=bottom-top;contactSag=Math.max(0,top-(leftTop+(rightTop-leftTop)*u));}
+  }
+ }
+ const joined=contact>0,fill=joined?clamp(overlap/7,0,1):0;
+ return {leftReach:l,rightReach:r,joined,fill,sag:joined?Math.max(contactSag,Math.min(gap*.8,Math.min(a,b)*.45))*(1-fill):0,thickness:joined?Math.min(contact,Math.max(.15,overlap*.8)):0};
 }
