@@ -1,6 +1,7 @@
-import React,{useMemo,useState,useRef,useLayoutEffect} from "react";
+import React,{useMemo,useState,useRef} from "react";
 import {Check,CheckCheck,X,Maximize2,Minimize2,CalendarDays,ChevronRight,Layers,Wifi,Bluetooth,Footprints,Activity,Camera,CreditCard,Phone,MessageCircle,Utensils,CarFront,Bike,Pause,ZoomIn,ZoomOut} from "lucide-react";
 import {weekTime} from "./calendarWeek.js";
+import ReconstructionStickyLabel from "./ReconstructionStickyLabel.jsx";
 import {reconstructionTimeline,reconstructionLanes,quickConfirmable,reconstructionClusterLanes,reconstructionColumns,reconstructionConnectionLabel,reconstructionTimeMarks} from "./reconstructionTimeline.js";
 const time=r=>weekTime(r.start)+(r.end>r.start?"–"+weekTime(r.end):"");
 const railDefs=[["wifi","Connections",Wifi],["motion","Phone motion",Footprints],["health","Health activity",Activity],["markers","Other evidence",MessageCircle]];
@@ -10,18 +11,6 @@ export default function ReconstructionTimeline({model,records,places,onOpen,onRe
  const projection=useMemo(()=>reconstructionTimeline(model.entries,records,places),[model.entries,records,places]);
  const [scale,setScale]=useState(2.5),[visible,setVisible]=useState({wifi:true,motion:true,health:true,markers:true,activities:false}),[selected,setSelected]=useState(null),[notice,setNotice]=useState("");
  const scroller=useRef(null);
- // One CSS update per animation frame, rather than re-rendering every record
- // during a scroll. Each bar clamps the shared viewport midpoint to its bounds.
- useLayoutEffect(()=>{
-  const el=scroller.current;if(!el)return;
-  let frame=0;
-  const measure=()=>{frame=0;el.style.setProperty("--recon-mid",(el.scrollTop+el.clientHeight/2)+"px")};
-  const schedule=()=>{if(!frame)frame=requestAnimationFrame(measure)};
-  measure();el.addEventListener("scroll",schedule,{passive:true});
-  const resize=typeof ResizeObserver!=="undefined"?new ResizeObserver(schedule):null;
-  resize?.observe(el);
-  return()=>{el.removeEventListener("scroll",schedule);resize?.disconnect();cancelAnimationFrame(frame)};
- },[fullScreen,scale]);
  const dayspan=Math.min(1440,Math.max(60,Math.ceil(model.limit/60)*60)),height=dayspan*scale;
  const eligible=r=>canConfirmRecords&&quickConfirmable(r,records,places,model.limit);
  const allEligible=projection.groups.flatMap(g=>g.members.filter(eligible));
@@ -31,13 +20,13 @@ export default function ReconstructionTimeline({model,records,places,onOpen,onRe
  const bulk=()=>{if(allEligible.length&&window.confirm("Confirm "+allEligible.length+" recognised location / journey estimates for this day as shown? Unknown locations, conflicts, unverified social contacts and other suggestions remain for individual review."))doConfirm(allEligible)};
  const zoom=direction=>{const minute=(scroller.current?.scrollTop||0)/scale,next=Math.max(1.2,Math.min(8,scale*direction));setScale(next);requestAnimationFrame(()=>{if(scroller.current)scroller.current.scrollTop=minute*next})};
  const lanes=rows=>reconstructionLanes(rows,scale);
- const shape=(r,lane,count)=>({top:r.start*scale,"--recon-start":r.start*scale+"px",height:Math.max(1,(r.end-r.start)*scale),left:(lane/count*100)+"%",width:(100/count)+"%"});
+ const shape=(r,lane,count)=>({top:r.start*scale,height:Math.max(1,(r.end-r.start)*scale),left:(lane/count*100)+"%",width:(100/count)+"%"});
  const track=(rows,render)=>{if(fullScreen)return reconstructionClusterLanes(rows,scale).map(({row,lane,count})=>render(row,shape(row,lane,count)));const positioned=lanes(rows),count=Math.max(1,...positioned.map(p=>p.lane+1));return positioned.map(({row,lane})=>render(row,shape(row,lane,count)))};
  const bubble=(r,style,activity=false)=>{
   const isPoint=r.start===r.end,confirmed=r.state==="confirmed",members=r.members||[r],needs=members.filter(m=>m.state!=="confirmed"),quick=needs.length>0&&needs.every(eligible);
   const label=r.candidate?"Possible: "+r.candidate.title:r.title;
   return <div key={r.id} className={"ft-recon-bubble"+(activity?" activity":"")+(isPoint?" point":"")} data-state={r.state} data-selected={members.some(m=>m.recordId&&m.recordId===activeRecordId)||selected?.id===r.id} style={style}>
-   <button type="button" className="ft-recon-bubble-label" aria-label={label+" "+time(r)+" "+status(r)} onClick={()=>show(r)} title={label+" "+time(r)}>{isPoint?<Utensils size={13}/>:<span className="ft-recon-centred-label" style={{"--recon-label-half":(r.end-r.start)*scale>=32?"25px":"9px"}}><b>{label}</b>{(r.end-r.start)*scale>=32&&<small>{time(r)}</small>}</span>}</button>
+   <button type="button" className="ft-recon-bubble-label" aria-label={label+" "+time(r)+" "+status(r)} onClick={()=>show(r)} title={label+" "+time(r)}>{isPoint?<Utensils size={13}/>:<ReconstructionStickyLabel><b>{label}</b>{(r.end-r.start)*scale>=32&&<small>{time(r)}</small>}</ReconstructionStickyLabel>}</button>
    {!activity&&<button type="button" className="ft-recon-tick" data-confirmed={confirmed} aria-label={confirmed?"Confirmed: "+label:"Confirm or review "+label} onClick={()=>{if(confirmed){show(r);return}if(quick&&onConfirmRecords){if(window.confirm("Confirm "+label+" "+time(r)+" as shown?"))doConfirm(needs)}else{show(r)}}}><Check size={13}/></button>}
   </div>;
  };
@@ -57,8 +46,8 @@ export default function ReconstructionTimeline({model,records,places,onOpen,onRe
  <div className="ft-recon-track ft-recon-main">{track(fullScreen?columns.locations:projection.groups,(r,s)=>bubble(r,s))}{!fullScreen&&<div className="ft-recon-inner">{track(projection.activities,(r,s)=>bubble(r,s,true))}</div>}</div>
  {fullScreen&&<div className="ft-recon-track ft-recon-journey-track">{track(columns.journeys,(r,s)=>bubble(r,s))}</div>}
  {fullScreen&&visible.activities&&<div className="ft-recon-track ft-recon-activity-track">{track(projection.activities,(r,s)=>bubble(r,s,true))}</div>}
- {!fullScreen&&<div className="ft-recon-track ft-recon-place">{track(projection.groups.filter(r=>r.kind==="location"),(r,s)=>{const name=r.candidate?.title||r.title,num=name.match(/^\s*(\d+[a-z]?)\b/i)?.[1];return <button key={r.id} type="button" className="ft-recon-place-bar" data-state={r.state} style={s} title={name+" "+time(r)} aria-label={name+" "+time(r)} onClick={()=>show(r)}>{(r.end-r.start)*scale>=14?<span className="ft-recon-rail-label" style={{"--recon-label-half":Math.min(65,(r.end-r.start)*scale/2)+"px",maxWidth:Math.max(0,Math.min(130,(r.end-r.start)*scale-4))}}>{(num||name)+(r.candidate?"?":"")}</span>:""}</button>})}</div>}
- {railDefs.filter(([id])=>visible[id]).map(([id])=><div className="ft-recon-track ft-recon-rail" data-rail={id} key={id}>{track(projection.rails[id],(r,s)=>{const I=iconFor(r);return <button key={r.id} type="button" className={"ft-recon-evidence-bar"+(r.start===r.end?" point":"")} data-state={r.state} style={s} onClick={()=>show(r)} title={r.title+" "+time(r)} aria-label={r.title+" "+time(r)}>{r.kind==="wifi"?<span className="ft-recon-rail-label" style={{"--recon-label-half":Math.min(65,Math.max(1,(r.end-r.start)*scale/2))+"px",maxWidth:Math.max(0,Math.min(130,(r.end-r.start)*scale-4))}}>{reconstructionConnectionLabel(r,places)}</span>:(r.end-r.start)*scale>=15||r.start===r.end?<span className="ft-recon-evidence-symbol"><I size={12}/></span>:null}</button>})}</div>)}
+ {!fullScreen&&<div className="ft-recon-track ft-recon-place">{track(projection.groups.filter(r=>r.kind==="location"),(r,s)=>{const name=r.candidate?.title||r.title,num=name.match(/^\s*(\d+[a-z]?)\b/i)?.[1];return <button key={r.id} type="button" className="ft-recon-place-bar" data-state={r.state} style={s} title={name+" "+time(r)} aria-label={name+" "+time(r)} onClick={()=>show(r)}>{(r.end-r.start)*scale>=14?<ReconstructionStickyLabel rotated>{(num||name)+(r.candidate?"?":"")}</ReconstructionStickyLabel>:""}</button>})}</div>}
+ {railDefs.filter(([id])=>visible[id]).map(([id])=><div className="ft-recon-track ft-recon-rail" data-rail={id} key={id}>{track(projection.rails[id],(r,s)=>{const I=iconFor(r);return <button key={r.id} type="button" className={"ft-recon-evidence-bar"+(r.start===r.end?" point":"")} data-state={r.state} style={s} onClick={()=>show(r)} title={r.title+" "+time(r)} aria-label={r.title+" "+time(r)}>{r.kind==="wifi"?<ReconstructionStickyLabel rotated>{reconstructionConnectionLabel(r,places)}</ReconstructionStickyLabel>:(r.end-r.start)*scale>=15||r.start===r.end?<ReconstructionStickyLabel><I size={12}/></ReconstructionStickyLabel>:null}</button>})}</div>)}
  </div></div></div>
  {active&&!editorOpen&&<section className="ft-recon-details" aria-label="Selected reconstruction details"><div className="ft-recon-toolbar"><strong>{active.candidate?"Possible: "+active.candidate.title:active.title}</strong><button type="button" aria-label="Close details" onClick={()=>setSelected(null)}><X size={18}/></button></div><small>{time(active)} · {status(active)}</small>{active.candidate&&<small>Linked Wi-Fi covers {Math.round(active.candidate.coverage*100)}% of this interval. This is a suggestion, not a confirmed visit.</small>}
  {(active.members||[active]).map(r=><div key={r.id} className="ft-recon-detail-row"><small>{r.title} · {time(r)} · {status(r)}</small><small>{r.detail}</small>{eligible(r)&&onConfirmRecords?<button type="button" onClick={()=>{if(window.confirm("Confirm "+r.title+" "+time(r)+" as shown?"))doConfirm([r])}}><Check size={16}/> Confirm</button>:null}{(r.recordId||r.socialId)&&<button type="button" onClick={()=>{setSelected(null);onOpen(r)}}>Edit / review original record</button>}{r.kind==="suggestion"&&<button type="button" onClick={()=>onReview(r)}>Review suggested activity</button>}</div>)}

@@ -1,3 +1,5 @@
+import {parse} from "@babel/parser";
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {reconstructionClusterLanes,reconstructionColumns,reconstructionConnectionLabel,reconstructionTimeMarks} from "./reconstructionTimeline.js";
@@ -25,4 +27,15 @@ test("major times appear on the left timeline, including the end-of-day 24 marke
  assert.equal(full.find(m=>m.minute===510).major,false);
  assert.deepEqual(reconstructionTimeMarks(720).at(-1),{minute:720,major:true,terminal:true});
  assert.ok(reconstructionTimeMarks(630).every(m=>m.minute<630));
+});
+
+test("reconstruction labels use the stacked-map native sticky calculation, not scroll-frame updates",()=>{
+ const read=p=>readFileSync(new URL("./"+p,import.meta.url),"utf8"),timeline=read("ReconstructionTimeline.jsx"),label=read("ReconstructionStickyLabel.jsx"),css=read("DailyReviewCentre.css");
+ for(const source of [timeline,label])parse(source,{sourceType:"module",plugins:["jsx"]});
+ assert.match(label,/categoryLabelStickyTop\(scroll\.clientHeight,extent\)/);
+ assert.match(label,/ResizeObserver/);
+ assert.doesNotMatch(timeline+label,/addEventListener\(["']scroll|--recon-mid/);
+ assert.match(css,/\.ft-recon-sticky-slot\{[^}]*position:sticky/);
+ assert.match(css,/\.ft-recon-evidence-bar\{overflow:clip\}/);
+ assert.match(timeline,/<ReconstructionStickyLabel rotated>/);
 });
