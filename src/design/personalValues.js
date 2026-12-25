@@ -14,4 +14,13 @@ export function makeValue({title,intention="",areas=[]},id=globalThis.crypto?.ra
  if(!name)throw Error("Give the value a name");
  return {id,title:name,intention:String(intention||"").trim().slice(0,500),areas:[...new Set(areas.filter(area=>sectionId(area)))],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
 }
-export function updateValue(value,patch){return {...value,...patch,id:value.id,updatedAt:new Date().toISOString()};}
+export function updateValue(value,patch){return {...value,...patch,...(Object.hasOwn(patch,"areas")?{areas:[...new Set(patch.areas.filter(sectionId))]}:{}),id:value.id,updatedAt:new Date().toISOString()};}
+// Confirm the stored record before clearing the draft. Some storage adapters
+// can report an error after writing; read back first to avoid duplicates.
+export function appendValue(storage,input){
+ const value=makeValue(input),rows=readValues(storage);
+ let failure;try{saveValues(storage,[...rows,value]);}catch(error){failure=error}
+ const saved=readValues(storage);
+ if(!saved.some(row=>row.id===value.id))throw failure||Error("Value was not saved. Your draft is still here.");
+ return {value,rows:saved};
+}
