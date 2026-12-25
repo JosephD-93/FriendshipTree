@@ -192,6 +192,6 @@ test("full-screen reconstruction keeps original editor and independent scrolling
  assert.ok(viewer.includes("fullScreen={reconFull}"));
  assert.ok(viewer.includes("if(!activeId||!sheetOpen||reconFull)return"));
  assert.ok(timeline.includes("onOpen(members[0])"));
- assert.ok(timeline.includes("!fullScreen&&<div className=\"ft-recon-track ft-recon-place\""));
+ assert.ok(timeline.includes('track(columns.locations'));assert.ok(timeline.includes('track(columns.journeys'));assert.doesNotMatch(timeline,/!fullScreen&&<div className="ft-recon-track ft-recon-place"/);
  assert.ok(style.includes(".full-screen .ft-recon-scroll{flex:1;min-height:0;max-height:none"));
 });
