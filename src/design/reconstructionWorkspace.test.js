@@ -39,3 +39,12 @@ test("reconstruction labels use the stacked-map native sticky calculation, not s
  assert.match(css,/\.ft-recon-evidence-bar\{overflow:clip\}/);
  assert.match(timeline,/<ReconstructionStickyLabel rotated>/);
 });
+
+test("Adventure uses one timeline and conversation imports remain in profiles",()=>{
+ const read=p=>readFileSync(new URL(p,import.meta.url),"utf8"),centre=read("./DailyReviewCentre.jsx"),timeline=read("./ReconstructionTimeline.jsx"),profile=read("../App.jsx"),importer=read("./CommunicationHistoryPanel.jsx");
+ for(const s of [centre,timeline,importer])parse(s,{sourceType:"module",plugins:["jsx"]});
+ assert.doesNotMatch(centre,/setTab\(|Grouped list|Import history|CommunicationHistoryPanel/);
+ assert.match(centre,/reviewQueue=\{todo\}/);assert.match(timeline,/ft-recon-review-band/);assert.match(timeline,/stepTimelineReview\(queue,reviewCursor,direction\)/);
+ assert.match(profile,/React\.createElement\(CommunicationHistoryPanel,\{key:"communication-history-"\+selectedNode.id,node:selectedNode\}/);
+ assert.match(importer,/<summary>Import conversation history<\/summary>/);
+});
