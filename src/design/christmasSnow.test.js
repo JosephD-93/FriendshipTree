@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,roofCling} from "./christmasSnow.js";
+import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,roofCling,snowSupport,snowRuns,driftDepth,releasedSnowCount} from "./christmasSnow.js";
 test("snow only activates on Christmas dates and can be disabled",()=>{
  assert.equal(christmasDay("2026-12-25"),true);assert.equal(christmasDay("2026-12-24"),false);assert.equal(christmasDay("2026-12-26"),false);
  assert.equal(snowEnabled({getItem:()=>null}),true);assert.equal(snowEnabled({getItem:()=>"off"}),false);
@@ -9,7 +9,7 @@ test("powder deposition is bounded and decreases toward bottom",()=>{
  assert.equal(snowDepth(0,600),12);assert.ok(snowDepth(300,600)<12);assert.equal(snowDepth(600,600),12*.55);
  const pile=new Float32Array(9);for(let i=0;i<100;i++)addPowder(pile,4,2,8);
  assert.equal(pile[4],8);assert.equal(pile[0],0);assert.ok(pile.every(v=>v<=8));
- dustAfterShake(pile);assert.ok(Math.abs(pile[4]-1.12)<1e-5);assert.ok(pile.every(v=>v>0));
+ dustAfterShake(pile);assert.ok(Math.abs(pile[4]-.8)<1e-5);assert.equal(pile[0],0);assert.ok(pile.every(v=>v>=0));
  assert.equal(SNOW_DEFAULTS.texture,65);
 });
 test("shake requires repeated strong impulses and enforces cooldown",()=>{
@@ -41,4 +41,25 @@ test("selected tab roof follows full page width and only the selected raised tab
  assert.equal(cornerPowder(6,30,60),6);
  assert.equal(cornerPowder(0,0,60),0);
  assert.ok(roofCling(12)<=2.8);
+});
+
+test("snow follows rounded shoulders and only paints locally occupied runs",()=>{
+ assert.equal(snowSupport(0,48,14,14),14);
+ assert.equal(snowSupport(14,48,14,14),0);
+ assert.equal(snowSupport(24,48,14,14),0);
+ assert.equal(snowSupport(48,48,14,14),14);
+ assert.ok(snowSupport(5,48,18,18)>snowSupport(5,48,8,8));
+ assert.equal(snowSupport(0,48,0,0),0);
+ assert.deepEqual(snowRuns([0,0,1,.4,0,0,2,0]),[[2,3],[6,6]]);
+ assert.deepEqual(snowRuns([0,.1,0]),[]);
+ assert.deepEqual(snowRuns([1,1,1]),[[0,2]]);
+});
+test("tab foot drifts rise only where snow is present and shaking releases local snow",()=>{
+ assert.equal(driftDepth(0,0),0);
+ assert.ok(driftDepth(4,0)>driftDepth(4,8));
+ assert.equal(driftDepth(4,20),4);
+ assert.equal(releasedSnowCount(0,0,3),0);
+ assert.ok(releasedSnowCount(8,.8,3)>releasedSnowCount(2,.2,3));
+ const pile=new Float32Array([0,2,8]);dustAfterShake(pile);
+ assert.equal(pile[0],0);assert.ok(Math.abs(pile[2]-.8)<1e-6);
 });
