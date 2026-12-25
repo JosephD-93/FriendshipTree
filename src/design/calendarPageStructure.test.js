@@ -243,12 +243,12 @@ test("mood is a daily toolbar panel with timeline visibility inside, and sleep a
  assert.match(tools,/\["mood","Mood",Smile\]/);assert.match(source,/mood:React.createElement\(MoodLogPanel/);assert.match(mood,/Show mood on timeline/);assert.match(dailyGridSource,/const moodLane=useMoodLane\(\)/);assert.doesNotMatch(dailyGridSource,/ft-mood-daily-tools/);assert.match(css,/\.ft-daily-early-chevron\{left:1px;right:auto\}/);
 });
 
-test("daily and weekly use the same corner compression control and keep independent preferences",()=>{
+test("daily and weekly use the same activity layout control and keep independent preferences",()=>{
  const daily=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8");
  const weekly=readFileSync(new URL("./WeeklyCalendar.jsx",import.meta.url),"utf8");
  const button=readFileSync(new URL("./CalendarCompressionButton.jsx",import.meta.url),"utf8");
  const availability=readFileSync(new URL("./AvailabilityOverlay.jsx",import.meta.url),"utf8");
- assert.match(button,/compressed\?Maximize2:Minimize2/);
+ assert.match(button,/<CalendarTimeLayoutIcon compact=\{!compressed\}/);assert.doesNotMatch(button,/Maximize|Minimize/);assert.match(button,/M5.5 16.8h13M5.5 19.2h13/);
  assert.match(daily,/<CalendarCompressionButton key=\{id\} compressed=\{condensed\} onToggle=\{onCondense\}/);
  assert.match(weekly,/<CalendarCompressionButton compressed=\{mode==="events"&&!selectedPeople.length\}/);
  assert.match(weekly,/disabled=\{selectedPeople.length>0\|\|contentMode==="photos"\}/);

@@ -63,3 +63,12 @@ test("Day in order shares Daily compression button and exposes activity creation
  assert.match(viewer,/\+ Activity \/ event/);assert.match(viewer,/<StopReview key=\{chosen.id\} initialManual/);
  assert.match(css,/compact-events:not\(\.full-screen\) \.ft-recon-scroll\{max-height:none/);
 });
+
+test("map and Day in order share a four-corner fullscreen control distinct from activity compression",()=>{
+ const read=p=>readFileSync(new URL("./"+p,import.meta.url),"utf8"),map=read("LocationManager.jsx"),timeline=read("ReconstructionTimeline.jsx"),full=read("FullScreenButton.jsx"),layout=read("CalendarCompressionButton.jsx");
+ for(const source of [map,timeline,full,layout])parse(source,{sourceType:"module",plugins:["jsx"]});
+ assert.match(full,/import \{Maximize,Minimize\}/);assert.match(full,/expanded\?Minimize:Maximize/);
+ assert.match(map,/<FullScreenButton expanded=\{expanded\}/);assert.doesNotMatch(map,/expanded\?"Reduce":"Expand"/);
+ assert.match(timeline,/<FullScreenButton expanded=\{fullScreen\}/);assert.match(timeline,/<CalendarCompressionButton compressed=\{compact\}/);
+ assert.match(layout,/<CalendarTimeLayoutIcon compact=\{!compressed\}/);assert.doesNotMatch(layout,/Maximize|Minimize/);
+});
