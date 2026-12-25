@@ -22,3 +22,21 @@ export function snowBridge(a,b){
  return Math.min(8,depth*.7)*clamp((depth-2.5)/2,0,1);
 }
 export const SCROLL_SETTLE_MS=180;
+
+// The selected notebook tab is an elevation in the page's top silhouette.
+// Inactive tabs are not snow surfaces: only the page-height shoulders below
+// them and the selected tab's exposed top and sides are included.
+export function notebookRoof(page,tab){
+ if(!page||!tab||![page.left,page.right,tab.left,tab.right,tab.top,tab.bottom].every(Number.isFinite))return null;
+ const left=page.left,right=page.right,x=clamp(tab.left,left,right),end=clamp(tab.right,left,right),top=tab.top,base=tab.bottom;
+ if(right<=left||end<=x||base<=top)return null;
+ const radius=Math.min(10,(end-x)/3,(base-top)/3);
+ const segments=[{part:"left",x:left,y:base,width:x-left},{part:"top",x,y:top,width:end-x},{part:"right",x:end,y:base,width:right-end}].filter(s=>s.width>.5);
+ return {left,right,x,end,top,base,radius,segments};
+}
+// Weight exposed corners without redistributing the layer every frame.
+export function cornerPowder(depth,x,width){
+ const distance=Math.min(Math.max(0,x),Math.max(0,width-x));
+ return depth+Math.min(2.4,depth*.3)*Math.max(0,1-distance/12);
+}
+export function roofCling(depth){return clamp(depth*.24,0,2.8)}
