@@ -94,9 +94,15 @@ export function bridgeProfile(gap,leftDepth,rightDepth,leftTop,rightTop){
 
  // Keep the snowman buried until the actual dislodged flakes have cleared,
  // then give him a readable startled pause before the recovery animation.
- export const SNOWMAN_BURY_MS=550,SNOWMAN_HOLD_MS=2200,SNOWMAN_RECOVER_MS=850;
+ export const SNOWMAN_BURY_MS=550,SNOWMAN_HOLD_MS=2200,SNOWMAN_RECOVER_MS=1350;
+ export function snowmanBurialStrength(released,accumulationMs){
+  const amount=Math.max(0,Number(released)||0);
+  return Math.max(clamp(amount/1800,0,1),clamp(accumulationMs/20000,0,1)*clamp(amount/300,0,1));
+ }
+ // Grow continuously to an organic mound; full size covers the whole snowman.
+ export function snowmanMound(burial){const b=clamp(burial,0,1);return {reach:32*b,height:43*b};}
  export function snowmanReactionFrame(elapsed,clearElapsed,strength){
-  const idle={burial:0,blink:false,shiver:0,recovering:false,done:true};
+  const idle={burial:0,blink:false,shiver:0,recovering:false,progress:1,done:true};
   if(!Number.isFinite(elapsed))return idle;
   const hold=Number.isFinite(clearElapsed)?Math.max(0,Math.min(clearElapsed,elapsed-SNOWMAN_BURY_MS)):0;
   const progress=clamp((hold-SNOWMAN_HOLD_MS)/SNOWMAN_RECOVER_MS,0,1);
@@ -104,5 +110,5 @@ export function bridgeProfile(gap,leftDepth,rightDepth,leftTop,rightTop){
   const recovering=hold>=SNOWMAN_HOLD_MS;
   const blink=!recovering&&[350,950,1550].some(start=>hold>=start&&hold<start+140);
   return {burial:clamp(elapsed/SNOWMAN_BURY_MS,0,1)*strength*(1-progress),blink,
-   shiver:recovering?Math.sin((hold-SNOWMAN_HOLD_MS)*.065)*2.5*(1-progress):0,recovering,done:false};
+   shiver:recovering?Math.sin((hold-SNOWMAN_HOLD_MS)*.065)*3.4*(1-progress):0,recovering,progress,done:false};
  }

@@ -13,8 +13,8 @@ import java.util.List;
 
 @CapacitorPlugin(name="AppIcon")
 public class AppIconPlugin extends Plugin {
-    private static final String[] IDS={"hero","mind","side"};
-    private static final String[] ALIASES={"LauncherHero","LauncherMind","LauncherSide"};
+    private static final String[] IDS={"hero","mind","side","hero_circle","mind_circle","side_circle"};
+    private static final String[] ALIASES={"LauncherHero","LauncherMind","LauncherSide","LauncherHeroCircle","LauncherMindCircle","LauncherSideCircle"};
     private ComponentName component(int index){
         String pkg=getContext().getPackageName();
         return new ComponentName(pkg,pkg+"."+ALIASES[index]);
