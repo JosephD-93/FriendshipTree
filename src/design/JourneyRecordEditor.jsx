@@ -15,7 +15,7 @@ export default function JourneyRecordEditor({day,points=[],routes=[],record,rows
  const dirty=Object.keys(initial).some(k=>draft[k]!==initial[k]),valid=Number.isInteger(draft.start)&&Number.isInteger(draft.end)&&draft.start>=0&&draft.end<=1440&&draft.start<draft.end&&(draft.kind==="journey"||!!draft.name.trim()&&(!draft.createPlace||!draft.placeCoordinates.trim()||!!parseCoords(draft.placeCoordinates)));
  useEffect(()=>{onDraftStatus?.({key:editorKey,dirty:dirty||combined,valid})},[editorKey,dirty,combined,valid,onDraftStatus]);
  const update=(key,value)=>setDraft(d=>({...d,[key]:value,...(["from","to","start","end","mode"].includes(key)?{railService:null}:{})}));
- return <form id={formId} className="ft-location-edit ft-adventure-inline-editor" aria-label="Journey details" onSubmit={e=>{e.preventDefault();if(valid)onSave(draft)}}>
+ return <form id={formId} className="ft-location-edit ft-adventure-inline-editor" data-kind={draft.kind} aria-label="Journey details" onSubmit={e=>{e.preventDefault();if(valid)onSave(draft)}}>
  <div className="ft-location-row"><strong>{combined?"Combine records":draft.kind==="journey"?"Edit journey":"Edit location"}</strong></div>
  <small>{weekTime(Math.min(...rows.map(r=>r.start)))}–{weekTime(Math.max(...rows.map(r=>r.end)))}{combined?" · "+rows.length+" records":""}</small>
  {<div className="ft-location-row">{["journey","stay"].map(k=><button type="button" key={k} aria-pressed={draft.kind===k} onClick={()=>update("kind",k)}>{k==="journey"?(combined?"One journey":"Journey"):(combined?"One stay":"Location")}</button>)}</div>}

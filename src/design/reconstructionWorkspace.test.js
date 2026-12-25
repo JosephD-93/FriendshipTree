@@ -48,3 +48,9 @@ test("Adventure uses one timeline and conversation imports remain in profiles",(
  assert.match(profile,/React\.createElement\(CommunicationHistoryPanel,\{key:"communication-history-"\+selectedNode.id,node:selectedNode\}/);
  assert.match(importer,/<summary>Import conversation history<\/summary>/);
 });
+
+test("one Day in order workspace switches between compact record and proportional modes",()=>{
+ const read=p=>readFileSync(new URL("./"+p,import.meta.url),"utf8"),viewer=read("AdventureViewer.jsx"),centre=read("DailyReviewCentre.jsx"),timeline=read("ReconstructionTimeline.jsx"),editor=read("JourneyRecordEditor.jsx");
+ for(const source of [viewer,centre,timeline,editor])parse(source,{sourceType:"module",plugins:["jsx"]});
+ assert.match(viewer,/renderCompactRecord=\{renderCompactRecord\}/);assert.doesNotMatch(viewer,/className="ft-adventure-review"|className="ft-confirmation-label"/);assert.match(timeline,/Day in order view/);assert.match(timeline,/compactEvidenceOverlaps\(r,m\)/);assert.match(editor,/data-kind=\{draft.kind\}/);
+});

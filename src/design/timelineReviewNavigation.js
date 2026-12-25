@@ -14,3 +14,5 @@ export function reviewInterval(row,dayspan,scale){
  const height=Math.max(0,dayspan*scale),size=Math.min(height,Math.max(14,(row.end-row.start)*scale));
  return {top:Math.max(0,Math.min(height-size,row.start*scale-(row.end===row.start?size/2:0))),height:size};
 }
+
+export function compactEvidenceOverlaps(e,row){return e.start===e.end?e.start>=row.start&&e.start<row.end:e.start<row.end&&e.end>row.start}
