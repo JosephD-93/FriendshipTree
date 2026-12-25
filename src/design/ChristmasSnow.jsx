@@ -1,8 +1,8 @@
 import React,{useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
-import {SNOW_KEY,SNOW_EVENT,SNOW_DEFAULTS,christmasDay,snowEnabled,clamp,grain,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowBridge,SCROLL_SETTLE_MS} from "./christmasSnow.js";
+import {SNOW_KEY,SNOW_EVENT,SNOW_DEFAULTS,christmasDay,snowEnabled,clamp,grain,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowBridge,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,roofCling} from "./christmasSnow.js";
 export function useChristmasSnow(){const [enabled,setEnabled]=useState(snowEnabled);useEffect(()=>{const refresh=e=>{if(e.type!=="storage"||!e.key||e.key===SNOW_KEY)setEnabled(snowEnabled())};window.addEventListener(SNOW_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(SNOW_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);return enabled}
-const SURFACES=".ft-cal-tabs button[aria-current=page],.ft-daily-tool-row>button,.ft-daily-tool-row>.ft-adventure-split,.ft-daily-inline-date>button,[aria-label='Daily intentions and review']>button,[data-ft-snow-surface],.ft-daily-timed-card,.ft-daily-timed-sleep,.ft-watch-timed-bar,.ft-condensed-title,.ft-daily-location-stay,.ft-daily-journey,.ft-daily-early-button,.ft-daily-food-marker,.ft-school-day-card";
+const SURFACES=".ft-daily-tool-row>button,.ft-daily-tool-row>.ft-adventure-split,.ft-daily-inline-date>button,[aria-label='Daily intentions and review']>button,[data-ft-snow-surface],.ft-daily-timed-card,.ft-daily-timed-sleep,.ft-watch-timed-bar,.ft-condensed-title,.ft-daily-location-stay,.ft-daily-journey,.ft-daily-early-button,.ft-daily-food-marker,.ft-school-day-card";
 export default function ChristmasSnow({day,root,view}){
  const enabled=useChristmasSnow(),canvas=useRef(null);
  const active=enabled&&christmasDay(day);
@@ -13,7 +13,7 @@ export default function ChristmasSnow({day,root,view}){
   const settings=SNOW_DEFAULTS,reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
   const states=new WeakMap();let bars=[],flakes=[],w=0,h=0,dpr=1,raf=0,scan=0,dirty=true,last=0,carry=0,lastDraw=0,frame=0,serial=0;
   let clip={left:0,top:0,right:0,bottom:0};
-  const moving=new Map();
+  const moving=new Map(),roofParts=new Map();let roof=null;
   const isMoving=node=>[...moving.keys()].some(target=>target.contains(node));
   const scrollBounds=node=>{const c={...clip};for(let p=node.parentElement;p&&p!==scope;p=p.parentElement){if(p.matches(".ft-calendar-scroll,.ft-daily-planner-timetable,.ft-daily-planner-options")){const r=p.getBoundingClientRect();c.left=Math.max(c.left,r.left);c.right=Math.min(c.right,r.right);c.top=Math.max(c.top,r.top);c.bottom=Math.min(c.bottom,r.bottom)}}return c};
   const mark=()=>{dirty=true};
@@ -22,19 +22,28 @@ export default function ChristmasSnow({day,root,view}){
    const rect=scope.getBoundingClientRect();if(!rect){bars=[];return}
    clip={left:Math.max(0,rect.left),top:Math.max(0,rect.top),right:Math.min(w,rect.right),bottom:Math.min(h,rect.bottom)};
    const next=[];
+   const tab=scope.querySelector(".ft-cal-tabs button[aria-current=page]");
+   roof=tab?notebookRoof({left:clip.left,right:clip.right},tab.getBoundingClientRect()):null;
+   if(roof)for(const segment of roof.segments){
+    const n=Math.min(140,Math.max(4,Math.ceil(segment.width/3)+1));
+    let b=roofParts.get(segment.part);
+    if(!b||b.node!==tab||b.pile.length!==n){b={id:++serial,pile:new Float32Array(n),layer:document.createElement("canvas"),dirty:true,drawnAt:0};roofParts.set(segment.part,b)}
+    if(Math.abs((b.width||0)-segment.width)>.5)b.dirty=true;
+    Object.assign(b,{node:tab,group:null,bounds:clip,x:segment.x,y:segment.y,width:segment.width,cap:segment.part==="top"?13:11,roofPart:segment.part});next.push(b);
+   }
    for(const node of scope.querySelectorAll(SURFACES)){
     if(isMoving(node))continue;
     const r=node.getBoundingClientRect(),bounds=scrollBounds(node);if(r.width<12||r.height<8||r.bottom<bounds.top||r.top>bounds.bottom||r.right<bounds.left||r.left>bounds.right)continue;
     let b=states.get(node);const n=Math.min(140,Math.max(4,Math.ceil(r.width/3)+1));
     if(!b||b.pile.length!==n){b={id:++serial,pile:new Float32Array(n),layer:document.createElement("canvas"),dirty:true,drawnAt:0};states.set(node,b)}
-    const cap=snowDepth(r.top-clip.top,Math.max(1,clip.bottom-clip.top),settings.bottom);
+    const cap=Math.min(13,snowDepth(r.top-clip.top,Math.max(1,clip.bottom-clip.top),settings.bottom)*(node.matches(".ft-daily-tool-row>button,.ft-daily-tool-row>.ft-adventure-split,[aria-label='Daily intentions and review']>button,[data-ft-snow-surface]")?1.12:1));
     if(Math.abs((b.width||0)-r.width)>.5||Math.abs((b.cap||0)-cap)>.5)b.dirty=true;
     const group=node.parentElement?.matches(".ft-daily-tool-row,[aria-label='Daily intentions and review']")?node.parentElement:null;
     Object.assign(b,{node,group,bounds,x:r.left,y:r.top,width:r.width,cap});next.push(b);
    }
    bars=next.sort((a,b)=>a.y-b.y).slice(0,80);dirty=false;
   }
-  function depth(b,x){const a=b.pile,p=clamp(x/b.width*(a.length-1),0,a.length-1),i=Math.floor(p),f=p-i;const s=j=>(a[Math.max(0,j-1)]+2*a[j]+a[Math.min(a.length-1,j+1)])/4;return s(i)*(1-f)+s(Math.min(a.length-1,i+1))*f}
+  function depth(b,x){const a=b.pile,p=clamp(x/b.width*(a.length-1),0,a.length-1),i=Math.floor(p),f=p-i;const s=j=>(a[Math.max(0,j-1)]+2*a[j]+a[Math.min(a.length-1,j+1)])/4;return cornerPowder(s(i)*(1-f)+s(Math.min(a.length-1,i+1))*f,x,b.width)}
   // Cache each cap as a small raster. Rebuild at most four times/sec, not
   // every animation frame; fine-grain texture is a stable, inexpensive path.
   function paint(b,t){
@@ -44,7 +53,7 @@ export default function ChristmasSnow({day,root,view}){
    b.mean=mean;
    b.layer.width=Math.ceil((W+10)*dpr);b.layer.height=Math.ceil(37*dpr);
    const g=b.layer.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);if(mean<.18)return;
-   const side=Math.min(settings.corner*b.cap/12,mean*1.48),over=Math.min(2.5,mean*.25);
+   const side=Math.min(settings.corner*b.cap/12,mean*1.7),over=Math.min(2.5,mean*.25);
    const points=[];let i=0;
    for(let x=0;x<=W;x+=1.5){const d=depth(b,x),a=Math.min(2.6,d*.27)*settings.texture/100,k=grain(i++ + b.id*997),peak=k>.76?1.2+k*.6:k*.65-.18;points.push([off+x,base-d-a*peak*Math.max(0,Math.min(1,x/5,(W-x)/5))])}
    g.beginPath();g.moveTo(off+2,base+side);
@@ -84,6 +93,30 @@ export default function ChristmasSnow({day,root,view}){
    }
    moving.set(target,now+SCROLL_SETTLE_MS);
   }
+  // A single light underlay follows the selected page contour. Horizontal
+  // deposition is still simulated by the three cached powder strips; no
+  // extra particle system or continuous smoothing is needed for the sides.
+  function drawRoof(){
+   if(!roof)return;
+   const parts=bars.filter(b=>b.roofPart),mean=Math.max(0,...parts.map(b=>b.mean||0));
+   if(mean<.18)return;
+   const {left,right,x,end,top,base,radius:r}=roof;
+   const cling=roofCling(mean),turn=Math.min(4,r/2);
+   ctx.save();ctx.lineJoin="round";ctx.lineCap="round";
+   ctx.strokeStyle="#e5eef5";ctx.lineWidth=Math.max(.45,cling*2);
+   ctx.beginPath();ctx.moveTo(left,base);
+   if(x>left+turn){ctx.lineTo(x-turn,base);ctx.quadraticCurveTo(x,base,x,base-turn)}else ctx.lineTo(x,base);
+   ctx.lineTo(x,top+r);ctx.quadraticCurveTo(x,top,x+r,top);
+   ctx.lineTo(end-r,top);ctx.quadraticCurveTo(end,top,end,top+r);
+   ctx.lineTo(end,base-turn);ctx.quadraticCurveTo(end,base,end+Math.min(turn,right-end),base);
+   ctx.lineTo(right,base);ctx.stroke();
+   // Extra powder at exposed corners and the feet of the raised tab.
+   ctx.fillStyle="#f0f6fb";
+   for(const [cx,cy] of [[x,top+r*.45],[end,top+r*.45],[x,base],[end,base]]){
+    ctx.beginPath();ctx.ellipse(cx,cy,Math.max(.3,cling*1.25),Math.max(.3,cling*.85),0,0,Math.PI*2);ctx.fill();
+   }
+   ctx.restore();
+  }
   function drawBridges(){
    const row=bars.filter(b=>b.group&&b.mean>2.5).sort((a,b)=>a.y-b.y||a.x-b.x);
    for(let i=1;i<row.length;i++){
@@ -114,7 +147,7 @@ export default function ChristmasSnow({day,root,view}){
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);frame++;
    ctx.save();ctx.beginPath();ctx.rect(clip.left,Math.max(0,clip.top-16),Math.max(0,clip.right-clip.left),Math.max(0,clip.bottom-clip.top+16));ctx.clip();
    for(const b of bars)paint(b,t);
-   drawBridges();
+   drawRoof();drawBridges();
    for(const b of bars){if(!b.layer.width||b.drawnAt<=0||b.y<b.bounds.top||b.y>b.bounds.bottom)continue;const c=b.bounds;ctx.save();ctx.beginPath();ctx.rect(c.left,Math.max(0,c.top-16),Math.max(0,c.right-c.left),Math.max(0,c.bottom-c.top+16));ctx.clip();ctx.drawImage(b.layer,b.x-5,b.y-17,b.layer.width/dpr,b.layer.height/dpr);ctx.restore()}
    ctx.restore();
    if(clip.bottom>clip.top&&clip.right>clip.left)for(const p of flakes){ctx.globalAlpha=p.alpha;ctx.fillStyle="#f4f9ff";ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
