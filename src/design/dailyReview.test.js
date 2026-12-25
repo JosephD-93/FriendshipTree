@@ -37,10 +37,21 @@ test("daily intention and review are side-by-side expandable controls",()=>{cons
 
 import {reviewContextItems} from "./dailyReview.js";
 test("review context shows only public values and active goals",()=>{const value={id:"v",title:"Curiosity",intention:"Keep learning",areas:["knowledge"]};const goal={id:"g",title:"Build a new skill",done:false};assert.deepEqual(reviewContextItems({values:[value,{id:"x",title:"Hidden",privateActivityId:"secret"}],goals:[goal,{id:"d",title:"Finished",done:true},{id:"h",title:"Hidden",visibility:"private"}]}),{values:[value],goals:[goal]});assert.deepEqual(reviewContextItems(),{values:[],goals:[]});});
-test("evening review includes the selected day's intentions and reusable values and goal access",()=>{const source=readFileSync(new URL("./DailyReviewPanel.jsx",import.meta.url),"utf8");parse(source,{sourceType:"module",plugins:["jsx"]});assert.match(source,/period==="evening"&&<details open/);assert.match(source,/intention\.fields\.map/);assert.match(source,/<ReviewContext kind="value"/);assert.match(source,/<ReviewContext kind="goal"/);assert.match(source,/saveValues\(localStorage,\[\.\.\.rows,makeValue/);assert.match(source,/saveGoals\(localStorage,\[\.\.\.rows,withAssociatedSections/);});
+test("evening review includes the selected day's intentions and reusable values and goal access",()=>{const source=readFileSync(new URL("./DailyReviewPanel.jsx",import.meta.url),"utf8");parse(source,{sourceType:"module",plugins:["jsx"]});assert.match(source,/period==="evening"&&<details open/);assert.match(source,/intention\.fields\.map/);assert.match(source,/<ReviewContext kind="value"/);assert.match(source,/<ReviewContext kind="goal"/);assert.match(source,/appendValue\(localStorage,\{title,intention,areas\}\)/);assert.match(source,/<LifeAreaChips areas=\{areas\} onChange=\{setAreas\}/);assert.match(source,/<LifeAreaTags areas=\{value\?item\.areas:/);assert.match(source,/saveGoals\(localStorage,\[\.\.\.rows,withAssociatedSections/);});
 
 test("paired review symbol retains the compass, pivot and small filled tip with a destination marker",()=>{const source=readFileSync(new URL("./DailyReviewPanel.jsx",import.meta.url),"utf8");parse(source,{sourceType:"module",plugins:["jsx"]});assert.match(source,/review=\{key==="evening"\}/);assert.match(source,/M39 25 L35 33 L31 29Z/);assert.match(source,/M59 11 C59 17/);assert.match(source,/cx="27" cy="37" r="2.5"/);});
 
 import {questionSuggestions} from "./reviewQuestionSuggestions.js";
 test("per-question suggestions separate examples from personal context and exclude private records",()=>{const day="2026-12-20",goals=[{id:"g",title:"Learn chemistry"},{id:"p",title:"Secret",private:true}],values=[{id:"v",title:"Curiosity",intention:"Ask a question",areas:["knowledge"]}],rows=[{kind:"daily-review",period:"morning",day,answers:{matters:"Practise a skill"}}];const a=questionSuggestions({day,period:"evening",field:"align",goals,values,rows});assert.ok(a.generic.length);assert.ok(a.personal.some(s=>s.link?.id==="g"));assert.ok(a.personal.some(s=>s.link?.id==="v"));assert.ok(a.personal.some(s=>s.text.includes("Practise a skill")));assert.ok(!JSON.stringify(a).includes("Secret"));assert.notDeepEqual(questionSuggestions({day,period:"evening",field:"feel"}).generic,questionSuggestions({day,period:"evening",field:"grow"}).generic);});
 test("selected reflection context links survive the existing synced reflection record",()=>{const data=new Map(),storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)};const rows=saveDailyReview(storage,{day:"2026-12-20",period:"morning",answers:{matters:"Learn"},contextLinks:[{kind:"goal",id:"g"},{kind:"goal",id:"g"},{kind:"other",id:"x"}]});assert.deepEqual(rows[0].contextLinks,[{kind:"goal",id:"g"}]);});
+
+test("daily disclosure and value form use shared controls, with explicit save verification",()=>{
+ const source=readFileSync(new URL("./DailyReviewPanel.jsx",import.meta.url),"utf8");
+ const chips=readFileSync(new URL("./LifeAreaChips.jsx",import.meta.url),"utf8");
+ for(const jsx of [source,chips])parse(jsx,{sourceType:"module",plugins:["jsx"]});
+ assert.match(source,/<RoundedArrowhead expanded=\{compactOpen===key\}/);
+ assert.match(source,/appendValue\(localStorage,\{title,intention,areas\}\)/);
+ assert.ok(source.indexOf("appendValue(localStorage,{title,intention,areas})")<source.indexOf('setTitle("");setIntention("");setAreas([])'));
+ assert.match(chips,/aria-pressed=\{areas.includes\(id\)\}/);
+ assert.match(chips,/areas\.filter\(a=>a!==id\):\[\.\.\.areas,id\]/);
+});
