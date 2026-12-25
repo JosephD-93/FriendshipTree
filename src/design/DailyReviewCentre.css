@@ -58,12 +58,7 @@
 
 /* Separate location and journey tracks, with labels centred in the viewport
    and clamped within their original time blocks. */
-.ft-recon-centred-label{display:grid;gap:2px;min-width:0}
 .full-screen .ft-recon-bubble-label{position:relative;display:block}
-.full-screen .ft-recon-centred-label{position:absolute;left:3px;right:3px;top:clamp(min(50%,var(--recon-label-half,25px)),calc(var(--recon-mid,0px) - var(--recon-start,0px)),max(50%,calc(100% - var(--recon-label-half,25px))));transform:translateY(-50%);text-align:center}
-.ft-recon-timeline .ft-recon-rail-label{position:absolute;top:clamp(min(50%,var(--recon-label-half,10px)),calc(var(--recon-mid,0px) - var(--recon-start,0px)),max(50%,calc(100% - var(--recon-label-half,10px))));left:50%;transform:translate(-50%,-50%) rotate(-90deg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;font-weight:700;line-height:1.15;pointer-events:none}
-.ft-recon-evidence-symbol{display:flex;justify-content:center;align-items:center}
-.full-screen .ft-recon-evidence-symbol{position:absolute;top:clamp(min(50%,7px),calc(var(--recon-mid,0px) - var(--recon-start,0px)),max(50%,calc(100% - 7px)));left:50%;transform:translate(-50%,-50%)}
 .full-screen .ft-recon-journey-track{background:color-mix(in srgb,var(--loc-surface) 26%,transparent);border-left:1px solid var(--loc-grid)}
 .full-screen .ft-recon-bubble-label b{font-size:12px;overflow-wrap:normal;word-break:break-word}
 .full-screen .ft-recon-bubble-label small{font-size:10px;line-height:1.15}
@@ -80,3 +75,16 @@
 /* Major hours belong on the time axis, not in a separate toolbar. */
 .ft-recon-timeline .ft-recon-hour[data-major=true] small{color:#52d49a;font-weight:800;font-size:13px;line-height:1.15}
 .ft-recon-hour[data-terminal=true] small{top:auto;bottom:3px}
+
+/* Native sticky slots, like StackCategoryLabel. Overflow clip deliberately
+   does NOT introduce a new scrolling ancestor between the label and timeline. */
+.ft-recon-timeline .ft-recon-bubble,.ft-recon-timeline .ft-recon-bubble-label,.ft-recon-timeline .ft-recon-place-bar,.ft-recon-timeline .ft-recon-evidence-bar{overflow:clip}
+.ft-recon-timeline .ft-recon-bubble-label,.ft-recon-timeline .ft-recon-place-bar,.ft-recon-timeline .ft-recon-evidence-bar{position:relative;display:block}
+.ft-recon-timeline .ft-recon-place-bar,.ft-recon-timeline .ft-recon-evidence-bar{position:absolute;padding:0}
+.ft-recon-timeline .ft-recon-bubble-label{height:100%;align-self:stretch;padding:0}
+.ft-recon-sticky-slot{display:block;position:sticky;top:0;width:100%;height:0;overflow-anchor:none;pointer-events:none}
+.ft-recon-sticky-content{position:absolute;top:50%;left:3px;right:3px;transform:translateY(-50%);display:grid;justify-items:center;gap:2px;text-align:center;min-width:0;pointer-events:none}
+.ft-recon-sticky-content b,.ft-recon-sticky-content small{max-width:100%}
+.ft-recon-sticky-slot[data-rotated=true] .ft-recon-sticky-content{left:50%;right:auto;transform:translate(-50%,-50%) rotate(-90deg);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;font-weight:700;line-height:1.15}
+.ft-recon-sticky-content svg{margin:0!important}
+.ft-recon-bubble.point .ft-recon-bubble-label{display:grid;place-items:center}
