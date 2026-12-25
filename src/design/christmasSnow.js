@@ -12,3 +12,13 @@ export function dustAfterShake(pile){for(let i=0;i<pile.length;i++)pile[i]=Math.
 export function shakeMagnitude(a){if(!a||![a.x,a.y,a.z].every(Number.isFinite))return 0;return Math.hypot(a.x,a.y,a.z)}
 // Two distinct strong impulses, with cooldown, avoid ordinary walking triggers.
 export function shakeDetector(){let last=-Infinity,cooldown=-Infinity;return (magnitude,t)=>{if(t<cooldown||magnitude<15)return false;if(t-last<80)return false;const hit=t-last<=420;last=t;if(hit){cooldown=t+1500;last=-Infinity;return true}return false}}
+
+// Only bridge nearby buttons in the same physical row after both have a
+// substantial cap. Never join different wrapped rows or selected page tabs.
+export function snowBridge(a,b){
+ if(!a||!b||!a.group||a.group!==b.group||Math.abs(a.y-b.y)>2)return 0;
+ const gap=b.x-(a.x+a.width),depth=Math.min(a.mean||0,b.mean||0);
+ if(gap<0||gap>12||depth<2.5)return 0;
+ return Math.min(8,depth*.7)*clamp((depth-2.5)/2,0,1);
+}
+export const SCROLL_SETTLE_MS=180;
