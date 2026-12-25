@@ -39,7 +39,7 @@ export default function ChristmasSnow({day,root}){
    const g=b.layer.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);if(mean<.18)return;
    const side=Math.min(settings.corner*b.cap/12,mean*1.48),over=Math.min(2.5,mean*.25);
    const points=[];let i=0;
-   for(let x=0;x<=W;x+=1.5){const d=depth(b,x),a=Math.min(2.6,d*.27)*settings.texture/100,k=grain(i+++b.id*997),peak=k>.76?1.2+k*.6:k*.65-.18;points.push([off+x,base-d-a*peak*Math.max(0,Math.min(1,x/5,(W-x)/5))])}
+   for(let x=0;x<=W;x+=1.5){const d=depth(b,x),a=Math.min(2.6,d*.27)*settings.texture/100,k=grain(i++ + b.id*997),peak=k>.76?1.2+k*.6:k*.65-.18;points.push([off+x,base-d-a*peak*Math.max(0,Math.min(1,x/5,(W-x)/5))])}
    g.beginPath();g.moveTo(off+2,base+side);
    g.bezierCurveTo(off-over-2,base+side+1,off-over-2,base-1,points[0][0],points[0][1]);
    for(let j=1;j<points.length;j++){const p=points[j-1],q=points[j];g.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2)}
@@ -52,9 +52,12 @@ export default function ChristmasSnow({day,root}){
    g.restore();
   }
   function spawn(y=-6){if(flakes.length>=520)return;flakes.push({x:Math.random()*w,y,r:(.22+Math.random()*.43)*settings.size,v:18+Math.random()*37,vx:(Math.random()-.5)*15,phase:Math.random()*6.28,alpha:.42+Math.random()*.53})}
-  const detect=shakeDetector();
+  const detect=shakeDetector();let previousGravity=null;
   function shake(e){
-   if(document.hidden||reduce.matches||!detect(shakeMagnitude(e.acceleration),performance.now()))return;
+   if(document.hidden||reduce.matches)return;
+   let magnitude=shakeMagnitude(e.acceleration);const a=e.accelerationIncludingGravity;
+   if(a&&[a.x,a.y,a.z].every(Number.isFinite)){if(!magnitude&&previousGravity)magnitude=Math.hypot(a.x-previousGravity.x,a.y-previousGravity.y,a.z-previousGravity.z);previousGravity={x:a.x,y:a.y,z:a.z}}
+   if(!detect(magnitude,performance.now()))return;
    for(const b of bars){const a=b.pile;for(let i=0;i<a.length;i+=5){if(a[i]>1.5&&flakes.length<520)flakes.push({x:b.x+i*b.width/(a.length-1),y:b.y-a[i],r:Math.min(2.8,a[i]*.28),v:35+Math.random()*60,vx:(Math.random()-.5)*90,shed:true,phase:Math.random()*6.28,alpha:.9})}dustAfterShake(a);b.dirty=true;b.drawnAt=-Infinity}
   }
   function draw(t){
@@ -76,9 +79,9 @@ export default function ChristmasSnow({day,root}){
    flakes=flakes.filter(p=>!p.dead&&p.y<h+10);
    ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);frame++;
    ctx.save();ctx.beginPath();ctx.rect(clip.left,Math.max(0,clip.top-16),Math.max(0,clip.right-clip.left),Math.max(0,clip.bottom-clip.top+16));ctx.clip();
-   for(const b of bars){paint(b,t);if(b.layer.width)ctx.drawImage(b.layer,b.x-5,b.y-17,b.layer.width/dpr,b.layer.height/dpr)}
+   for(const b of bars){paint(b,t);if(b.layer.width&&b.drawnAt>0)ctx.drawImage(b.layer,b.x-5,b.y-17,b.layer.width/dpr,b.layer.height/dpr)}
    ctx.restore();
-   for(const p of flakes){ctx.globalAlpha=p.alpha;ctx.fillStyle="#f4f9ff";ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+   if(clip.bottom>clip.top&&clip.right>clip.left)for(const p of flakes){ctx.globalAlpha=p.alpha;ctx.fillStyle="#f4f9ff";ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
   }
   fit();scanBars();for(let i=0;i<Math.min(180,h/4);i++)spawn(Math.random()*h);
   const observer=new MutationObserver(mark);observer.observe(root.current,{childList:true,subtree:true,attributes:true,attributeFilter:["style","class"]});
