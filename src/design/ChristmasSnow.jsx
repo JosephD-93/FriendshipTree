@@ -180,11 +180,16 @@ export default function ChristmasSnow({day,root,view}){
     const ad=depth(a,a.width,true),bd=depth(b,0,true),y=a.y+support(a,a.width),by=b.y+support(b,0);
     if(y<a.bounds.top||y>b.bounds.bottom)continue;
     const at=y-ad,bt=by-bd,p=bridgeProfile(gap,ad,bd,at,bt);
-    const l=Math.min(gap,p.leftReach),r=Math.min(gap,p.rightReach);
     ctx.fillStyle="#eef5fa";
-    // The two overhanging lips grow separately until they meet.
-    if(ad>.35){ctx.beginPath();ctx.moveTo(x,at);ctx.quadraticCurveTo(x+l,at+ad*.2,x+l,at+ad*.5);ctx.quadraticCurveTo(x+l*.6,y,x,y);ctx.closePath();ctx.fill()}
-    if(bd>.35){ctx.beginPath();ctx.moveTo(b.x,bt);ctx.quadraticCurveTo(b.x-r,bt+bd*.2,b.x-r,bt+bd*.5);ctx.quadraticCurveTo(b.x-r*.6,by,b.x,by);ctx.closePath();ctx.fill()}
+    // Render the same half ellipses used by the overlap calculation.
+    // Their visible outlines meet before any connecting snow is painted.
+    function lip(px,top,d,reach,sign){
+     if(d<=.35||reach<=0)return;
+     ctx.beginPath();ctx.moveTo(px,top);
+     for(let j=1;j<=16;j++){const angle=-Math.PI/2+Math.PI*j/16;ctx.lineTo(px+sign*Math.min(gap,reach*Math.cos(angle)),top+d/2+d/2*Math.sin(angle));}
+     ctx.closePath();ctx.fill();
+    }
+    lip(x,at,ad,p.leftReach,1);lip(b.x,bt,bd,p.rightReach,-1);
     if(!p.joined)continue;
     // A rounded U begins thin and deep; extra powder raises the middle
     // toward the interpolated top line, while the underside stays rounded.
