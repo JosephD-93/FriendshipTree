@@ -55,7 +55,13 @@ export function quickConfirmable(row,records,places,limit){
   for(const row of ordered(rows)){const start=row.start*scale;if(start>=end)flush();cluster.push(row);end=Math.max(end,start+16,row.end*scale)}flush();return result;
  }
 
-export const RECONSTRUCTION_JUMPS=Object.freeze([["8",480],["12",720],["16",960],["20",1200],["24",1440]]);
+const majorTimes=new Set([480,720,960,1200,1440]);
+export function reconstructionTimeMarks(dayspan){
+ const end=Math.max(0,Math.min(1440,Number(dayspan)||0));
+ const marks=Array.from({length:Math.ceil(end/30)},(_,i)=>({minute:i*30,major:majorTimes.has(i*30),terminal:false}));
+ if(majorTimes.has(end))marks.push({minute:end,major:true,terminal:true});
+ return marks;
+}
 export function reconstructionColumns(groups=[]){
  return {locations:groups.filter(r=>r.kind==="location"),journeys:groups.filter(r=>r.kind==="journey")};
 }
