@@ -64,6 +64,9 @@ export function bestEstimateDay({day,stays=[],journeys=[],places=[],points=[],wa
   ss=ordered([...ss,{...baseFields,...coords,id:day+":wallet:"+m+":"+id,day,start,end,placeId:id,name,title:name,status:place?"recognised":"unknown",walletEvidence:true,recognitionReason:agrees?"Payment and approximate GPS support this stay":place?"Payment matches a saved merchant; duration estimated":"Merchant notification; location and duration estimated",fragments:stay?.fragments||[]}]);
  }
  ss=applyJournalLocationEvidence({day,stays:ss,journeys:js,statements:journalStatements,points,blocked,limit});
+ // A very short unidentified arrival fragment can belong to the immediately
+ // following saved stay even though it has only one recognised stay anchor.
+ ss=stitchArrivalStays({day,stays:ss,journeys:js,places,points,motion,payments,blocked,limit});
  // Connect matching compatible journey fragments across missing GPS (max 20 min).
  const joined=[];
  for(const j of js){
@@ -111,4 +114,22 @@ export function bestEstimateDay({day,stays=[],journeys=[],places=[],points=[],wa
   }else combined.push(s);
  }
  return {stays:combined,journeys:ordered(js)};
+}
+
+export function stitchArrivalStays({day,stays=[],journeys=[],places=[],points=[],motion=[],payments=[],blocked=()=>false,limit=1440}){
+ const rows=ordered(stays),out=[];
+ for(let i=0;i<rows.length;i++){
+  const u=rows[i],s=rows[i+1],range={start:u.start,end:u.end};
+  if(!s||known(u)||locked(u)||locked(s)||u.walletEvidence||u.photoEvidence||u.journalEvidence||!known(s)||u.end!==s.start||u.end-u.start>10||u.end<=u.start||s.end>limit||blocked({start:u.start,end:s.end})||rows.some(r=>r!==u&&r!==s&&overlaps(r,{start:u.start,end:s.end}))||journeys.some(j=>overlaps(j,range))){out.push(u);continue}
+  const place=places.find(p=>p.id===s.placeId&&p.status==="recognised");
+  const arrival=journeys.filter(j=>j.end===u.start).at(-1);
+  if(!place||!arrival||u.alternatives?.some(p=>p.status==="recognised"&&p.id!==place.id)||u.ambiguous||arrival.to&&!sameName(arrival.to,place.name)){out.push(u);continue}
+  const endpoint=arrival.points?.at(-1),strongEndpoint=hasCoords(place)&&hasCoords(endpoint)&&Number.isFinite(endpoint.accuracy)&&endpoint.accuracy>0&&endpoint.accuracy<=45;
+  const support=!!(arrival.to&&sameName(arrival.to,place.name))||strongEndpoint&&nearby(place,endpoint)||s.wifiEvidence;
+  const conflict=hasCoords(place)&&(hasCoords(u)&&!nearby(place,{...u,accuracy:u.meanAccuracy||u.accuracy||35})||strongEndpoint&&!nearby(place,endpoint)||points.some(p=>hasCoords(p)&&p.t>=at(day,u.start)&&p.t<at(day,u.end)&&p.accuracy>0&&p.accuracy<=45&&!nearby(place,p)));
+  if(!support||conflict||motion.some(m=>["vehicle","car","cycling","running","train","bus"].includes(m.mode)&&m.start<at(day,u.end)&&m.end>at(day,u.start))||payments.some(p=>minute(p.t)>=u.start&&minute(p.t)<u.end&&!sameName(p.merchant,place.name))){out.push(u);continue}
+  out.push({...s,id:day+":arrival-stay:"+s.placeId+":"+u.start+":"+s.end,start:u.start,startMs:undefined,bestEstimate:true,modelInferred:true,siteContinuity:true,estimatedGapMinutes:(s.estimatedGapMinutes||0)+u.end-u.start,recognitionReason:"Short unidentified arrival before matching location evidence; arrival time estimated",fragments:s.fragments?.length?s.fragments:[{start:s.start,end:s.end,source:s.source,placeId:s.placeId}],logged:[...(u.logged||[]),...(s.logged||[])],overlapping:[...(u.overlapping||[]),...(s.overlapping||[])]});
+  i++;
+ }
+ return out;
 }
