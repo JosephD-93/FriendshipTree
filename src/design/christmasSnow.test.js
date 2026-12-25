@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS} from "./christmasSnow.js";
+import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,roofCling} from "./christmasSnow.js";
 test("snow only activates on Christmas dates and can be disabled",()=>{
  assert.equal(christmasDay("2026-12-25"),true);assert.equal(christmasDay("2026-12-24"),false);assert.equal(christmasDay("2026-12-26"),false);
  assert.equal(snowEnabled({getItem:()=>null}),true);assert.equal(snowEnabled({getItem:()=>"off"}),false);
@@ -27,4 +27,18 @@ test("nearby toolbar buttons join only once both have accumulated powder",()=>{
  assert.equal(snowBridge(a,{...b,group:null}),0);
  assert.ok(snowBridge(a,{...b,mean:3})<snowBridge(a,b));
  assert.equal(SCROLL_SETTLE_MS,180);
+});
+
+test("selected tab roof follows full page width and only the selected raised tab",()=>{
+ const page={left:0,right:360},tab={left:72,right:140,top:20,bottom:60};
+ const r=notebookRoof(page,tab);
+ assert.deepEqual(r.segments,[{part:"left",x:0,y:60,width:72},{part:"top",x:72,y:20,width:68},{part:"right",x:140,y:60,width:220}]);
+ assert.equal(r.segments.reduce((n,p)=>n+p.width,0),360);
+ assert.deepEqual(notebookRoof(page,{...tab,left:0,right:68}).segments.map(p=>p.part),["top","right"]);
+ assert.deepEqual(notebookRoof(page,{...tab,left:292,right:360}).segments.map(p=>p.part),["left","top"]);
+ assert.equal(notebookRoof(page,{...tab,right:72}),null);
+ assert.ok(cornerPowder(6,0,60)>cornerPowder(6,30,60));
+ assert.equal(cornerPowder(6,30,60),6);
+ assert.equal(cornerPowder(0,0,60),0);
+ assert.ok(roofCling(12)<=2.8);
 });
