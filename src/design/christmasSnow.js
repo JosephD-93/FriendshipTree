@@ -65,3 +65,14 @@ export function driftDepth(depth,distance){
 export function releasedSnowCount(before,after,spacing){
  return Math.min(9,Math.max(0,Math.round((before-after)*spacing/4)));
 }
+
+// Each cap grows a rounded lateral lip. A bridge cannot exist before
+// those lips intersect in both horizontal reach and vertical extent.
+export function bridgeProfile(gap,leftDepth,rightDepth,leftTop,rightTop){
+ const a=Math.max(0,leftDepth),b=Math.max(0,rightDepth);
+ const l=a*.65,r=b*.65;
+ const overlap=l+r-gap,vertical=Math.min(leftTop+a,rightTop+b)-Math.max(leftTop,rightTop);
+ const joined=gap>0&&gap<=12&&a>.35&&b>.35&&overlap>0&&vertical>0;
+ const fill=joined?clamp(overlap/7,0,1):0;
+ return {leftReach:l,rightReach:r,joined,fill,sag:joined?Math.min(gap*.8,vertical*.8)*(1-fill):0,thickness:joined?Math.min(vertical,Math.max(.2,overlap*.8)):0};
+}
