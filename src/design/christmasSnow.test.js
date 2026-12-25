@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,SNOW_REBUILD_MS,snowAccumulationGate,notebookRoof,cornerPowder,roofCling,snowSupport,snowRuns,driftDepth,releasedSnowCount,bridgeProfile,snowmanReactionFrame,snowmanBurialStrength,snowmanMound,SNOWMAN_HOLD_MS,SNOWMAN_RECOVER_MS} from "./christmasSnow.js";
+import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,SNOW_REBUILD_MS,snowAccumulationGate,notebookRoof,cornerPowder,roofCling,snowSupport,snowRuns,driftDepth,releasedSnowCount,bridgeProfile,snowmanReactionFrame,snowmanBurialStrength,snowmanMound,SNOWMAN_HOLD_MS,SNOWMAN_RECOVER_MS,snowAnimationClock,continuousBridgeProfile} from "./christmasSnow.js";
 test("snow only activates on Christmas dates and can be disabled",()=>{
  assert.equal(christmasDay("2026-12-25"),true);assert.equal(christmasDay("2026-12-24"),false);assert.equal(christmasDay("2026-12-26"),false);
  assert.equal(snowEnabled({getItem:()=>null}),true);assert.equal(snowEnabled({getItem:()=>"off"}),false);
@@ -121,4 +121,17 @@ test("long shake progressively removes the mound after the heavy snowfall and bl
  const frames=[0,200,600,1000,1300].map(ms=>snowmanReactionFrame(30000,SNOWMAN_HOLD_MS+ms,1));
  for(let i=1;i<frames.length;i++)assert.ok(frames[i].burial<frames[i-1].burial);
  assert.equal(snowmanReactionFrame(30000,SNOWMAN_HOLD_MS+SNOWMAN_RECOVER_MS,1).burial,0);
+});
+
+test("modal pause freezes animation time, including recovery and accumulation deadlines",()=>{
+ const c=snowAnimationClock();assert.equal(c.sample(100,false),0);assert.equal(c.sample(200,false),100);
+ assert.equal(c.sample(250,true),100);assert.equal(c.sample(10000,true),100);assert.equal(c.now(15000),100);
+ assert.equal(c.sample(20000,false),100);assert.equal(c.sample(20100,false),200);
+});
+test("continuous roof fills even when capped edge snow is shallow",()=>{
+ const initial=continuousBridgeProfile(10,3,3,5,5,6,6,0,0);
+ const full=continuousBridgeProfile(10,3,3,5,5,6,6,13,1);
+ assert.equal(initial.joined,false);assert.ok(full.joined);assert.equal(full.fill,1);assert.equal(full.sag,0);assert.ok(full.thickness>0);
+ assert.equal(continuousBridgeProfile(10,0,0,5,5,0,6,14,1).joined,false);
+ assert.equal(continuousBridgeProfile(15,3,3,5,5,6,6,14,1).joined,false);
 });

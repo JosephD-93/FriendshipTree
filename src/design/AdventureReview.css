@@ -178,3 +178,5 @@
 .ft-adventure-dialog.recon-full>*+*{margin-top:0}
 .ft-adventure-dialog.recon-full .ft-adventure-editor-sheet{inset:auto 0 env(safe-area-inset-bottom,0px) 0;width:100%;max-height:65dvh;border-radius:18px 18px 0 0}
 @media(min-width:850px){.ft-adventure-dialog.recon-full .ft-adventure-editor-sheet{inset:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px) auto;width:min(42vw,600px);max-height:none;border-radius:16px 0 0 16px}}
+
+.ft-adventure-dialog .ft-map-info-toggle{display:inline-grid;place-items:center;flex:0 0 auto;padding:6px;border-radius:50%;aspect-ratio:1;color:var(--loc-text)}.ft-map-info-content:not([hidden]){display:grid;gap:5px;padding:7px 9px;border:1px solid var(--loc-grid);border-radius:10px}.ft-map-info-content[hidden]{display:none!important}.ft-map-attribution{display:block;text-align:right;font-size:9px!important;opacity:.65}.ft-adventure-dialog .ft-map-primary-tools{gap:4px;flex-wrap:wrap}
