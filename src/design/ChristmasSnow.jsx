@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
-import {SNOW_KEY,SNOW_EVENT,SNOW_DEFAULTS,christmasDay,snowEnabled,clamp,grain,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowBridge,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,snowSupport,snowRuns,driftDepth,releasedSnowCount} from "./christmasSnow.js";
+import {SNOW_KEY,SNOW_EVENT,SNOW_DEFAULTS,christmasDay,snowEnabled,clamp,grain,snowDepth,addPowder,shakeMagnitude,shakeDetector,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,snowSupport,snowRuns,driftDepth,bridgeProfile} from "./christmasSnow.js";
 export function useChristmasSnow(){const [enabled,setEnabled]=useState(snowEnabled);useEffect(()=>{const refresh=e=>{if(e.type!=="storage"||!e.key||e.key===SNOW_KEY)setEnabled(snowEnabled())};window.addEventListener(SNOW_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(SNOW_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);return enabled}
 const SURFACES=".ft-daily-tool-row>button,.ft-daily-tool-row>.ft-adventure-split,.ft-daily-inline-date>button,[aria-label='Daily intentions and review']>button,[data-ft-snow-surface],.ft-daily-timed-card,.ft-daily-timed-sleep,.ft-watch-timed-bar,.ft-condensed-title,.ft-daily-location-stay,.ft-daily-journey,.ft-daily-early-button,.ft-daily-food-marker,.ft-school-day-card";
 export default function ChristmasSnow({day,root,view}){
@@ -13,7 +13,7 @@ export default function ChristmasSnow({day,root,view}){
   const settings=SNOW_DEFAULTS,reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
   const states=new WeakMap();let bars=[],flakes=[],w=0,h=0,dpr=1,raf=0,scan=0,dirty=true,last=0,carry=0,lastDraw=0,frame=0,serial=0;
   let clip={left:0,top:0,right:0,bottom:0};
-  const moving=new Map(),roofParts=new Map();let roof=null,shakeUntil=0;
+  const moving=new Map(),roofParts=new Map();let roof=null,shakeUntil=0,manReaction=0,manSnow=0,manReleased=false,navRect=null,manX=0;
   const isMoving=node=>[...moving.keys()].some(target=>target.contains(node));
   const scrollBounds=node=>{const c={...clip};for(let p=node.parentElement;p&&p!==scope;p=p.parentElement){if(p.matches(".ft-calendar-scroll,.ft-daily-planner-timetable,.ft-daily-planner-options")){const r=p.getBoundingClientRect();c.left=Math.max(c.left,r.left);c.right=Math.min(c.right,r.right);c.top=Math.max(c.top,r.top);c.bottom=Math.min(c.bottom,r.bottom)}}return c};
   const mark=()=>{dirty=true};
@@ -27,6 +27,12 @@ export default function ChristmasSnow({day,root,view}){
    const rect=scope.getBoundingClientRect();if(!rect){bars=[];return}
    clip={left:Math.max(0,rect.left),top:Math.max(0,rect.top),right:Math.min(w,rect.right),bottom:Math.min(h,rect.bottom)};
    const next=[];
+   const nav=document.querySelector(".ft-bottom-tabs");
+   navRect=null;
+   if(nav&&!window.matchMedia("(orientation: landscape)").matches){
+    const n=nav.getBoundingClientRect(),tab=[...nav.querySelectorAll("button")].find(e=>e.textContent.trim()==="Calendar"||e.getAttribute("aria-label")==="Calendar");
+    if(n.width>0&&n.height>0){navRect=n;const tr=tab?.getBoundingClientRect();manX=tr?(tr.left+tr.right)/2:n.left+n.width*.375;}
+   }
    const tab=scope.querySelector(".ft-cal-tabs button[aria-current=page]");
    roof=tab?notebookRoof({left:clip.left,right:clip.right},tab.getBoundingClientRect()):null;
    if(roof)for(const segment of roof.segments){
@@ -97,38 +103,49 @@ export default function ChristmasSnow({day,root,view}){
   }
   function spawn(y=-6){if(flakes.length>=520)return;flakes.push({x:Math.random()*w,y,r:(.22+Math.random()*.43)*settings.size,v:18+Math.random()*37,vx:(Math.random()-.5)*15,phase:Math.random()*6.28,alpha:.42+Math.random()*.53})}
   const detect=shakeDetector();let previousGravity=null;
+  // Emit a volume-weighted shower from each occupied sample, shared by
+  // scroll and shake. Subpixel amounts are sampled probabilistically.
+  function shedSurfaces(list,retained,reason,now){
+   const sources=[];let total=0;
+   for(const b of list){
+    const a=b.pile,shown=b.visible||a,spacing=b.width/(a.length-1);
+    for(let i=0;i<a.length;i++){
+     const x=i*spacing,d=depth(b,x,true),lost=Math.max(0,shown[i]-a[i]*retained)*spacing;
+     if(lost<=0)continue;
+     total+=lost;sources.push({b,x,d,lost,spacing});
+    }
+    for(let i=0;i<a.length;i++)a[i]*=retained;
+    b.visible?.set(a);b.mean=a.reduce((sum,v)=>sum+v,0)/a.length;b.dirty=true;b.drawnAt=-Infinity;
+   }
+   // Preserve relative origin weights even when the particle budget is hit.
+   const budget=Math.min(Math.max(0,1100-flakes.length),Math.round(total/3));
+   let accumulated=0,emitted=0;
+   for(const {b,x,d,lost,spacing} of sources){
+    accumulated+=lost;
+    const target=total?Math.round(budget*accumulated/total):0;
+    while(emitted<target){
+     const local=clamp(x+(Math.random()-.5)*spacing,0,b.width);
+     flakes.push({x:b.x+local,y:b.y+support(b,x)-Math.random()*d,r:.55+Math.random()*1.8,v:22+Math.random()*65,vx:(Math.random()-.5)*(reason==="shake"?100:48),shed:true,phase:Math.random()*6.28,alpha:.7+Math.random()*.3});
+     emitted++;
+    }
+   }
+   if(total>0)shakeUntil=Math.max(shakeUntil,now+450);
+   if(reason==="shake"&&total>0&&navRect){manReaction=now;manSnow=clamp(total/1800,0,1);manReleased=false;}
+  }
   function shake(e){
    if(document.hidden||reduce.matches)return;
    let magnitude=shakeMagnitude(e.acceleration);const a=e.accelerationIncludingGravity;
    if(a&&[a.x,a.y,a.z].every(Number.isFinite)){if(previousGravity)magnitude=Math.max(magnitude,Math.hypot(a.x-previousGravity.x,a.y-previousGravity.y,a.z-previousGravity.z));previousGravity={x:a.x,y:a.y,z:a.z}}
-   if(!detect(magnitude,performance.now()))return;
-   shakeUntil=performance.now()+650;
-   for(const b of bars){
-    const a=b.pile,shown=b.visible||a,spacing=b.width/(a.length-1);
-    for(let i=0;i<a.length;i++){
-     const x=i*spacing,d=depth(b,x,true),count=releasedSnowCount(shown[i],a[i]*.10,spacing);
-     for(let j=0;j<count&&flakes.length<950;j++){
-      const px=b.x+clamp(x+(Math.random()-.5)*spacing,0,b.width);
-      flakes.push({x:px,y:b.y+support(b,x)-Math.random()*d,r:.65+Math.random()*1.75,v:10+Math.random()*65,vx:(Math.random()-.5)*115,shed:true,phase:Math.random()*6.28,alpha:.65+Math.random()*.35});
-     }
-    }
-    dustAfterShake(a);if(b.visible)b.visible.set(a);b.dirty=true;b.drawnAt=-Infinity;
-   }
+   const now=performance.now();if(!detect(magnitude,now))return;
+   shedSurfaces(bars,.10,"shake",now);
   }
   function onScroll(e){
    const target=e.target;if(!(target instanceof Element)||!scope.contains(target))return;
    const now=performance.now();
    if(!moving.has(target)){
-    for(const b of bars){if(!target.contains(b.node))continue;
-     const mean=b.pile.reduce((sum,v)=>sum+v,0)/b.pile.length;
-     if(mean>.5)for(let k=0;k<Math.min(7,Math.ceil(b.width/30))&&flakes.length<520;k++){
-      const x=b.x+Math.random()*b.width;flakes.push({x,y:b.y-depth(b,x-b.x),r:.5+Math.random()*Math.min(2,mean*.3),v:40+Math.random()*70,vx:(Math.random()-.5)*35,shed:true,phase:Math.random()*6.28,alpha:.85});
-     }
-     b.pile.fill(0);b.visible?.fill(0);b.mean=0;b.dirty=true;b.drawnAt=0;
-    }
-    // Drop moving caps immediately; leave fixed header snow untouched.
-    bars=bars.filter(b=>!target.contains(b.node));
-    dirty=true;
+    const affected=bars.filter(b=>target.contains(b.node));
+    shedSurfaces(affected,0,"scroll",now);
+    bars=bars.filter(b=>!target.contains(b.node));dirty=true;
    }
    moving.set(target,now+SCROLL_SETTLE_MS);
   }
@@ -156,17 +173,56 @@ export default function ChristmasSnow({day,root,view}){
    ctx.restore();
   }
   function drawBridges(){
-   const row=bars.filter(b=>b.group&&b.mean>2.5).sort((a,b)=>a.y-b.y||a.x-b.x);
+   const row=bars.filter(b=>b.group).sort((a,b)=>a.y-b.y||a.x-b.x);
    for(let i=1;i<row.length;i++){
-    const a=row[i-1],b=row[i],gate=snowBridge(a,b);if(gate<=0)continue;
-    const ad=depth(a,a.width,true),bd=depth(b,0,true),gap=b.x-(a.x+a.width);
-    const d=Math.min(ad,bd),reach=clamp((d-Math.max(1,gap*.35))/3,0,1);
-    if(reach<=0)continue;
-    const x=a.x+a.width,y=a.y+support(a,a.width),by=b.y+support(b,0),mid=x+gap/2;
+    const a=row[i-1],b=row[i],x=a.x+a.width,gap=b.x-x;
+    if(a.group!==b.group||Math.abs(a.y-b.y)>2||gap<=0||gap>12)continue;
+    const ad=depth(a,a.width,true),bd=depth(b,0,true),y=a.y+support(a,a.width),by=b.y+support(b,0);
     if(y<a.bounds.top||y>b.bounds.bottom)continue;
-    const thickness=Math.min(d,gate+2)*reach;
-    ctx.fillStyle="#eef5fa";ctx.beginPath();ctx.moveTo(x,y-ad);ctx.quadraticCurveTo(mid,(y+by)/2-thickness,b.x,by-bd);ctx.lineTo(b.x,by-bd+thickness);ctx.quadraticCurveTo(mid,(y+by)/2-thickness*.15,x,y-ad+thickness);ctx.closePath();ctx.fill();
+    const at=y-ad,bt=by-bd,p=bridgeProfile(gap,ad,bd,at,bt);
+    const l=Math.min(gap,p.leftReach),r=Math.min(gap,p.rightReach);
+    ctx.fillStyle="#eef5fa";
+    // The two overhanging lips grow separately until they meet.
+    if(ad>.35){ctx.beginPath();ctx.moveTo(x,at);ctx.quadraticCurveTo(x+l,at+ad*.2,x+l,at+ad*.5);ctx.quadraticCurveTo(x+l*.6,y,x,y);ctx.closePath();ctx.fill()}
+    if(bd>.35){ctx.beginPath();ctx.moveTo(b.x,bt);ctx.quadraticCurveTo(b.x-r,bt+bd*.2,b.x-r,bt+bd*.5);ctx.quadraticCurveTo(b.x-r*.6,by,b.x,by);ctx.closePath();ctx.fill()}
+    if(!p.joined)continue;
+    // A rounded U begins thin and deep; extra powder raises the middle
+    // toward the interpolated top line, while the underside stays rounded.
+    ctx.beginPath();ctx.moveTo(x,at);
+    for(let j=1;j<=16;j++){
+     const u=j/16,arch=Math.sin(Math.PI*u),rough=(grain(j+a.id*113+b.id*17)-.5)*.6*arch*p.fill;
+     ctx.lineTo(x+gap*u,at+(bt-at)*u+p.sag*arch+rough);
+    }
+    ctx.lineTo(b.x,bt+p.thickness);
+    for(let j=15;j>=0;j--){const u=j/16;ctx.lineTo(x+gap*u,at+(bt-at)*u+p.sag*Math.sin(Math.PI*u)+p.thickness)}
+    ctx.closePath();ctx.fill();
    }
+  }
+  function drawSnowman(t){
+   if(!navRect)return;
+   const {left,right,top}=navRect,x=manX;
+   // Persistent snowy ledge, with a little uneven powder along the navbar.
+   ctx.fillStyle="#eef5fb";ctx.beginPath();ctx.moveTo(left,top);
+   for(let px=left;px<=right;px+=2)ctx.lineTo(px,top-1.3-grain(Math.floor(px/3)+89)*1.7);
+   ctx.lineTo(right,top);ctx.closePath();ctx.fill();
+   const elapsed=manReaction?t-manReaction:Infinity;
+   const burial=elapsed<550?clamp(elapsed/550,0,1)*manSnow:elapsed<1150?manSnow:elapsed<1850?manSnow*(1-clamp((elapsed-1150)/700,0,1)):0;
+   const shiver=elapsed>=1150&&elapsed<1850?Math.sin(elapsed*.065)*2.5:0;
+   if(elapsed>=1250&&elapsed<1850&&!manReleased){
+    manReleased=true;
+    for(let i=0;i<Math.round(65*manSnow)&&flakes.length<1100;i++)flakes.push({x:x+(Math.random()-.5)*25,y:top-6-Math.random()*25,r:.7+Math.random()*1.4,v:15+Math.random()*35,vx:(Math.random()-.5)*110,shed:true,phase:Math.random()*6.28,alpha:.9});
+   }
+   ctx.save();ctx.translate(x+shiver,top-1);
+   const ball=(cx,cy,r)=>{ctx.fillStyle="#f4f8fc";ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#b7cddd";ctx.lineWidth=.55;ctx.stroke()};
+   ctx.strokeStyle="#95694a";ctx.lineWidth=1.4;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-6,-15);ctx.lineTo(-15,-23);ctx.lineTo(-16,-27);ctx.moveTo(-15,-23);ctx.lineTo(-19,-23);ctx.moveTo(6,-15);ctx.lineTo(15,-23);ctx.lineTo(17,-27);ctx.moveTo(15,-23);ctx.lineTo(19,-22);ctx.stroke();
+   ball(0,-9,9);ball(0,-19,7);ball(0,-29,6);
+   ctx.fillStyle="#397c80";ctx.fillRect(-6,-24,12,2.7);ctx.fillRect(3,-24,2.8,7);
+   ctx.fillStyle="#263c4b";for(const cy of [-15,-10,-5]){ctx.beginPath();ctx.arc(0,cy,1,0,Math.PI*2);ctx.fill()}
+   if(burial>0){const reach=9+10*burial,height=9+17*burial;ctx.fillStyle="#edf5fa";ctx.beginPath();ctx.moveTo(-reach,0);ctx.quadraticCurveTo(-reach-1,-5,-reach*.7,-height*.52);ctx.quadraticCurveTo(-6,-height*.72,-3,-height);ctx.quadraticCurveTo(2,-height-2,6,-height*.83);ctx.quadraticCurveTo(reach*.78,-height*.6,reach,0);ctx.closePath();ctx.fill()}
+   const blink=(elapsed>660&&elapsed<760)||(elapsed>880&&elapsed<980);
+   ctx.fillStyle="#263c4b";for(const ex of [-2.1,2.1]){ctx.beginPath();ctx.ellipse(ex,-30.5,blink?1.1:.85,blink?.22:1.1,0,0,Math.PI*2);ctx.fill()}
+   ctx.fillStyle="#e99543";ctx.beginPath();ctx.moveTo(0,-29);ctx.lineTo(5,-27.7);ctx.lineTo(0,-27);ctx.closePath();ctx.fill();
+   ctx.restore();
   }
   function draw(t){
    raf=requestAnimationFrame(draw);
@@ -192,6 +248,7 @@ export default function ChristmasSnow({day,root,view}){
    drawRoof();drawBridges();
    for(const b of bars){if(!b.layer.width||b.drawnAt<=0||b.y<b.bounds.top||b.y>b.bounds.bottom)continue;const c=b.bounds;ctx.save();ctx.beginPath();ctx.rect(c.left,Math.max(0,c.top-16),Math.max(0,c.right-c.left),Math.max(0,c.bottom-c.top+16));ctx.clip();ctx.drawImage(b.layer,b.x,b.y-26,b.layer.width/dpr,b.layer.height/dpr);ctx.restore()}
    ctx.restore();
+   drawSnowman(t);
    if(clip.bottom>clip.top&&clip.right>clip.left)for(const p of flakes){ctx.globalAlpha=p.alpha;ctx.fillStyle="#f4f9ff";ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
   }
   fit();scanBars();for(let i=0;i<Math.min(180,h/4);i++)spawn(Math.random()*h);
