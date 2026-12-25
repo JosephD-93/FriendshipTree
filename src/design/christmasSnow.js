@@ -22,6 +22,12 @@ export function snowBridge(a,b){
  return Math.min(8,depth*.7)*clamp((depth-2.5)/2,0,1);
 }
 export const SCROLL_SETTLE_MS=180;
+export const SNOW_REBUILD_MS=4000;
+export function snowAccumulationGate(delay=SNOW_REBUILD_MS){
+ let until=-Infinity;const dragging=new Set();
+ const pause=t=>{until=Math.max(until,t+delay)};
+ return {pause,begin:id=>dragging.add(id),end:(id,t)=>{if(dragging.delete(id))pause(t)},clear:t=>{if(dragging.size){dragging.clear();pause(t)}},canSettle:t=>dragging.size===0&&t>=until};
+}
 
 // The selected notebook tab is an elevation in the page's top silhouette.
 // Inactive tabs are not snow surfaces: only the page-height shoulders below

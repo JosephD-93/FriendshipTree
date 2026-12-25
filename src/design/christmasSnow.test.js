@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,roofCling,snowSupport,snowRuns,driftDepth,releasedSnowCount,bridgeProfile,snowmanReactionFrame} from "./christmasSnow.js";
+import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,SNOW_REBUILD_MS,snowAccumulationGate,notebookRoof,cornerPowder,roofCling,snowSupport,snowRuns,driftDepth,releasedSnowCount,bridgeProfile,snowmanReactionFrame} from "./christmasSnow.js";
 test("snow only activates on Christmas dates and can be disabled",()=>{
  assert.equal(christmasDay("2026-12-25"),true);assert.equal(christmasDay("2026-12-24"),false);assert.equal(christmasDay("2026-12-26"),false);
  assert.equal(snowEnabled({getItem:()=>null}),true);assert.equal(snowEnabled({getItem:()=>"off"}),false);
@@ -96,4 +96,11 @@ test("short showers cannot cut the burial or startled hold short",()=>{
  assert.equal(snowmanReactionFrame(2750,2750,1).recovering,true);
  assert.equal(snowmanReactionFrame(10000,Infinity,1).recovering,false);
  assert.equal(snowmanReactionFrame(Infinity,Infinity,1).done,true);
+});
+
+test("snow rebuild waits four seconds after shake or final scroll and never settles during a drag",()=>{
+ const g=snowAccumulationGate();assert.equal(SNOW_REBUILD_MS,4000);assert.equal(g.canSettle(0),true);
+ g.pause(100);assert.equal(g.canSettle(4099),false);assert.equal(g.canSettle(4100),true);
+ g.begin(1);g.pause(5000);assert.equal(g.canSettle(10000),false);g.begin(2);g.end(1,11000);assert.equal(g.canSettle(16000),false);g.end(2,16000);g.pause(16500);assert.equal(g.canSettle(20499),false);assert.equal(g.canSettle(20500),true);
+ g.end(99,22000);assert.equal(g.canSettle(22000),true);g.begin(3);g.clear(23000);assert.equal(g.canSettle(26999),false);assert.equal(g.canSettle(27000),true);
 });

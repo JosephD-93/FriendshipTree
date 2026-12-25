@@ -71,3 +71,19 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .ft-bottom-tab,.ft-drive-sync-shortcut,.ft-design-dialog-header>button,.ft-daily-actions-head>button,.ft-daily-sleep-overlay>section>header>button,.ft-location-dialog>header>button{min-width:var(--ft-ui-touch,48px);min-height:var(--ft-ui-touch,48px)}
 .ft-overview-category-grid .ft-overview-section-tab{min-height:var(--ft-ui-touch,48px)}
 .ft-overview-category-grid{grid-template-columns:repeat(auto-fit,minmax(var(--ft-ui-touch,48px),1fr))}
+
+/* Disclosure controls share the filled, rounded JourneyArrow tip. */
+:root{--ft-disclosure-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath d='M2%201.5%20H12%20Q13.5%201.5%2012.6%202.8%20L8.1%208.8%20Q7%2010%205.9%208.8%20L1.4%202.8%20Q.5%201.5%202%201.5%20Z'/%3E%3C/svg%3E")}
+details>summary{list-style:none;cursor:pointer}
+details>summary::-webkit-details-marker{display:none}
+details>summary::marker{content:""}
+details>summary::before{content:"";display:inline-block;vertical-align:middle;width:12px;height:9px;margin-inline-end:7px;flex:none;background:currentColor;-webkit-mask:var(--ft-disclosure-mask) center/contain no-repeat;mask:var(--ft-disclosure-mask) center/contain no-repeat;transform:rotate(-90deg)}
+details[open]>summary::before{transform:none}
+svg.lucide-chevron-down,svg.lucide-chevron-up{background:currentColor;-webkit-mask:var(--ft-disclosure-mask) center/65% auto no-repeat;mask:var(--ft-disclosure-mask) center/65% auto no-repeat}
+svg.lucide-chevron-up{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath transform='rotate(180%207%205)' d='M2%201.5%20H12%20Q13.5%201.5%2012.6%202.8%20L8.1%208.8%20Q7%2010%205.9%208.8%20L1.4%202.8%20Q.5%201.5%202%201.5%20Z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath transform='rotate(180%207%205)' d='M2%201.5%20H12%20Q13.5%201.5%2012.6%202.8%20L8.1%208.8%20Q7%2010%205.9%208.8%20L1.4%202.8%20Q.5%201.5%202%201.5%20Z'/%3E%3C/svg%3E")}
+svg.lucide-chevron-down>*,svg.lucide-chevron-up>*{visibility:hidden}
+select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;padding-inline-end:30px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 10'%3E%3Cpath fill='%238FA6B9' d='M2%201.5%20H12%20Q13.5%201.5%2012.6%202.8%20L8.1%208.8%20Q7%2010%205.9%208.8%20L1.4%202.8%20Q.5%201.5%202%201.5%20Z'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important;background-size:12px 9px!important}
+.ft-life-area-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ft-life-area-chip{font:inherit;cursor:pointer;border:1px solid var(--ft-ui-grid,currentColor);border-radius:var(--ft-ui-radius,10px);min-height:36px;padding:6px 10px;background:var(--ft-ui-surface,transparent);color:var(--ft-ui-text,inherit)}
+.ft-life-area-chip[aria-pressed=true],.ft-life-area-tag{border-color:var(--area-colour);background:color-mix(in srgb,var(--area-colour) 28%,var(--ft-ui-surface,#20354b));color:var(--ft-ui-text,inherit)}
+.ft-life-area-tag{border:1px solid var(--area-colour);border-radius:var(--ft-ui-radius-small,6px);padding:2px 6px;font-size:var(--ft-ui-caption,12px)}

@@ -10,6 +10,7 @@ export function JourneyModeIcon({mode,size=18,className=""}){
  }
  const Icon=transport[mode]||ArrowDown;return <Icon size={size} className={className} aria-hidden="true" strokeWidth={1.8}/>;
 }
+export function RoundedArrowhead({expanded=false,size=14}){return <svg width={size} height={size*10/14} viewBox="0 0 14 10" fill="currentColor" aria-hidden="true" focusable="false" style={{display:"inline-block",flexShrink:0,transform:expanded?"rotate(180deg)":undefined}}><path d="M2 1.5 H12 Q13.5 1.5 12.6 2.8 L8.1 8.8 Q7 10 5.9 8.8 L1.4 2.8 Q.5 1.5 2 1.5 Z"/></svg>}
 export function JourneyArrow({mode="unknown",height}){
  const {showIcon,short}=journeyArrowLayout(mode,height);
  return <span className={"ft-journey-arrow"+(showIcon?" has-mode":"")+(short?" short":"")} aria-hidden="true">
