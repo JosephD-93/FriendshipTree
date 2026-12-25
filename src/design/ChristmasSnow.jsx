@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
-import {SNOW_KEY,SNOW_EVENT,SNOW_DEFAULTS,christmasDay,snowEnabled,clamp,grain,snowDepth,addPowder,shakeMagnitude,shakeDetector,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,snowSupport,snowRuns,driftDepth,bridgeProfile,snowmanReactionFrame} from "./christmasSnow.js";
+import {SNOW_KEY,SNOW_EVENT,SNOW_DEFAULTS,christmasDay,snowEnabled,clamp,grain,snowDepth,addPowder,shakeMagnitude,shakeDetector,SCROLL_SETTLE_MS,snowAccumulationGate,notebookRoof,cornerPowder,snowSupport,snowRuns,driftDepth,bridgeProfile,snowmanReactionFrame} from "./christmasSnow.js";
 export function useChristmasSnow(){const [enabled,setEnabled]=useState(snowEnabled);useEffect(()=>{const refresh=e=>{if(e.type!=="storage"||!e.key||e.key===SNOW_KEY)setEnabled(snowEnabled())};window.addEventListener(SNOW_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(SNOW_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);return enabled}
 const SURFACES=".ft-daily-tool-row>button,.ft-daily-tool-row>.ft-adventure-split,.ft-daily-inline-date>button,[aria-label='Daily intentions and review']>button,[data-ft-snow-surface],.ft-daily-timed-card,.ft-daily-timed-sleep,.ft-watch-timed-bar,.ft-condensed-title,.ft-daily-location-stay,.ft-daily-journey,.ft-daily-early-button,.ft-daily-food-marker,.ft-school-day-card";
 export default function ChristmasSnow({day,root,view}){
@@ -13,7 +13,7 @@ export default function ChristmasSnow({day,root,view}){
   const settings=SNOW_DEFAULTS,reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
   const states=new WeakMap();let bars=[],flakes=[],w=0,h=0,dpr=1,raf=0,scan=0,dirty=true,last=0,carry=0,lastDraw=0,frame=0,serial=0;
   let clip={left:0,top:0,right:0,bottom:0};
-  const moving=new Map(),roofParts=new Map();let roof=null,shakeUntil=0,manReaction=null,manCleared=null,manSnow=0,manReleased=false,navRect=null,manX=0;
+  const moving=new Map(),roofParts=new Map(),settling=snowAccumulationGate(),touchStarts=new Map();let roof=null,manReaction=null,manCleared=null,manSnow=0,manReleased=false,navRect=null,manX=0;
   const isMoving=node=>[...moving.keys()].some(target=>target.contains(node));
   const scrollBounds=node=>{const c={...clip};for(let p=node.parentElement;p&&p!==scope;p=p.parentElement){if(p.matches(".ft-calendar-scroll,.ft-daily-planner-timetable,.ft-daily-planner-options")){const r=p.getBoundingClientRect();c.left=Math.max(c.left,r.left);c.right=Math.min(c.right,r.right);c.top=Math.max(c.top,r.top);c.bottom=Math.min(c.bottom,r.bottom)}}return c};
   const mark=()=>{dirty=true};
@@ -129,7 +129,7 @@ export default function ChristmasSnow({day,root,view}){
      emitted++;
     }
    }
-   if(total>0)shakeUntil=Math.max(shakeUntil,now+450);
+   if(total>0)settling.pause(now);
    if(reason==="shake"&&total>0&&navRect){
     const strength=clamp(total/1800,0,1);
     if(manReaction===null||manReleased){manReaction=now;manSnow=strength;}
@@ -142,11 +142,12 @@ export default function ChristmasSnow({day,root,view}){
    let magnitude=shakeMagnitude(e.acceleration);const a=e.accelerationIncludingGravity;
    if(a&&[a.x,a.y,a.z].every(Number.isFinite)){if(previousGravity)magnitude=Math.max(magnitude,Math.hypot(a.x-previousGravity.x,a.y-previousGravity.y,a.z-previousGravity.z));previousGravity={x:a.x,y:a.y,z:a.z}}
    const now=performance.now();if(!detect(magnitude,now))return;
-   shedSurfaces(bars,.10,"shake",now);
+   settling.pause(now);shedSurfaces(bars,.10,"shake",now);
   }
   function onScroll(e){
    const target=e.target;if(!(target instanceof Element)||!scope.contains(target))return;
    const now=performance.now();
+   settling.pause(now);
    if(!moving.has(target)){
     const affected=bars.filter(b=>target.contains(b.node));
     shedSurfaces(affected,0,"scroll",now);
@@ -154,6 +155,11 @@ export default function ChristmasSnow({day,root,view}){
    }
    moving.set(target,now+SCROLL_SETTLE_MS);
   }
+  // Track touch through native panning, even when pointer events cancel.
+  function touchStart(e){if(!scope.contains(e.target))return;for(const p of e.changedTouches)touchStarts.set(p.identifier,{x:p.clientX,y:p.clientY})}
+  function touchMove(e){for(const p of e.changedTouches){const start=touchStarts.get(p.identifier);if(start&&Math.hypot(p.clientX-start.x,p.clientY-start.y)>4)settling.begin(p.identifier)}}
+  function touchEnd(e){for(const p of e.changedTouches){touchStarts.delete(p.identifier);settling.end(p.identifier,performance.now())}}
+  function clearTouches(){touchStarts.clear();settling.clear(performance.now())}
   // Grow the selected tab's vertical outline locally. The feet grow
   // upwards from the horizontal shoulders, rather than forming icicles.
   function drawRoof(){
@@ -251,7 +257,7 @@ export default function ChristmasSnow({day,root,view}){
    for(const p of flakes){
     const prev=p.y;p.x+=(p.vx+Math.sin(t*.0016+p.phase)*9)*dt;if(p.shed)p.v+=dt*185;p.y+=p.v*dt;
     if(p.x<-5)p.x=w+4;if(p.x>w+5)p.x=-4;
-    if(!p.shed&&t>=shakeUntil)for(const b of bars){
+    if(!p.shed&&settling.canSettle(t))for(const b of bars){
      if(p.x<b.x||p.x>b.x+b.width||b.y<b.bounds.top||b.y>b.bounds.bottom||p.x<b.bounds.left||p.x>b.bounds.right)continue;
      const i=clamp(Math.round((p.x-b.x)/b.width*(b.pile.length-1)),0,b.pile.length-1),surface=b.y+support(b,p.x-b.x)-depth(b,p.x-b.x);
      if(prev<surface&&p.y>=surface){const fill=b.pile[i]/b.cap;if(fill<1&&Math.random()<(.16+.45*b.y/Math.max(1,h))*clamp(1-fill*.72,.08,1)){addPowder(b.pile,i,p.r*.9,b.cap);b.dirty=true;p.dead=true;break}}
@@ -270,9 +276,9 @@ export default function ChristmasSnow({day,root,view}){
   fit();scanBars();for(let i=0;i<Math.min(180,h/4);i++)spawn(Math.random()*h);
   const observer=new MutationObserver(mark);observer.observe(scope,{childList:true,subtree:true,attributes:true,attributeFilter:["style","class"]});
   const resize=typeof ResizeObserver==="function"?new ResizeObserver(mark):null;resize?.observe(scope);
-  window.addEventListener("resize",fit);window.addEventListener("scroll",onScroll,{capture:true,passive:true});window.addEventListener("devicemotion",shake,{passive:true});
+  window.addEventListener("resize",fit);window.addEventListener("scroll",onScroll,{capture:true,passive:true});window.addEventListener("devicemotion",shake,{passive:true});window.addEventListener("touchstart",touchStart,{capture:true,passive:true});window.addEventListener("touchmove",touchMove,{capture:true,passive:true});window.addEventListener("touchend",touchEnd,{capture:true,passive:true});window.addEventListener("touchcancel",touchEnd,{capture:true,passive:true});window.addEventListener("blur",clearTouches);
   raf=requestAnimationFrame(draw);
-  return()=>{cancelAnimationFrame(raf);observer.disconnect();resize?.disconnect();window.removeEventListener("resize",fit);window.removeEventListener("scroll",onScroll,true);window.removeEventListener("devicemotion",shake);flakes=[];bars=[]};
+  return()=>{cancelAnimationFrame(raf);observer.disconnect();resize?.disconnect();window.removeEventListener("resize",fit);window.removeEventListener("scroll",onScroll,true);window.removeEventListener("devicemotion",shake);window.removeEventListener("touchstart",touchStart,true);window.removeEventListener("touchmove",touchMove,true);window.removeEventListener("touchend",touchEnd,true);window.removeEventListener("touchcancel",touchEnd,true);window.removeEventListener("blur",clearTouches);flakes=[];bars=[]};
  },[active,day,root,view]);
  if(!active)return null;
  return createPortal(<canvas ref={canvas} aria-hidden="true" style={{position:"fixed",inset:0,width:"100vw",height:"100vh",zIndex:20,pointerEvents:"none",userSelect:"none"}}/>,document.body)
