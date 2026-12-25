@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,roofCling,snowSupport,snowRuns,driftDepth,releasedSnowCount,bridgeProfile} from "./christmasSnow.js";
+import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,roofCling,snowSupport,snowRuns,driftDepth,releasedSnowCount,bridgeProfile,snowmanReactionFrame} from "./christmasSnow.js";
 test("snow only activates on Christmas dates and can be disabled",()=>{
  assert.equal(christmasDay("2026-12-25"),true);assert.equal(christmasDay("2026-12-24"),false);assert.equal(christmasDay("2026-12-26"),false);
  assert.equal(snowEnabled({getItem:()=>null}),true);assert.equal(snowEnabled({getItem:()=>"off"}),false);
@@ -74,4 +74,26 @@ test("snow lips must actually touch before bridging, then U-shaped sag fills pro
  assert.ok(full.joined&&full.sag===0&&full.fill===1);
  assert.ok(early.thickness<full.thickness);
  assert.equal(bridgeProfile(14,20,20,0,0).joined,false);
+});
+
+test("snowman remains buried throughout even a very long heavy snowfall",()=>{
+ for(const elapsed of [550,1850,5000,20000]){
+  const frame=snowmanReactionFrame(elapsed,Infinity,1);
+  assert.equal(frame.burial,1);assert.equal(frame.recovering,false);assert.equal(frame.shiver,0);
+ }
+});
+test("snowman blinks three times after the shower, then shakes off gradually",()=>{
+ const frame=hold=>snowmanReactionFrame(5000+hold,hold,1);
+ for(const hold of [350,950,1550]){assert.equal(frame(hold).blink,true);assert.equal(frame(hold).burial,1);}
+ for(const hold of [0,600,1200,1800,2199]){assert.equal(frame(hold).blink,false);assert.equal(frame(hold).recovering,false);assert.equal(frame(hold).burial,1);}
+ assert.equal(frame(2200).recovering,true);
+ assert.ok(frame(2600).burial>0&&frame(2600).burial<1);
+ assert.equal(frame(3050).done,true);assert.equal(frame(3050).burial,0);
+});
+test("short showers cannot cut the burial or startled hold short",()=>{
+ assert.equal(snowmanReactionFrame(300,300,1).recovering,false);
+ assert.equal(snowmanReactionFrame(2300,2300,1).recovering,false);
+ assert.equal(snowmanReactionFrame(2750,2750,1).recovering,true);
+ assert.equal(snowmanReactionFrame(10000,Infinity,1).recovering,false);
+ assert.equal(snowmanReactionFrame(Infinity,Infinity,1).done,true);
 });

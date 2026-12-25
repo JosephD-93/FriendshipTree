@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
-import {SNOW_KEY,SNOW_EVENT,SNOW_DEFAULTS,christmasDay,snowEnabled,clamp,grain,snowDepth,addPowder,shakeMagnitude,shakeDetector,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,snowSupport,snowRuns,driftDepth,bridgeProfile} from "./christmasSnow.js";
+import {SNOW_KEY,SNOW_EVENT,SNOW_DEFAULTS,christmasDay,snowEnabled,clamp,grain,snowDepth,addPowder,shakeMagnitude,shakeDetector,SCROLL_SETTLE_MS,notebookRoof,cornerPowder,snowSupport,snowRuns,driftDepth,bridgeProfile,snowmanReactionFrame} from "./christmasSnow.js";
 export function useChristmasSnow(){const [enabled,setEnabled]=useState(snowEnabled);useEffect(()=>{const refresh=e=>{if(e.type!=="storage"||!e.key||e.key===SNOW_KEY)setEnabled(snowEnabled())};window.addEventListener(SNOW_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(SNOW_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);return enabled}
 const SURFACES=".ft-daily-tool-row>button,.ft-daily-tool-row>.ft-adventure-split,.ft-daily-inline-date>button,[aria-label='Daily intentions and review']>button,[data-ft-snow-surface],.ft-daily-timed-card,.ft-daily-timed-sleep,.ft-watch-timed-bar,.ft-condensed-title,.ft-daily-location-stay,.ft-daily-journey,.ft-daily-early-button,.ft-daily-food-marker,.ft-school-day-card";
 export default function ChristmasSnow({day,root,view}){
@@ -13,7 +13,7 @@ export default function ChristmasSnow({day,root,view}){
   const settings=SNOW_DEFAULTS,reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
   const states=new WeakMap();let bars=[],flakes=[],w=0,h=0,dpr=1,raf=0,scan=0,dirty=true,last=0,carry=0,lastDraw=0,frame=0,serial=0;
   let clip={left:0,top:0,right:0,bottom:0};
-  const moving=new Map(),roofParts=new Map();let roof=null,shakeUntil=0,manReaction=0,manSnow=0,manReleased=false,navRect=null,manX=0;
+  const moving=new Map(),roofParts=new Map();let roof=null,shakeUntil=0,manReaction=null,manCleared=null,manSnow=0,manReleased=false,navRect=null,manX=0;
   const isMoving=node=>[...moving.keys()].some(target=>target.contains(node));
   const scrollBounds=node=>{const c={...clip};for(let p=node.parentElement;p&&p!==scope;p=p.parentElement){if(p.matches(".ft-calendar-scroll,.ft-daily-planner-timetable,.ft-daily-planner-options")){const r=p.getBoundingClientRect();c.left=Math.max(c.left,r.left);c.right=Math.min(c.right,r.right);c.top=Math.max(c.top,r.top);c.bottom=Math.min(c.bottom,r.bottom)}}return c};
   const mark=()=>{dirty=true};
@@ -130,7 +130,12 @@ export default function ChristmasSnow({day,root,view}){
     }
    }
    if(total>0)shakeUntil=Math.max(shakeUntil,now+450);
-   if(reason==="shake"&&total>0&&navRect){manReaction=now;manSnow=clamp(total/1800,0,1);manReleased=false;}
+   if(reason==="shake"&&total>0&&navRect){
+    const strength=clamp(total/1800,0,1);
+    if(manReaction===null||manReleased){manReaction=now;manSnow=strength;}
+    else manSnow=Math.max(manSnow,strength);
+    manCleared=null;manReleased=false;
+   }
   }
   function shake(e){
    if(document.hidden||reduce.matches)return;
@@ -210,12 +215,19 @@ export default function ChristmasSnow({day,root,view}){
    ctx.fillStyle="#eef5fb";ctx.beginPath();ctx.moveTo(left,top);
    for(let px=left;px<=right;px+=2)ctx.lineTo(px,top-1.3-grain(Math.floor(px/3)+89)*1.7);
    ctx.lineTo(right,top);ctx.closePath();ctx.fill();
-   const elapsed=manReaction?t-manReaction:Infinity;
-   const burial=elapsed<550?clamp(elapsed/550,0,1)*manSnow:elapsed<1150?manSnow:elapsed<1850?manSnow*(1-clamp((elapsed-1150)/700,0,1)):0;
-   const shiver=elapsed>=1150&&elapsed<1850?Math.sin(elapsed*.065)*2.5:0;
-   if(elapsed>=1250&&elapsed<1850&&!manReleased){
+   if(manReaction!==null&&!manReleased){
+    // Check after this frame's particle movement and removal. Ambient
+    // snowfall and the snowman's own recovery powder never block recovery.
+    if(flakes.some(p=>p.shed&&!p.manDust))manCleared=null;
+    else if(manCleared===null)manCleared=t;
+   }
+   const elapsed=manReaction===null?Infinity:t-manReaction;
+   const clearElapsed=manCleared===null?Infinity:t-manCleared;
+   const {burial,shiver,blink,recovering,done}=snowmanReactionFrame(elapsed,clearElapsed,manSnow);
+   if(done){manReaction=null;manCleared=null;manSnow=0;manReleased=false;}
+   if(recovering&&!manReleased){
     manReleased=true;
-    for(let i=0;i<Math.round(65*manSnow)&&flakes.length<1100;i++)flakes.push({x:x+(Math.random()-.5)*25,y:top-6-Math.random()*25,r:.7+Math.random()*1.4,v:15+Math.random()*35,vx:(Math.random()-.5)*110,shed:true,phase:Math.random()*6.28,alpha:.9});
+    for(let i=0;i<Math.round(65*manSnow)&&flakes.length<1100;i++)flakes.push({x:x+(Math.random()-.5)*25,y:top-6-Math.random()*25,r:.7+Math.random()*1.4,v:15+Math.random()*35,vx:(Math.random()-.5)*110,shed:true,manDust:true,phase:Math.random()*6.28,alpha:.9});
    }
    ctx.save();ctx.translate(x+shiver,top-1);
    const ball=(cx,cy,r)=>{ctx.fillStyle="#f4f8fc";ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#b7cddd";ctx.lineWidth=.55;ctx.stroke()};
@@ -224,7 +236,6 @@ export default function ChristmasSnow({day,root,view}){
    ctx.fillStyle="#397c80";ctx.fillRect(-6,-24,12,2.7);ctx.fillRect(3,-24,2.8,7);
    ctx.fillStyle="#263c4b";for(const cy of [-15,-10,-5]){ctx.beginPath();ctx.arc(0,cy,1,0,Math.PI*2);ctx.fill()}
    if(burial>0){const reach=9+10*burial,height=9+17*burial;ctx.fillStyle="#edf5fa";ctx.beginPath();ctx.moveTo(-reach,0);ctx.quadraticCurveTo(-reach-1,-5,-reach*.7,-height*.52);ctx.quadraticCurveTo(-6,-height*.72,-3,-height);ctx.quadraticCurveTo(2,-height-2,6,-height*.83);ctx.quadraticCurveTo(reach*.78,-height*.6,reach,0);ctx.closePath();ctx.fill()}
-   const blink=(elapsed>660&&elapsed<760)||(elapsed>880&&elapsed<980);
    ctx.fillStyle="#263c4b";for(const ex of [-2.1,2.1]){ctx.beginPath();ctx.ellipse(ex,-30.5,blink?1.1:.85,blink?.22:1.1,0,0,Math.PI*2);ctx.fill()}
    ctx.fillStyle="#e99543";ctx.beginPath();ctx.moveTo(0,-29);ctx.lineTo(5,-27.7);ctx.lineTo(0,-27);ctx.closePath();ctx.fill();
    ctx.restore();
