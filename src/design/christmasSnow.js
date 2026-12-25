@@ -112,3 +112,22 @@ export function bridgeProfile(gap,leftDepth,rightDepth,leftTop,rightTop){
   return {burial:clamp(elapsed/SNOWMAN_BURY_MS,0,1)*strength*(1-progress),blink,
    shiver:recovering?Math.sin((hold-SNOWMAN_HOLD_MS)*.065)*3.4*(1-progress):0,recovering,progress,done:false};
  }
+
+ // A single logical clock freezes every animation deadline during a modal.
+ export function snowAnimationClock(){
+  let previous=null,value=0,paused=false;
+  return {sample(real,freeze){if(previous!==null&&!paused&&!freeze)value+=Math.max(0,real-previous);previous=real;paused=freeze;return value},now(real){return value+(previous!==null&&!paused?Math.max(0,real-previous):0)}};
+ }
+ // Continued deposition builds out from both exposed shoulders even when the
+ // capped edge depth alone is too shallow to span a normal button gap.
+ export function continuousBridgeProfile(gap,ad,bd,at,bt,ac,bc,age=0,dt=0){
+  const depth=Math.min(ac,bc);
+  const ready=gap>0&&gap<=12&&depth>=2.5&&Math.abs((at+ad)-(bt+bd))<=12;
+  const next=ready?Math.min(14,Math.max(0,age)+Math.max(0,dt)):0;
+  const growth=clamp(next/8,0,1);
+  const extra=ready?growth*(gap/.65+4)/2:0;
+  const a=Math.max(ad,ready?ac*.7:0)+extra,b=Math.max(bd,ready?bc*.7:0)+extra;
+  const p=bridgeProfile(gap,a,b,at,bt);
+  const fill=p.joined?Math.max(p.fill,clamp((next-3)/8,0,1)):0;
+  return {...p,age:next,fill,sag:p.joined?p.sag*(1-fill):0,thickness:p.joined?Math.max(p.thickness,depth*.7*fill):0};
+ }
