@@ -185,3 +185,13 @@ test("travel and internal movement use the theme foreground while uncertain stop
 });
 
 test("Journey Tidier and transport picker share the daily journey glyphs",()=>{const viewer=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8"),editor=readFileSync(new URL("./JourneyRecordEditor.jsx",import.meta.url),"utf8");assert.match(viewer,/<JourneyArrow mode=\{m.mode\}\/>/);assert.match(editor,/<JourneyModeIcon mode=\{mode\} size=\{22\}\/>/);assert.doesNotMatch(viewer,/React\.createElement\(journeyIcon/);});
+
+test("full-screen reconstruction keeps original editor and independent scrolling",()=>{
+ const read=p=>readFileSync(new URL("./"+p,import.meta.url),"utf8"),viewer=read("AdventureViewer.jsx"),centre=read("DailyReviewCentre.jsx"),timeline=read("ReconstructionTimeline.jsx"),style=read("DailyReviewCentre.css");
+ for(const jsx of [viewer,centre,timeline,read("JourneyRecordEditor.jsx")])parse(jsx,{sourceType:"module",plugins:["jsx"]});
+ assert.ok(viewer.includes("fullScreen={reconFull}"));
+ assert.ok(viewer.includes("if(!activeId||!sheetOpen||reconFull)return"));
+ assert.ok(timeline.includes("onOpen(members[0])"));
+ assert.ok(timeline.includes("!fullScreen&&<div className=\"ft-recon-track ft-recon-place\""));
+ assert.ok(style.includes(".full-screen .ft-recon-scroll{flex:1;min-height:0;max-height:none"));
+});

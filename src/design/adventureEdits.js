@@ -51,9 +51,9 @@ export function applyAdventureEdits(day,stays,journeys,edits,places=[],points=[]
 export function makeAdventureEdit(day,rows,draft,edits){
  if(!rows.length)throw Error("Select a record.");
  const oldStart=Math.min(...rows.map(r=>r.start)),oldEnd=Math.max(...rows.map(r=>r.end));
- const start=draft.kind==="journey"&&Number.isInteger(draft.start)?draft.start:oldStart,end=draft.kind==="journey"&&Number.isInteger(draft.end)?draft.end:oldEnd;
+ const start=Number.isInteger(draft.start)?draft.start:oldStart,end=Number.isInteger(draft.end)?draft.end:oldEnd;
  const prior=edits.filter(e=>rows.some(r=>r.id===e.id)),originalStart=Math.min(oldStart,...prior.map(e=>coverage(e).start)),originalEnd=Math.max(oldEnd,...prior.map(e=>coverage(e).end));
- if(start>=oldEnd||end<=oldStart)throw Error("Corrected times must overlap the selected journey.");
+ if(start>=oldEnd||end<=oldStart)throw Error("Corrected times must overlap the selected record.");
  const range={start:Math.min(start,originalStart),end:Math.max(end,originalEnd)},previous=edits.filter(e=>e.day===day&&coverage(e).start>=range.start&&coverage(e).end<=range.end);
  return {id:"edited:"+day+":"+start+":"+end,day,start,end,...(start!==originalStart||end!==originalEnd?{originalStart,originalEnd}:{}),...(draft.railService?{railService:draft.railService}:{}),kind:draft.kind,mode:draft.mode,from:String(draft.from||"").trim().slice(0,100),to:String(draft.to||"").trim().slice(0,100),name:String(draft.name||"").trim().slice(0,100),placeId:draft.placeId||"",...(draft.kind==="stay"?{internalMovement:movementWithin(rows,start,end),...(Object.hasOwn(ROUTE_ACTIVITIES,draft.activityMode)?{activityMode:draft.activityMode}:{}),...(draft.route?{route:draft.route}:{})}:{}),previous};
 }
