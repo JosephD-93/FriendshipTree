@@ -85,3 +85,18 @@ export function bridgeProfile(gap,leftDepth,rightDepth,leftTop,rightTop){
  const joined=contact>0,fill=joined?clamp(overlap/7,0,1):0;
  return {leftReach:l,rightReach:r,joined,fill,sag:joined?Math.max(contactSag,Math.min(gap*.8,Math.min(a,b)*.45))*(1-fill):0,thickness:joined?Math.min(contact,Math.max(.15,overlap*.8)):0};
 }
+
+ // Keep the snowman buried until the actual dislodged flakes have cleared,
+ // then give him a readable startled pause before the recovery animation.
+ export const SNOWMAN_BURY_MS=550,SNOWMAN_HOLD_MS=2200,SNOWMAN_RECOVER_MS=850;
+ export function snowmanReactionFrame(elapsed,clearElapsed,strength){
+  const idle={burial:0,blink:false,shiver:0,recovering:false,done:true};
+  if(!Number.isFinite(elapsed))return idle;
+  const hold=Number.isFinite(clearElapsed)?Math.max(0,Math.min(clearElapsed,elapsed-SNOWMAN_BURY_MS)):0;
+  const progress=clamp((hold-SNOWMAN_HOLD_MS)/SNOWMAN_RECOVER_MS,0,1);
+  if(progress>=1)return idle;
+  const recovering=hold>=SNOWMAN_HOLD_MS;
+  const blink=!recovering&&[350,950,1550].some(start=>hold>=start&&hold<start+140);
+  return {burial:clamp(elapsed/SNOWMAN_BURY_MS,0,1)*strength*(1-progress),blink,
+   shiver:recovering?Math.sin((hold-SNOWMAN_HOLD_MS)*.065)*2.5*(1-progress):0,recovering,done:false};
+ }
