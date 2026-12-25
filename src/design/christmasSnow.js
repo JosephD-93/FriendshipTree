@@ -8,7 +8,7 @@ export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const grain=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v)};
 export function snowDepth(y,height,bottom=55){const f=clamp(y/Math.max(1,height),0,1);return 12*(1-(1-bottom/100)*Math.sqrt(f))}
 export function addPowder(pile,i,amount,cap){for(let k=-2;k<=2;k++){const j=i+k;if(j>=0&&j<pile.length)pile[j]=Math.min(cap,pile[j]+amount*[1,.48,.16][Math.abs(k)])}}
-export function dustAfterShake(pile){for(let i=0;i<pile.length;i++)pile[i]=Math.max(.15,pile[i]*.14)}
+export function dustAfterShake(pile){for(let i=0;i<pile.length;i++)pile[i]=pile[i]*.10}
 export function shakeMagnitude(a){if(!a||![a.x,a.y,a.z].every(Number.isFinite))return 0;return Math.hypot(a.x,a.y,a.z)}
 // Two distinct strong impulses, with cooldown, avoid ordinary walking triggers.
 export function shakeDetector(){let last=-Infinity,cooldown=-Infinity;return (magnitude,t)=>{if(t<cooldown||magnitude<15)return false;if(t-last<80)return false;const hit=t-last<=420;last=t;if(hit){cooldown=t+1500;last=-Infinity;return true}return false}}
@@ -40,3 +40,28 @@ export function cornerPowder(depth,x,width){
  return depth+Math.min(2.4,depth*.3)*Math.max(0,1-distance/12);
 }
 export function roofCling(depth){return clamp(depth*.24,0,2.8)}
+
+// A rounded button supports snow lower on its shoulders than at its crown.
+// The curve is the same quarter ellipse as the CSS border radius.
+export function snowSupport(x,width,left=0,right=left){
+ const r=x<left?left:x>width-right?right:0;
+ if(!r)return 0;
+ const u=clamp((x<left?left-x:x-(width-right))/r,0,1);
+ return r*(1-Math.sqrt(1-u*u));
+}
+// Local snow depth, not a whole-surface average, determines coverage.
+export function snowRuns(values,threshold=.18){
+ const runs=[];let start=-1;
+ for(let i=0;i<=values.length;i++){
+  if(i<values.length&&values[i]>threshold){if(start<0)start=i;}
+  else if(start>=0){runs.push([start,i-1]);start=-1;}
+ }
+ return runs;
+}
+// The inside foot of a raised tab traps powder above the page shoulder.
+export function driftDepth(depth,distance){
+ return depth+Math.min(8,depth*1.25)*Math.pow(clamp(1-distance/20,0,1),2);
+}
+export function releasedSnowCount(before,after,spacing){
+ return Math.min(9,Math.max(0,Math.round((before-after)*spacing/4)));
+}
