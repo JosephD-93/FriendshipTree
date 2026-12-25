@@ -1,5 +1,6 @@
 import {AddMenuSettings} from "./AddBranchMenu.jsx";
 import HapticSettings from "./HapticSettings.jsx";
+import AppIconSettings from "./AppIconSettings.jsx";
 import WidgetStudio from "./WidgetStudio.jsx";
 import HabitIcon from "./HabitIcon.jsx";
 import ColourPicker from "./ColourPicker.jsx";
@@ -63,6 +64,7 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   const button={...controlStyle(p),cursor:"pointer",fontSize:S.body,minWidth:0,overflowWrap:"anywhere"};
   const warning=[[p.text,p.background],[p.text,p.surface],[p.text,p.frame],[p.muted,p.background],[p.muted,p.surface],[p.muted,p.frame]].some(([fg,bg])=>contrastRatio(fg,bg)<4.5);
   return <>
+    <AppIconSettings palette={p}/>
     <HapticSettings/>
     <AddMenuSettings/>
     <WidgetStudio palette={p}/>
