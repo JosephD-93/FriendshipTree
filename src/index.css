@@ -87,3 +87,8 @@ select:not([multiple]):not([size]){appearance:none;-webkit-appearance:none;paddi
 .ft-life-area-chip{font:inherit;cursor:pointer;border:1px solid var(--ft-ui-grid,currentColor);border-radius:var(--ft-ui-radius,10px);min-height:36px;padding:6px 10px;background:var(--ft-ui-surface,transparent);color:var(--ft-ui-text,inherit)}
 .ft-life-area-chip[aria-pressed=true],.ft-life-area-tag{border-color:var(--area-colour);background:color-mix(in srgb,var(--area-colour) 28%,var(--ft-ui-surface,#20354b));color:var(--ft-ui-text,inherit)}
 .ft-life-area-tag{border:1px solid var(--area-colour);border-radius:var(--ft-ui-radius-small,6px);padding:2px 6px;font-size:var(--ft-ui-caption,12px)}
+
+/* Fullscreen reconstruction reserves the system bars once, without the extra
+   modal margins. Its inner dialog fills the remaining available space. */
+.ft-location-overlay[data-recon-full=true]{padding: max(env(safe-area-inset-top,0px),32px) 0 max(env(safe-area-inset-bottom,0px),20px) !important;}
+.ft-location-overlay[data-recon-full=true]>.ft-location-dialog.recon-full{height:100%;max-height:100%!important;overflow:hidden;}

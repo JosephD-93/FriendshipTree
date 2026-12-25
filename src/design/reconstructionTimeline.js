@@ -54,3 +54,17 @@ export function quickConfirmable(row,records,places,limit){
   const flush=()=>{if(!cluster.length)return;const lanes=reconstructionLanes(cluster,scale),count=Math.max(1,...lanes.map(p=>p.lane+1));result.push(...lanes.map(p=>({...p,count})));cluster=[];end=-Infinity};
   for(const row of ordered(rows)){const start=row.start*scale;if(start>=end)flush();cluster.push(row);end=Math.max(end,start+16,row.end*scale)}flush();return result;
  }
+
+export const RECONSTRUCTION_JUMPS=Object.freeze([["8",480],["12",720],["16",960],["20",1200],["24",1440]]);
+export function reconstructionColumns(groups=[]){
+ return {locations:groups.filter(r=>r.kind==="location"),journeys:groups.filter(r=>r.kind==="journey")};
+}
+// A linked place's existing number is compact; otherwise show the actual
+// saved network name. The original evidence title remains in the detail view.
+export function reconstructionConnectionLabel(row,places=[]){
+ const place=places.find(p=>p.id===row.placeId);
+ const title=String(row.title||"");
+ const linkedName=String(place?.name||title.split(" → ")[1]||"");
+ const number=linkedName.match(/^\s*(\d+[a-z]?)\b/i)?.[1];
+ return number||title.replace(/^Wi-Fi:\s*/i,"").split(" → ")[0].trim()||linkedName||"Wi-Fi";
+}
