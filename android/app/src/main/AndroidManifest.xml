@@ -95,6 +95,27 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias android:name=".LauncherHeroCircle" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="@string/app_name" android:icon="@mipmap/ft_logo_hero_circle">
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherMindCircle" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="@string/app_name" android:icon="@mipmap/ft_logo_mind_circle">
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherSideCircle" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="@string/app_name" android:icon="@mipmap/ft_logo_side_circle">
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
         <activity android:name=".WorkoutPickerActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity="${applicationId}.workoutPicker" android:theme="@style/WorkoutPickerTheme" />
         <receiver android:name=".ExerciseControls" android:exported="false" android:label="FriendshipTree Exercise"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/exercise_controls_widget_info"/></receiver>

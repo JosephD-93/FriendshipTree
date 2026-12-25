@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
-import {SNOW_KEY,SNOW_EVENT,SNOW_DEFAULTS,christmasDay,snowEnabled,clamp,grain,snowDepth,addPowder,shakeMagnitude,shakeDetector,SCROLL_SETTLE_MS,snowAccumulationGate,notebookRoof,cornerPowder,snowSupport,snowRuns,driftDepth,bridgeProfile,snowmanReactionFrame} from "./christmasSnow.js";
+import {SNOW_KEY,SNOW_EVENT,SNOW_DEFAULTS,christmasDay,snowEnabled,clamp,grain,snowDepth,addPowder,shakeMagnitude,shakeDetector,SCROLL_SETTLE_MS,snowAccumulationGate,notebookRoof,cornerPowder,snowSupport,snowRuns,driftDepth,bridgeProfile,snowmanReactionFrame,snowmanBurialStrength,snowmanMound} from "./christmasSnow.js";
 export function useChristmasSnow(){const [enabled,setEnabled]=useState(snowEnabled);useEffect(()=>{const refresh=e=>{if(e.type!=="storage"||!e.key||e.key===SNOW_KEY)setEnabled(snowEnabled())};window.addEventListener(SNOW_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(SNOW_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);return enabled}
 const SURFACES=".ft-daily-tool-row>button,.ft-daily-tool-row>.ft-adventure-split,.ft-daily-inline-date>button,[aria-label='Daily intentions and review']>button,[data-ft-snow-surface],.ft-daily-timed-card,.ft-daily-timed-sleep,.ft-watch-timed-bar,.ft-condensed-title,.ft-daily-location-stay,.ft-daily-journey,.ft-daily-early-button,.ft-daily-food-marker,.ft-school-day-card";
 export default function ChristmasSnow({day,root,view}){
@@ -13,7 +13,7 @@ export default function ChristmasSnow({day,root,view}){
   const settings=SNOW_DEFAULTS,reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
   const states=new WeakMap();let bars=[],flakes=[],w=0,h=0,dpr=1,raf=0,scan=0,dirty=true,last=0,carry=0,lastDraw=0,frame=0,serial=0;
   let clip={left:0,top:0,right:0,bottom:0};
-  const moving=new Map(),roofParts=new Map(),settling=snowAccumulationGate(),touchStarts=new Map();let roof=null,manReaction=null,manCleared=null,manSnow=0,manReleased=false,navRect=null,manX=0;
+  const moving=new Map(),roofParts=new Map(),settling=snowAccumulationGate(),touchStarts=new Map();let roof=null,manReaction=null,manCleared=null,manSnow=0,manReleased=false,manDustEmitted=0,accumulationMs=0,navRect=null,manX=0;
   const isMoving=node=>[...moving.keys()].some(target=>target.contains(node));
   const scrollBounds=node=>{const c={...clip};for(let p=node.parentElement;p&&p!==scope;p=p.parentElement){if(p.matches(".ft-calendar-scroll,.ft-daily-planner-timetable,.ft-daily-planner-options")){const r=p.getBoundingClientRect();c.left=Math.max(c.left,r.left);c.right=Math.min(c.right,r.right);c.top=Math.max(c.top,r.top);c.bottom=Math.min(c.bottom,r.bottom)}}return c};
   const mark=()=>{dirty=true};
@@ -131,11 +131,12 @@ export default function ChristmasSnow({day,root,view}){
    }
    if(total>0)settling.pause(now);
    if(reason==="shake"&&total>0&&navRect){
-    const strength=clamp(total/1800,0,1);
-    if(manReaction===null||manReleased){manReaction=now;manSnow=strength;}
+    const strength=snowmanBurialStrength(total,accumulationMs);
+    if(manReaction===null||manReleased){manReaction=now;manSnow=strength;manDustEmitted=0;}
     else manSnow=Math.max(manSnow,strength);
     manCleared=null;manReleased=false;
    }
+   if(total>0)accumulationMs=0;
   }
   function shake(e){
    if(document.hidden||reduce.matches)return;
@@ -229,21 +230,37 @@ export default function ChristmasSnow({day,root,view}){
    }
    const elapsed=manReaction===null?Infinity:t-manReaction;
    const clearElapsed=manCleared===null?Infinity:t-manCleared;
-   const {burial,shiver,blink,recovering,done}=snowmanReactionFrame(elapsed,clearElapsed,manSnow);
-   if(done){manReaction=null;manCleared=null;manSnow=0;manReleased=false;}
-   if(recovering&&!manReleased){
+   const {burial,shiver,blink,recovering,progress,done}=snowmanReactionFrame(elapsed,clearElapsed,manSnow);
+   if((recovering||done)&&manReaction!==null){
     manReleased=true;
-    for(let i=0;i<Math.round(65*manSnow)&&flakes.length<1100;i++)flakes.push({x:x+(Math.random()-.5)*25,y:top-6-Math.random()*25,r:.7+Math.random()*1.4,v:15+Math.random()*35,vx:(Math.random()-.5)*110,shed:true,manDust:true,phase:Math.random()*6.28,alpha:.9});
+    // Release the mound's powder throughout the shake, not just at its start.
+    const target=Math.round(100*manSnow*progress),mound=snowmanMound(Math.max(burial,manSnow*.16));
+    while(manDustEmitted<target&&flakes.length<1100){
+     manDustEmitted++;
+     const direction=Math.random()*Math.PI*2,speed=35+Math.random()*110;
+     flakes.push({x:x+shiver+(Math.random()-.5)*mound.reach*1.6,y:top-2-Math.random()*mound.height,r:.7+Math.random()*1.4,v:Math.sin(direction)*speed,vx:Math.cos(direction)*speed,shed:true,manDust:true,phase:Math.random()*6.28,alpha:.9});
+    }
    }
+   if(done){manReaction=null;manCleared=null;manSnow=0;manReleased=false;manDustEmitted=0;}
    ctx.save();ctx.translate(x+shiver,top-1);
    const ball=(cx,cy,r)=>{ctx.fillStyle="#f4f8fc";ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#b7cddd";ctx.lineWidth=.55;ctx.stroke()};
    ctx.strokeStyle="#95694a";ctx.lineWidth=1.4;ctx.lineCap="round";ctx.beginPath();ctx.moveTo(-6,-15);ctx.lineTo(-15,-23);ctx.lineTo(-16,-27);ctx.moveTo(-15,-23);ctx.lineTo(-19,-23);ctx.moveTo(6,-15);ctx.lineTo(15,-23);ctx.lineTo(17,-27);ctx.moveTo(15,-23);ctx.lineTo(19,-22);ctx.stroke();
    ball(0,-9,9);ball(0,-19,7);ball(0,-29,6);
    ctx.fillStyle="#397c80";ctx.fillRect(-6,-24,12,2.7);ctx.fillRect(3,-24,2.8,7);
    ctx.fillStyle="#263c4b";for(const cy of [-15,-10,-5]){ctx.beginPath();ctx.arc(0,cy,1,0,Math.PI*2);ctx.fill()}
-   if(burial>0){const reach=9+10*burial,height=9+17*burial;ctx.fillStyle="#edf5fa";ctx.beginPath();ctx.moveTo(-reach,0);ctx.quadraticCurveTo(-reach-1,-5,-reach*.7,-height*.52);ctx.quadraticCurveTo(-6,-height*.72,-3,-height);ctx.quadraticCurveTo(2,-height-2,6,-height*.83);ctx.quadraticCurveTo(reach*.78,-height*.6,reach,0);ctx.closePath();ctx.fill()}
-   ctx.fillStyle="#263c4b";for(const ex of [-2.1,2.1]){ctx.beginPath();ctx.ellipse(ex,-30.5,blink?1.1:.85,blink?.22:1.1,0,0,Math.PI*2);ctx.fill()}
+   // Paint the nose before the mound so it disappears beneath deep snow.
    ctx.fillStyle="#e99543";ctx.beginPath();ctx.moveTo(0,-29);ctx.lineTo(5,-27.7);ctx.lineTo(0,-27);ctx.closePath();ctx.fill();
+   if(burial>0){
+    const {reach,height}=snowmanMound(burial);ctx.fillStyle="#edf5fa";
+    ctx.beginPath();ctx.moveTo(-reach,0);
+    ctx.bezierCurveTo(-reach,-height*.24,-reach*.82,-height*.49,-reach*.66,-height*.68);
+    ctx.bezierCurveTo(-reach*.46,-height*.94,-reach*.18,-height,reach*.02,-height);
+    ctx.bezierCurveTo(reach*.29,-height*1.01,reach*.53,-height*.83,reach*.71,-height*.61);
+    ctx.bezierCurveTo(reach*.86,-height*.43,reach*.99,-height*.19,reach,0);
+    ctx.closePath();ctx.fill();
+   }
+   // Eyes stay visible through even the largest mound; all other features are covered.
+   ctx.fillStyle="#263c4b";for(const ex of [-2.1,2.1]){ctx.beginPath();ctx.ellipse(ex,-30.5,blink?1.1:.85,blink?.22:1.1,0,0,Math.PI*2);ctx.fill()}
    ctx.restore();
   }
   function draw(t){
@@ -253,6 +270,7 @@ export default function ChristmasSnow({day,root,view}){
    const dt=last?Math.min(.06,(t-last)/1000):.033;last=t;
    for(const [target,until] of moving)if(t>=until){moving.delete(target);dirty=true}
    if(dirty&&t-scan>=80){scan=t;scanBars()}
+   if(settling.canSettle(t))accumulationMs=Math.min(20000,accumulationMs+dt*1000);
    carry+=dt*(18+settings.density*.5);while(carry>=1){spawn();carry--}
    for(const p of flakes){
     const prev=p.y;p.x+=(p.vx+Math.sin(t*.0016+p.phase)*9)*dt;if(p.shed)p.v+=dt*185;p.y+=p.v*dt;

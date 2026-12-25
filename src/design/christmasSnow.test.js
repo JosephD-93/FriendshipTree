@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,SNOW_REBUILD_MS,snowAccumulationGate,notebookRoof,cornerPowder,roofCling,snowSupport,snowRuns,driftDepth,releasedSnowCount,bridgeProfile,snowmanReactionFrame} from "./christmasSnow.js";
+import {christmasDay,snowDepth,addPowder,dustAfterShake,shakeMagnitude,shakeDetector,snowEnabled,SNOW_DEFAULTS,snowBridge,SCROLL_SETTLE_MS,SNOW_REBUILD_MS,snowAccumulationGate,notebookRoof,cornerPowder,roofCling,snowSupport,snowRuns,driftDepth,releasedSnowCount,bridgeProfile,snowmanReactionFrame,snowmanBurialStrength,snowmanMound,SNOWMAN_HOLD_MS,SNOWMAN_RECOVER_MS} from "./christmasSnow.js";
 test("snow only activates on Christmas dates and can be disabled",()=>{
  assert.equal(christmasDay("2026-12-25"),true);assert.equal(christmasDay("2026-12-24"),false);assert.equal(christmasDay("2026-12-26"),false);
  assert.equal(snowEnabled({getItem:()=>null}),true);assert.equal(snowEnabled({getItem:()=>"off"}),false);
@@ -88,7 +88,7 @@ test("snowman blinks three times after the shower, then shakes off gradually",()
  for(const hold of [0,600,1200,1800,2199]){assert.equal(frame(hold).blink,false);assert.equal(frame(hold).recovering,false);assert.equal(frame(hold).burial,1);}
  assert.equal(frame(2200).recovering,true);
  assert.ok(frame(2600).burial>0&&frame(2600).burial<1);
- assert.equal(frame(3050).done,true);assert.equal(frame(3050).burial,0);
+ assert.equal(frame(SNOWMAN_HOLD_MS+SNOWMAN_RECOVER_MS).done,true);assert.equal(frame(SNOWMAN_HOLD_MS+SNOWMAN_RECOVER_MS).burial,0);
 });
 test("short showers cannot cut the burial or startled hold short",()=>{
  assert.equal(snowmanReactionFrame(300,300,1).recovering,false);
@@ -103,4 +103,22 @@ test("snow rebuild waits four seconds after shake or final scroll and never sett
  g.pause(100);assert.equal(g.canSettle(4099),false);assert.equal(g.canSettle(4100),true);
  g.begin(1);g.pause(5000);assert.equal(g.canSettle(10000),false);g.begin(2);g.end(1,11000);assert.equal(g.canSettle(16000),false);g.end(2,16000);g.pause(16500);assert.equal(g.canSettle(20499),false);assert.equal(g.canSettle(20500),true);
  g.end(99,22000);assert.equal(g.canSettle(22000),true);g.begin(3);g.clear(23000);assert.equal(g.canSettle(26999),false);assert.equal(g.canSettle(27000),true);
+});
+
+test("twenty seconds of actual accumulation yields a larger round mound proportional to available snow",()=>{
+ assert.equal(snowmanBurialStrength(0,20000),0);
+ assert.ok(snowmanBurialStrength(300,20000)>snowmanBurialStrength(300,1000));
+ assert.equal(snowmanBurialStrength(300,20000),1);
+ assert.ok(snowmanBurialStrength(100,20000)<1);
+ const full=snowmanMound(1),half=snowmanMound(.5);
+ assert.ok(full.height>35&&full.reach>19);
+ assert.ok(half.height<full.height&&half.reach<full.reach);
+ assert.deepEqual(snowmanMound(0),{reach:0,height:0});
+});
+test("long shake progressively removes the mound after the heavy snowfall and blinking pause",()=>{
+ assert.equal(snowmanReactionFrame(40000,Infinity,1).progress,0);
+ assert.equal(SNOWMAN_RECOVER_MS,1350);
+ const frames=[0,200,600,1000,1300].map(ms=>snowmanReactionFrame(30000,SNOWMAN_HOLD_MS+ms,1));
+ for(let i=1;i<frames.length;i++)assert.ok(frames[i].burial<frames[i-1].burial);
+ assert.equal(snowmanReactionFrame(30000,SNOWMAN_HOLD_MS+SNOWMAN_RECOVER_MS,1).burial,0);
 });
