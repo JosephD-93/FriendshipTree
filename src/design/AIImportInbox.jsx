@@ -1,28 +1,107 @@
-import React,{useState,useEffect} from "react";
-import {Inbox,RefreshCw,Trash2,Settings,CheckCircle} from "lucide-react";
+import React,{useState,useEffect,useRef} from "react";
+import {Inbox,RefreshCw,Trash2,Settings,CheckCircle,LockKeyhole} from "lucide-react";
+import {Capacitor,registerPlugin} from "@capacitor/core";
+import {App} from "@capacitor/app";
 import {parseMixedImport} from "./mixedImportModel.js";
 import {generateInboxKey,inboxKeyHash} from "./inboxKeySetup.js";
-// Deliberately memory-only: no credentials in planner backups, localStorage or sync.
-let session={url:"",key:""};
-function origin(value){
- const u=new URL(value.trim());if(u.protocol!=="https:"||u.username||u.password||u.search||u.hash||u.pathname!=="/")throw Error("Enter the HTTPS server origin, without /mcp or other paths.");return u.origin;
-}
+import {inboxOrigin,cleanInboxItems,validMessageId,mayAutoArchive} from "./aiInboxModel.js";
+const native=registerPlugin("InboxCredentials");
+const secure=()=>Capacitor.getPlatform()==="android"&&Capacitor.isPluginAvailable("InboxCredentials");
+// Only runtime memory in JS. Android encrypted file is excluded from backups and sync.
+let session={url:"",key:"",remember:false};
 async function request(url,key,path,method="GET"){
  if(!key||key.length>256)throw Error("Enter your private inbox access key.");
- const res=await fetch(origin(url)+path,{method,headers:{Authorization:"Bearer "+key},cache:"no-store",redirect:"error",credentials:"omit",signal:AbortSignal.timeout(15000)});
- if(!res.ok)throw Error("Inbox request failed ("+res.status+"). Check the server and access key.");
+ const res=await fetch(inboxOrigin(url)+path,{method,headers:{Authorization:"Bearer "+key},cache:"no-store",redirect:"error",credentials:"omit",signal:AbortSignal.timeout(15000)});
+ if(!res.ok)throw Error("Inbox request failed ("+res.status+"). Check connection settings.");
  return res.json();
 }
-export default function AIImportInbox({palette:p,onLoad,standalone=false,archiveReady=null}){
- const [url,setUrl]=useState(session.url),[key,setKey]=useState(session.key),[items,setItems]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[open,setOpen]=useState(standalone),[connected,setConnected]=useState(false),[config,setConfig]=useState(!session.url||!session.key),[setup,setSetup]=useState(false),[hash,setHash]=useState(""),[reveal,setReveal]=useState(false),[copied,setCopied]=useState("");
- const clear=()=>{setConnected(false);setConfig(true);session={url:"",key:""};setUrl("");setKey("");setItems([]);setError("");setHash("");setReveal(false);setCopied("");setSetup(false);};
- const run=async work=>{if(busy)return;setBusy(true);setError("");try{await work()}catch(e){setError(e.message);setConnected(false)}finally{setBusy(false)}};
- const generate=()=>run(async()=>{if(key&&!window.confirm("Generate a new key? This replaces the key in this window. The server key is not changed until you update Cloudflare."))return;const generated=await generateInboxKey();setKey(generated.key);setHash(generated.hash);setItems([]);setReveal(false);setCopied("");setSetup(true);});
+export default function AIImportInbox({palette:p,onLoad,standalone=false,archiveReady=null,approvedId=null,approvedRaw="",onArchived}){
+ const [url,setUrl]=useState(session.url),[key,setKey]=useState(session.key),[remember,setRemember]=useState(session.remember),[items,setItems]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[connected,setConnected]=useState(false),[config,setConfig]=useState(!session.url||!session.key),[setup,setSetup]=useState(false),[hash,setHash]=useState(""),[reveal,setReveal]=useState(false),[copied,setCopied]=useState(""),[restoring,setRestoring]=useState(true),[saved,setSaved]=useState(session.remember),[autoTick,setAutoTick]=useState(0);
+ const locked=useRef(false),live=useRef(true),attempted=useRef(null),latest=useRef(null);
+ latest.current={url,key,connected,config,approvedId,approvedRaw,archiveReady,onArchived};
+ const run=async work=>{if(locked.current||!live.current)return;locked.current=true;setBusy(true);setError("");try{await work()}catch(e){if(live.current)setError(e.message||"Inbox operation failed.");}finally{locked.current=false;if(live.current)setBusy(false)}};
+ const fetchList=async(u,k)=>cleanInboxItems((await request(u,k,"/inbox")).items);
+ const applyList=(u,k,list)=>{if(!live.current)return;setItems(list);setConnected(true);};
+ const disconnect=()=>run(async()=>{
+  if(secure())await native.clear();
+  session={url:"",key:"",remember:false};setConnected(false);setConfig(true);setSaved(false);setRemember(false);setUrl("");setKey("");setItems([]);setHash("");setReveal(false);setCopied("");setSetup(false);setNotice("Disconnected. Saved credentials cleared.");
+ });
+ const connect=()=>run(async()=>{
+  const u=inboxOrigin(url),k=key.trim();let list;
+  try{list=await fetchList(u,k)}catch(e){setConnected(false);throw e;}
+  // Never replace saved credentials with a key that has not authenticated successfully.
+  if(secure()){
+   if(remember)await native.save({url:u,key:k});else await native.clear();
+  }
+  session={url:u,key:k,remember:secure()&&remember};setSaved(session.remember);setUrl(u);setKey(k);setConfig(false);setNotice("");applyList(u,k,list);
+ });
+ const refresh=()=>run(async()=>{
+  const current=latest.current;if(!current.connected||current.config)return;
+  try{applyList(current.url,current.key,await fetchList(current.url,current.key));setAutoTick(v=>v+1);}catch(e){setConnected(false);throw e;}
+ });
+ // Restore only when this inbox opens. No background polling or credential sync.
+ useEffect(()=>{
+  live.current=true;let active=true;
+  (async()=>{
+   try{
+    let s=session;
+    if(!s.key&&secure()){const found=await native.load();if(found.configured)s={url:inboxOrigin(found.url),key:found.key,remember:true};}
+    if(!active)return;
+    if(s.url&&s.key){session=s;setUrl(s.url);setKey(s.key);setRemember(s.remember);setSaved(s.remember);setConfig(false);
+     try{const list=await fetchList(s.url,s.key);if(active)applyList(s.url,s.key,list);}catch(e){if(active){setError(e.message);setConfig(true);}}}
+   }catch(e){if(active){setError(e.message);setConfig(true);}}
+   finally{if(active)setRestoring(false);}
+  })();
+  return()=>{active=false;live.current=false;};
+ },[]);
+ useEffect(()=>{
+  if(!connected||config||restoring)return;
+  let removed=false,listener;const tick=()=>{if(document.visibilityState==="visible")refresh();};
+  const timer=setInterval(tick,60000);window.addEventListener("focus",tick);document.addEventListener("visibilitychange",tick);
+  if(Capacitor.isNativePlatform())App.addListener("appStateChange",s=>{if(s.isActive)tick()}).then(h=>{if(removed)h.remove();else listener=h}).catch(()=>{});
+  return()=>{removed=true;clearInterval(timer);window.removeEventListener("focus",tick);document.removeEventListener("visibilitychange",tick);listener?.remove();};
+ },[connected,config,restoring,url,key]);
+ const generate=()=>run(async()=>{if(key&&!window.confirm("Generate a new key in this window? The server and saved connection are unchanged until you reconnect."))return;const generated=await generateInboxKey();setKey(generated.key);setHash(generated.hash);setConnected(false);setItems([]);setReveal(false);setCopied("");setSetup(true);});
  const calculateHash=()=>run(async()=>{setHash(await inboxKeyHash(key));setCopied("");setSetup(true);});
  const copy=async(value,label)=>{try{await navigator.clipboard.writeText(value);setCopied(label+" copied. "+(label==="Private key"?"Save it in your password manager only.":"Paste it in Cloudflare."));}catch{setError("Clipboard unavailable. Select and copy the value manually.");}};
- const refresh=()=>run(async()=>{const result=await request(url,key,"/inbox");if(!Array.isArray(result.items))throw Error("Invalid inbox response.");session={url:origin(url),key};setConnected(true);setItems(result.items.filter(i=>typeof i.id==="string"&&/^[a-f0-9-]{36}$/.test(i.id)&&Number.isFinite(i.created)&&Number.isInteger(i.count)));});
- const load=id=>run(async()=>{const result=await request(url,key,"/inbox/"+id);parseMixedImport(result.payload);onLoad(result.payload,id);});
- const archive=id=>run(async()=>{if(!window.confirm("Remove this pending message from the server? This does not import or delete any saved app records."))return;await request(url,key,"/inbox/"+id+"/archive","POST");setItems(v=>v.filter(i=>i.id!==id));});
- useEffect(()=>{if(standalone&&session.url&&session.key)refresh()},[standalone]);
- return <section style={{border:"1px solid "+p.grid,borderRadius:10,padding:10,display:"grid",gap:8}}><div style={{display:"flex",alignItems:"center",gap:8}}><Inbox size={20}/><strong style={{flex:1}}>AI import inbox {items.length?("("+items.length+")"):""}</strong><button type="button" aria-label="Connection settings" onClick={()=>{setOpen(true);setConfig(v=>!v)}}><Settings size={18}/></button></div>{connected&&<small style={{color:"#45bd65",display:"flex",alignItems:"center",gap:5}}><CheckCircle size={15}/> Connected · {items.length?items.length+" pending message(s)":"No pending imports"}</small>}{open&&<>{config&&<><small>Incoming records require your approval. Your key remains in memory until the app reloads; use your password manager to retain it.</small><label>Server origin<input type="url" autoComplete="off" value={url} disabled={busy} onChange={e=>{setUrl(e.target.value);setItems([]);setConnected(false)}} placeholder="https://your-server.example" style={{width:"100%"}}/></label><label>Private inbox access key<input type="password" autoComplete="off" value={key} disabled={busy} onChange={e=>{setKey(e.target.value);setItems([]);setConnected(false);setHash("");setCopied("");setReveal(false)}} style={{width:"100%"}}/></label><button type="button" onClick={()=>setSetup(v=>!v)} aria-expanded={setup}>Set up private inbox key</button>{setup&&<div style={{border:"1px solid "+p.grid,borderRadius:8,padding:8,display:"grid",gap:8}}><small>Generate a secure key on this device. Save the private key in your password manager; only the SHA-256 hash goes into Cloudflare. Never share the private key in a chat. Nothing is sent to the server during generation or hashing.</small><button type="button" disabled={busy} onClick={generate}>Generate private key</button>{key&&<><button type="button" disabled={busy} onClick={calculateHash}>Calculate SHA-256 hash of current key</button><label>Private key <button type="button" onClick={()=>setReveal(v=>!v)}>{reveal?"Hide":"Reveal"}</button><input readOnly type={reveal?"text":"password"} autoComplete="off" value={key} style={{width:"100%"}}/></label><button type="button" onClick={()=>copy(key,"Private key")}>Copy private key</button></>}{hash&&<><label>INBOX_KEY_SHA256<input readOnly value={hash} style={{width:"100%"}}/></label><button type="button" onClick={()=>copy(hash,"SHA-256 hash")}>Copy SHA-256 hash</button></>}{copied&&<small role="status">{copied}</small>}</div>}</>}<div style={{display:"flex",gap:6}}><button type="button" disabled={busy||!url||!key} onClick={refresh}><RefreshCw size={16}/> Refresh inbox</button><button type="button" disabled={busy} onClick={clear}>Disconnect</button></div>{items.map(i=><div key={i.id} style={{border:"1px solid "+p.grid,borderRadius:8,padding:8,display:"grid",gap:6}}><strong>{i.count} pending record{i.count===1?"":"s"}</strong><small>{new Date(i.created).toLocaleString()}</small><div style={{display:"flex",gap:6}}><button type="button" disabled={busy} onClick={()=>load(i.id)}>Review import</button><button type="button" disabled={busy} onClick={()=>archive(i.id)} aria-label="Archive pending import"><Trash2 size={16}/>{archiveReady===i.id?" Archive imported":""}</button></div></div>)}{error&&<small role="alert">{error}</small>}{busy&&<small role="status">Contacting inbox…</small>}</>}</section>;
+ const load=id=>run(async()=>{if(!validMessageId(id))throw Error("Invalid message identifier.");const result=await request(url,key,"/inbox/"+id);parseMixedImport(result.payload);onLoad(result.payload,id);});
+ const archive=id=>run(async()=>{if(!validMessageId(id)||!window.confirm("Remove this pending message from the server? This does not import or delete any saved app records."))return;await request(url,key,"/inbox/"+id+"/archive","POST");setItems(v=>v.filter(i=>i.id!==id));onArchived?.(id);});
+ // Archive only an explicitly approved message, and only after rereading exact persisted local records.
+ // On failure keep it pending; retry after a successful list refresh, never retry in a tight loop.
+ useEffect(()=>{
+  if(restoring||busy||!connected||config||!archiveReady||archiveReady!==approvedId||!items.some(i=>i.id===approvedId))return;
+  const marker=approvedId+":"+autoTick;
+  if(attempted.current===marker)return;
+  if(!mayAutoArchive({id:archiveReady,approvedId,raw:approvedRaw,storage:localStorage}))return;
+  attempted.current=marker;
+  run(async()=>{
+   const state=latest.current;
+   if(state.approvedId!==approvedId||state.approvedRaw!==approvedRaw||!state.connected||state.config)return;
+   if(!mayAutoArchive({id:archiveReady,approvedId,raw:approvedRaw,storage:localStorage}))return;
+   await request(state.url,state.key,"/inbox/"+approvedId+"/archive","POST");
+   if(live.current){setItems(v=>v.filter(i=>i.id!==approvedId));setNotice("Imported and archived successfully.");state.onArchived?.(approvedId);}
+  });
+ },[restoring,busy,connected,config,archiveReady,approvedId,approvedRaw,items,autoTick]);
+ const edit=()=>{setConfig(v=>!v);setNotice("");};
+ return <section style={{border:"1px solid "+p.grid,borderRadius:10,padding:10,display:"grid",gap:8}}>
+ <div style={{display:"flex",alignItems:"center",gap:8}}><Inbox size={20}/><strong style={{flex:1}}>AI import inbox {items.length?"("+items.length+")":""}</strong><button type="button" aria-label="Connection settings" disabled={busy||restoring} onClick={edit}><Settings size={18}/></button></div>
+ {connected&&<small style={{color:"#45bd65",display:"flex",alignItems:"center",gap:5}}><CheckCircle size={15}/> Connected · {items.length?items.length+" pending message(s)":"No pending imports"}</small>}
+ {saved&&<small style={{color:p.muted,display:"flex",gap:5,alignItems:"center"}}><LockKeyhole size={13}/> Remembered on this Android device</small>}
+ {restoring?<small role="status">Restoring inbox connection…</small>:<>
+ {config&&<><small>Incoming records require your approval. Remembering the connection encrypts it using Android Keystore. It is not included in app backups or synced to other devices.</small>
+ <label>Server origin<input type="url" autoComplete="off" value={url} disabled={busy} onChange={e=>{setUrl(e.target.value);setItems([]);setConnected(false)}} placeholder="https://your-server.example" style={{width:"100%"}}/></label>
+ <label>Private inbox access key<input type="password" autoComplete="off" value={key} disabled={busy} onChange={e=>{setKey(e.target.value);setItems([]);setConnected(false);setHash("");setCopied("");setReveal(false)}} style={{width:"100%"}}/></label>
+ {secure()&&<label><input type="checkbox" checked={remember} disabled={busy} onChange={e=>setRemember(e.target.checked)}/> Remember securely on this device</label>}
+ {!secure()&&<small>Secure storage is unavailable in this version or browser. The key stays in memory only.</small>}
+ <button type="button" disabled={busy||!url||!key} onClick={connect}><CheckCircle size={16}/> Connect</button>
+ <button type="button" onClick={()=>setSetup(v=>!v)} aria-expanded={setup}>Set up private inbox key</button>
+ {setup&&<div style={{border:"1px solid "+p.grid,borderRadius:8,padding:8,display:"grid",gap:8}}><small>Generate a secure key on this device. Save the private key in your password manager; only its SHA-256 hash goes into Cloudflare. Nothing is sent during generation.</small>
+ <button type="button" disabled={busy} onClick={generate}>Generate private key</button>
+ {key&&<><button type="button" disabled={busy} onClick={calculateHash}>Calculate SHA-256 hash of current key</button><label>Private key <button type="button" onClick={()=>setReveal(v=>!v)}>{reveal?"Hide":"Reveal"}</button><input readOnly type={reveal?"text":"password"} autoComplete="off" value={key} style={{width:"100%"}}/></label><button type="button" onClick={()=>copy(key,"Private key")}>Copy private key</button></>}
+ {hash&&<><label>INBOX_KEY_SHA256<input readOnly value={hash} style={{width:"100%"}}/></label><button type="button" onClick={()=>copy(hash,"SHA-256 hash")}>Copy SHA-256 hash</button></>}{copied&&<small role="status">{copied}</small>}</div>}</>}
+ <div style={{display:"flex",gap:6}}><button type="button" disabled={busy||!url||!key||config} onClick={connected?refresh:connect}><RefreshCw size={16}/> Refresh inbox</button><button type="button" disabled={busy} onClick={disconnect}>Disconnect</button></div>
+ {!config&&items.map(i=><div key={i.id} style={{border:"1px solid "+p.grid,borderRadius:8,padding:8,display:"grid",gap:6}}><strong>{i.count} pending record{i.count===1?"":"s"}</strong><small>{new Date(i.created).toLocaleString()}</small><div style={{display:"flex",gap:6}}><button type="button" disabled={busy||!connected} onClick={()=>load(i.id)}>Review import</button><button type="button" disabled={busy||!connected} onClick={()=>archive(i.id)} aria-label="Archive pending import"><Trash2 size={16}/>{archiveReady===i.id?" Archive imported":""}</button></div></div>)}
+ {notice&&<small role="status">{notice}</small>}{error&&<small role="alert">{error}</small>}{busy&&<small role="status">Contacting inbox…</small>}
+ </>}
+ </section>;
 }
