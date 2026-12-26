@@ -1,3 +1,4 @@
+import {airportForLabel} from "./weatherAirports.js";
 // Local-only location resolution. Never send labels, events, or full GPS history to weather services.
 const H=3600000,D=24*H,finite=Number.isFinite;
 export const WEATHER_PREFS="ft_daily_weather_preferences_local_v1";
@@ -26,7 +27,7 @@ function recorded(v,places){
  if(v.ambiguous||v.reviewOnly||p?.status==="hidden"||v.status==="hidden")return null;
  return weatherPlace(weatherCoord(v)?v:p,"Recorded",p?.name||v.name||v.label);
 }
-export function weatherSlots({day,axis,today,nowMs=Date.now(),stays=[],visits=[],points=[],places=[],travel=[],events=[],home,override,aliases={},current}){
+export function weatherSlots({day,axis,today,nowMs=Date.now(),stays=[],visits=[],points=[],places=[],travel=[],events=[],home,override,aliases={},current,airports}){
  const slots=[],limit=axis?axis.length:1440,seen=new Set();
  const rows=travel.filter(r=>finite(r.startMs)&&finite(r.endMs)).sort((a,b)=>a.startMs-b.startMs);
  for(let minute=0;minute<limit;minute+=60){
@@ -54,7 +55,7 @@ export function weatherSlots({day,axis,today,nowMs=Date.now(),stays=[],visits=[]
    const label=event?.placeId||event?.location||active?.location||last?.destination||next?.origin;
    // Recent GPS can override a plan only around the present, never future travel.
    if(day===today&&Math.abs(ms-nowMs)<=H&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=weatherPlace(current,"Current area","Current area");
-   if(!place&&label){place=resolve(label,places,aliases,event||active?"Planned":"Travel destination (assumed)");if(!place){slots.push({...result,reason:"Choose location",unresolved:String(label)});continue;}}
+   if(!place&&label){place=resolve(label,places,aliases,event||active?"Planned":"Travel destination (assumed)");const flightEndpoint=!event&&!active&&(last||next)?.type==="flight";if(!place&&flightEndpoint){const airport=airportForLabel(label,airports);place=weatherPlace(airport,"Airport area (assumed)",airport?airport.name+" ("+airport.code+")":null);}if(!place){slots.push({...result,reason:"Choose location",unresolved:String(label)});continue;}}
    if(!place&&day===today&&!past&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=weatherPlace(current,"Current area (assumed)","Current area");
    if(!place&&!past)place=weatherPlace(home,"Home (assumed)","Home area");
   }
