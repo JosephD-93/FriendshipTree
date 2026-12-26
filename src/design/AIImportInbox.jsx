@@ -15,7 +15,7 @@ async function request(url,key,path,method="GET"){
  if(!res.ok)throw Error("Inbox request failed ("+res.status+"). Check connection settings.");
  return res.json();
 }
-export default function AIImportInbox({palette:p,onLoad,standalone=false,archiveReady=null,approvedId=null,approvedRaw="",onArchived}){
+export default function AIImportInbox({palette:p,onLoad,standalone=false,archiveReady=null,approvedId=null,approvedRaw="",onArchived,onReset}){
  const [url,setUrl]=useState(session.url),[key,setKey]=useState(session.key),[remember,setRemember]=useState(session.remember),[items,setItems]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[connected,setConnected]=useState(false),[config,setConfig]=useState(!session.url||!session.key),[setup,setSetup]=useState(false),[hash,setHash]=useState(""),[reveal,setReveal]=useState(false),[copied,setCopied]=useState(""),[restoring,setRestoring]=useState(true),[saved,setSaved]=useState(session.remember),[autoTick,setAutoTick]=useState(0);
  const locked=useRef(false),live=useRef(true),attempted=useRef(null),latest=useRef(null);
  latest.current={url,key,connected,config,approvedId,approvedRaw,archiveReady,onArchived};
@@ -24,7 +24,7 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
  const applyList=(u,k,list)=>{if(!live.current)return;setItems(list);setConnected(true);};
  const disconnect=()=>run(async()=>{
   if(secure())await native.clear();
-  session={url:"",key:"",remember:false};setConnected(false);setConfig(true);setSaved(false);setRemember(false);setUrl("");setKey("");setItems([]);setHash("");setReveal(false);setCopied("");setSetup(false);setNotice("Disconnected. Saved credentials cleared.");
+  session={url:"",key:"",remember:false};onReset?.();setConnected(false);setConfig(true);setSaved(false);setRemember(false);setUrl("");setKey("");setItems([]);setHash("");setReveal(false);setCopied("");setSetup(false);setNotice("Disconnected. Saved credentials cleared.");
  });
  const connect=()=>run(async()=>{
   const u=inboxOrigin(url),k=key.trim();let list;
@@ -33,10 +33,10 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
   if(secure()){
    if(remember)await native.save({url:u,key:k});else await native.clear();
   }
-  session={url:u,key:k,remember:secure()&&remember};setSaved(session.remember);setUrl(u);setKey(k);setConfig(false);setNotice("");applyList(u,k,list);
+  if(session.url!==u||session.key!==k)onReset?.();session={url:u,key:k,remember:secure()&&remember};setSaved(session.remember);setUrl(u);setKey(k);setConfig(false);setNotice("");applyList(u,k,list);
  });
  const refresh=()=>run(async()=>{
-  const current=latest.current;if(!current.connected||current.config)return;
+  const current=latest.current;if(current.config)return;
   try{applyList(current.url,current.key,await fetchList(current.url,current.key));setAutoTick(v=>v+1);}catch(e){setConnected(false);throw e;}
  });
  // Restore only when this inbox opens. No background polling or credential sync.
@@ -61,7 +61,7 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
   if(Capacitor.isNativePlatform())App.addListener("appStateChange",s=>{if(s.isActive)tick()}).then(h=>{if(removed)h.remove();else listener=h}).catch(()=>{});
   return()=>{removed=true;clearInterval(timer);window.removeEventListener("focus",tick);document.removeEventListener("visibilitychange",tick);listener?.remove();};
  },[connected,config,restoring,url,key]);
- const generate=()=>run(async()=>{if(key&&!window.confirm("Generate a new key in this window? The server and saved connection are unchanged until you reconnect."))return;const generated=await generateInboxKey();setKey(generated.key);setHash(generated.hash);setConnected(false);setItems([]);setReveal(false);setCopied("");setSetup(true);});
+ const generate=()=>run(async()=>{if(key&&!window.confirm("Generate a new key in this window? The server and saved connection are unchanged until you reconnect."))return;const generated=await generateInboxKey();onReset?.();setKey(generated.key);setHash(generated.hash);setConnected(false);setItems([]);setReveal(false);setCopied("");setSetup(true);});
  const calculateHash=()=>run(async()=>{setHash(await inboxKeyHash(key));setCopied("");setSetup(true);});
  const copy=async(value,label)=>{try{await navigator.clipboard.writeText(value);setCopied(label+" copied. "+(label==="Private key"?"Save it in your password manager only.":"Paste it in Cloudflare."));}catch{setError("Clipboard unavailable. Select and copy the value manually.");}};
  const load=id=>run(async()=>{if(!validMessageId(id))throw Error("Invalid message identifier.");const result=await request(url,key,"/inbox/"+id);parseMixedImport(result.payload);onLoad(result.payload,id);});
@@ -89,8 +89,8 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
  {saved&&<small style={{color:p.muted,display:"flex",gap:5,alignItems:"center"}}><LockKeyhole size={13}/> Remembered on this Android device</small>}
  {restoring?<small role="status">Restoring inbox connection…</small>:<>
  {config&&<><small>Incoming records require your approval. Remembering the connection encrypts it using Android Keystore. It is not included in app backups or synced to other devices.</small>
- <label>Server origin<input type="url" autoComplete="off" value={url} disabled={busy} onChange={e=>{setUrl(e.target.value);setItems([]);setConnected(false)}} placeholder="https://your-server.example" style={{width:"100%"}}/></label>
- <label>Private inbox access key<input type="password" autoComplete="off" value={key} disabled={busy} onChange={e=>{setKey(e.target.value);setItems([]);setConnected(false);setHash("");setCopied("");setReveal(false)}} style={{width:"100%"}}/></label>
+ <label>Server origin<input type="url" autoComplete="off" value={url} disabled={busy} onChange={e=>{onReset?.();setUrl(e.target.value);setItems([]);setConnected(false)}} placeholder="https://your-server.example" style={{width:"100%"}}/></label>
+ <label>Private inbox access key<input type="password" autoComplete="off" value={key} disabled={busy} onChange={e=>{onReset?.();setKey(e.target.value);setItems([]);setConnected(false);setHash("");setCopied("");setReveal(false)}} style={{width:"100%"}}/></label>
  {secure()&&<label><input type="checkbox" checked={remember} disabled={busy} onChange={e=>setRemember(e.target.checked)}/> Remember securely on this device</label>}
  {!secure()&&<small>Secure storage is unavailable in this version or browser. The key stays in memory only.</small>}
  <button type="button" disabled={busy||!url||!key} onClick={connect}><CheckCircle size={16}/> Connect</button>
@@ -99,7 +99,7 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
  <button type="button" disabled={busy} onClick={generate}>Generate private key</button>
  {key&&<><button type="button" disabled={busy} onClick={calculateHash}>Calculate SHA-256 hash of current key</button><label>Private key <button type="button" onClick={()=>setReveal(v=>!v)}>{reveal?"Hide":"Reveal"}</button><input readOnly type={reveal?"text":"password"} autoComplete="off" value={key} style={{width:"100%"}}/></label><button type="button" onClick={()=>copy(key,"Private key")}>Copy private key</button></>}
  {hash&&<><label>INBOX_KEY_SHA256<input readOnly value={hash} style={{width:"100%"}}/></label><button type="button" onClick={()=>copy(hash,"SHA-256 hash")}>Copy SHA-256 hash</button></>}{copied&&<small role="status">{copied}</small>}</div>}</>}
- <div style={{display:"flex",gap:6}}><button type="button" disabled={busy||!url||!key||config} onClick={connected?refresh:connect}><RefreshCw size={16}/> Refresh inbox</button><button type="button" disabled={busy} onClick={disconnect}>Disconnect</button></div>
+ <div style={{display:"flex",gap:6}}><button type="button" disabled={busy||!url||!key||config} onClick={refresh}><RefreshCw size={16}/> Refresh inbox</button><button type="button" disabled={busy} onClick={disconnect}>Disconnect</button></div>
  {!config&&items.map(i=><div key={i.id} style={{border:"1px solid "+p.grid,borderRadius:8,padding:8,display:"grid",gap:6}}><strong>{i.count} pending record{i.count===1?"":"s"}</strong><small>{new Date(i.created).toLocaleString()}</small><div style={{display:"flex",gap:6}}><button type="button" disabled={busy||!connected} onClick={()=>load(i.id)}>Review import</button><button type="button" disabled={busy||!connected} onClick={()=>archive(i.id)} aria-label="Archive pending import"><Trash2 size={16}/>{archiveReady===i.id?" Archive imported":""}</button></div></div>)}
  {notice&&<small role="status">{notice}</small>}{error&&<small role="alert">{error}</small>}{busy&&<small role="status">Contacting inbox…</small>}
  </>}
