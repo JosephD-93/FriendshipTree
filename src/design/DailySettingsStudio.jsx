@@ -1,4 +1,5 @@
 import React,{useState} from "react";
+import {useTravelEvidenceRail,setTravelEvidenceRail} from "./TravelEvidenceRail.jsx";
 import {useChristmasSnow} from "./ChristmasSnow.jsx";
 import {setSnowEnabled} from "./christmasSnow.js";
 import {CalendarDays,Clock,Camera,MapPin,Smile,HeartPulse,Minimize2,SlidersHorizontal,ChevronDown,Settings,Snowflake} from "lucide-react";
@@ -15,7 +16,7 @@ import {designVariables} from "./appearance.js";
 import "./DailySettingsStudio.css";
 function Toggle({label,Icon,value,change}){return <button type="button" role="switch" aria-checked={value} className="ft-daily-studio-toggle" onClick={()=>{change(!value);gestureHaptic("tick")}}><Icon size={18}/><span>{label}</span><i aria-hidden="true"/></button>}
 export default function DailySettingsStudio({palette:p,settings,condensed,onCondense,photoControl}){
- const [advanced,setAdvanced]=useState(false),mood=useMoodLane(),location=useLocationLane(),symptoms=useSymptomLane(),snow=useChristmasSnow();
+ const [advanced,setAdvanced]=useState(false),mood=useMoodLane(),location=useLocationLane(),symptoms=useSymptomLane(),snow=useChristmasSnow(),evidence=useTravelEvidenceRail();
  // Identify shared controls by component identity, not array position or minified names.
  const children=React.isValidElement(settings)&&settings.type==="div"?React.Children.toArray(settings.props.children):React.Children.toArray(settings);
  const quick=children.filter(c=>[CalendarFormat,HourLabelSettings,CalendarPhotoSettings].includes(c?.type)),other=children.filter(c=>!quick.includes(c));
@@ -25,6 +26,7 @@ export default function DailySettingsStudio({palette:p,settings,condensed,onCond
  <strong className="ft-daily-studio-heading"><SlidersHorizontal size={17}/> Timeline visibility</strong>
  <Toggle label="Condensed timeline" Icon={Minimize2} value={condensed} change={onCondense}/>
  <Toggle label="Location column" Icon={MapPin} value={location} change={toggleLocationLane}/>
+ <Toggle label="Travel evidence strip" Icon={MapPin} value={evidence} change={setTravelEvidenceRail}/>
  <Toggle label="Mood markers" Icon={Smile} value={mood} change={setMoodLane}/>
  <Toggle label="Symptoms column" Icon={HeartPulse} value={symptoms} change={setSymptomLane}/>
  <Toggle label="Christmas snowfall" Icon={Snowflake} value={snow} change={setSnowEnabled}/>

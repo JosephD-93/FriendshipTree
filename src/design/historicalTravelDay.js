@@ -26,7 +26,7 @@ function splitOffsets(a,b,zone){
 export function historicalTravelDay(rows,day,home=HOME_ZONE){
  const midnight=Date.parse(day+"T00:00:00Z"),next=nextDay(day),changes=changesFor(rows);
  const homeGrid=()=>travelGridDay(rows,day,home);
- if(!changes.length||day<zonedParts(changes[0].ms,changes[0].zone).day){const grid=homeGrid();if(!grid.itinerary.length)return null;}
+ if(!changes.length||day<zonedParts(changes[0].ms,changes[0].zone).day){const grid=homeGrid();if(!grid.itinerary.length&&!grid.flights.length)return null;}
  const lo=midnight-36*HOUR,hi=midnight+60*HOUR;
  const bounds=[lo,...new Set(changes.filter(c=>c.ms>lo&&c.ms<hi).map(c=>c.ms)),hi];
  const parts=[];

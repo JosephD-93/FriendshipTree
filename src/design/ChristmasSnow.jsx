@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
+import {useCalendarWeather} from "./calendarWeatherEffect.js";
 import {createPortal} from "react-dom";
 import {SNOW_KEY,SNOW_EVENT,SNOW_DEFAULTS,christmasDay,snowEnabled,clamp,grain,snowDepth,addPowder,shakeMagnitude,shakeDetector,SCROLL_SETTLE_MS,snowAccumulationGate,notebookRoof,cornerPowder,snowSupport,snowRuns,driftDepth,bridgeProfile,snowmanReactionFrame,snowmanBurialStrength,snowmanMound,snowAnimationClock,continuousBridgeProfile} from "./christmasSnow.js";
 export function useChristmasSnow(){const [enabled,setEnabled]=useState(snowEnabled);useEffect(()=>{const refresh=e=>{if(e.type!=="storage"||!e.key||e.key===SNOW_KEY)setEnabled(snowEnabled())};window.addEventListener(SNOW_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(SNOW_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);return enabled}
@@ -18,7 +19,9 @@ function snowCovered(scope){
 const SURFACES=".ft-daily-tool-row>button,.ft-daily-tool-row>.ft-adventure-split,.ft-daily-inline-date>button,[aria-label='Daily intentions and review']>button,[data-ft-snow-surface],.ft-daily-timed-card,.ft-daily-timed-sleep,.ft-watch-timed-bar,.ft-condensed-title,.ft-daily-location-stay,.ft-daily-journey,.ft-daily-early-button,.ft-daily-food-marker,.ft-school-day-card";
 export default function ChristmasSnow({day,root,view}){
  const enabled=useChristmasSnow(),canvas=useRef(null);
- const active=enabled&&christmasDay(day);
+ const weather=useCalendarWeather(),weatherKind=view==="daily"&&weather?.day===day?weather.kind:null;
+ const active=enabled&&christmasDay(day)||weatherKind==="snow";
+ const rain=!active&&(weatherKind==="rain"||weatherKind==="storm");
  useEffect(()=>{
   if(!active||!root.current||!canvas.current)return;
   const scope=root.current.closest(".ft-calendar-page")||root.current;
@@ -327,6 +330,7 @@ export default function ChristmasSnow({day,root,view}){
   raf=requestAnimationFrame(draw);
   return()=>{cancelAnimationFrame(raf);observer.disconnect();modalObserver.disconnect();resize?.disconnect();window.removeEventListener("resize",fit);window.removeEventListener("scroll",onScroll,true);window.removeEventListener("devicemotion",shake);window.removeEventListener("touchstart",touchStart,true);window.removeEventListener("touchmove",touchMove,true);window.removeEventListener("touchend",touchEnd,true);window.removeEventListener("touchcancel",touchEnd,true);window.removeEventListener("blur",clearTouches);flakes=[];bars=[]};
  },[active,day,root,view]);
- if(!active)return null;
+ if(!active&&!rain)return null;
+ if(rain)return createPortal(<div aria-hidden="true" className="ft-calendar-rain-effect"><style>{".ft-calendar-rain-effect{position:fixed;inset:0;pointer-events:none;z-index:10;overflow:hidden;opacity:.14}.ft-calendar-rain-effect i{position:absolute;top:-12vh;width:1px;height:12vh;background:linear-gradient(transparent,#9bbcf0);animation:ft-rain-drop 1.4s linear infinite}@keyframes ft-rain-drop{to{transform:translate(30px,115vh)}}@media(prefers-reduced-motion:reduce){.ft-calendar-rain-effect{display:none}}.ft-calendar-page:has([aria-modal=true])~.ft-calendar-rain-effect,body:has([aria-modal=true]) .ft-calendar-rain-effect{display:none}"}</style>{Array.from({length:18},(_,i)=><i key={i} style={{left:(i*37%100)+"%",animationDelay:-(i%7)*.23+"s",animationDuration:1.1+(i%5)*.17+"s"}}/>)}</div>,document.body);
  return createPortal(<canvas ref={canvas} aria-hidden="true" style={{position:"fixed",inset:0,width:"100vw",height:"100vh",zIndex:20,pointerEvents:"none",userSelect:"none"}}/>,document.body)
 }
