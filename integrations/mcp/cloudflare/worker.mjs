@@ -49,6 +49,20 @@ export default {
  if(origin&&origin!==c.base.origin)return json(403,{error:"Origin not allowed"});
  if(req.method==="GET"&&["/.well-known/oauth-protected-resource/mcp","/.well-known/oauth-protected-resource"].includes(path))return json(200,{resource:c.resource,authorization_servers:[c.issuer],scopes_supported:[scope],bearer_methods_supported:["header"]});
  if(path==="/health"&&req.method==="GET")return json(200,{ok:true});
+ // Optional server-to-server submission; never grants inbox or OAuth access.
+ if(path==="/site-import"){
+ const hash=env.SITE_SUBMIT_KEY_SHA256||"";
+ if(!/^[a-f0-9]{64}$/.test(hash)||hash===env.INBOX_KEY_SHA256)return json(404,{error:"Not found"});
+ if(req.method!=="POST")return json(405,{error:"Method not allowed"},{"Allow":"POST"});
+ if(origin)return json(403,{error:"Browser origin not allowed"});
+ const token=bearer(req);
+ if(!/^[a-f0-9]{64}$/.test(token)||!await validInboxKey(token,hash))return json(401,{error:"Submission access denied"});
+ if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type")||""))return json(415,{error:"JSON required"});
+ const parsed=await limitedBody(req);
+ if(!parsed||typeof parsed!=="object"||Array.isArray(parsed)||Object.keys(parsed).length!==1||!Array.isArray(parsed.records))return json(400,{error:"Expected records array"});
+ const result=await inbox.enqueue(JSON.stringify({format:"friendshiptree-import",version:2,records:parsed.records}));
+ return json(result.duplicate?200:201,{...result,status:"queued for review; not imported"});
+ }
  if(path!=="/mcp")return json(404,{error:"Not found"});
  if(req.method!=="POST")return json(405,{jsonrpc:"2.0",id:null,error:{code:-32000,message:"Method not allowed"}},{"Allow":"POST"});
  const parsed=await limitedBody(req);
