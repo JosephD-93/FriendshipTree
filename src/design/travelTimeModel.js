@@ -9,8 +9,11 @@ export function zoneColour(minutes){
  if(i<=0)return stops[0][1]; const [a,ac]=stops[i-1],[b,bc]=stops[i];const t=(n-a)/(b-a);
  return "#"+[1,3,5].map(k=>Math.round(parseInt(ac.slice(k,k+2),16)*(1-t)+parseInt(bc.slice(k,k+2),16)*t).toString(16).padStart(2,"0")).join("");
 }
+const formatters=new Map();
 export function zonedParts(ms,zone){
- const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(ms).map(p=>[p.type,p.value]));
+ let formatter=formatters.get(zone);
+ if(!formatter){formatter=new Intl.DateTimeFormat("en-GB",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});if(formatters.size>=64)formatters.delete(formatters.keys().next().value);formatters.set(zone,formatter);}
+ const parts=Object.fromEntries(formatter.formatToParts(ms).map(p=>[p.type,p.value]));
  const day=parts.year+"-"+parts.month+"-"+parts.day,time=parts.hour+":"+parts.minute;
  const offset=(Date.parse(day+"T"+time+":"+parts.second+"Z")-Math.floor(ms/1000)*1000)/MIN;
  return {day,time,offset,colour:zoneColour(offset),zone};
@@ -96,4 +99,9 @@ export function travelGridDay(rows,day,zone){
  // Only expose additional clock labels, never reinterpret old minute-only records.
  const stampAt=minute=>{const ms=startMs+minute*MIN;return zonedParts(ms,zoneAt(rows,ms,zone))};
  return {flights,changes:changes.map(c=>({...c,minute:minuteAt(c.ms),stamp:zonedParts(c.ms,c.zone)})),active,zone,stampAt,regular:endMs-startMs===24*HOUR};
+}
+
+export function observedZoneRecord(zone,ms=Date.now()){
+ const p=zonedParts(ms,zone),n=p.offset,offset=(n<0?"-":"+")+String(Math.floor(Math.abs(n)/60)).padStart(2,"0")+":"+String(Math.abs(n)%60).padStart(2,"0");
+ return normaliseRecord({type:"timezone",zone,at:p.day+"T"+p.time+offset});
 }
