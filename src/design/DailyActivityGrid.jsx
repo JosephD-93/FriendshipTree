@@ -1,4 +1,4 @@
-import {useTravel,Flight} from "./TravelImport.jsx";
+import {useTravel,Flight,DeviceZoneSuggestion} from "./TravelImport.jsx";
 import {travelGridDay,zonedParts,offsetLabel,durationMinutes} from "./travelTimeModel.js";
 import {historicalTravelDay,travelClockMode,travelLabel,HOME_ZONE,CLOCK_MODE_KEY} from "./historicalTravelDay.js";
 import {storedJournalStatements} from "./journalLocationEvidence.js";
@@ -338,6 +338,7 @@ export default function DailyActivityGrid({day,palette:p,now,events=[],locationT
  {day!==(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")})()&&<button type="button" className="ft-daily-inline-today" onClick={onToday}>Today</button>}
  </header>
  
+ {travelRows.length>0&&now.date===day&&<DeviceZoneSuggestion rows={travelRows} palette={p}/>}
  {travelError&&<small role="alert">Travel records could not be read: {travelError}</small>}
  {flightActive&&<div style={{padding:"2px 10px 6px",display:"grid",gap:4}}><div style={{display:"flex",alignItems:"center",gap:6}}><small style={{color:p.muted,flex:1}}>{axis?"Travel · "+Math.floor(axis.length/60)+"h "+(axis.length%60?Math.round(axis.length%60)+"m":"")+" day · scheduled zone history":"Travel · stable UK reference"}</small>{axis&&<select aria-label="Travel clock display" value={clockMode} onChange={e=>changeClockMode(e.target.value)} style={btn(p)}><option value="local">Local</option><option value="home">UK</option><option value="dual">Dual</option></select>}</div>{ambiguousClock&&<small style={{color:p.muted}}>{historical.fallback?historical.reason+". UK reference used.":"Clock change: older entries without timestamps use the first matching local time; skipped times appear at the change. Use Add for new entries."}</small>}</div>}
  <div style={{padding:"0 10px 8px",color:p.text}}><DailyReviewPanel key={day} selectedDay={day} compact tasks={locationTasks} events={events} people={people} calendarNow={now}/></div>
