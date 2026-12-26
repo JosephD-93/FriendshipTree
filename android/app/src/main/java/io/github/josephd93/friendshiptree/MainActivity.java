@@ -32,6 +32,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         registerPlugin(CommunicationHistoryPlugin.class);
         registerPlugin(TravelEvidencePlugin.class);
         registerPlugin(RailHistoryPlugin.class);
+        registerPlugin(InboxCredentialsPlugin.class);
         registerPlugin(PhoneSleepPlugin.class);
         registerPlugin(PrivateActivityBiometricPlugin.class);
         registerPlugin(BloodDocumentScanPlugin.class);
