@@ -1,0 +1,12 @@
+import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
+import {z} from "zod";
+const schema=z.object({type:z.enum(["flight","timezone","hotel","train","activity","task"]),number:z.string().optional(),origin:z.string().optional(),destination:z.string().optional(),departure:z.string().optional(),arrival:z.string().optional(),departureZone:z.string().optional(),arrivalZone:z.string().optional(),actualDeparture:z.string().optional(),actualArrival:z.string().optional(),terminal:z.string().optional(),seat:z.string().optional(),title:z.string().optional(),start:z.string().optional(),end:z.string().optional(),zone:z.string().optional(),startZone:z.string().optional(),endZone:z.string().optional(),location:z.string().optional(),at:z.string().optional(),text:z.string().optional(),day:z.string().optional(),deadline:z.string().optional(),time:z.string().optional(),durationMinutes:z.number().int().optional(),notes:z.string().optional()}).strict();
+export function makeMcp(inbox,authorized){
+ const server=new McpServer({name:"FriendshipTree",version:"0.1.0"});
+ server.registerTool("submit_import",{title:"Send to FriendshipTree import inbox",description:"Queue only user-requested records for review, never directly change calendar or tasks. Supported types: flight (number, origin, destination, departure, arrival, departureZone, arrivalZone), timezone (at, zone), hotel/activity (title, start, end, zone), train (title, origin, destination, start, end, startZone, endZone), task (text, day, optional deadline, time, durationMinutes). Use ISO local timestamps with explicit UTC offsets and IANA zone names, do not invent missing facts or send secrets. Dates YYYY-MM-DD. Returns a receipt, not confirmation that data was imported.",inputSchema:{records:z.array(schema).min(1).max(200)},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:"oauth2",scopes:["imports:submit"]}]}},async({records})=>{
+ if(!authorized)return {isError:true,content:[{type:"text",text:"Authorization required."}]};
+ try{const result=await inbox.enqueue(JSON.stringify({format:"friendshiptree-import",version:2,records}));return {content:[{type:"text",text:JSON.stringify({...result,status:"queued for review; not imported"})}]};}
+ catch{return {isError:true,content:[{type:"text",text:"Import rejected. Check supported fields, required dates and times, duplicate records, and inbox capacity."}]};}
+ });
+ return server;
+}
