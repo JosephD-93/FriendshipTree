@@ -1,5 +1,5 @@
 import {estimateJourneys,applyJourneyCorrections} from "./adventureModel.js";
-import {zoneAt,zonedParts} from "./travelTimeModel.js";
+import {zoneAt,zonedParts,travelZoneChanges} from "./travelTimeModel.js";
 // Do not turn offset-free EXIF or journal text into an invented instant.
 export function explicitInstant(v){
  if(typeof v==="number")return Number.isFinite(v)&&v>=0?v:null;
@@ -19,7 +19,7 @@ export function photoInstant(photo){
 export function historicalPhotoDay(photo,rows,fallback){
  const ms=photoInstant(photo);
  if(ms===null||!rows.length)return fallback(photo);
- const earliest=Math.min(...rows.map(r=>r.startMs??r.atMs));
+ const earliest=Math.min(...travelZoneChanges(rows).map(r=>r.ms));
  if(ms<earliest)return fallback(photo);
  return zonedParts(ms,zoneAt(rows,ms)).day;
 }
@@ -54,7 +54,7 @@ export function recordedLocationIntervals(axis,visits=[],journeys=[]){
  */
 export function inferHistoricalJourneys({axis,day,points=[],recorded=[],regions=[],places=[],corrections=[]}){
  if(!axis||axis.fallback)return [];
- const exclusions=[...recorded,...axis.flights].map(({start,end})=>({start,end}));
+ const exclusions=[...recorded,...axis.flights,...(axis.itinerary||[]).filter(c=>c.itinerary.type==="train")].map(({start,end})=>({start,end}));
  const candidates=estimateJourneys(day,points,exclusions,regions,places,axis);
  return applyJourneyCorrections(candidates,corrections).flatMap(row=>{
   const view=projectInterval(axis,row.startMs,row.endMs);
