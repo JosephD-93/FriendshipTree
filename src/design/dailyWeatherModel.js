@@ -36,7 +36,7 @@ function recordedAt(ms,visits,places){
  if(candidates.some(x=>coarseWeatherLocation(x.c).key!==cell.key))return {label:"Conflicting recorded locations",unresolved:true,source:"recorded"};
  return {...cell,label:safeLabel(placeFor(best.v.placeId,places)?.name||best.v.label),source:best.v.modelInferred?"estimated location":"recorded location"};
 }
-export function weatherLocationAt({ms,day,nowMs,today,visits=[],places=[],events=[],travel=[],points=[],home,prefs={}}){
+export function weatherLocationAt({ms,day,nowMs,today,visits=[],places=[],events=[],travel=[],points=[],home,prefs={},axis}){
  const aliases=prefs.aliases||[];
  const override=(prefs.days||[]).find(x=>x.day===day);
  if(override)return {...coarseWeatherLocation(override),label:override.label,source:"manual"};
@@ -50,8 +50,9 @@ export function weatherLocationAt({ms,day,nowMs,today,visits=[],places=[],events
  const legs=travel.filter(r=>["flight","train"].includes(r.type)&&Number.isFinite(r.startMs)&&Number.isFinite(r.endMs)).sort((a,b)=>a.startMs-b.startMs);
  const moving=legs.find(r=>r.startMs<=ms&&ms<r.endMs);
  if(moving)return {label:moving.type==="flight"?"In flight":"On train",transit:true,source:"planned travel"};
- if(!past||day===today){
- const event=events.find(e=>e.plannerStatus!=="scrapped"&&e.date===day&&weekMinutes(e.startTime)!=null&&localInstant(day,weekMinutes(e.startTime))<=ms&&localInstant(day,weekMinutes(e.endTime)??weekMinutes(e.startTime)+30)>ms&&(e.schoolDay?.placeId||e.placeId||typeof e.location==="string"&&e.location.trim()));
+ if((!past||day===today)&&!axis?.ambiguous){
+ const eventInstant=minute=>axis?axis.startMs+axis.elapsedForCivil(minute)*60000:localInstant(day,minute);
+ const event=events.find(e=>e.plannerStatus!=="scrapped"&&e.date===day&&weekMinutes(e.startTime)!=null&&eventInstant(weekMinutes(e.startTime))<=ms&&eventInstant(weekMinutes(e.endTime)??weekMinutes(e.startTime)+30)>ms&&(e.schoolDay?.placeId||e.placeId||typeof e.location==="string"&&e.location.trim()));
  if(event)return locate(event.location||placeFor(event.schoolDay?.placeId||event.placeId,places)?.name,places,aliases,"planned activity",event.schoolDay?.placeId||event.placeId);
  }
  const activity=travel.find(r=>r.type==="activity"&&r.location&&r.startMs<=ms&&ms<r.endMs);
@@ -63,7 +64,7 @@ export function weatherLocationAt({ms,day,nowMs,today,visits=[],places=[],events
  if(next&&(!previous||next.origin!==previous.destination))return locate(next.origin,places,aliases,"planned departure");
  if(previous)return locate(previous.destination,places,aliases,"planned arrival");
  if(day<today)return {label:"No recorded location",unresolved:true,source:"unknown"};
- if(day===today){
+ if(day===today&&!axis){
  // Carry today's most recent actual location into the next two hours only.
  const recent=visits.filter(v=>v.day===day&&!v.reviewOnly&&!v.ambiguous&&Number.isFinite(v.end)&&localInstant(day,v.end)<=ms&&ms-localInstant(day,v.end)<2*HOUR).sort((a,b)=>b.end-a.end)[0];
  if(recent){const r=recordedAt(localInstant(day,recent.end)-1,visits,places);if(r&&!r.unresolved)return {...r,source:"recent location estimate"};}
@@ -75,8 +76,8 @@ export function weatherSlots({day,axis,...context}){
  const marks=axis?axis.marks.filter(m=>Number.isFinite(m.elapsed)&&m.elapsed>=0&&m.elapsed<axis.length):Array.from({length:24},(_,i)=>({elapsed:i*60,time:String(i).padStart(2,"0")+":00",day}));
  return marks.map((m,i)=>{
  const ms=axis?axis.startMs+m.elapsed*60000:localInstant(day,m.elapsed);
- const time=m.time||String(Math.floor(m.elapsed/60)).padStart(2,"0")+":00";
- return {id:i,minute:m.elapsed,ms,time,day:m.day||day,location:weatherLocationAt({...context,day,ms})};
+ const time=m.stamp?.time||m.time||String(Math.floor(m.elapsed/60)).padStart(2,"0")+":00";
+ return {id:i,minute:m.elapsed,ms,time,day:m.stamp?.day||m.day||day,location:weatherLocationAt({...context,axis,day,ms})};
  });
 }
 export function weatherRequestGroups(slots,nowMs){
