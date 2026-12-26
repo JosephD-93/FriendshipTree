@@ -58,3 +58,9 @@ test("actual flight arrival moves the historical time-zone boundary",()=>{
  assert.equal(a.changes[0].minute,615);assert.equal(a.changes[0].stamp.time,"18:15");
  assert.equal(a.flights[0].elapsed,615);assert.equal(a.length,960);
 });
+
+test("first overnight flight has a protected departure day before first arrival-zone change",()=>{
+ const a=historicalTravelDay([flight],"2026-12-26");assert.ok(a);assert.equal(a.flights[0].elapsed,120);
+ const sleep=travelSleepProjection(a,{start:1350,end:1440},false,1);assert.equal(sleep.protectedInterval,true);assert.equal(sleep.folded,false);
+ const other=travelSleepProjection(a,{start:0,end:300},false,1);assert.equal(other.folded,true);assert.equal(other.atElapsed(1440)-other.atElapsed(1320),120);
+});
