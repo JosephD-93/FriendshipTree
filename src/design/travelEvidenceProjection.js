@@ -1,3 +1,4 @@
+import {estimateJourneys,applyJourneyCorrections} from "./adventureModel.js";
 import {zoneAt,zonedParts} from "./travelTimeModel.js";
 // Do not turn offset-free EXIF or journal text into an invented instant.
 export function explicitInstant(v){
@@ -46,4 +47,17 @@ export function recordedLocationIntervals(axis,visits=[],journeys=[]){
   }
  }
  return out.sort((a,b)=>a.start-b.start||a.end-b.end);
+}
+
+/** Read-only inference on actual travel day bounds. Existing reviews/edits stay untouched.
+ * Booked flight windows are excluded rather than classified from sparse GPS as road travel.
+ */
+export function inferHistoricalJourneys({axis,day,points=[],recorded=[],regions=[],places=[],corrections=[]}){
+ if(!axis||axis.fallback)return [];
+ const exclusions=[...recorded,...axis.flights].map(({start,end})=>({start,end}));
+ const candidates=estimateJourneys(day,points,exclusions,regions,places,axis);
+ return applyJourneyCorrections(candidates,corrections).flatMap(row=>{
+  const view=projectInterval(axis,row.startMs,row.endMs);
+  return view?[{...row,...view,kind:"journey",title:row.name,inferred:true}]:[];
+ });
 }
