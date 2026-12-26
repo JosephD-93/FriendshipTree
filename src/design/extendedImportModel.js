@@ -3,9 +3,7 @@ import {makeRecipePreset,RECIPE_FIELDS} from "./recipeNutrition.js";
 import {makeGymRoutine} from "./gymRoutines.js";
 export const EXTENDED_TYPES=["food","recipe","workout","habit"];
 export const isExtendedImport=r=>EXTENDED_TYPES.includes(r?.type);
-const own=(x,k)=>Object.hasOwn(x,k);
 const text=(v,max,label)=>{if(typeof v!=="string"||!v.trim()||v.trim().length>max)throw Error("Enter "+label+" (up to "+max+" characters).");return v.trim();};
-const optional=(v,max,label)=>v==null||v===""?"":text(v,max,label);
 const num=(v,min,max,label,int=false)=>{if(typeof v!=="number"||!Number.isFinite(v)||v<min||v>max||int&&!Number.isInteger(v))throw Error("Invalid "+label+".");return v;};
 const arr=(v,min,max,label)=>{if(!Array.isArray(v)||v.length<min||v.length>max)throw Error("Invalid "+label+" count.");return v;};
 const key=v=>v.trim().toLowerCase().replace(/\s+/g," ");
@@ -24,7 +22,7 @@ export function normaliseExtendedImport(r){
  if(type==="food"){
   shape(r,["type","id","name","at","zone","mealCategory","nutrition","nutritionSource","nutritionEstimated"]);
   const name=text(r.name,200,"food name"),at=text(r.at,40,"consumption timestamp"),zone=text(r.zone,100,"timezone");
-  const stamp=normaliseRecord({type:"timezone",at,zone}),p=zonedParts(stamp.atMs,zone),mealCategory=r.mealCategory;
+  const stamp=normaliseRecord({type:"timezone",at,zone}),mealCategory=r.mealCategory;
   if(!["breakfast","lunch","dinner","snack"].includes(mealCategory))throw Error("Choose a meal category.");
   const nutrients=nutrition(r.nutrition),nutritionSource=Object.keys(nutrients).length?text(r.nutritionSource,200,"nutrient source"):"";
   if(Object.keys(nutrients).length&&typeof r.nutritionEstimated!=="boolean")throw Error("Mark nutrient values as estimated or supplied.");
@@ -69,11 +67,17 @@ export function extendedNative(row){
  throw Error("Unsupported expanded import.");
 }
 const storageArray=(s,k)=>{const raw=s.getItem(k);const rows=raw===null?[]:JSON.parse(raw);if(!Array.isArray(rows)||rows.some(r=>!r||typeof r.id!=="string"))throw Error("Invalid stored "+k);return rows;};
-export function readExtendedImportState(storage){
- const raw=storage.getItem("ft_food_library_v1"),library=raw===null?{}:JSON.parse(raw);
- if(!library||typeof library!=="object"||Array.isArray(library)||library.presets!=null&&!Array.isArray(library.presets))throw Error("Invalid food library.");
- return {food:storageArray(storage,"ft_quick_log_v1"),recipe:library.presets||[],workout:storageArray(storage,"ft_gym_routines_v1"),habit:storageArray(storage,"ft_health_lists")};
+export function readExtendedImportState(storage,records){
+ const types=new Set(records?records.map(r=>r.type):EXTENDED_TYPES),out={};
+ if(types.has("recipe")){
+  const raw=storage.getItem("ft_food_library_v1"),library=raw===null?{}:JSON.parse(raw);
+  if(!library||typeof library!=="object"||Array.isArray(library)||library.presets!=null&&(!Array.isArray(library.presets)||library.presets.some(r=>!r||typeof r.id!=="string")))throw Error("Invalid food library.");
+  out.recipe=library.presets||[];
+ }
+ for(const [type,k] of [["food","ft_quick_log_v1"],["workout","ft_gym_routines_v1"],["habit","ft_health_lists"]])if(types.has(type))out[type]=storageArray(storage,k);
+ return out;
 }
+
 const stable=v=>v&&typeof v==="object"?Array.isArray(v)?v.map(stable):Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const equal=(a,b)=>JSON.stringify(stable(a))===JSON.stringify(stable(b));
 export function planExtendedImport(row,state={}){
