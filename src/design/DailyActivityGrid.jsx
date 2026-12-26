@@ -1,3 +1,4 @@
+import {DailyTravelSummary} from "./TravelImport.jsx";
 import {storedJournalStatements} from "./journalLocationEvidence.js";
 import {DAILY_REVIEW_EVENT} from "./dailyReview.js";
 import {JourneyArrow} from "./JourneyArrow.jsx";
@@ -318,6 +319,7 @@ export default function DailyActivityGrid({day,palette:p,now,events=[],locationT
  {day!==(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")})()&&<button type="button" className="ft-daily-inline-today" onClick={onToday}>Today</button>}
  </header>
  
+ <DailyTravelSummary day={day} palette={p}/>
  <div style={{padding:"0 10px 8px",color:p.text}}><DailyReviewPanel key={day} selectedDay={day} compact tasks={locationTasks} events={events} people={people} calendarNow={now}/></div>
  {condensed&&moodLane&&<MoodDayList day={day} events={events} compact/>}
  {events.filter(e=>weekMinutes(e.startTime)===null).map((e,i)=><button data-ft-snow-surface key={e.id??i} style={{...btn(p),width:"100%"}} onClick={()=>open(e,null)}>{e.title} · All day</button>)}
