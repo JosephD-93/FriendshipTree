@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseMixedImport,planMixedImport,addImportedTasks} from "./mixedImportModel.js";
+import {normaliseRecord,zoneAt,validateTravelRecords,travelForDay} from "./travelTimeModel.js";
+import {historicalTravelDay,travelSleepProjection} from "./historicalTravelDay.js";
+const doc=records=>JSON.stringify({format:"friendshiptree-import",version:2,records});
+const flight={type:"flight",number:"EX1",origin:"LHR",destination:"CAN",departure:"2026-12-26T22:00+00:00",arrival:"2026-12-27T17:45+08:00",departureZone:"Europe/London",arrivalZone:"Asia/Shanghai"};
+const hotel={type:"hotel",title:"Example hotel",location:"Guangzhou",start:"2026-12-27T20:00+08:00",end:"2026-12-29T10:00+08:00",zone:"Asia/Shanghai"};
+const train={type:"train",title:"Train to Hanoi",origin:"Example station",destination:"Hanoi",start:"2026-12-29T12:00+08:00",end:"2026-12-29T15:00+07:00",startZone:"Asia/Shanghai",endZone:"Asia/Ho_Chi_Minh"};
+const activity={type:"activity",title:"Museum visit",start:"2026-12-30T10:00+07:00",end:"2026-12-30T12:00+07:00",zone:"Asia/Ho_Chi_Minh"};
+const task={type:"task",text:"Check in for flight",day:"2026-12-26",time:"10:00",durationMinutes:15,deadline:"2026-12-26"};
+test("mixed records validate without overwriting flight identity or storing tasks as travel",()=>{
+ const rows=parseMixedImport(doc([flight,hotel,train,activity,task]));
+ assert.equal(rows.length,5);assert.deepEqual(rows[0],normaliseRecord(flight));
+ assert.deepEqual(validateTravelRecords(rows.slice(0,4)),rows.slice(0,4));
+ assert.throws(()=>validateTravelRecords(rows));
+ assert.equal(rows[1].endMs-rows[1].startMs,38*3600000);
+ assert.equal(rows[2].endMs-rows[2].startMs,4*3600000);
+ assert.throws(()=>parseMixedImport(doc([hotel,hotel])),/Duplicate/);
+ assert.throws(()=>parseMixedImport(doc([{...hotel,start:"2026-12-27T20:00+07:00"}])),/do not agree/);
+ assert.throws(()=>parseMixedImport(doc([{...task,day:"2026-02-30"}])),/valid planned date/);
+ assert.throws(()=>parseMixedImport(doc([{...task,time:"23:55",durationMinutes:15}])),/fit/);
+ assert.equal(parseMixedImport(JSON.stringify({format:"friendshiptree-import",version:1,records:[flight]})).length,1);
+});
+test("planned hotel and activity never change historical zone; train endpoint changes do",()=>{
+ const rows=parseMixedImport(doc([flight,hotel,train,activity]));
+ const a=historicalTravelDay(rows,"2026-12-28");
+ assert.equal(a.itinerary.length,1);assert.equal(a.itinerary[0].start,0);assert.equal(a.itinerary[0].end,1440);assert.equal(a.itinerary[0].continuesFrom,true);assert.equal(a.itinerary[0].continuesTo,true);
+ const b=historicalTravelDay(rows,"2026-12-29");
+ assert.equal(b.length,1500);const t=b.itinerary.find(x=>x.itinerary.type==="train");assert.equal(t.elapsed,240);
+ assert.equal(zoneAt(rows,rows[2].endMs),"Asia/Ho_Chi_Minh");
+ assert.equal(zoneAt([normaliseRecord(hotel)],Date.parse("2026-12-28T00:00Z")),"Europe/London");
+ assert.equal(travelForDay(rows,"2026-12-30").some(r=>r.type==="activity"),true);
+ assert.equal(travelSleepProjection(b,{start:t.start,end:t.end},false,1).folded,false);
+});
+test("task imports use the native planner shape and protect existing records",()=>{
+ const records=parseMixedImport(doc([task,hotel])),t=records[0],h=records[1];
+ const tasks=addImportedTasks([], [t]);assert.equal(tasks[0].category,"plan");assert.equal(tasks[0].preferred,task.day);assert.equal(tasks[0].scheduledDay,task.day);assert.equal(tasks[0].done,false);assert.equal(tasks[0].durationMinutes,15);
+ assert.deepEqual(addImportedTasks(tasks,[t]),tasks);
+ assert.deepEqual(planMixedImport([h],tasks,records).map(x=>x.status),["duplicate","duplicate"]);
+ const edited={...tasks[0],text:"Updated",done:true};assert.equal(planMixedImport([h],[edited],records)[0].status,"conflict");
+ assert.deepEqual(addImportedTasks([edited],[t]),[edited]);
+});
