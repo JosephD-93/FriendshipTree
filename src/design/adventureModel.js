@@ -152,10 +152,11 @@ function journeyMode(points,distance,seconds,regions){
  if(speed>=1.8)return "walking";
  return "unknown";
 }
-export function estimateJourneys(day,points=[],zones=[],regions=[],places=[]){
+export function estimateJourneys(day,points=[],zones=[],regions=[],places=[],axis=null){
  const known=places.filter(p=>p.status==="recognised"),aware=boundaryAwareIds(known),areas=known.filter(p=>aware.has(p.id));
  const withinArea=(a,b)=>areas.some(p=>locationClearance(a,p)>=Math.max(5,a.accuracy??35)&&locationClearance(b,p)>=Math.max(5,b.accuracy??35));
- const midnight=new Date(day+"T00:00:00").getTime(),endDay=new Date(day+"T00:00:00");endDay.setDate(endDay.getDate()+1);
+ const midnight=axis?axis.startMs:new Date(day+"T00:00:00").getTime(),endDay=new Date(day+"T00:00:00");endDay.setDate(endDay.getDate()+1);if(axis)endDay.setTime(axis.endMs);
+ const dayLength=axis?(axis.endMs-axis.startMs)/60000:1440;
  const minute=t=>Math.floor((t-midnight)/60000);
  const valid=points.filter(p=>good(p)&&Number.isFinite(p.t)&&p.t>=midnight&&p.t<+endDay&&(!Number.isFinite(p.accuracy)||p.accuracy<=65)).sort((a,b)=>a.t-b.t);
  // Prefer the best accuracy at duplicate timestamps.
@@ -163,10 +164,10 @@ export function estimateJourneys(day,points=[],zones=[],regions=[],places=[]){
  const result=[];let group=[];
  const flush=()=>{
   if(group.length<2){group=[];return;}
-  const a=group[0],b=group.at(-1),seconds=(b.t-a.t)/1000,distance=group.slice(1).reduce((n,p,i)=>n+distanceMetres(group[i],p),0),displacement=distanceMetres(a,b),start=Math.max(0,minute(a.t)),end=Math.min(1440,Math.ceil((b.t-midnight)/60000));
+  const a=group[0],b=group.at(-1),seconds=(b.t-a.t)/1000,distance=group.slice(1).reduce((n,p,i)=>n+distanceMetres(group[i],p),0),displacement=distanceMetres(a,b),start=Math.max(0,minute(a.t)),end=Math.min(dayLength,Math.ceil((b.t-midnight)/60000));
   if(seconds>=60&&end>start&&distance>=150&&displacement>=100&&(group.length>=3||distance>=300)){
    const mode=journeyMode(group,distance,seconds,regions);
-   result.push({id:day+":journey:"+start+":"+end,day,start,end,journey:true,mode,name:JOURNEY_MODES[mode],distance,averageSpeed:distance/seconds*3.6,points:group});
+   result.push({id:axis?"historical-journey:"+a.t+":"+b.t:day+":journey:"+start+":"+end,day,start,end,...(axis?{startMs:a.t,endMs:b.t}:{}),journey:true,mode,name:JOURNEY_MODES[mode],distance,averageSpeed:distance/seconds*3.6,points:group});
   }
   group=[];
  };
