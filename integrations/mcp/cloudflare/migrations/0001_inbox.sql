@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS inbox (
+ id TEXT PRIMARY KEY,
+ digest TEXT UNIQUE NOT NULL,
+ payload TEXT,
+ created INTEGER NOT NULL,
+ expires INTEGER NOT NULL,
+ count INTEGER NOT NULL CHECK(count BETWEEN 1 AND 200)
+);
+CREATE INDEX IF NOT EXISTS inbox_expiry ON inbox(expires);
