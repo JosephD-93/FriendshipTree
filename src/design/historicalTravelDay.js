@@ -1,11 +1,11 @@
-import {travelDayBoundary,zonedParts,zoneAt,travelGridDay} from "./travelTimeModel.js";
+import {travelDayBoundary,zonedParts,zoneAt,travelGridDay,travelZoneChanges,itineraryDayCards} from "./travelTimeModel.js";
 const MIN=60000,HOUR=60*MIN,DAY=24*HOUR;
 export const HOME_ZONE="Europe/London";
 export const CLOCK_MODE_KEY="ft_travel_clock_mode_v1";
 const dateMinute=p=>Number(p.time.slice(0,2))*60+Number(p.time.slice(3));
 const nextDay=day=>new Date(Date.parse(day+"T00:00:00Z")+DAY).toISOString().slice(0,10);
 function changesFor(rows){
- return rows.flatMap(r=>r.type==="timezone"?[{ms:r.atMs,zone:r.zone}]:r.type==="flight"?[{ms:r.startMs,zone:r.departureZone},{ms:r.endMs,zone:r.arrivalZone}]:[]).sort((a,b)=>a.ms-b.ms);
+ return travelZoneChanges(rows);
 }
 // Partition an interval at any DST offset changes so every piece has a linear
 // mapping between elapsed UTC minutes and civil minutes in its recorded zone.
@@ -25,7 +25,8 @@ function splitOffsets(a,b,zone){
 }
 export function historicalTravelDay(rows,day,home=HOME_ZONE){
  const midnight=Date.parse(day+"T00:00:00Z"),next=nextDay(day),changes=changesFor(rows);
- if(!changes.length||day<zonedParts(changes[0].ms,changes[0].zone).day)return null;
+ const homeGrid=()=>travelGridDay(rows,day,home);
+ if(!changes.length||day<zonedParts(changes[0].ms,changes[0].zone).day){const grid=homeGrid();if(!grid.itinerary.length)return null;}
  const lo=midnight-36*HOUR,hi=midnight+60*HOUR;
  const bounds=[lo,...new Set(changes.filter(c=>c.ms>lo&&c.ms<hi).map(c=>c.ms)),hi];
  const parts=[];
@@ -67,8 +68,9 @@ export function historicalTravelDay(rows,day,home=HOME_ZONE){
   const a=Math.max(startMs,r.startMs),b=Math.min(endMs,r.endMs),start=(a-startMs)/MIN,end=(b-startMs)/MIN;
   return {id:r.id+":"+day,kind:"flight",flight:r,start,end,elapsed:end-start,continuesFrom:r.startMs<a,continuesTo:r.endMs>b,title:r.origin+" → "+r.destination,detail:r.number};
  });
+ const itinerary=itineraryDayCards(rows,day,startMs,endMs,ms=>(ms-startMs)/MIN);
  const ambiguous=segments.some((p,i)=>i&&p.wallStart!==segments[i-1].wallEnd)||segments[0].wallStart!==0||segments.at(-1).wallEnd!==1440;
- return {fallback:false,active:true,regular:!ambiguous,ambiguous,zone:home,startMs,endMs,length,segments,flights,changes:transitions,marks,stampAt,wallAt,civilCandidates,elapsedForCivil,elapsedAt:ms=>(ms-startMs)/MIN};
+ return {fallback:false,active:true,regular:!ambiguous,ambiguous,zone:home,startMs,endMs,length,segments,flights,itinerary,changes:transitions,marks,stampAt,wallAt,civilCandidates,elapsedForCivil,elapsedAt:ms=>(ms-startMs)/MIN};
 }
 export function travelClockMode(storage=localStorage){try{const value=storage.getItem(CLOCK_MODE_KEY);return ["local","home","dual"].includes(value)?value:"local"}catch{return "local"}}
 export function travelLabel(mark,axis,mode,home=HOME_ZONE){
@@ -83,7 +85,7 @@ export function travelLabel(mark,axis,mode,home=HOME_ZONE){
 export function travelSleepProjection(axis,sleep,expanded=false,scale=52/60){
  const start=sleep?.start,end=sleep?.end;
  const valid=Number.isFinite(start)&&Number.isFinite(end)&&start>=0&&end<=axis.length&&end>start;
- const protectedInterval=valid&&((axis.flights||[]).some(f=>f.start<end&&f.end>start)||(axis.changes||[]).some(c=>c.minute>start&&c.minute<end));
+ const protectedInterval=valid&&([...(axis.flights||[]),...(axis.itinerary||[]).filter(c=>c.itinerary.type==="train")].some(f=>f.start<end&&f.end>start)||(axis.changes||[]).some(c=>c.minute>start&&c.minute<end));
  const canFold=valid&&end-start>60&&!protectedInterval;
  const folded=canFold&&!expanded,ratio=folded?60/(end-start):1;
  const atElapsed=m=>(m-(folded?Math.max(0,Math.min(end-start,m-start))*(1-ratio):0))*scale;
