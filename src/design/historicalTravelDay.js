@@ -75,3 +75,20 @@ export function travelLabel(mark,axis,mode,home=HOME_ZONE){
  const local=mark.stamp,reference=zonedParts(axis.startMs+mark.elapsed*MIN,home);
  return {primary:mode==="home"?reference:local,secondary:mode==="dual"?reference:null};
 }
+
+/** One visual projection for every lane; only the measured sleep interval folds.
+ * Flight windows and zone transitions are protected so their visual duration
+ * and change markers never disappear inside a compressed sleep block.
+ */
+export function travelSleepProjection(axis,sleep,expanded=false,scale=52/60){
+ const start=sleep?.start,end=sleep?.end;
+ const valid=Number.isFinite(start)&&Number.isFinite(end)&&start>=0&&end<=axis.length&&end>start;
+ const protectedInterval=valid&&((axis.flights||[]).some(f=>f.start<end&&f.end>start)||(axis.changes||[]).some(c=>c.minute>start&&c.minute<end));
+ const canFold=valid&&end-start>60&&!protectedInterval;
+ const folded=canFold&&!expanded,ratio=folded?60/(end-start):1;
+ const atElapsed=m=>(m-(folded?Math.max(0,Math.min(end-start,m-start))*(1-ratio):0))*scale;
+ const inverseElapsed=y=>{const v=y/scale;if(!folded||v<=start)return v;if(v<start+60)return start+(v-start)/ratio;return v+end-start-60;};
+ const insideElapsed=m=>folded&&m>=start&&m<end;
+ const at=m=>atElapsed(axis.elapsedForCivil(m));
+ return {canFold,folded,protectedInterval,atElapsed,inverseElapsed,insideElapsed,at,inverse:y=>axis.wallAt(inverseElapsed(y)),inside:m=>insideElapsed(axis.elapsedForCivil(m)),span:(a,b)=>Math.max(0,at(b)-at(a)),height:atElapsed(axis.length),cut:0,sleepTop:valid?atElapsed(start):null,sleepHeight:valid?atElapsed(end)-atElapsed(start):null};
+}
