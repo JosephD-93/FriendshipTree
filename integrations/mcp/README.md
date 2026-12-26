@@ -1,5 +1,7 @@
 # FriendshipTree private AI bridge (development preview)
 
+**Preferred initial host:** [Cloudflare Workers + D1 deployment guide](cloudflare/README.md). The standalone Node server described below is the portable fallback.
+
 One single-owner MCP service accepts proposed travel bookings and tasks. It cannot read the phone's calendar, photos, GPS, health records, contacts or saved tasks. The phone's separate inbox API lists, retrieves and archives pending messages. Every message still goes through the normal local preview, duplicate check and confirmation. No assistant can approve it on the user's behalf.
 
 ## Deployment prerequisites
