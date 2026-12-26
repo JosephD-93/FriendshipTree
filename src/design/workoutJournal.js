@@ -1,3 +1,4 @@
+import {projectInterval,minuteOf,explicitInstant} from "./travelEvidenceProjection.js";
 import {weekMinutes} from "./calendarWeek.js";
 import {swimType} from "./swimmingJournal.js";
 import {groupHeart} from "./healthDashboardModel.js";
@@ -8,21 +9,21 @@ const groups=[["swim",/\b(swim|swimming|pool swim|open water swimming)\b/],["run
 export function activityType(v){const s=typeOf(v),matches=groups.filter(([,re])=>re.test(s));return matches.length===1?matches[0][0]:null;}
 const dateKey=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
 export const publicExerciseEvent=e=>e&&!e.scrapped&&e.plannerStatus!=="scrapped"&&!e.allDay&&!e.schoolDay&&!e.private&&!e.isPrivate&&!e.privateActivity&&!e.privateActivityId&&!e.hidden&&!e.camouflaged&&!e.secret&&(!e.visibility||["public","normal","visible"].includes(e.visibility));
-export function journalWorkoutCards(day,records=[],events=[]){
+export function journalWorkoutCards(day,records=[],events=[],axis=null){
  const workouts=[],seen=new Set();
- const dayStart=+new Date(day+"T00:00:00"),next=new Date(dayStart);next.setDate(next.getDate()+1);
+ const dayStart=axis?axis.startMs:+new Date(day+"T00:00:00"),next=new Date(dayStart);if(axis)next.setTime(axis.endMs);else next.setDate(next.getDate()+1);
  if(!finite(dayStart))return {cards:[],byEvent:new Map()};
- for(const w of records||[]){if(!publicExerciseEvent(w))continue;const startMs=stamp(w.date??w.startDate??w.start),explicit=stamp(w.endDate??w.end),endMs=explicit>startMs?explicit:startMs+Number(w.duration)*60000;if(!finite(startMs)||!finite(endMs)||endMs<=startMs||endMs-startMs>48*3600000||startMs>=+next||endMs<=dayStart)continue;
+ for(const w of records||[]){if(!publicExerciseEvent(w))continue;const startMs=axis?(explicitInstant(w.date??w.startDate??w.start)??NaN):stamp(w.date??w.startDate??w.start),explicit=axis?(explicitInstant(w.endDate??w.end)??NaN):stamp(w.endDate??w.end),endMs=explicit>startMs?explicit:startMs+Number(w.duration)*60000;if(!finite(startMs)||!finite(endMs)||endMs<=startMs||endMs-startMs>48*3600000||startMs>=+next||endMs<=dayStart)continue;
   const id="workout:"+(w.date??w.startDate??w.start)+":"+w.type;if(seen.has(id))continue;seen.add(id);
-  const d=new Date(Math.max(dayStart,startMs)),end=new Date(Math.min(+next,endMs)),start=d.getHours()*60+d.getMinutes(),finish=+end===+next?1440:end.getHours()*60+end.getMinutes()+end.getSeconds()/60;
-  const name=swimType(w.type)?"Swimming":String(w.type||"Workout").replace(/([a-z])([A-Z])/g,"$1 $2").replaceAll("_"," ").trim();workouts.push({id,kind:"workout",start,end:Math.min(1440,Math.max(start+1,finish)),startMs,endMs,approximateEnd:!(explicit>startMs),title:name,detail:Math.round((endMs-startMs)/60000)+" min · Health Connect",calories:typeof w.calories==="number"&&w.calories>0?w.calories:null,distanceMeters:typeof w.distanceMeters==="number"&&w.distanceMeters>0?w.distanceMeters:null,swimLengths:w.swimLengths,swimRests:w.swimRests,workoutType:activityType(name)});
+  const projected=axis?projectInterval(axis,startMs,endMs):null,d=new Date(Math.max(dayStart,startMs)),end=new Date(Math.min(+next,endMs)),start=projected?minuteOf(projected.startStamp):d.getHours()*60+d.getMinutes(),finish=+end===+next?1440:projected?minuteOf(projected.endStamp):end.getHours()*60+end.getMinutes()+end.getSeconds()/60;
+  const name=swimType(w.type)?"Swimming":String(w.type||"Workout").replace(/([a-z])([A-Z])/g,"$1 $2").replaceAll("_"," ").trim();workouts.push({id,kind:"workout",start,end:Math.min(1440,Math.max(start+1,finish)),startMs,endMs,...(projected?{travelElapsed:{start:projected.start,end:projected.end}}:{}),approximateEnd:!(explicit>startMs),title:name,detail:Math.round((endMs-startMs)/60000)+" min · Health Connect",calories:typeof w.calories==="number"&&w.calories>0?w.calories:null,distanceMeters:typeof w.distanceMeters==="number"&&w.distanceMeters>0?w.distanceMeters:null,swimLengths:w.swimLengths,swimRests:w.swimRests,workoutType:activityType(name)});
  }
  const eligible=events.filter(e=>publicExerciseEvent(e)&&(!e.date||e.date===day)&&weekMinutes(e.startTime)!==null&&weekMinutes(e.endTime)!==null&&weekMinutes(e.endTime)>weekMinutes(e.startTime));
  const candidates=new Map(),counts=new Map();
  for(const w of workouts){
   const explicit=eligible.filter(e=>e.activityEvidence?.some(x=>x.sourceId===w.id));
   const possible=explicit.length?explicit:eligible.filter(e=>{
-   if(!w.workoutType||activityType([e.title,e.activityType,e.workoutType].filter(Boolean).join(" "))!==w.workoutType)return false;
+   if(axis?.ambiguous||!w.workoutType||activityType([e.title,e.activityType,e.workoutType].filter(Boolean).join(" "))!==w.workoutType)return false;
    const a=weekMinutes(e.startTime),b=weekMinutes(e.endTime),overlap=Math.max(0,Math.min(w.end,b)-Math.max(w.start,a));return overlap/(b-a)>=.7&&overlap/(w.end-w.start)>=.7;
   });
   if(possible.length!==1)continue;const e=possible[0];candidates.set(w.id,e);counts.set(e,(counts.get(e)||0)+1);
