@@ -1,0 +1,26 @@
+name: AI bridge checks
+on:
+  pull_request:
+    paths:
+      - 'integrations/mcp/**'
+      - 'src/design/mixedImportModel.js'
+      - 'src/design/travelTimeModel.js'
+      - '.github/workflows/ai-bridge-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/mcp
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - name: Bundle Worker (no deployment)
+        run: npm run cloudflare:check
