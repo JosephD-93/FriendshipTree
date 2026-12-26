@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {normaliseRecord,observedZoneRecord} from "./travelTimeModel.js";
-import {historicalTravelDay,travelLabel} from "./historicalTravelDay.js";
+import {historicalTravelDay,travelLabel,travelSleepProjection} from "./historicalTravelDay.js";
 const flight=normaliseRecord({type:"flight",number:"EX1",origin:"LHR",destination:"CAN",departure:"2026-12-26T22:00+00:00",arrival:"2026-12-27T17:45+08:00",departureZone:"Europe/London",arrivalZone:"Asia/Shanghai"});
 test("eastbound local day loses eight clock hours, not flight minutes",()=>{
  const a=historicalTravelDay([flight],"2026-12-26"),b=historicalTravelDay([flight],"2026-12-27");
@@ -34,4 +34,27 @@ test("DST transition is split even without a new flight",()=>{
 test("device observation stores explicit time and timezone",()=>{
  const r=observedZoneRecord("Asia/Ho_Chi_Minh",Date.UTC(2026,11,28,6,0));
  assert.equal(r.at,"2026-12-28T13:00+07:00");assert.equal(r.atMs,Date.UTC(2026,11,28,6,0));
+});
+
+test("travel sleep folds to one hour without changing awake or flight scale, and inverse remains correct",()=>{
+ const a=historicalTravelDay([flight],"2026-12-27");
+ const p=travelSleepProjection(a,{start:660,end:840},false,1);
+ assert.equal(p.canFold,true);assert.equal(p.folded,true);assert.equal(p.height,840);
+ assert.equal(p.atElapsed(840)-p.atElapsed(660),60);
+ assert.equal(p.atElapsed(600)-p.atElapsed(0),600);
+ assert.equal(p.atElapsed(900)-p.atElapsed(840),60);
+ for(const m of [0,100,660,700,800,840,950])assert.ok(Math.abs(p.inverseElapsed(p.atElapsed(m))-m)<1e-6);
+ assert.equal(p.insideElapsed(700),true);assert.equal(p.insideElapsed(840),false);
+ const expanded=travelSleepProjection(a,{start:660,end:840},true,1);
+ assert.equal(expanded.height,960);assert.equal(expanded.atElapsed(840)-expanded.atElapsed(660),180);
+ assert.equal(travelSleepProjection(a,{start:100,end:300},false,1).protectedInterval,true);
+ assert.equal(travelSleepProjection(a,{start:100,end:300},false,1).height,960);
+ assert.equal(travelSleepProjection(a,{start:550,end:650},false,1).folded,false);
+ assert.equal(travelSleepProjection(a,null,false,1).height,960);
+});
+test("actual flight arrival moves the historical time-zone boundary",()=>{
+ const actual=normaliseRecord({...flight,actualDeparture:"2026-12-26T22:30+00:00",actualArrival:"2026-12-27T18:15+08:00"});
+ const a=historicalTravelDay([actual],"2026-12-27");
+ assert.equal(a.changes[0].minute,615);assert.equal(a.changes[0].stamp.time,"18:15");
+ assert.equal(a.flights[0].elapsed,615);assert.equal(a.length,960);
 });
