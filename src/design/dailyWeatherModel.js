@@ -34,7 +34,7 @@ export function weatherSlots({day,axis,today,nowMs=Date.now(),stays=[],visits=[]
   if(!finite(ms)||seen.has(ms))continue;seen.add(ms);
   const stamp=axis?axis.stampAt(minute):civilStamp(ms),wall=civilMinute(stamp.time);
   if(!axis&&stamp.day!==day)continue;
-  const result={minute,ms,time:stamp.time,day:stamp.day,place:null,reason:"Location unknown"};
+  const result={minute,ms,time:stamp.time,day:stamp.day,zone:stamp.zone||Intl.DateTimeFormat().resolvedOptions().timeZone,place:null,reason:"Location unknown"};
   const past=ms<nowMs-H/2,traveling=rows.find(r=>["flight","train"].includes(r.type)&&r.startMs<=ms&&r.endMs>ms);
   let place=weatherPlace(override,"Selected location");
   if(!place&&traveling&&!past){slots.push({...result,reason:"In transit"});continue;}
