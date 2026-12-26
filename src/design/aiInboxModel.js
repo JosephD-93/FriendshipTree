@@ -1,4 +1,5 @@
 import {parseMixedImport,planMixedImport} from "./mixedImportModel.js";
+import {readExtendedImportState} from "./extendedImportModel.js";
 import {readTravelRecords} from "./travelTimeModel.js";
 export function inboxOrigin(value){
  const u=new URL(value.trim());
@@ -11,7 +12,7 @@ export function persistedImportMatches(raw,storage){
  try{
   const tasks=JSON.parse(storage.getItem("ft_planner_tasks")||"[]");
   if(!Array.isArray(tasks))return false;
-  const plan=planMixedImport(readTravelRecords(storage),tasks,parseMixedImport(raw));
+  const records=parseMixedImport(raw),plan=planMixedImport(readTravelRecords(storage),tasks,records,readExtendedImportState(storage,records));
   return plan.length>0&&plan.every(x=>x.status==="duplicate");
  }catch{return false;}
 }
