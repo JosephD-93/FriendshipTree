@@ -29,6 +29,11 @@ function instant(value,zone){
  if(p.day+"T"+p.time!==expected)throw Error("Local time and timezone do not agree: "+value+" ("+zone+")");
  return ms;
 }
+// Compact deterministic identifier; independent of mutable descriptions.
+export function importIdentity(value){
+ let h=14695981039346656037n;for(const c of String(value)){h^=BigInt(c.codePointAt(0));h=BigInt.asUintN(64,h*1099511628211n);}
+ return h.toString(16).padStart(16,"0");
+}
 export function normaliseRecord(raw){
  if(!raw||typeof raw!=="object")throw Error("Invalid import record.");
  if(raw.type==="timezone"){
@@ -44,7 +49,7 @@ export function normaliseRecord(raw){
   if(type==="train"&&(!origin||!destination))throw Error("Train origin and destination are required.");
   if(type!=="train"&&startZone!==endZone)throw Error("Only trains may have different endpoint time zones.");
   // Stable identity derives from the booking's original start and name, never from private references.
-  return {type,id:type+":"+startMs+":"+encodeURIComponent(title.toLowerCase()),title,start,end,startZone,endZone,startMs,endMs,origin,destination,location,notes:clean(raw.notes,300)};
+  return {type,id:type+":"+startMs+":"+importIdentity(title.toLowerCase()),title,start,end,startZone,endZone,startMs,endMs,origin,destination,location,notes:clean(raw.notes,300)};
  }
  if(raw.type!=="flight")throw Error("Unsupported record type: "+String(raw.type));
  const number=clean(raw.number,20).toUpperCase().replace(/\s/g,""),origin=clean(raw.origin),destination=clean(raw.destination),departure=clean(raw.departure,40),arrival=clean(raw.arrival,40),departureZone=clean(raw.departureZone),arrivalZone=clean(raw.arrivalZone);
