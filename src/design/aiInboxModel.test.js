@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {inboxOrigin,cleanInboxItems,mayAutoArchive,persistedImportMatches} from "./aiInboxModel.js";
+import {parseMixedImport,addImportedTasks} from "./mixedImportModel.js";
+const id="9df0edaa-9792-488c-8200-63cfcca39a23";
+const task={type:"task",text:"Test",day:"2026-12-27"};
+const hotel={type:"hotel",title:"Example hotel",start:"2026-12-27T14:00+00:00",end:"2026-12-28T10:00+00:00",zone:"Europe/London"};
+const raw=JSON.stringify({format:"friendshiptree-import",version:2,records:[task,hotel]});
+const [t,h]=parseMixedImport(raw);
+const storage=(tasks,travel)=>({getItem:k=>k==="ft_planner_tasks"?JSON.stringify(tasks):k==="ft_travel_records_v1"?JSON.stringify(travel):null});
+test("Inbox validates message ids and exact HTTPS origins",()=>{
+ assert.equal(inboxOrigin("https://example.com/"),"https://example.com");
+ for(const u of ["http://example.com","https://user@example.com","https://example.com/mcp","https://example.com/?x=y"])assert.throws(()=>inboxOrigin(u));
+ assert.equal(cleanInboxItems([{id,created:1,count:1},{id:"../archive",created:1,count:1},{id,created:1,count:0}]).length,1);
+});
+test("No archive for incomplete, conflicting, malformed or unapproved data",()=>{
+ const tasks=addImportedTasks([],[t]),all=storage(tasks,[h]);
+ assert.equal(persistedImportMatches(raw,all),true);
+ assert.equal(mayAutoArchive({id,approvedId:id,raw,storage:all}),true);
+ for(const s of [storage([],[]),storage(tasks,[]),storage([], [h]),storage([{...tasks[0],text:"Edited"}],[h])])assert.equal(mayAutoArchive({id,approvedId:id,raw,storage:s}),false);
+ assert.equal(mayAutoArchive({id,approvedId:null,raw,storage:all}),false);
+ assert.equal(mayAutoArchive({id,approvedId:"different",raw,storage:all}),false);
+ assert.equal(mayAutoArchive({id,approvedId:id,raw:"invalid",storage:all}),false);
+});
+test("Native credential implementation uses Keystore and no-backup storage",()=>{
+ const root="../../android/app/src/main/java/io/github/josephd93/friendshiptree/";
+ const source=readFileSync(new URL(root+"InboxCredentialsPlugin.java",import.meta.url),"utf8");
+ const activity=readFileSync(new URL(root+"MainActivity.java",import.meta.url),"utf8");
+ assert.match(source,/AndroidKeyStore/);assert.match(source,/AES\/GCM\/NoPadding/);assert.match(source,/getNoBackupFilesDir/);
+ assert.match(source,/deleteEntry\(ALIAS\)/);assert.match(activity,/registerPlugin\(InboxCredentialsPlugin.class\)/);
+ assert.doesNotMatch(source,/Log\./);
+});
