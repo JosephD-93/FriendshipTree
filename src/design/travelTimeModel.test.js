@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {zoneColour,zonedParts,normaliseRecord,parseTravelImport,planTravelImport,flightMarks,durationMinutes,travelForDay,zoneAt,readTravelRecords,saveTravelRecords,travelGridDay} from "./travelTimeModel.js";
+import {zoneColour,zonedParts,normaliseRecord,parseTravelImport,planTravelImport,flightMarks,durationMinutes,travelForDay,zoneAt,readTravelRecords,saveTravelRecords,travelGridDay,validateTravelRecords} from "./travelTimeModel.js";
 const example={type:"flight",number:"TEST1",origin:"LHR",destination:"PEK",departure:"2026-12-26T20:00+00:00",arrival:"2026-12-27T16:00+08:00",departureZone:"Europe/London",arrivalZone:"Asia/Shanghai"};
 test("indicator anchors and fractional offsets",()=>{assert.equal(zoneColour(0),"#45bd65");assert.equal(zoneColour(-720),"#e53935");assert.equal(zoneColour(480),"#448ce5");assert.equal(zoneColour(840),"#ae56d6");assert.notEqual(zoneColour(330),zoneColour(300));assert.equal(zonedParts(Date.UTC(2026,11,26),"Asia/Kathmandu").offset,345);assert.equal(zonedParts(Date.UTC(2026,6,1),"Europe/London").offset,60)});
 test("eastbound flight uses elapsed hours and changes clock at arrival",()=>{const r=normaliseRecord(example);assert.equal(durationMinutes(r),720);assert.equal(flightMarks(r).length,13);assert.equal(flightMarks(r).at(-1).time,"16:00");assert.equal(flightMarks(r).at(-1).day,"2026-12-27");assert.equal(zoneAt([r],r.endMs-1),"Europe/London");assert.equal(zoneAt([r],r.endMs),"Asia/Shanghai");assert.equal(travelForDay([r],"2026-12-27").length,1)});
@@ -28,4 +28,17 @@ test("device reference zone is explicit, not used to alter saved flight",()=>{
  const r=normaliseRecord(example),a=travelGridDay([r],"2026-12-27","Asia/Shanghai");
  assert.equal(a.flights[0].start,240);assert.equal(a.flights[0].end,960);
  assert.equal(a.flights[0].elapsed,720);assert.equal(r.departure,"2026-12-26T20:00+00:00");
+});
+
+test("travel records use the shared planner sync with validated instants and stable IDs",async()=>{
+ const {GROUP_COLLECTIONS,STORAGE_KEYS,makeRecordPacket,decodeCollection,planCollection}=await import("../services/recordExchangeCore.js");
+ assert.ok(GROUP_COLLECTIONS.planner.includes("travelRecords"));assert.equal(STORAGE_KEYS.travelRecords,"ft_travel_records_v1");
+ const a=normaliseRecord(example),b=normaliseRecord({type:"timezone",zone:"Asia/Ho_Chi_Minh",at:"2026-12-28T13:00+07:00"});
+ const packet=makeRecordPacket({seedId:"seed",collection:"travelRecords",parent:null,before:[],after:[a]});
+ const journal=decodeCollection([{id:"a",value:packet}],"seed","travelRecords");
+ const plan=planCollection({local:[b],journal,collection:"travelRecords"});
+ assert.equal(plan.ok,true);assert.deepEqual(new Set(plan.records.map(r=>r.id)),new Set([a.id,b.id]));
+ assert.deepEqual(validateTravelRecords(plan.records),plan.records);
+ assert.throws(()=>validateTravelRecords([a,a]),/Duplicate/);
+ assert.equal(planCollection({local:[{...a,seat:"A"}],journal,collection:"travelRecords"}).ok,false);
 });
