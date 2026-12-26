@@ -72,3 +72,15 @@ test("map and Day in order share a four-corner fullscreen control distinct from 
  assert.match(timeline,/<FullScreenButton expanded=\{fullScreen\}/);assert.match(timeline,/<CalendarCompressionButton compressed=\{compact\}/);
  assert.match(layout,/<CalendarTimeLayoutIcon compact=\{!compressed\}/);assert.doesNotMatch(layout,/Maximize|Minimize/);
 });
+
+test("Adventure map settings and diagnostic export are at the bottom; review preview jumps and confirms",()=>{
+ const read=p=>readFileSync(new URL("./"+p,import.meta.url),"utf8"),map=read("LocationManager.jsx"),viewer=read("AdventureViewer.jsx"),centre=read("DailyReviewCentre.jsx"),timeline=read("ReconstructionTimeline.jsx");
+ for(const s of [map,viewer,centre,timeline])parse(s,{sourceType:"module",plugins:["jsx"]});
+ assert.match(viewer,/<Plot key=\{"map:"\+day\} externalSettings settingsTarget=\{mapSettingsTarget\}/);
+ assert.match(map,/createPortal\(<details[^>]*><summary>Map settings<\/summary>/);
+ assert.ok(viewer.indexOf("ft-adventure-bottom-settings")>viewer.indexOf("<EvidenceGrid"));
+ assert.ok(viewer.indexOf("ft-adventure-bottom-export")>viewer.indexOf("ft-adventure-bottom-settings"));
+ assert.match(centre,/exportTarget&&createPortal\(<details/);
+ assert.match(timeline,/aria-label="Confirm selected review item"/);assert.match(timeline,/onClick=\{\(\)=>jumpToReview\(focused\)\}/);assert.match(timeline,/useLayoutEffect\(\(\)=>\{if\(!highlight\)return/);
+ assert.match(timeline,/eligible\(focused\)&&onConfirmRecords/);assert.match(viewer,/validateSocialReview\(\{state:"confirmed"/);
+});

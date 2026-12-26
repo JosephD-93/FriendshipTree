@@ -139,7 +139,7 @@ test("route detail toggles preserve GPS geometry, split gaps and offset overlapp
  const shapes=routeGeometry(links,markers,xy,{simplified:true,metresPerPixel:10});
  assert.equal(shapes.length,2);assert.ok(shapes.every(r=>r.arrows.length===2&&r.recorded));assert.notEqual(shapes[0].pieces.find(p=>!p.dashed).path,shapes[1].pieces.find(p=>!p.dashed).path);
  const gap=routeGeometry([{id:"gap",from:"a",to:"b",runs:[]}],markers,xy)[0];assert.ok(gap.pieces.every(p=>p.dashed));assert.equal(gap.arrows.length,2);
- const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/key=\{"map:"\+day\} minimal=\{simple\} simpleRoute=\{simpleRoute\}/);
+ const view=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8");assert.match(view,/key=\{"map:"\+day\} externalSettings settingsTarget=\{mapSettingsTarget\} minimal=\{simple\} simpleRoute=\{simpleRoute\}/);
  const plot=readFileSync(new URL("./LocationManager.jsx",import.meta.url),"utf8");parse(plot,{sourceType:"module",plugins:["jsx"]});assert.match(plot,/onClick=\{toggleMap\}/);assert.match(plot,/onClick=\{toggleRoute\}/);
 });
 
