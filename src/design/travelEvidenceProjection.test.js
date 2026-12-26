@@ -39,3 +39,12 @@ test("historical journey inference uses elapsed time and excludes flight or reco
  const duringFlight=points.map(p=>({...p,t:p.t-3600000}));
  assert.equal(inferHistoricalJourneys({axis,day:"2026-12-27",points:duringFlight}).length,0);
 });
+
+import {sleepHistory} from "./sleepInsights.js";
+test("sleep across travel midnight preserves session duration but counts each minute and completed night once",()=>{
+ const sample={start:"2026-12-26T23:00:00Z",end:"2026-12-27T03:00:00Z",state:"light"},archive={"2026-12-27":[sample],"2026-12-28":[sample]};
+ const a=historicalTravelDay([f],"2026-12-26"),b=historicalTravelDay([f],"2026-12-27");
+ const [first]=sleepBlocks({sleepSegments:[sample]},"2026-12-26",null,a),[second]=sleepBlocks({sleepSegments:[sample]},"2026-12-27",null,b);
+ assert.equal(first.id,second.id);assert.equal(first.mins,240);assert.equal(second.mins,240);assert.equal(first.dayMins,60);assert.equal(second.dayMins,180);assert.equal(first.flightMins+second.flightMins,240);assert.equal(first.countsAsNight,false);assert.equal(second.countsAsNight,true);
+ const history=sleepHistory(archive,"2026-12-29",4,[f]);assert.equal(history.length,1);assert.equal(history[0].day,"2026-12-27");assert.equal(history[0].mins,240);
+});
