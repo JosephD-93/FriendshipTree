@@ -1,0 +1,75 @@
+// Travel instants never depend on the device timezone. Legacy day/minute records are untouched.
+export const TRAVEL_KEY="ft_travel_records_v1";
+export const TRAVEL_EVENT="ft-travel-records";
+const MIN=60000, HOUR=60*MIN;
+const stops=[[-720,"#e53935"],[-480,"#f28b30"],[-240,"#e8ce39"],[0,"#45bd65"],[180,"#32b9aa"],[480,"#448ce5"],[660,"#5e5bd7"],[840,"#ae56d6"]];
+export function zoneColour(minutes){
+ if(!Number.isFinite(minutes))return null;
+ const n=Math.max(-720,Math.min(840,minutes)),i=stops.findIndex(([v])=>v>=n);
+ if(i<=0)return stops[0][1]; const [a,ac]=stops[i-1],[b,bc]=stops[i];const t=(n-a)/(b-a);
+ return "#"+[1,3,5].map(k=>Math.round(parseInt(ac.slice(k,k+2),16)*(1-t)+parseInt(bc.slice(k,k+2),16)*t).toString(16).padStart(2,"0")).join("");
+}
+export function zonedParts(ms,zone){
+ const parts=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(ms).map(p=>[p.type,p.value]));
+ const day=parts.year+"-"+parts.month+"-"+parts.day,time=parts.hour+":"+parts.minute;
+ const offset=(Date.parse(day+"T"+time+":"+parts.second+"Z")-Math.floor(ms/1000)*1000)/MIN;
+ return {day,time,offset,colour:zoneColour(offset),zone};
+}
+export function offsetLabel(n){return "UTC"+(n===0?"+0":(n<0?"−":"+")+Math.floor(Math.abs(n)/60)+(Math.abs(n)%60?":"+String(Math.abs(n)%60).padStart(2,"0"):""))}
+const clean=(x,max=120)=>typeof x==="string"?x.trim().slice(0,max):"";
+function instant(value,zone){
+ if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:\d{2})$/.test(value)||!clean(zone)||!Number.isFinite(Date.parse(value)))throw Error("Use an ISO date/time with a UTC offset and an IANA timezone.");
+ const ms=Date.parse(value),p=zonedParts(ms,zone),expected=value.slice(0,16);
+ // Reject impossible civil dates and mismatched local offsets, including DST gaps.
+ if(p.day+"T"+p.time!==expected)throw Error("Local time and timezone do not agree: "+value+" ("+zone+")");
+ return ms;
+}
+export function normaliseRecord(raw){
+ if(!raw||typeof raw!=="object")throw Error("Invalid import record.");
+ if(raw.type==="timezone"){
+  const zone=clean(raw.zone),at=clean(raw.at,40),atMs=instant(at,zone);
+  return {type:"timezone",id:"timezone:"+atMs,zone,at,atMs};
+ }
+ if(raw.type!=="flight")throw Error("Unsupported record type: "+String(raw.type));
+ const number=clean(raw.number,20).toUpperCase().replace(/\s/g,""),origin=clean(raw.origin),destination=clean(raw.destination),departure=clean(raw.departure,40),arrival=clean(raw.arrival,40),departureZone=clean(raw.departureZone),arrivalZone=clean(raw.arrivalZone);
+ if(!number||!origin||!destination)throw Error("Flight number, origin and destination are required.");
+ const startMs=instant(departure,departureZone),endMs=instant(arrival,arrivalZone);
+ if(endMs<=startMs||endMs-startMs>48*HOUR)throw Error("Flight duration must be positive and no more than 48 hours.");
+ return {type:"flight",id:"flight:"+number+":"+startMs,number,origin,destination,departure,arrival,departureZone,arrivalZone,startMs,endMs,terminal:clean(raw.terminal,40),seat:clean(raw.seat,20),notes:clean(raw.notes,300)};
+}
+export function parseTravelImport(text){
+ if(typeof text!=="string"||text.length>250000)throw Error("Import is too large.");
+ const doc=JSON.parse(text);
+ if(doc?.format!=="friendshiptree-import"||doc.version!==1||!Array.isArray(doc.records)||!doc.records.length||doc.records.length>200)throw Error("Expected a FriendshipTree import v1 with 1–200 records.");
+ const rows=doc.records.map(normaliseRecord),ids=new Set();
+ for(const row of rows){if(ids.has(row.id))throw Error("Duplicate record in file: "+row.id);ids.add(row.id)}
+ return rows;
+}
+export function planTravelImport(existing,incoming){
+ const byId=new Map(existing.map(r=>[r.id,r]));
+ return incoming.map(row=>({row,status:!byId.has(row.id)?"new":JSON.stringify(byId.get(row.id))===JSON.stringify(row)?"duplicate":"conflict"}));
+}
+export function readTravelRecords(storage=localStorage){
+ const value=storage.getItem(TRAVEL_KEY);if(value===null)return [];
+ const raw=JSON.parse(value);if(!Array.isArray(raw))throw Error("Invalid stored travel records.");
+ return raw.map(normaliseRecord);
+}
+export function saveTravelRecords(rows,storage=localStorage){
+ const checked=rows.map(normaliseRecord);
+ storage.setItem(TRAVEL_KEY,JSON.stringify(checked));
+ if(typeof window!=="undefined")window.dispatchEvent(new Event(TRAVEL_EVENT));
+}
+export const durationMinutes=r=>(r.endMs-r.startMs)/MIN;
+export function flightMarks(r){
+ const marks=[];
+ for(let t=r.startMs;t<r.endMs;t+=HOUR)marks.push({elapsed:(t-r.startMs)/MIN,...zonedParts(t,r.departureZone)});
+ marks.push({elapsed:durationMinutes(r),...zonedParts(r.endMs,r.arrivalZone)});
+ return marks;
+}
+export function travelForDay(rows,day){
+ return rows.filter(r=>r.type==="flight"?day>=zonedParts(r.startMs,r.departureZone).day&&day<=zonedParts(r.endMs,r.arrivalZone).day||day===zonedParts(r.startMs,r.departureZone).day||day===zonedParts(r.endMs,r.arrivalZone).day:zonedParts(r.atMs,r.zone).day===day);
+}
+export function zoneAt(rows,ms,home="Europe/London"){
+ const changes=rows.flatMap(r=>r.type==="timezone"?[{ms:r.atMs,zone:r.zone}]:[{ms:r.startMs,zone:r.departureZone},{ms:r.endMs,zone:r.arrivalZone}]).filter(r=>r.ms<=ms).sort((a,b)=>a.ms-b.ms);
+ return changes.at(-1)?.zone||home;
+}
