@@ -73,3 +73,27 @@ export function zoneAt(rows,ms,home="Europe/London"){
  const changes=rows.flatMap(r=>r.type==="timezone"?[{ms:r.atMs,zone:r.zone}]:[{ms:r.startMs,zone:r.departureZone},{ms:r.endMs,zone:r.arrivalZone}]).filter(r=>r.ms<=ms).sort((a,b)=>a.ms-b.ms);
  return changes.at(-1)?.zone||home;
 }
+
+/** First instant of a civil day in the named reference zone, independent of device settings. */
+export function travelDayBoundary(day,zone){
+ const target=Date.parse(day+"T00:00:00Z");
+ if(!Number.isFinite(target))throw Error("Invalid calendar day.");
+ let lo=target-36*HOUR,hi=target+36*HOUR;
+ while(hi-lo>1000){const mid=Math.floor((lo+hi)/2000)*1000;if(zonedParts(mid,zone).day<day)lo=mid;else hi=mid;}
+ return hi;
+}
+export function travelGridDay(rows,day,zone){
+ const startMs=travelDayBoundary(day,zone),next=new Date(Date.parse(day+"T00:00:00Z")+24*HOUR).toISOString().slice(0,10),endMs=travelDayBoundary(next,zone);
+ const minuteAt=ms=>{if(ms===endMs)return 1440;const p=zonedParts(ms,zone);return Number(p.time.slice(0,2))*60+Number(p.time.slice(3))+((ms%MIN+MIN)%MIN)/MIN};
+ const flights=rows.filter(r=>r.type==="flight"&&r.startMs<endMs&&r.endMs>startMs).flatMap(r=>{
+  const a=Math.max(startMs,r.startMs),b=Math.min(endMs,r.endMs),start=minuteAt(a),end=minuteAt(b);
+  if(end<=start)return [];
+  return [{id:r.id+":"+day,kind:"flight",flight:r,start,end,elapsed:(b-a)/MIN,continuesFrom:r.startMs<a,continuesTo:r.endMs>b,title:r.origin+" → "+r.destination,detail:r.number}];
+ });
+ const changes=rows.flatMap(r=>r.type==="timezone"?[{ms:r.atMs,zone:r.zone}]:r.arrivalZone!==r.departureZone?[{ms:r.endMs,zone:r.arrivalZone}]:[]).filter(c=>c.ms>=startMs&&c.ms<endMs);
+ const active=flights.length>0||changes.length>0;
+ // The existing grid uses device civil minutes, not a travel-aware variable-length day.
+ // Only expose additional clock labels, never reinterpret old minute-only records.
+ const stampAt=minute=>{const ms=startMs+minute*MIN;return zonedParts(ms,zoneAt(rows,ms,zone))};
+ return {flights,changes:changes.map(c=>({...c,minute:minuteAt(c.ms),stamp:zonedParts(c.ms,c.zone)})),active,zone,stampAt,regular:endMs-startMs===24*HOUR};
+}
