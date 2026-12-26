@@ -186,6 +186,6 @@ export function updateFlightTimes(rows,expected,actualDeparture,actualArrival){
  const current=rows.find(r=>r.id===expected.id);
  if(!current||JSON.stringify(current)!==JSON.stringify(expected))throw Error("Flight changed on another device. Reopen the details and try again.");
  if(current.type!=="flight")throw Error("Not a flight.");
- const updated=normaliseRecord({...current,actualDeparture:localFlightInstant(actualDeparture,current.departureZone),actualArrival:localFlightInstant(actualArrival,current.arrivalZone)});
+ const updated=normaliseRecord({...current,actualDeparture:localFlightInstant(actualDeparture,current.departureZone),actualArrival:localFlightInstant(actualArrival,current.arrivalZone),actualSource:"Manually confirmed"});
  return rows.map(r=>r.id===updated.id?updated:r);
 }
