@@ -46,5 +46,22 @@ test("Site submission is opt-in, separate from OAuth and inbox access, and queue
  assert.equal((await secured("/mcp",{method:"POST",headers:{"Content-Type":"application/json",...auth},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"submit_import",arguments:{records:[]}}})})).status,401);
  const list=await secured("/inbox",{headers:{Authorization:"Bearer test-only"}});assert.equal(list.status,200);assert.equal((await list.json()).items.length,1);
  const stored=await secured("/inbox/"+receipt.id,{headers:{Authorization:"Bearer test-only"}});assert.equal(JSON.parse((await stored.json()).payload).records[0].text,"Site test");
+ const records=[
+  {type:"shopping",name:"Oats",amount:"500 g",day:"2026-12-27"},
+  {type:"food",name:"Example meal",at:"2026-12-27T09:00+08:00",zone:"Asia/Shanghai",mealCategory:"breakfast",nutrition:{kcal:250},nutritionSource:"Example estimate",nutritionEstimated:true},
+  {type:"recipe",name:"Example recipe",servings:2,ingredients:[{name:"Oats",amount:100,unit:"g"}]},
+  {type:"workout",name:"Example routine",exercises:[{name:"Push-up",loadType:"bodyweight",kg:null,reps:8}]},
+  {type:"habit",name:"Example habits",habits:[{label:"Read",target:20,unit:"minutes"}]}
+ ];
+ const expanded=await submit(key,{body:JSON.stringify({records})});assert.equal(expanded.status,201);
+ const expandedReceipt=await expanded.json();assert.equal(expandedReceipt.count,5);
+ const expandedRepeat=await submit(key,{body:JSON.stringify({records})});assert.equal(expandedRepeat.status,200);
+ const expandedPayload=await secured("/inbox/"+expandedReceipt.id,{headers:{Authorization:"Bearer test-only"}});
+ const decoded=JSON.parse((await expandedPayload.json()).payload);
+ assert.deepEqual(decoded.records.map(r=>r.type),records.map(r=>r.type));
+ assert.equal(decoded.records[1].nutritionEstimated,true);assert.equal(decoded.records[2].ingredients[0].amount,100);
+ assert.equal((await submit(key,{body:JSON.stringify({records:[{...records[1],nutritionEstimated:undefined}]})})).status,400);
+ assert.equal((await submit(key,{body:JSON.stringify({records:[{...records[4],habits:[]} ]})})).status,400);
+
  }finally{db.close();}
 });
