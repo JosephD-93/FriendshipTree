@@ -38,9 +38,14 @@ export function normaliseRecord(raw){
  if(raw.type!=="flight")throw Error("Unsupported record type: "+String(raw.type));
  const number=clean(raw.number,20).toUpperCase().replace(/\s/g,""),origin=clean(raw.origin),destination=clean(raw.destination),departure=clean(raw.departure,40),arrival=clean(raw.arrival,40),departureZone=clean(raw.departureZone),arrivalZone=clean(raw.arrivalZone);
  if(!number||!origin||!destination)throw Error("Flight number, origin and destination are required.");
- const startMs=instant(departure,departureZone),endMs=instant(arrival,arrivalZone);
- if(endMs<=startMs||endMs-startMs>48*HOUR)throw Error("Flight duration must be positive and no more than 48 hours.");
- return {type:"flight",id:"flight:"+number+":"+startMs,number,origin,destination,departure,arrival,departureZone,arrivalZone,startMs,endMs,terminal:clean(raw.terminal,40),seat:clean(raw.seat,20),notes:clean(raw.notes,300)};
+ const scheduledStart=instant(departure,departureZone),scheduledEnd=instant(arrival,arrivalZone);
+ if(scheduledEnd<=scheduledStart||scheduledEnd-scheduledStart>48*HOUR)throw Error("Scheduled flight duration must be positive and no more than 48 hours.");
+ const actualDeparture=clean(raw.actualDeparture,40),actualArrival=clean(raw.actualArrival,40);
+ const startMs=actualDeparture?instant(actualDeparture,departureZone):scheduledStart;
+ // Until arrival is recorded, a departure delay shifts the projected arrival by the same amount.
+ const endMs=actualArrival?instant(actualArrival,arrivalZone):scheduledEnd+(startMs-scheduledStart);
+ if(endMs<=startMs||endMs-startMs>48*HOUR)throw Error("Updated flight duration must be positive and no more than 48 hours.");
+ return {type:"flight",id:"flight:"+number+":"+scheduledStart,number,origin,destination,departure,arrival,departureZone,arrivalZone,startMs,endMs,terminal:clean(raw.terminal,40),seat:clean(raw.seat,20),notes:clean(raw.notes,300),...(actualDeparture?{actualDeparture}:{}),...(actualArrival?{actualArrival}:{})};
 }
 export function parseTravelImport(text){
  if(typeof text!=="string"||text.length>250000)throw Error("Import is too large.");
@@ -110,4 +115,24 @@ export function travelGridDay(rows,day,zone){
 export function observedZoneRecord(zone,ms=Date.now()){
  const p=zonedParts(ms,zone),n=p.offset,offset=(n<0?"-":"+")+String(Math.floor(Math.abs(n)/60)).padStart(2,"0")+":"+String(Math.abs(n)%60).padStart(2,"0");
  return normaliseRecord({type:"timezone",zone,at:p.day+"T"+p.time+offset});
+}
+
+export function flightStatus(row){return row.actualDeparture&&row.actualArrival?"Actual":row.actualArrival?"Arrival recorded":row.actualDeparture?"Departure recorded · estimated arrival":"Scheduled"}
+export function localFlightInstant(value,zone){
+ const v=String(value||"").trim();if(!v)return "";
+ if(/(?:Z|[+-]\d{2}:\d{2})$/.test(v)){instant(v,zone);return v;}
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v))throw Error("Enter a valid local date and time.");
+ const nominal=Date.parse(v+"Z");if(!Number.isFinite(nominal))throw Error("Invalid local time.");
+ const offsets=new Set([-36,-12,0,12,36].map(h=>zonedParts(nominal+h*HOUR,zone).offset));
+ const matches=[...offsets].filter(n=>{const p=zonedParts(nominal-n*MIN,zone);return p.day+"T"+p.time===v;});
+ if(matches.length!==1)throw Error(matches.length?"This local time occurs twice. Enter the time including its UTC offset (e.g. +01:00).":"This local time does not exist in that timezone.");
+ const n=matches[0],offset=(n<0?"-":"+")+String(Math.floor(Math.abs(n)/60)).padStart(2,"0")+":"+String(Math.abs(n)%60).padStart(2,"0");
+ return v+offset;
+}
+export function updateFlightTimes(rows,expected,actualDeparture,actualArrival){
+ const current=rows.find(r=>r.id===expected.id);
+ if(!current||JSON.stringify(current)!==JSON.stringify(expected))throw Error("Flight changed on another device. Reopen the details and try again.");
+ if(current.type!=="flight")throw Error("Not a flight.");
+ const updated=normaliseRecord({...current,actualDeparture:localFlightInstant(actualDeparture,current.departureZone),actualArrival:localFlightInstant(actualArrival,current.arrivalZone)});
+ return rows.map(r=>r.id===updated.id?updated:r);
 }
