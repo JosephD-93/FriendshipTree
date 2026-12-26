@@ -26,10 +26,17 @@ export function sleepBlocks(data,day,phoneEstimate=null,axis=null){
  const groups=[];for(const s of segments){const last=groups.at(-1);if(last&&s.start-last.end<3600000){last.segs.push(s);last.end=Math.max(last.end,s.end);}else groups.push({start:s.start,end:s.end,segs:[s]});}
  if(axis){
   const visible=groups.map(g=>({g,view:projectInterval(axis,g.start,g.end)})).filter(x=>x.view);
-  const main=visible.filter(({g,view})=>view.continuesFrom||minuteOf(view.startStamp)<360||duration(g.segs)>=180).sort((a,b)=>duration(b.g.segs)-duration(a.g.segs))[0];
-  return visible.map(({g,view})=>{const kind=g===main?.g?"sleep":"nap",mins=duration(g.segs),start=minuteOf(view.startStamp),end=view.end===axis.length?1440:minuteOf(view.endStamp),classified=duration(g.segs.filter(s=>["light","deep","rem"].includes(s.state)));
-   return {id:"sleep:"+g.start,kind,start:Math.min(start,1439),end:Math.min(1440,Math.max(start+1,end)),travelElapsed:{start:view.start,end:view.end},bedtime:new Date(g.start).toISOString(),waketime:new Date(g.end).toISOString(),hours:Math.round(mins/30)/2,quality:classified>=mins*.8?Math.min(100,Math.round(100*duration(g.segs.filter(s=>["deep","rem"].includes(s.state)))/mins)):null,mins};
-  }).filter(b=>b.kind==="sleep"||b.mins>=15);
+  const candidates=visible.filter(({g,view})=>view.continuesFrom||minuteOf(view.startStamp)<360||duration(g.segs)>=180);
+  // Prefer a completed night on this local date; a continuation remains visible
+  // on the preceding date but is not another full night's recovery observation.
+  const main=candidates.sort((a,b)=>Number(a.view.continuesTo)-Number(b.view.continuesTo)||duration(b.g.segs)-duration(a.g.segs))[0];
+  return visible.map(({g,view})=>{
+   const kind=g===main?.g?"sleep":"nap",mins=duration(g.segs),start=minuteOf(view.startStamp),end=view.end===axis.length?1440:minuteOf(view.endStamp),classified=duration(g.segs.filter(s=>["light","deep","rem"].includes(s.state)));
+   const clipped=g.segs.map(s=>({...s,start:Math.max(s.start,view.startMs),end:Math.min(s.end,view.endMs)})).filter(s=>s.end>s.start);
+   const flightPieces=(axis.flights||[]).flatMap(f=>clipped.map(s=>({start:Math.max(s.start,axis.startMs+f.start*60000),end:Math.min(s.end,axis.startMs+f.end*60000)})).filter(s=>s.end>s.start));
+   return {id:"sleep:"+g.start,kind,start:Math.min(start,1439),end:Math.min(1440,Math.max(start+1,end)),travelElapsed:{start:view.start,end:view.end},bedtime:new Date(g.start).toISOString(),waketime:new Date(g.end).toISOString(),hours:Math.round(mins/30)/2,quality:classified>=mins*.8?Math.min(100,Math.round(100*duration(g.segs.filter(s=>["deep","rem"].includes(s.state)))/mins)):null,mins,dayMins:duration(clipped),flightMins:duration(flightPieces),continuesFrom:view.continuesFrom,continuesTo:view.continuesTo,countsAsNight:kind==="sleep"&&!view.continuesTo};
+  }).filter(b=>b.kind==="sleep"||b.dayMins>=15||b.continuesFrom||b.continuesTo);
+
  }
  const today=groups.filter(g=>dayOf(g.end)===day);
  const main=today.filter(g=>dayOf(g.start)!==day||minute(g.start)<360).sort((a,b)=>duration(b.segs)-duration(a.segs))[0];
