@@ -49,3 +49,28 @@ test("Cache is opt-in, bounded, and freshness depends on dataset",()=>{
  saveWeatherCache(store,Object.fromEntries(Array.from({length:100},(_,i)=>[i,{at:i,doc:{}}])));
  assert.equal(Object.keys(JSON.parse(Object.values(store.data)[0])).length,70);
 });
+
+import {airportForLabel,parseAirportDirectory,readWeatherAirports} from "./weatherAirports.js";
+test("Recognise airport codes only in flight context, using offline approximate coordinates",()=>{
+ assert.equal(airportForLabel("LHR").name,"London Heathrow Airport");
+ assert.equal(airportForLabel("CAN").city,"Guangzhou");
+ assert.equal(airportForLabel("Unknown place"),null);
+ const trip={type:"flight",origin:"LHR",destination:"CAN",startMs:start+5*H,endMs:start+10*H};
+ const rows=weatherSlots({...base,travel:[trip]});
+ assert.equal(rows[4].place.source,"Airport area (assumed)");
+ assert.equal(rows[5].place,null);
+ assert.equal(rows[10].place.name,"Guangzhou Baiyun International Airport (CAN)");
+ assert.equal(rows[10].place.lat,23.4);
+ assert.equal(rows[10].place.lng,113.3);
+ const train=weatherSlots({...base,travel:[{...trip,type:"train"}]});
+ assert.equal(train[10].place,null);
+ assert.equal(airportForLabel("LHR",readWeatherAirports({getItem:()=>null})).code,"LHR");
+});
+test("Directory parser handles quoted CSV and rejects ambiguous, invalid and closed airports",()=>{
+ const header="iata_code,name,latitude_deg,longitude_deg,type,scheduled_service,municipality,iso_country,icao_code";
+ const rows=Array.from({length:110},(_,i)=>"A"+String.fromCharCode(65+Math.floor(i/26))+String.fromCharCode(65+i%26)+',"Airport, ""Example""",51.471,-0.459,large_airport,yes,Example,GB,');
+ rows.push("ZZZ,Closed,1,2,closed,yes,Somewhere,GB,","YYY,Invalid,100,2,large_airport,yes,Somewhere,GB,","XXX,Duplicate,1,2,large_airport,yes,Somewhere,GB,","XXX,Duplicate2,3,4,large_airport,yes,Somewhere,GB,");
+ const db=parseAirportDirectory([header,...rows].join("\n"));
+ assert.equal(Object.keys(db).length,110);assert.equal(db.AAA.name,'Airport, "Example"');assert.equal(db.AAA.lat,51.45);assert.equal(db.ZZZ,undefined);assert.equal(db.XXX,undefined);assert.equal(airportForLabel("Example",db),null);
+ assert.throws(()=>parseAirportDirectory("wrong,header\n1,2"));
+});

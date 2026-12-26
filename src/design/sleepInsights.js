@@ -1,4 +1,7 @@
 import {sleepBlocks} from "./dailyActivityModel.js";
+import {historicalTravelDay} from "./historicalTravelDay.js";
+import {readTravelRecords} from "./travelTimeModel.js";
+import {exactSleepSegments} from "./travelEvidenceProjection.js";
 const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
 const finite=n=>typeof n==="number"&&Number.isFinite(n);
 export const mean=values=>{const a=values.filter(finite);return a.length?a.reduce((s,n)=>s+n,0)/a.length:null};
@@ -47,10 +50,23 @@ export function stageSummary(segments,block){
  const total=minutes.light+minutes.deep+minutes.rem+minutes.asleep,span=(b-a)/60000;
  return {minutes,total,span,timeline,efficiency:minutes.unknown===0?100*total/span:null,awake:timeline.some(s=>s.state==="awake")?minutes.awake:null,classified:minutes.light+minutes.deep+minutes.rem};
 }
-export function sleepHistory(archive,day,days=30){
+function storedTravel(){try{return readTravelRecords(globalThis.localStorage)}catch{return [];}}
+export function sleepHistory(archive,day,days=30,travelRows=storedTravel()){
  const start=new Date(day+"T12:00:00");start.setDate(start.getDate()-days);
- return Object.keys(archive||{}).filter(d=>d<day&&new Date(d+"T12:00:00")>=start).sort().flatMap(d=>{const blocks=sleepBlocks({sleepSegments:archive[d]},d),main=blocks.find(b=>b.kind==="sleep");return main?[{day:d,mins:main.mins,bedtime:main.bedtime,waketime:main.waketime}]:[]});
+ if(!travelRows.length)return Object.keys(archive||{}).filter(d=>d<day&&new Date(d+"T12:00:00")>=start).sort().flatMap(d=>{const blocks=sleepBlocks({sleepSegments:archive[d]},d),main=blocks.find(b=>b.kind==="sleep");return main?[{day:d,mins:main.mins,bedtime:main.bedtime,waketime:main.waketime}]:[]});
+ const results=[],seen=new Set(),shift=(d,n)=>new Date(Date.parse(d+"T00:00:00Z")+n*86400000).toISOString().slice(0,10);
+ for(let i=days;i>=1;i--){
+  const d=shift(day,-i),axis=historicalTravelDay(travelRows,d);
+  let blocks;
+  if(axis&&!axis.fallback){const nearby=Object.fromEntries(Array.from({length:5},(_,k)=>shift(d,k-2)).filter(k=>archive?.[k]).map(k=>[k,archive[k]]));blocks=sleepBlocks({sleepSegments:exactSleepSegments(nearby,[],axis)},d,null,axis);}
+  else blocks=sleepBlocks({sleepSegments:archive?.[d]||[]},d);
+  const main=blocks.find(b=>b.kind==="sleep"&&b.countsAsNight!==false);
+  if(!main||seen.has(main.id))continue;
+  seen.add(main.id);results.push({day:d,mins:main.mins,bedtime:main.bedtime,waketime:main.waketime});
+ }
+ return results;
 }
+
 // Descriptive, local recovery estimate. Never claim this is the provider's score.
 const validNight=n=>finite(n)&&n>0&&n<=1440;
 const positive=n=>finite(n)&&n>0;
@@ -71,7 +87,7 @@ function estimateRecovery(day,rows,source){
  const sleep=clamp(.85-.55*debt/120-.30*Math.max(0,target-now.mins)/120);
  return {score:Math.round(100*(.45*h+.30*r+.25*sleep)),source,hrv,rhr,recentSleep,target,debt,components:[{key:"hrv",score:100*h,weight:.45,value:now.hrv,baseline:hrv},{key:"rhr",score:100*r,weight:.30,value:now.rhr,baseline:rhr},{key:"sleep",score:100*sleep,weight:.25,value:now.mins,baseline:target,debt}],n:hist.length,recentN:nights.length,missing:[]};
 }
-function nativeRows(day,main,archive,vitals){const rows={};for(const n of sleepHistory(archive,day,30)){const v=vitals?.[n.day]||{};rows[n.day]={mins:n.mins,hrv:v.heartRateVariability,rhr:v.restingHeartRate}}if(main&&!main.estimated){const v=vitals?.[day]||{};rows[day]={mins:main.mins,hrv:v.heartRateVariability,rhr:v.restingHeartRate}}return rows}
+function nativeRows(day,main,archive,vitals){const rows={};for(const n of sleepHistory(archive,day,30)){const v=vitals?.[n.day]||{};rows[n.day]={mins:n.mins,hrv:v.heartRateVariability,rhr:v.restingHeartRate}}if(main&&!main.estimated&&main.countsAsNight!==false){const v=vitals?.[day]||{};rows[day]={mins:main.mins,hrv:v.heartRateVariability,rhr:v.restingHeartRate}}return rows}
 function googleRows(history){return Object.fromEntries(Object.entries(history||{}).map(([d,v])=>[d,{mins:v?.sleep?.minutes,hrv:v?.["daily-heart-rate-variability"],rhr:v?.["daily-resting-heart-rate"]}]))}
 export function readinessEstimate(day,main,archive,vitals){const r=estimateRecovery(day,nativeRows(day,main,archive,vitals),"Health Connect");return r.score===null?null:r}
 // FitVibe's published experimental model (June 2026, four calibration days).
