@@ -1,3 +1,4 @@
+import {projectInterval,minuteOf,explicitInstant} from "./travelEvidenceProjection.js";
 import {calendarDateKey,weekMinutes} from "./calendarWeek.js";
 import {phoneSleepBlock} from "./phoneSleepModel.js";
 export const defaults={up:"confirm",left:"postpone",right:"move",down:"scrap"};
@@ -20,9 +21,16 @@ export function historyForDay(events,day){return events.flatMap(e=>(e.plannerHis
 const minute=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
 const dayOf=t=>calendarDateKey(new Date(t));
 function duration(segs){let sum=0,end=-Infinity;for(const s of [...segs].sort((a,b)=>a.start-b.start)){sum+=Math.max(0,s.end-Math.max(end,s.start));end=Math.max(end,s.end);}return sum/60000;}
-export function sleepBlocks(data,day,phoneEstimate=null){
- const segments=(data?.sleepSegments||[]).map(s=>({start:Date.parse(s.start),end:Date.parse(s.end),state:String(s.state||"asleep").toLowerCase()})).filter(s=>Number.isFinite(s.start)&&s.end>s.start&&["asleep","light","deep","rem","sleeping"].includes(s.state)).sort((a,b)=>a.start-b.start);
+export function sleepBlocks(data,day,phoneEstimate=null,axis=null){
+ const segments=(data?.sleepSegments||[]).map(s=>({start:axis?(explicitInstant(s.start)??NaN):Date.parse(s.start),end:axis?(explicitInstant(s.end)??NaN):Date.parse(s.end),state:String(s.state||"asleep").toLowerCase()})).filter(s=>Number.isFinite(s.start)&&s.end>s.start&&["asleep","light","deep","rem","sleeping"].includes(s.state)).sort((a,b)=>a.start-b.start);
  const groups=[];for(const s of segments){const last=groups.at(-1);if(last&&s.start-last.end<3600000){last.segs.push(s);last.end=Math.max(last.end,s.end);}else groups.push({start:s.start,end:s.end,segs:[s]});}
+ if(axis){
+  const visible=groups.map(g=>({g,view:projectInterval(axis,g.start,g.end)})).filter(x=>x.view);
+  const main=visible.filter(({g,view})=>view.continuesFrom||minuteOf(view.startStamp)<360||duration(g.segs)>=180).sort((a,b)=>duration(b.g.segs)-duration(a.g.segs))[0];
+  return visible.map(({g,view})=>{const kind=g===main?.g?"sleep":"nap",mins=duration(g.segs),start=minuteOf(view.startStamp),end=view.end===axis.length?1440:minuteOf(view.endStamp),classified=duration(g.segs.filter(s=>["light","deep","rem"].includes(s.state)));
+   return {id:"sleep:"+g.start,kind,start:Math.min(start,1439),end:Math.min(1440,Math.max(start+1,end)),travelElapsed:{start:view.start,end:view.end},bedtime:new Date(g.start).toISOString(),waketime:new Date(g.end).toISOString(),hours:Math.round(mins/30)/2,quality:classified>=mins*.8?Math.min(100,Math.round(100*duration(g.segs.filter(s=>["deep","rem"].includes(s.state)))/mins)):null,mins};
+  }).filter(b=>b.kind==="sleep"||b.mins>=15);
+ }
  const today=groups.filter(g=>dayOf(g.end)===day);
  const main=today.filter(g=>dayOf(g.start)!==day||minute(g.start)<360).sort((a,b)=>duration(b.segs)-duration(a.segs))[0];
  const measured=today.map(g=>{const mins=duration(g.segs),kind=g===main?"sleep":"nap",end=minute(g.end),start=dayOf(g.start)===day?minute(g.start):0,classified=duration(g.segs.filter(s=>["light","deep","rem"].includes(s.state)));return {id:"sleep:"+g.start,kind,start:kind==="sleep"?Math.max(0,end-60):start,end,bedtime:new Date(g.start).toISOString(),waketime:new Date(g.end).toISOString(),hours:Math.round(mins/30)/2,quality:classified>=mins*.8?Math.min(100,Math.round(100*duration(g.segs.filter(s=>["deep","rem"].includes(s.state)))/mins)):null,mins};}).filter(b=>b.end>b.start&&(b.kind==="sleep"||b.mins>=15));

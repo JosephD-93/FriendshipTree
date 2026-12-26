@@ -1,3 +1,4 @@
+import {normaliseRecord} from "../design/travelTimeModel.js";
 import {validateGymRoutines} from "../design/gymRoutines.js";
 import {validateExerciseRows} from "../design/exerciseJournal.js";
 import {photoLayout} from "../design/calendarPhotoModel.js";
@@ -8,13 +9,13 @@ import {summariseMigrationManifest} from "./migrationPreview.js";
 import {fingerprintPhoto} from "./photoInventory.js";
 export const RESTORE_GROUPS={
   graph:{label:"People, groups, connections and Map/Stack positions",keys:["ft_nodes","ft_links","ft_dimensions","ft_feed_positions","ft_mole_pos","ft_fallenLeaves"]},
-  calendar:{label:"Calendar, activities and planner",keys:["ft_cal_events","ft_cal_recurring","ft_planner_tasks","ft_event_templates","ft_school_day_templates_v1","ft_task_routines","ft_activity_goals","ft_reflection_history","ft_relationship_checkins_v1","ft_activity_contributions_v1","ft_personal_values_v1","ft_personal_experiments_v1","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_activities","ft_planner_notes"]},
+  calendar:{label:"Calendar, activities and planner",keys:["ft_cal_events","ft_cal_recurring","ft_planner_tasks","ft_event_templates","ft_school_day_templates_v1","ft_task_routines","ft_activity_goals","ft_reflection_history","ft_relationship_checkins_v1","ft_activity_contributions_v1","ft_personal_values_v1","ft_personal_experiments_v1","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_travel_records_v1","ft_activities","ft_planner_notes"]},
   health:{label:"Health, food and habits",keys:["ft_health_data","ft_body_composition_v1","ft_state_of_mind_v1","ft_calendar_measured_sleep_v1","ft_sleep_vitals_v1","ft_heart_chart_cache_v1","ft_health_summary_archive_v1","ft_exercise_journal_v1","ft_gym_routines_v1","ft_health_lists","ft_food_diary","ft_quick_log_v1","ft_food_library_v1","ft_drink_presets_v1","ft_cronometer_history_v1","ft_list_scores","ft_habit_categories","ft_habit_history_v2","ft_habit_today","ft_habit_today_v2","ft_habit_last_reset"]},
   appearance:{label:"Appearance and preferences",keys:["ft_settings","ft_flower_presets","ft_calendar_layout","ft_planner_preference","ft_daily_hour_format_v1","ft_daily_hour_position_v1","ft_calendar_photo_layout_v1","ft_adventure_route_style_v2","ft_adventure_simple_route","ft_adventure_simple_map","ft_task_sort_method"]},
   other:{label:"Ideas",keys:["ft_ideas"]},
   photos:{label:"Profile photos and galleries",keys:[]}
 };
-const arrays=new Set(["ft_planner_tasks","ft_school_day_templates_v1","ft_nodes","ft_links","ft_fallenLeaves","ft_cal_events","ft_cal_recurring","ft_event_templates","ft_task_routines","ft_activity_goals","ft_reflection_history","ft_relationship_checkins_v1","ft_activity_contributions_v1","ft_personal_values_v1","ft_personal_experiments_v1","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_activities","ft_health_lists","ft_food_diary","ft_quick_log_v1","ft_body_composition_v1","ft_state_of_mind_v1","ft_habit_categories","ft_flower_presets","ft_ideas"]);
+const arrays=new Set(["ft_planner_tasks","ft_school_day_templates_v1","ft_nodes","ft_links","ft_fallenLeaves","ft_cal_events","ft_cal_recurring","ft_event_templates","ft_task_routines","ft_activity_goals","ft_reflection_history","ft_relationship_checkins_v1","ft_activity_contributions_v1","ft_personal_values_v1","ft_personal_experiments_v1","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_travel_records_v1","ft_activities","ft_health_lists","ft_food_diary","ft_quick_log_v1","ft_body_composition_v1","ft_state_of_mind_v1","ft_habit_categories","ft_flower_presets","ft_ideas"]);
 const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const json=v=>JSON.stringify(v);
@@ -29,6 +30,7 @@ const parse=(k,raw)=>{
   if(k==="ft_gym_routines_v1")return validateGymRoutines(v);
   if(k==="ft_exercise_journal_v1")return validateExerciseRows(v);
   if(k==="ft_school_day_templates_v1")return validateSchoolTemplates(v);
+  if(k==="ft_travel_records_v1"){if(!Array.isArray(v))throw Error("Invalid saved travel records");const rows=v.map(normaliseRecord);if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error("Duplicate travel record IDs");return rows;}
   if(arrays.has(k)?!Array.isArray(v):["ft_calendar_layout","ft_planner_preference"].includes(k)?typeof v!=="string":!obj(v))throw new Error("Invalid saved structure: "+k);
   return v;
 };
