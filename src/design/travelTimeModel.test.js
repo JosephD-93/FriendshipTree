@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {zoneColour,zonedParts,normaliseRecord,parseTravelImport,planTravelImport,flightMarks,durationMinutes,travelForDay,zoneAt,readTravelRecords,saveTravelRecords,travelGridDay,validateTravelRecords} from "./travelTimeModel.js";
+import {zoneColour,zonedParts,normaliseRecord,parseTravelImport,planTravelImport,flightMarks,durationMinutes,travelForDay,zoneAt,readTravelRecords,saveTravelRecords,travelGridDay,validateTravelRecords,flightStatus,localFlightInstant,updateFlightTimes} from "./travelTimeModel.js";
 const example={type:"flight",number:"TEST1",origin:"LHR",destination:"PEK",departure:"2026-12-26T20:00+00:00",arrival:"2026-12-27T16:00+08:00",departureZone:"Europe/London",arrivalZone:"Asia/Shanghai"};
 test("indicator anchors and fractional offsets",()=>{assert.equal(zoneColour(0),"#45bd65");assert.equal(zoneColour(-720),"#e53935");assert.equal(zoneColour(480),"#448ce5");assert.equal(zoneColour(840),"#ae56d6");assert.notEqual(zoneColour(330),zoneColour(300));assert.equal(zonedParts(Date.UTC(2026,11,26),"Asia/Kathmandu").offset,345);assert.equal(zonedParts(Date.UTC(2026,6,1),"Europe/London").offset,60)});
 test("eastbound flight uses elapsed hours and changes clock at arrival",()=>{const r=normaliseRecord(example);assert.equal(durationMinutes(r),720);assert.equal(flightMarks(r).length,13);assert.equal(flightMarks(r).at(-1).time,"16:00");assert.equal(flightMarks(r).at(-1).day,"2026-12-27");assert.equal(zoneAt([r],r.endMs-1),"Europe/London");assert.equal(zoneAt([r],r.endMs),"Asia/Shanghai");assert.equal(travelForDay([r],"2026-12-27").length,1)});
@@ -41,4 +41,26 @@ test("travel records use the shared planner sync with validated instants and sta
  assert.deepEqual(validateTravelRecords(plan.records),plan.records);
  assert.throws(()=>validateTravelRecords([a,a]),/Duplicate/);
  assert.equal(planCollection({local:[{...a,seat:"A"}],journal,collection:"travelRecords"}).ok,false);
+});
+
+test("actual times retain the scheduled booking ID, update duration and survive export/restore",()=>{
+ const scheduled=normaliseRecord(example);
+ const [actual]=updateFlightTimes([scheduled],scheduled,"2026-12-26T20:30","2026-12-27T16:20");
+ assert.equal(actual.id,scheduled.id);assert.equal(actual.departure,scheduled.departure);assert.equal(actual.arrival,scheduled.arrival);
+ assert.equal(actual.actualDeparture,"2026-12-26T20:30+00:00");assert.equal(actual.actualArrival,"2026-12-27T16:20+08:00");
+ assert.equal(durationMinutes(actual),710);assert.equal(flightStatus(actual),"Actual");
+ assert.deepEqual(normaliseRecord(actual),actual);
+ assert.deepEqual(parseTravelImport(JSON.stringify({format:"friendshiptree-import",version:1,records:[actual]})),[actual]);
+ assert.equal(zoneAt([actual],scheduled.endMs),"Europe/London");assert.equal(zoneAt([actual],actual.endMs),"Asia/Shanghai");
+ assert.throws(()=>updateFlightTimes([actual],scheduled,"",""),/changed/);
+ assert.deepEqual(updateFlightTimes([actual],actual,"",""),[scheduled]);
+});
+test("departure-only correction shifts projected arrival, and invalid local times fail closed",()=>{
+ const scheduled=normaliseRecord(example),[updated]=updateFlightTimes([scheduled],scheduled,"2026-12-26T21:00","");
+ assert.equal(updated.startMs-scheduled.startMs,3600000);assert.equal(updated.endMs-scheduled.endMs,3600000);
+ assert.equal(durationMinutes(updated),durationMinutes(scheduled));assert.match(flightStatus(updated),/estimated arrival/);
+ assert.throws(()=>updateFlightTimes([scheduled],scheduled,"2026-12-26T21:00","2026-12-26T19:00"),/duration/);
+ assert.throws(()=>localFlightInstant("2026-10-25T01:30","Europe/London"),/twice/);
+ assert.throws(()=>localFlightInstant("2026-03-29T01:30","Europe/London"),/does not exist/);
+ assert.equal(localFlightInstant("2026-10-25T01:30+01:00","Europe/London"),"2026-10-25T01:30+01:00");
 });
