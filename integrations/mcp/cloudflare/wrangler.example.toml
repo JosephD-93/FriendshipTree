@@ -1,0 +1,24 @@
+name = "friendshiptree-ai"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[observability]
+enabled = false
+
+[vars]
+PUBLIC_BASE_URL = "https://friendshiptree-ai.YOUR-SUBDOMAIN.workers.dev"
+OAUTH_ISSUER = "https://YOUR-IDENTITY-PROVIDER"
+OAUTH_JWKS_URL = "https://YOUR-IDENTITY-PROVIDER/JWKS"
+APP_ORIGINS = "https://localhost"
+
+[[d1_databases]]
+binding = "INBOX"
+database_name = "friendshiptree-inbox"
+# Replace this dummy UUID before deployment.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["17 * * * *"]

@@ -1,0 +1,22 @@
+{
+  "name": "friendshiptree-mcp",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test inbox.test.mjs cloudflare/store.test.mjs cloudflare/worker.test.mjs",
+    "cloudflare:deploy": "wrangler deploy --config cloudflare/wrangler.toml",
+    "cloudflare:check": "wrangler deploy --dry-run --config cloudflare/wrangler.example.toml --outdir /tmp/friendshiptree-worker-build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "jose": "^6.1.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
