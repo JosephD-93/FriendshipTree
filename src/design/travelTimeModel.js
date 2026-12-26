@@ -29,11 +29,27 @@ function instant(value,zone){
  if(p.day+"T"+p.time!==expected)throw Error("Local time and timezone do not agree: "+value+" ("+zone+")");
  return ms;
 }
+// Compact deterministic identifier; independent of mutable descriptions.
+export function importIdentity(value){
+ let h=14695981039346656037n;for(const c of String(value)){h^=BigInt(c.codePointAt(0));h=BigInt.asUintN(64,h*1099511628211n);}
+ return h.toString(16).padStart(16,"0");
+}
 export function normaliseRecord(raw){
  if(!raw||typeof raw!=="object")throw Error("Invalid import record.");
  if(raw.type==="timezone"){
   const zone=clean(raw.zone),at=clean(raw.at,40),atMs=instant(at,zone);
   return {type:"timezone",id:"timezone:"+atMs,zone,at,atMs};
+ }
+ if(["hotel","train","activity"].includes(raw.type)){
+  const type=raw.type,title=clean(raw.title),start=clean(raw.start,40),end=clean(raw.end,40),startZone=clean(raw.startZone||raw.zone),endZone=clean(raw.endZone||raw.zone||startZone);
+  if(!title)throw Error("A title is required for "+type+".");
+  const startMs=instant(start,startZone),endMs=instant(end,endZone);
+  if(endMs<=startMs||endMs-startMs>(type==="hotel"?90*24:72)*HOUR)throw Error("Invalid "+type+" duration.");
+  const origin=clean(raw.origin),destination=clean(raw.destination),location=clean(raw.location,200);
+  if(type==="train"&&(!origin||!destination))throw Error("Train origin and destination are required.");
+  if(type!=="train"&&startZone!==endZone)throw Error("Only trains may have different endpoint time zones.");
+  // Stable identity derives from the booking's original start and name, never from private references.
+  return {type,id:type+":"+startMs+":"+importIdentity(title.toLowerCase()),title,start,end,startZone,endZone,startMs,endMs,origin,destination,location,notes:clean(raw.notes,300)};
  }
  if(raw.type!=="flight")throw Error("Unsupported record type: "+String(raw.type));
  const number=clean(raw.number,20).toUpperCase().replace(/\s/g,""),origin=clean(raw.origin),destination=clean(raw.destination),departure=clean(raw.departure,40),arrival=clean(raw.arrival,40),departureZone=clean(raw.departureZone),arrivalZone=clean(raw.arrivalZone);
@@ -50,7 +66,7 @@ export function normaliseRecord(raw){
 export function parseTravelImport(text){
  if(typeof text!=="string"||text.length>250000)throw Error("Import is too large.");
  const doc=JSON.parse(text);
- if(doc?.format!=="friendshiptree-import"||doc.version!==1||!Array.isArray(doc.records)||!doc.records.length||doc.records.length>200)throw Error("Expected a FriendshipTree import v1 with 1–200 records.");
+ if(doc?.format!=="friendshiptree-import"||![1,2].includes(doc.version)||!Array.isArray(doc.records)||!doc.records.length||doc.records.length>200)throw Error("Expected a FriendshipTree import v1 or v2 with 1–200 records.");
  const rows=doc.records.map(normaliseRecord),ids=new Set();
  for(const row of rows){if(ids.has(row.id))throw Error("Duplicate record in file: "+row.id);ids.add(row.id)}
  return rows;
@@ -80,11 +96,24 @@ export function flightMarks(r){
  marks.push({elapsed:durationMinutes(r),...zonedParts(r.endMs,r.arrivalZone)});
  return marks;
 }
+export const isItinerary=r=>["hotel","train","activity"].includes(r?.type);
 export function travelForDay(rows,day){
- return rows.filter(r=>r.type==="flight"?day>=zonedParts(r.startMs,r.departureZone).day&&day<=zonedParts(r.endMs,r.arrivalZone).day||day===zonedParts(r.startMs,r.departureZone).day||day===zonedParts(r.endMs,r.arrivalZone).day:zonedParts(r.atMs,r.zone).day===day);
+ return rows.filter(r=>{if(r.type==="timezone")return zonedParts(r.atMs,r.zone).day===day;
+ const a=zonedParts(r.startMs,r.departureZone||r.startZone).day,b=zonedParts(r.endMs,r.arrivalZone||r.endZone).day;
+ return (day>=a&&day<=b)||day===a||day===b;});
+}
+export function travelZoneChanges(rows){
+ return rows.flatMap(r=>r.type==="timezone"?[{ms:r.atMs,zone:r.zone}]:r.type==="flight"?[{ms:r.startMs,zone:r.departureZone},{ms:r.endMs,zone:r.arrivalZone}]:r.type==="train"&&r.startZone!==r.endZone?[{ms:r.startMs,zone:r.startZone},{ms:r.endMs,zone:r.endZone}]:[]).sort((a,b)=>a.ms-b.ms);
+}
+export function itineraryDayCards(rows,day,startMs,endMs,minuteAt){
+ return rows.filter(r=>isItinerary(r)&&r.startMs<endMs&&r.endMs>startMs).flatMap(r=>{
+  const a=Math.max(startMs,r.startMs),b=Math.min(endMs,r.endMs),start=minuteAt(a),end=minuteAt(b);
+  if(end<=start)return [];
+  return [{id:r.id+":"+day,kind:"itinerary",itinerary:r,start,end,elapsed:(b-a)/MIN,continuesFrom:r.startMs<a,continuesTo:r.endMs>b,title:r.title,detail:r.type==="train"?r.origin+" → "+r.destination:r.location}];
+ });
 }
 export function zoneAt(rows,ms,home="Europe/London"){
- const changes=rows.flatMap(r=>r.type==="timezone"?[{ms:r.atMs,zone:r.zone}]:[{ms:r.startMs,zone:r.departureZone},{ms:r.endMs,zone:r.arrivalZone}]).filter(r=>r.ms<=ms).sort((a,b)=>a.ms-b.ms);
+ const changes=travelZoneChanges(rows).filter(r=>r.ms<=ms);
  return changes.at(-1)?.zone||home;
 }
 
@@ -104,12 +133,13 @@ export function travelGridDay(rows,day,zone){
   if(end<=start)return [];
   return [{id:r.id+":"+day,kind:"flight",flight:r,start,end,elapsed:(b-a)/MIN,continuesFrom:r.startMs<a,continuesTo:r.endMs>b,title:r.origin+" → "+r.destination,detail:r.number}];
  });
- const changes=rows.flatMap(r=>r.type==="timezone"?[{ms:r.atMs,zone:r.zone}]:r.arrivalZone!==r.departureZone?[{ms:r.endMs,zone:r.arrivalZone}]:[]).filter(c=>c.ms>=startMs&&c.ms<endMs);
- const active=flights.length>0||changes.length>0;
+ const changes=travelZoneChanges(rows).filter(c=>c.ms>=startMs&&c.ms<endMs&&zoneAt(rows,c.ms-1,zone)!==c.zone);
+ const itinerary=itineraryDayCards(rows,day,startMs,endMs,minuteAt);
+ const active=flights.length>0||itinerary.length>0||changes.length>0;
  // The existing grid uses device civil minutes, not a travel-aware variable-length day.
  // Only expose additional clock labels, never reinterpret old minute-only records.
  const stampAt=minute=>{const ms=startMs+minute*MIN;return zonedParts(ms,zoneAt(rows,ms,zone))};
- return {flights,changes:changes.map(c=>({...c,minute:minuteAt(c.ms),stamp:zonedParts(c.ms,c.zone)})),active,zone,stampAt,regular:endMs-startMs===24*HOUR};
+ return {flights,itinerary,changes:changes.map(c=>({...c,minute:minuteAt(c.ms),stamp:zonedParts(c.ms,c.zone)})),active,zone,stampAt,regular:endMs-startMs===24*HOUR};
 }
 
 export function observedZoneRecord(zone,ms=Date.now()){
