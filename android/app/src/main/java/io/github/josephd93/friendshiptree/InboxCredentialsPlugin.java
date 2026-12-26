@@ -46,7 +46,7 @@ public class InboxCredentialsPlugin extends Plugin {
  });}
  @PluginMethod public void load(PluginCall call){worker.execute(()->{
   try{
-   byte[] raw;try{raw=file().readFully();}catch(FileNotFoundException absent){call.resolve(new JSObject().put("configured",false));return;}
+   byte[] raw;try{raw=file().readFully();}catch(FileNotFoundException absent){JSObject empty=new JSObject();empty.put("configured",false);call.resolve(empty);return;}
    if(raw.length>8192)throw new IOException("Invalid saved connection");
    JSONObject sealed=new JSONObject(new String(raw,StandardCharsets.UTF_8));
    Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,key(false),new GCMParameterSpec(128,Base64.decode(sealed.getString("iv"),Base64.NO_WRAP)));
