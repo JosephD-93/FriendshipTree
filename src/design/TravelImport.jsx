@@ -3,13 +3,13 @@ import {Plane,Globe,Check,Upload,Undo2} from "lucide-react";
 import {TRAVEL_KEY,TRAVEL_EVENT,readTravelRecords,saveTravelRecords,parseTravelImport,planTravelImport,flightMarks,durationMinutes,travelForDay,zonedParts,offsetLabel} from "./travelTimeModel.js";
 const duration=n=>Math.floor(n/60)+"h "+(n%60?Math.round(n%60)+"m":"");
 const card=p=>({border:"1px solid "+p.grid,borderRadius:10,padding:10,display:"grid",gap:6,background:p.surface,color:p.text});
-function useTravel(){
+export function useTravel(){
  const [data,setData]=useState({rows:[],error:""});
  useEffect(()=>{const refresh=()=>{try{setData({rows:readTravelRecords(),error:""})}catch(e){setData({rows:[],error:e.message})}};refresh();const storage=e=>{if(e.key===TRAVEL_KEY||e.key===null)refresh()};window.addEventListener(TRAVEL_EVENT,refresh);window.addEventListener("storage",storage);return()=>{window.removeEventListener(TRAVEL_EVENT,refresh);window.removeEventListener("storage",storage)}},[]);
  return data;
 }
 function Stamp({stamp}){return <span style={{color:stamp.colour,fontWeight:600}}>{stamp.day} · {stamp.time} · {offsetLabel(stamp.offset)}</span>}
-function Flight({row,palette:p}){
+export function Flight({row,palette:p}){
  const [open,setOpen]=useState(false),marks=flightMarks(row),total=durationMinutes(row);
  return <article style={card(p)}><button type="button" onClick={()=>setOpen(v=>!v)} aria-expanded={open} style={{display:"flex",alignItems:"center",gap:8,color:p.text,background:"transparent",border:0,textAlign:"left"}}><Plane size={20}/><span style={{flex:1}}><b>{row.origin} → {row.destination}</b><br/><small>{row.number} · Scheduled · {duration(total)}</small></span><span>{open?"−":"+"}</span></button><small><Stamp stamp={marks[0]}/><br/><Stamp stamp={marks.at(-1)}/></small>
  {open&&<><small style={{color:p.muted}}>Elapsed-time scale · departure clock until arrival; arrival clock then changes. No estimated in-flight zone crossings.</small><div style={{position:"relative",height:Math.max(48,total*.6)+24,margin:"8px 0",fontSize:11}}><div aria-hidden="true" style={{position:"absolute",left:90,top:0,height:Math.max(48,total*.6),width:5,borderRadius:5,background:marks[0].colour}}/>{marks.map((mark,i)=><div key={i} style={{position:"absolute",top:mark.elapsed/total*Math.max(48,total*.6),left:0,right:0,display:"flex",alignItems:"center",gap:8,transform:"translateY(-50%)"}}><span style={{width:82,color:mark.colour,fontWeight:600}}>{mark.time} {offsetLabel(mark.offset)}</span><span style={{width:7,height:7,borderRadius:"50%",background:mark.colour}}/><span style={{color:p.muted}}>{i===0?"Departure":i===marks.length-1?"Arrival · "+mark.day:duration(mark.elapsed)}</span></div>)}</div>{row.seat&&<small>Seat {row.seat}</small>}{row.terminal&&<small>Terminal {row.terminal}</small>}{row.notes&&<small>{row.notes}</small>}</>}
