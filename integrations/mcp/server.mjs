@@ -1,8 +1,7 @@
 import {createServer} from "node:http";
-import {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
+import {makeMcp} from "./tools.mjs";
 import {StreamableHTTPServerTransport} from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import {createRemoteJWKSet,jwtVerify} from "jose";
-import {z} from "zod";
 import {createInbox,validInboxKey} from "./inbox.mjs";
 const required=k=>{const v=process.env[k];if(!v)throw Error("Missing "+k);return v;};
 const https=(v,k)=>{const u=new URL(v);if(u.protocol!=="https:"||u.username||u.password||u.search||u.hash)throw Error(k+" must be HTTPS");return u;};
@@ -29,16 +28,6 @@ async function body(req){
  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 const protectedMetadata={resource,authorization_servers:[issuer],scopes_supported:[scope],bearer_methods_supported:["header"]};
-const schema=z.object({type:z.enum(["flight","timezone","hotel","train","activity","task"]),number:z.string().optional(),origin:z.string().optional(),destination:z.string().optional(),departure:z.string().optional(),arrival:z.string().optional(),departureZone:z.string().optional(),arrivalZone:z.string().optional(),actualDeparture:z.string().optional(),actualArrival:z.string().optional(),terminal:z.string().optional(),seat:z.string().optional(),title:z.string().optional(),start:z.string().optional(),end:z.string().optional(),zone:z.string().optional(),startZone:z.string().optional(),endZone:z.string().optional(),location:z.string().optional(),at:z.string().optional(),text:z.string().optional(),day:z.string().optional(),deadline:z.string().optional(),time:z.string().optional(),durationMinutes:z.number().int().optional(),notes:z.string().optional()}).strict();
-function makeMcp(authorized){
- const server=new McpServer({name:"FriendshipTree",version:"0.1.0"});
- server.registerTool("submit_import",{title:"Send to FriendshipTree import inbox",description:"Queue only user-requested records for review, never directly change calendar or tasks. Supported types: flight (number, origin, destination, departure, arrival, departureZone, arrivalZone), timezone (at, zone), hotel/activity (title, start, end, zone), train (title, origin, destination, start, end, startZone, endZone), task (text, day, optional deadline, time, durationMinutes). Use ISO local timestamps with explicit UTC offsets and IANA zone names, do not invent missing facts or send secrets. Dates YYYY-MM-DD. Returns a receipt, not confirmation that data was imported.",inputSchema:{records:z.array(schema).min(1).max(200)},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:false},_meta:{securitySchemes:[{type:"oauth2",scopes:[scope]}]}},async({records})=>{
- if(!authorized)return {isError:true,content:[{type:"text",text:"Authorization required."}]};
- try{const result=inbox.enqueue(JSON.stringify({format:"friendshiptree-import",version:2,records}));return {content:[{type:"text",text:JSON.stringify({...result,status:"queued for review; not imported"})}]};}
- catch{return {isError:true,content:[{type:"text",text:"Import rejected. Check supported fields, required dates and times, duplicate records, and inbox capacity."}]};}
- });
- return server;
-}
 const server=createServer(async(req,res)=>{
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");
  try{
@@ -64,7 +53,7 @@ const server=createServer(async(req,res)=>{
  const publicDiscovery=!Array.isArray(parsed)&&["initialize","tools/list","notifications/initialized","ping"].includes(parsed?.method);
  const authorized=publicDiscovery?false:await auth(req);
  if(!publicDiscovery&&!authorized){res.setHeader("WWW-Authenticate",'Bearer resource_metadata="'+metadata+'", scope="'+scope+'"');return json(res,401,{error:"invalid_token"});}
- const mcp=makeMcp(authorized),transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
+ const mcp=makeMcp(inbox,authorized),transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
  res.on("close",()=>{void transport.close();void mcp.close();});
  await mcp.connect(transport);await transport.handleRequest(req,res,parsed);
  }catch{if(!res.headersSent)json(res,400,{error:"Invalid request"});else res.end();}
