@@ -97,7 +97,7 @@ export function weatherCondition(code,isDay){
  if(code>=51&&code<=82)return "rain";
  return "unknown";
 }
-export function readWeatherPrefs(storage){try{const p=JSON.parse(storage.getItem(WEATHER_PREFS)||"{}");return {enabled:p.enabled===true,rail:p.rail===true,aliases:p.aliases||{},days:p.days||{}};}catch{return {enabled:false,rail:false,aliases:{},days:{}};}}
+export function readWeatherPrefs(storage){try{const p=JSON.parse(storage.getItem(WEATHER_PREFS)||"{}");return {enabled:p.enabled===true,rail:p.rail===true,animations:p.animations===true,aliases:p.aliases||{},days:p.days||{}};}catch{return {enabled:false,rail:false,animations:false,aliases:{},days:{}};}}
 export function readWeatherCache(storage){try{return JSON.parse(storage.getItem(WEATHER_CACHE)||"{}")||{};}catch{return {};}}
 export function cacheFresh(entry,g,now){return !!g&&!!entry&&finite(entry.at)&&now-entry.at<(g.historical?30*D:H)&&now>=entry.at;}
 export function saveWeatherCache(storage,cache){try{storage.setItem(WEATHER_CACHE,JSON.stringify(Object.fromEntries(Object.entries(cache).sort((a,b)=>b[1].at-a[1].at).slice(0,70))));}catch{}}
