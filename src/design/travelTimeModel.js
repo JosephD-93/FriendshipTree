@@ -1,3 +1,5 @@
+import {markSyncHint} from "../services/syncMutationJournal.js";
+import {markBackupMutation} from "../services/backupMutationJournal.js";
 // Travel instants never depend on the device timezone. Legacy day/minute records are untouched.
 export const TRAVEL_KEY="ft_travel_records_v1";
 export const TRAVEL_EVENT="ft-travel-records";
@@ -57,9 +59,13 @@ export function readTravelRecords(storage=localStorage){
  const raw=JSON.parse(value);if(!Array.isArray(raw))throw Error("Invalid stored travel records.");
  return raw.map(normaliseRecord);
 }
-export function saveTravelRecords(rows,storage=localStorage){
- const checked=rows.map(normaliseRecord);
- storage.setItem(TRAVEL_KEY,JSON.stringify(checked));
+export function validateTravelRecords(rows){
+ if(!Array.isArray(rows)||rows.length>50000)throw Error("Invalid travel record collection");
+ const checked=rows.map(normaliseRecord);if(new Set(checked.map(r=>r.id)).size!==checked.length)throw Error("Duplicate travel record IDs");return checked;
+}
+export function saveTravelRecords(rows,storage=localStorage,{fromSync=false}={}){
+ const checked=validateTravelRecords(rows),before=storage.getItem(TRAVEL_KEY),after=JSON.stringify(checked);
+ storage.setItem(TRAVEL_KEY,after);markBackupMutation(TRAVEL_KEY,before,after,storage);if(!fromSync)markSyncHint(TRAVEL_KEY,before,after,storage);
  if(typeof window!=="undefined")window.dispatchEvent(new Event(TRAVEL_EVENT));
 }
 export const durationMinutes=r=>(r.endMs-r.startMs)/MIN;
