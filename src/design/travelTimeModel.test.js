@@ -1,9 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {zoneColour,zonedParts,normaliseRecord,parseTravelImport,planTravelImport,flightMarks,durationMinutes,travelForDay,zoneAt,readTravelRecords,saveTravelRecords} from "./travelTimeModel.js";
+import {zoneColour,zonedParts,normaliseRecord,parseTravelImport,planTravelImport,flightMarks,durationMinutes,travelForDay,zoneAt,readTravelRecords,saveTravelRecords,travelGridDay} from "./travelTimeModel.js";
 const example={type:"flight",number:"TEST1",origin:"LHR",destination:"PEK",departure:"2026-12-26T20:00+00:00",arrival:"2026-12-27T16:00+08:00",departureZone:"Europe/London",arrivalZone:"Asia/Shanghai"};
 test("indicator anchors and fractional offsets",()=>{assert.equal(zoneColour(0),"#45bd65");assert.equal(zoneColour(-720),"#e53935");assert.equal(zoneColour(480),"#448ce5");assert.equal(zoneColour(840),"#ae56d6");assert.notEqual(zoneColour(330),zoneColour(300));assert.equal(zonedParts(Date.UTC(2026,11,26),"Asia/Kathmandu").offset,345);assert.equal(zonedParts(Date.UTC(2026,6,1),"Europe/London").offset,60)});
 test("eastbound flight uses elapsed hours and changes clock at arrival",()=>{const r=normaliseRecord(example);assert.equal(durationMinutes(r),720);assert.equal(flightMarks(r).length,13);assert.equal(flightMarks(r).at(-1).time,"16:00");assert.equal(flightMarks(r).at(-1).day,"2026-12-27");assert.equal(zoneAt([r],r.endMs-1),"Europe/London");assert.equal(zoneAt([r],r.endMs),"Asia/Shanghai");assert.equal(travelForDay([r],"2026-12-27").length,1)});
 test("westbound clock changes do not affect duration",()=>{const r=normaliseRecord({...example,origin:"PEK",destination:"HAN",departure:"2026-12-27T18:00+08:00",arrival:"2026-12-27T21:00+07:00",departureZone:"Asia/Shanghai",arrivalZone:"Asia/Ho_Chi_Minh"});assert.equal(durationMinutes(r),240);assert.equal(flightMarks(r).at(-1).offset,420)});
 test("invalid offsets, DST gaps and unknown record types fail before saving",()=>{assert.throws(()=>normaliseRecord({...example,arrival:"2026-12-27T16:00+07:00"}));assert.throws(()=>normaliseRecord({type:"timezone",zone:"Europe/London",at:"2026-03-29T01:30+00:00"}));assert.throws(()=>normaliseRecord({type:"task"}))});
 test("import preview detects duplicates and conflicts, storage round trips",()=>{const rows=parseTravelImport(JSON.stringify({format:"friendshiptree-import",version:1,records:[example]}));assert.equal(planTravelImport([],rows)[0].status,"new");assert.equal(planTravelImport(rows,rows)[0].status,"duplicate");assert.equal(planTravelImport(rows,[{...rows[0],seat:"1A"}])[0].status,"conflict");let val;const storage={getItem:()=>val??null,setItem:(_,v)=>val=v};saveTravelRecords(rows,storage);assert.deepEqual(readTravelRecords(storage),rows)});
+
+test("daily timetable splits overnight flights at midnight without losing elapsed minutes",()=>{
+ const r=normaliseRecord({...example,number:"TEST2",departure:"2026-12-26T22:00+00:00",arrival:"2026-12-27T17:45+08:00"});
+ const a=travelGridDay([r],"2026-12-26","Europe/London"),b=travelGridDay([r],"2026-12-27","Europe/London");
+ assert.deepEqual(a.flights.map(({start,end,continuesTo})=>[start,end,continuesTo]),[[1320,1440,true]]);
+ assert.deepEqual(b.flights.map(({start,end,continuesFrom})=>[start,end,continuesFrom]),[[0,585,true]]);
+ assert.equal(a.flights[0].elapsed+b.flights[0].elapsed,705);
+ assert.equal(b.changes[0].minute,585);assert.equal(b.changes[0].stamp.time,"17:45");
+ assert.equal(b.stampAt(540).time,"09:00");assert.equal(b.stampAt(600).time,"18:00");
+ assert.equal(b.stampAt(600).colour,"#448ce5");
+});
+test("domestic flight appears at its normal start and end with no time-zone shift",()=>{
+ const r=normaliseRecord({...example,number:"TEST3",origin:"MAN",destination:"LHR",departure:"2026-12-26T15:15+00:00",arrival:"2026-12-26T16:20+00:00",arrivalZone:"Europe/London"});
+ const a=travelGridDay([r],"2026-12-26","Europe/London");
+ assert.deepEqual(a.flights.map(({start,end,elapsed})=>[start,end,elapsed]),[[915,980,65]]);assert.equal(a.changes.length,0);
+ assert.equal(travelGridDay([r],"2026-12-27","Europe/London").flights.length,0);
+});
+test("device reference zone is explicit, not used to alter saved flight",()=>{
+ const r=normaliseRecord(example),a=travelGridDay([r],"2026-12-27","Asia/Shanghai");
+ assert.equal(a.flights[0].start,240);assert.equal(a.flights[0].end,960);
+ assert.equal(a.flights[0].elapsed,720);assert.equal(r.departure,"2026-12-26T20:00+00:00");
+});
