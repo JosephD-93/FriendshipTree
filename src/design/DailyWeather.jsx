@@ -35,7 +35,7 @@ export function useDailyWeather(input){
  },[enabled,signature,revision]);
  // Refresh once per hour while the page is open, never in the background.
  useEffect(()=>{if(!enabled)return;const id=setInterval(()=>setRevision(v=>v+1),3600000);return()=>clearInterval(id)},[enabled]);
- const refresh=()=>{const next={...readWeatherCache(localStorage)};for(const g of groups)delete next[g.key];saveWeatherCache(localStorage,next);setRevision(v=>v+1);};
+ const refresh=()=>{const next={...readWeatherCache(localStorage)};for(const g of groups)if(next[g.key])next[g.key]={...next[g.key],at:0};saveWeatherCache(localStorage,next);setRevision(v=>v+1);};
  const rows=slots.map(s=>({...s,reading:weatherReading(cache[s.requestKey]?.doc,s.ms),stale:!!cache[s.requestKey]&&!cacheFresh(cache[s.requestKey],groups.find(g=>g.key===s.requestKey),Date.now())}));
  const unresolved=[...new Set(rows.map(r=>r.unresolved).filter(Boolean))];
  const setLocation=(target,place)=>{const c=weatherCoord(place);if(!c)return;const value={...c,name:place.name};if(target==="day")update({days:{...prefs.days,[input.day]:value}});else update({aliases:{...prefs.aliases,[target.trim().toLowerCase()]:value}});};
