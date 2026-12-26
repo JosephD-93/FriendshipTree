@@ -1,0 +1,24 @@
+# Account-specific, non-secret deployment configuration.
+# OAuth variables and the private inbox key hash must be configured in Cloudflare.
+# The Worker fails closed until those settings are present.
+name = "friendshiptree-ai"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+keep_vars = true
+
+[observability]
+enabled = false
+
+[vars]
+PUBLIC_BASE_URL = "https://friendshiptree-ai.josephdraper93-990.workers.dev"
+
+[[d1_databases]]
+binding = "INBOX"
+database_name = "friendshiptree-inbox"
+database_id = "54b34092-bf2f-4970-ac7c-2567f9281680"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["17 * * * *"]
