@@ -206,7 +206,13 @@ test("progression review requires repeated comparable green ratings and never tr
  assert.equal(nextSetReview([base,other],opt).kind,"consider");
  assert.equal(nextSetReview([base,{...other,effort:"easy"}],opt).kind,"review");
  assert.equal(nextSetReview([{...base,effort:"hard"},other],opt).kind,"hold");
- assert.equal(nextSetReview([{...base,reps:7}],opt).kind,"reps");
+ assert.equal(nextSetReview([{...base,reps:7}],opt).kind,"review");
+ assert.equal(nextSetReview([{...base,reps:7},{...other,reps:7}],opt).kind,"reps");
+ assert.equal(nextSetReview([{...base,reps:7},other],opt).kind,"hold");
+ assert.equal(nextSetReview([base,{...base,id:"extra"},other],opt).kind,"review");
+ assert.equal(nextSetReview([base,{...other,startMs:base.startMs-3600000,day:base.day}],opt).kind,"review");
+ assert.equal(nextSetReview([{...base,loadType:"assisted"},{...other,loadType:"assisted"}],{...opt,loadType:"assisted"}).kind,"consider");
+ assert.equal(nextSetReview([{...base,loadType:"bodyweight",kg:null},{...other,loadType:"bodyweight",kg:null}],{...opt,loadType:"bodyweight"}).kind,"consider");
  assert.equal(nextSetReview([{...base,repMin:undefined}],opt).kind,"range");
  assert.equal(nextSetReview([base,base],opt).kind,"review");
  assert.equal(nextSetReview([base,other],{...opt,before:other.startMs}).kind,"new");
