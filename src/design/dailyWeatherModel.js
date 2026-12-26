@@ -17,7 +17,7 @@ function civilStamp(ms){const d=new Date(ms);return {time:String(d.getHours()).p
 function matches(p,label){return [p.id,p.name,p.label,...(p.aliases||[])].some(v=>clean(v)&&clean(v)===clean(label));}
 function resolve(label,places,aliases,source){
  if(!clean(label))return null;
- const alias=aliases?.[clean(label)], candidates=places.filter(p=>p.status==="recognised"&&matches(p,label)&&weatherCoord(p));
+ const alias=Object.hasOwn(aliases||{},clean(label))?aliases[clean(label)]:null, candidates=places.filter(p=>p.status==="recognised"&&matches(p,label)&&weatherCoord(p));
  const c=alias|| (candidates.length===1?candidates[0]:null);
  return weatherPlace(c,source,alias?.name||c?.name||label);
 }
@@ -37,7 +37,7 @@ export function weatherSlots({day,axis,today,nowMs=Date.now(),stays=[],visits=[]
   const result={minute,ms,time:stamp.time,day:stamp.day,place:null,reason:"Location unknown"};
   const past=ms<nowMs-H/2,traveling=rows.find(r=>["flight","train"].includes(r.type)&&r.startMs<=ms&&r.endMs>ms);
   let place=weatherPlace(override,"Selected location");
-  if(!place&&traveling){slots.push({...result,reason:"In transit"});continue;}
+  if(!place&&traveling&&!past){slots.push({...result,reason:"In transit"});continue;}
   if(!place&&past){
    const valid=visits.filter(v=>finite(v.startMs)&&finite(v.endMs)?v.startMs<=ms&&v.endMs>ms:!axis&&v.day===day&&v.start<=wall&&v.end>wall).map(v=>recorded(v,places)).filter(Boolean);
    const stay=(!axis?stays:[]).filter(v=>v.start<=wall&&v.end>wall).map(v=>recorded(v,places)).filter(Boolean);
@@ -45,6 +45,7 @@ export function weatherSlots({day,axis,today,nowMs=Date.now(),stays=[],visits=[]
    if(candidates.length&&new Set(candidates.map(v=>v.key)).size===1)place=candidates[0];
    if(!place&&!candidates.length){const gps=points.filter(p=>finite(p.t)&&p.t<=nowMs&&Math.abs(p.t-ms)<=H/2&&weatherCoord(p)).sort((a,b)=>Math.abs(a.t-ms)-Math.abs(b.t-ms))[0];place=weatherPlace(gps,"Recorded GPS","Recorded area");}
   }
+  if(!place&&traveling){slots.push({...result,reason:"In transit"});continue;}
   if(!place&&day>=today){
    const event=events.filter(e=>{const a=civilMinute(e.startTime),b=civilMinute(e.endTime);return a!==null&&a<=wall&&wall<(b!==null&&b>a?b:a+30);}).find(e=>e.placeId||e.location);
    const active=rows.find(r=>["hotel","activity"].includes(r.type)&&r.startMs<=ms&&r.endMs>ms&&r.location);
@@ -53,7 +54,7 @@ export function weatherSlots({day,axis,today,nowMs=Date.now(),stays=[],visits=[]
    const label=event?.placeId||event?.location||active?.location||last?.destination||next?.origin;
    // Recent GPS can override a plan only around the present, never future travel.
    if(day===today&&Math.abs(ms-nowMs)<=H&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=weatherPlace(current,"Current area","Current area");
-   if(!place&&label){place=resolve(label,places,aliases,"Planned");if(!place){slots.push({...result,reason:"Choose location",unresolved:String(label)});continue;}}
+   if(!place&&label){place=resolve(label,places,aliases,event||active?"Planned":"Travel destination (assumed)");if(!place){slots.push({...result,reason:"Choose location",unresolved:String(label)});continue;}}
    if(!place&&day===today&&!past&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=weatherPlace(current,"Current area (assumed)","Current area");
    if(!place&&!past)place=weatherPlace(home,"Home (assumed)","Home area");
   }
@@ -76,7 +77,7 @@ export function weatherUrl(g){
  const vars=["temperature_2m","weather_code","wind_speed_10m","relative_humidity_2m","precipitation","is_day",...(g.historical?[]:["precipitation_probability","uv_index"])];
  // Archive does not offer is_day consistently; derive day/night only when provided.
  if(g.historical)vars.splice(vars.indexOf("is_day"),1);
- const params=new URLSearchParams({latitude:String(g.lat),longitude:String(g.lng),start_date:g.date,end_date:g.date,timezone:"GMT",timeformat:"unixtime",hourly:vars.join(","),wind_speed_unit:"mph"});
+ const params=new URLSearchParams({latitude:String(g.lat),longitude:String(g.lng),start_date:g.date,end_date:g.date,timezone:"GMT",timeformat:"unixtime",hourly:vars.join(","),daily:"sunrise,sunset",wind_speed_unit:"mph"});
  return "https://"+(g.historical?"archive-api.open-meteo.com/v1/archive":"api.open-meteo.com/v1/forecast")+"?"+params;
 }
 export function weatherReading(doc,ms){
@@ -84,7 +85,7 @@ export function weatherReading(doc,ms){
  const i=h.time.indexOf(Math.floor(ms/H)*3600);
  if(i<0||!finite(h.temperature_2m?.[i]))return null;
  const get=k=>finite(h[k]?.[i])?h[k][i]:null;
- return {temp:get("temperature_2m"),code:get("weather_code"),wind:get("wind_speed_10m"),humidity:get("relative_humidity_2m"),rain:get("precipitation"),chance:get("precipitation_probability"),uv:get("uv_index"),isDay:get("is_day")};
+ return {temp:get("temperature_2m"),code:get("weather_code"),wind:get("wind_speed_10m"),humidity:get("relative_humidity_2m"),rain:get("precipitation"),chance:get("precipitation_probability"),uv:get("uv_index"),isDay:get("is_day"),sunrise:finite(doc.daily?.sunrise?.[0])?doc.daily.sunrise[0]*1000:null,sunset:finite(doc.daily?.sunset?.[0])?doc.daily.sunset[0]*1000:null};
 }
 export function weatherCondition(code,isDay){
  if(code===0)return isDay===0?"moon":"sun";
@@ -98,5 +99,5 @@ export function weatherCondition(code,isDay){
 }
 export function readWeatherPrefs(storage){try{const p=JSON.parse(storage.getItem(WEATHER_PREFS)||"{}");return {enabled:p.enabled===true,rail:p.rail===true,aliases:p.aliases||{},days:p.days||{}};}catch{return {enabled:false,rail:false,aliases:{},days:{}};}}
 export function readWeatherCache(storage){try{return JSON.parse(storage.getItem(WEATHER_CACHE)||"{}")||{};}catch{return {};}}
-export function cacheFresh(entry,g,now){return !!entry&&finite(entry.at)&&now-entry.at<(g.historical?30*D:H)&&now>=entry.at;}
+export function cacheFresh(entry,g,now){return !!g&&!!entry&&finite(entry.at)&&now-entry.at<(g.historical?30*D:H)&&now>=entry.at;}
 export function saveWeatherCache(storage,cache){try{storage.setItem(WEATHER_CACHE,JSON.stringify(Object.fromEntries(Object.entries(cache).sort((a,b)=>b[1].at-a[1].at).slice(0,70))));}catch{}}
