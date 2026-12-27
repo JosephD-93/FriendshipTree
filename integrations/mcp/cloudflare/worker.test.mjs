@@ -46,5 +46,11 @@ test("Site submission is opt-in, separate from OAuth and inbox access, and queue
  assert.equal((await secured("/mcp",{method:"POST",headers:{"Content-Type":"application/json",...auth},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"submit_import",arguments:{records:[]}}})})).status,401);
  const list=await secured("/inbox",{headers:{Authorization:"Bearer test-only"}});assert.equal(list.status,200);assert.equal((await list.json()).items.length,1);
  const stored=await secured("/inbox/"+receipt.id,{headers:{Authorization:"Bearer test-only"}});assert.equal(JSON.parse((await stored.json()).payload).records[0].text,"Site test");
+ const extra={records:[{type:"shopping",text:"Oats",day:"2026-12-27"},{type:"recipe",name:"Oatmeal",servings:1,ingredients:[{name:"Oats",amount:50,unit:"g"}]},{type:"nutrition",name:"Oats",at:"2026-12-27T08:00+00:00",zone:"Europe/London",mealCategory:"breakfast",nutrition:{kcal:180},nutritionSource:"Example label",estimated:false},{type:"workout",name:"Example routine",exercises:[{name:"Push-up",loadType:"bodyweight",reps:10}]},{type:"habit",name:"Read",listName:"Habits",target:15,unit:"minutes"}]};
+ const submitted=await submit(key,{body:JSON.stringify(extra)});assert.equal(submitted.status,201);const receipt2=await submitted.json();assert.equal(receipt2.count,5);
+ const result2=await secured("/inbox/"+receipt2.id,{headers:{Authorization:"Bearer test-only"}});assert.deepEqual(JSON.parse((await result2.json()).payload).records.map(r=>r.type),extra.records.map(r=>r.type));
+ assert.equal((await submit(key,{body:JSON.stringify(extra)})).status,200);
+ assert.equal((await submit(key,{body:JSON.stringify({records:[{...extra.records[2],estimated:undefined}]})})).status,400);
+
  }finally{db.close();}
 });
