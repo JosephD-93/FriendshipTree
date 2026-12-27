@@ -1,0 +1,25 @@
+// Local calculator; only currency codes are transmitted on explicit refresh.
+export const FX_KEY="ft_currency_calculator_local_v1";
+const validCode=c=>typeof c==="string"&&/^[A-Z]{3}$/.test(c);
+const number=x=>typeof x==="number"&&Number.isFinite(x)&&x>0;
+const date=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+"T00:00:00Z"));
+const fallback=["GBP","VND","USD","EUR","CNY","JPY","THB","SGD","MYR","IDR","KHR","LAK","AUD","NZD","CAD","INR","CHF","KRW","HKD","TWD","PHP","AED","ZAR","MXN","BRL","NOK","SEK","DKK","PLN","CZK","TRY","HUF","ISK","SAR"];
+export function currencyCodes(){try{return [...new Set([...fallback,...Intl.supportedValuesOf("currency")])].sort()}catch{return fallback.slice().sort()}}
+const zones={"Asia/Ho_Chi_Minh":"VND","Asia/Saigon":"VND","Asia/Bangkok":"THB","Asia/Shanghai":"CNY","Asia/Hong_Kong":"HKD","Asia/Singapore":"SGD","Asia/Kuala_Lumpur":"MYR","Asia/Tokyo":"JPY","Asia/Seoul":"KRW","Asia/Phnom_Penh":"KHR","Asia/Vientiane":"LAK","Asia/Jakarta":"IDR","Asia/Manila":"PHP","Asia/Taipei":"TWD","Asia/Kolkata":"INR","Asia/Calcutta":"INR","Asia/Dubai":"AED","Europe/London":"GBP","Europe/Paris":"EUR","Europe/Berlin":"EUR","Europe/Rome":"EUR","Europe/Madrid":"EUR","Europe/Lisbon":"EUR","Europe/Amsterdam":"EUR","Europe/Dublin":"EUR","Europe/Zurich":"CHF","America/New_York":"USD","America/Chicago":"USD","America/Los_Angeles":"USD","America/Toronto":"CAD","Australia/Sydney":"AUD","Pacific/Auckland":"NZD"};
+export const currencyForZone=zone=>zones[zone]||null;
+export const pairKey=(a,b)=>a+"/"+b;
+export function validateRate(raw,base,quote,now=Date.now()){
+ if(!validCode(base)||!validCode(quote)||raw?.base!==base||raw?.quote!==quote||!number(raw.rate)||!date(raw.date)||Date.parse(raw.date+"T00:00:00Z")>now+86400000)throw Error("Exchange rate unavailable or invalid.");
+ return {base,quote,rate:raw.rate,date:raw.date,updated:now};
+}
+export function readFx(storage){try{const d=JSON.parse(storage.getItem(FX_KEY)||"{}");const rates={};for(const r of Object.values(d.rates||{})){try{if(!number(r.updated))continue;const v=validateRate(r,r.base,r.quote,r.updated);rates[pairKey(v.base,v.quote)]=v}catch{}}return {base:validCode(d.base)?d.base:"GBP",target:validCode(d.target)?d.target:null,rates};}catch{return {base:"GBP",target:null,rates:{}}}}
+export function writeFx(storage,state){const rates=Object.fromEntries(Object.entries(state.rates).sort((a,b)=>b[1].updated-a[1].updated).slice(0,60));storage.setItem(FX_KEY,JSON.stringify({...state,rates}));}
+export function cachedFx(rates,base,quote){if(base===quote)return {base,quote,rate:1,date:null,updated:null};const d=rates[pairKey(base,quote)];const inverse=rates[pairKey(quote,base)];return d&&(!inverse||d.updated>=inverse.updated)?d:inverse?{...inverse,base,quote,rate:1/inverse.rate}:null;}
+export function convertFx(amount,rate,fromLocal=true){return typeof amount==="number"&&Number.isFinite(amount)&&amount>=0&&number(rate)?fromLocal?amount/rate:amount*rate:null}
+export function dialStep(code){return ["VND","IDR","KHR","LAK"].includes(code)?10000:["JPY","KRW","HUF"].includes(code)?100:1;}
+export async function fetchFx(base,quote,fetcher=fetch){
+ if(!validCode(base)||!validCode(quote)||base===quote)throw Error("Choose two different currencies.");
+ const r=await fetcher("https://api.frankfurter.dev/v2/rate/"+base.toLowerCase()+"/"+quote.toLowerCase(),{credentials:"omit",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw Error("Rate lookup unavailable ("+r.status+").");
+ return validateRate(await r.json(),base,quote);
+}
