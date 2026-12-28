@@ -28,6 +28,7 @@ final class HomeWidgetTheme {
   SharedPreferences p=prefs(c);String m="wallpaper".equals(mode)?"wallpaper":"app";
   if(!force&&m.equals(p.getString("mode",""))&&bg.equals(p.getString("bg",""))&&tile.equals(p.getString("tile",""))&&text.equals(p.getString("text",""))&&accent.equals(p.getString("accent","")))return;
   p.edit().putString("mode",m).putString("bg",bg).putString("tile",tile).putString("text",text).putString("accent",accent).apply();
-  TaskWidgetProvider.refresh(c);TravelCurrencyWidget.refresh(c);TravelDataHomeWidget.refresh(c);
+  TaskWidgetProvider.refresh(c);TravelCurrencyWidget.refresh(c);TravelDataHomeWidget.refresh(c);QuickLogWidget.refresh(c);
+  android.appwidget.AppWidgetManager manager=android.appwidget.AppWidgetManager.getInstance(c);for(int id:manager.getAppWidgetIds(new android.content.ComponentName(c,HealthWidgetProvider.class)))HealthWidgetProvider.render(c,manager,id);
  }
 }
