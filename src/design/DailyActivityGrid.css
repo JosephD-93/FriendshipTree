@@ -343,3 +343,8 @@
  .intelligent-daily-grid .ft-daily-timed-card.compact .ft-daily-card-start{display:none}
  .intelligent-daily-grid .ft-daily-timed-card.short-duration .ft-short-duration{display:none}
 }
+
+.intelligent-daily-grid .ft-daily-watch-pair{container-type:size}
+.intelligent-daily-grid .ft-daily-watch-pair .ft-watch-task-poster{max-height:100%;top:0;overflow:hidden;flex-shrink:1}
+@container(max-height:35px){.intelligent-daily-grid .ft-daily-watch-pair .ft-watch-task-poster{display:none}.intelligent-daily-grid .ft-daily-watch-pair .ft-watch-credit{display:none}}
+.intelligent-daily-grid .ft-daily-watch-pair .ft-watch-timed-bar{min-width:0}
