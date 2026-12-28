@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useRef} from "react";
 import {RefreshCw,ChevronDown,ChevronUp,LocateFixed,Settings} from "lucide-react";
-import {readFx,writeFx,currencyForZone,currencyCodes,pairKey,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness,normaliseFxDisplay,preferredCurrencyDisplay,fxCurrencyColour} from "./currencyCalculator.js";
+import {readFx,writeFx,currencyForZone,currencyCodes,pairKey,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness,normaliseFxDisplay,preferredCurrencyDisplay,fxCurrencyColour,mutedCurrencyDigit} from "./currencyCalculator.js";
 import {zonedParts} from "./travelTimeModel.js";
 const codes=currencyCodes();
 const name=code=>{try{return new Intl.DisplayNames(["en"],{type:"currency"}).of(code)}catch{return code}};
@@ -46,7 +46,7 @@ export default function CurrencyCalculator({palette:p,zone}){
  return <div style={{display:"flex",alignItems:"center",gap:4,minWidth:0}}>
  <div style={{flex:1,minWidth:0,overflowX:"auto",display:"flex"}}><div style={{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:2,minWidth:"min-content",marginLeft:"auto"}}>
  <div style={{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:2,marginRight:3,flexShrink:0}}>{shown.approximate&&<span title={"Rounded for display; exact conversion "+format(amount,code)} aria-label="Approximately" style={{color:p.muted}}>≈</span>}<strong style={{color:inkFor(side,code)}}>{symbol(code)}</strong></div>
- {tooLarge?<strong>{shown.amount.toLocaleString("en-GB",{minimumFractionDigits:shown.decimals,maximumFractionDigits:shown.decimals})}</strong>:places.map(place=><React.Fragment key={place}>{place===-1&&<span aria-hidden>.</span>}{place>=0&&place!==places[0]&&(place+1)%3===0&&<span aria-hidden style={{fontSize:9,color:p.muted}}>,</span>}<DigitWheel digit={wheelDigit(shown.amount,code,place)} place={place} code={code} missing={amount==null} active={active} p={p} ink={inkFor(side,code)} onSpin={delta=>setEntry(old=>{const initial=preferredCurrencyDisplay(amountFor(old,side),code,display,old.side===side).amount??0;return {side,amount:spinCurrency(initial,code,place,delta)}})}/></React.Fragment>)}
+ {tooLarge?<strong>{shown.amount.toLocaleString("en-GB",{minimumFractionDigits:shown.decimals,maximumFractionDigits:shown.decimals})}</strong>:places.map(place=><React.Fragment key={place}>{place===-1&&<span aria-hidden style={{color:p.muted}}>.</span>}{place>=0&&place!==places[0]&&(place+1)%3===0&&<span aria-hidden style={{fontSize:9,color:p.muted}}>,</span>}<DigitWheel digit={wheelDigit(shown.amount,code,place)} place={place} code={code} missing={amount==null} active={active} p={p} ink={mutedCurrencyDigit(shown.amount,place)?p.muted:inkFor(side,code)} onSpin={delta=>setEntry(old=>{const initial=preferredCurrencyDisplay(amountFor(old,side),code,display,old.side===side).amount??0;return {side,amount:spinCurrency(initial,code,place,delta)}})}/></React.Fragment>)}
  </div></div></div>};
  return <section aria-label="Travel currency calculator" style={{margin:"0 10px 8px",border:"1px solid "+p.grid,borderRadius:10,background:p.surface,color:p.text,overflow:"hidden"}}>
  <div style={{display:"flex",alignItems:"center",gap:4,padding:5}}>
