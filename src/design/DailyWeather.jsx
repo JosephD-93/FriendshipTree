@@ -14,7 +14,7 @@ const ico=(slot)=>icons[weatherCondition(slot?.reading?.code,slot?.reading?.isDa
 function WeatherIcon({slot,size=19}){const Icon=ico(slot);return <Icon size={size} aria-hidden="true"/>;}
 export function useDailyWeather(input){
  const [prefs,setPrefs]=useState(empty),[cache,setCache]=useState(()=>readWeatherCache(localStorage)),[status,setStatus]=useState({key:"",error:false,loading:false}),[revision,setRevision]=useState(0),[airports,setAirports]=useState(()=>readWeatherAirports(localStorage)),[airportBusy,setAirportBusy]=useState(false),[airportMessage,setAirportMessage]=useState("");
- const manual=React.useRef(false);
+ const manual=React.useRef(false),paused=React.useRef(false);paused.current=!!status.paused;
  const update=patch=>setPrefs(old=>{const next={...old,...patch};try{localStorage.setItem(WEATHER_PREFS,JSON.stringify(next))}catch{}return next;});
  const slots=prefs.enabled?weatherSlots({...input,aliases:prefs.aliases,override:prefs.days[input.day],airports}):[];
  const groups=weatherGroups(slots),signature=JSON.stringify(groups),enabled=prefs.enabled;
@@ -42,7 +42,7 @@ export function useDailyWeather(input){
  },[enabled,signature,revision]);
  // Refresh once per hour while the page is open, never in the background.
  useEffect(()=>{if(!enabled)return;const id=setInterval(()=>setRevision(v=>v+1),3600000);return()=>clearInterval(id)},[enabled]);
- useEffect(()=>{if(!enabled)return;const retry=()=>setRevision(v=>v+1);window.addEventListener(NETWORK_EVENT,retry);window.addEventListener("online",retry);window.addEventListener("focus",retry);const timer=setInterval(()=>{if(document.visibilityState==="visible")retry()},60000);return()=>{window.removeEventListener(NETWORK_EVENT,retry);window.removeEventListener("online",retry);window.removeEventListener("focus",retry);clearInterval(timer)}},[enabled]);
+ useEffect(()=>{if(!enabled)return;const retry=()=>setRevision(v=>v+1);window.addEventListener(NETWORK_EVENT,retry);window.addEventListener("online",retry);window.addEventListener("focus",retry);const timer=setInterval(()=>{if(document.visibilityState==="visible"&&paused.current)retry()},60000);return()=>{window.removeEventListener(NETWORK_EVENT,retry);window.removeEventListener("online",retry);window.removeEventListener("focus",retry);clearInterval(timer)}},[enabled]);
  const refresh=async()=>{if(!await confirmNetworkDownload("Refresh weather"))return;manual.current=true;const next={...readWeatherCache(localStorage)};for(const g of groups)if(next[g.key])next[g.key]={...next[g.key],at:0};saveWeatherCache(localStorage,next);setRevision(v=>v+1);};
  const rows=slots.map(s=>({...s,reading:weatherReading(cache[s.requestKey]?.doc,s.ms),stale:!!cache[s.requestKey]&&!cacheFresh(cache[s.requestKey],groups.find(g=>g.key===s.requestKey),Date.now())}));
  const activeRow=rows.find(r=>input.nowMs>=r.ms&&input.nowMs<r.ms+3600000);
