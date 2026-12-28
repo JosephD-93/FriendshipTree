@@ -27,8 +27,12 @@ public class TravelDataHomeWidget extends AppWidgetProvider {
   long from=cal.getTimeInMillis(),to=System.currentTimeMillis();boolean device=s.getBoolean("device",false),wifi=s.getBoolean("wifi",true),mobile=s.getBoolean("mobile",true),tether=device&&s.getBoolean("tether",false);
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.travel_data_widget);v.setTextViewText(R.id.travel_data_range,"Data · "+new String[]{"Today","7 days","Month"}[range]);v.setOnClickPendingIntent(R.id.travel_data_range,action(c,id,"ft.data.range"));v.setOnClickPendingIntent(R.id.travel_data_refresh,action(c,id,"ft.data.refresh"));v.setOnClickPendingIntent(R.id.travel_data_settings,TravelCurrencyWidget.launch(c));
   Long m=mobile||range==2?bytes(c,ConnectivityManager.TYPE_MOBILE,from,to,device,false):null;
+  Long w=wifi?bytes(c,ConnectivityManager.TYPE_WIFI,from,to,device,false):null,t=tether?bytes(c,ConnectivityManager.TYPE_MOBILE,from,to,true,true):null;
+  int requested=(wifi?1:0)+(mobile?1:0)+(tether?1:0),received=(wifi&&w!=null?1:0)+(mobile&&m!=null?1:0)+(tether&&t!=null?1:0);
+  v.setTextColor(R.id.travel_data_refresh,received==0?0xffe05b57:received<requested?0xffe6ab37:0xff36b96f);
+  v.setContentDescription(R.id.travel_data_refresh,received==0?"Usage unavailable; tap to refresh":received<requested?"Partial usage readings; tap to refresh":"Usage readings refreshed; tap to refresh");
   v.setViewVisibility(R.id.travel_data_wifi,wifi?View.VISIBLE:View.GONE);v.setViewVisibility(R.id.travel_data_mobile,mobile?View.VISIBLE:View.GONE);v.setViewVisibility(R.id.travel_data_hotspot,tether?View.VISIBLE:View.GONE);
-  v.setTextViewText(R.id.travel_data_wifi,"Wi-Fi  "+fmt(wifi?bytes(c,ConnectivityManager.TYPE_WIFI,from,to,device,false):null));v.setTextViewText(R.id.travel_data_mobile,"Mobile  "+fmt(m));v.setTextViewText(R.id.travel_data_hotspot,"Hotspot  "+fmt(tether?bytes(c,ConnectivityManager.TYPE_MOBILE,from,to,true,true):null));
+  v.setTextViewText(R.id.travel_data_wifi,"Wi-Fi  "+fmt(w));v.setTextViewText(R.id.travel_data_mobile,"Mobile  "+fmt(m));v.setTextViewText(R.id.travel_data_hotspot,"Hotspot  "+fmt(t));
   String status=(device?"Device":"FriendshipTree")+" · "+(TravelNetworkPolicy.enabled(c)?TravelNetworkPolicy.wifi(c)?"Travel · Wi-Fi":"Travel · paused":"All networks");long limit=s.getLong("limit",0);if(device&&range==2&&m!=null&&limit>0)status+=" · "+fmt(Math.max(0L,limit-m))+" left";v.setTextViewText(R.id.travel_data_status,status);
   AppWidgetManager.getInstance(c).updateAppWidget(id,v);
  }

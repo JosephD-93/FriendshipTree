@@ -46,24 +46,38 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
  }
  static PendingIntent launch(Context c){return PendingIntent.getActivity(c,0,new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);}
  private static void sep(Context c,RemoteViews v,int row,String value,int color){RemoteViews x=new RemoteViews(c.getPackageName(),R.layout.travel_widget_separator);x.setTextViewText(R.id.travel_separator,value);x.setTextColor(R.id.travel_separator,color);v.addView(row,x);}
- private static void bank(Context c,RemoteViews v,int id,boolean local){
+ // Shared column geometry keeps units/tens/hundreds aligned; missing minor units are blank, never zero dials.
+ private static int wholePlaces(String code,BigDecimal amount){
+  int minimum=Arrays.asList("VND","IDR","KHR","LAK","IRR","UZS").contains(code)?7:Arrays.asList("JPY","KRW","HUF","CLP","COP").contains(code)?5:4;
+  return Math.min(12,Math.max(minimum,amount==null?1:amount.max(BigDecimal.ZERO).setScale(decimals(code),RoundingMode.HALF_UP).toBigInteger().toString().length()));
+ }
+ private static void bank(Context c,RemoteViews v,int id,boolean local,int whole,int fractional){
   String code=local?target(c):base(c);int d=decimals(code),row=local?R.id.travel_fx_local:R.id.travel_fx_home,color=ink(c,local);
   BigDecimal value=amount(c,id,local);BigDecimal n=value==null?BigDecimal.ZERO:value.max(BigDecimal.ZERO).setScale(d,RoundingMode.HALF_UP);
-  int whole="VND IDR KHR LAK IRR UZS".contains(code)?9:"JPY KRW HUF CLP COP".contains(code)?7:4;
-  whole=Math.min(12,Math.max(whole,n.toBigInteger().toString().length()));String digits=n.movePointRight(d).toBigInteger().toString();
-  v.removeAllViews(row);sep(c,v,row,symbol(code),color);
-  for(int i=whole-1;i>=-d;i--){if(i==-1)sep(c,v,row,".",0xff8495a3);int pos=i+d;char digit=pos<digits.length()?digits.charAt(digits.length()-1-pos):'0';RemoteViews x=new RemoteViews(c.getPackageName(),R.layout.travel_widget_digit);
-   x.setTextViewText(R.id.travel_digit,value==null?"–":String.valueOf(digit));x.setTextColor(R.id.travel_digit,i<0||(i>0&&n.compareTo(BigDecimal.TEN.pow(i))<0)?0xff8495a3:color);
-   x.setOnClickPendingIntent(R.id.travel_digit,action(c,id,"digit",local,i));v.addView(row,x);}
+  int ownWhole=wholePlaces(code,value);String digits=n.movePointRight(d).toBigInteger().toString();
+  v.removeAllViews(row);
+  RemoteViews currency=new RemoteViews(c.getPackageName(),R.layout.travel_widget_symbol);currency.setTextViewText(R.id.travel_symbol,symbol(code));currency.setTextColor(R.id.travel_symbol,color);v.addView(row,currency);
+  for(int i=whole-1;i>=-fractional;i--){
+   if(i==-1)sep(c,v,row,d>0?".":"",0xff8495a3);
+   else if(i>=0&&i!=whole-1&&(i+1)%3==0)sep(c,v,row,i+1<ownWhole?",":"",0xff8495a3);
+   boolean visible=i<ownWhole&&i>=-d;
+   RemoteViews x=new RemoteViews(c.getPackageName(),R.layout.travel_widget_digit);
+   if(!visible)x.setViewVisibility(R.id.travel_digit,android.view.View.INVISIBLE);
+   else{int pos=i+d;char cell=pos<digits.length()?digits.charAt(digits.length()-1-pos):'0';
+    x.setTextViewText(R.id.travel_digit,value==null?"–":String.valueOf(cell));x.setTextColor(R.id.travel_digit,i<0||(i>0&&n.compareTo(BigDecimal.TEN.pow(i))<0)?0xff8495a3:color);
+    x.setOnClickPendingIntent(R.id.travel_digit,action(c,id,"digit",local,i));}
+   v.addView(row,x);
+  }
  }
  private static void render(Context c,int id){
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.travel_currency_widget);
   v.setTextViewText(R.id.travel_fx_pair,target(c)+" ↔ "+base(c));long age=System.currentTimeMillis()-updated(c);
   v.setTextColor(R.id.travel_fx_refresh,updated(c)==0||age>=604800000L?0xffe05b57:age>=86400000L?0xffe6ab37:0xff36b96f);
   v.setTextViewText(R.id.travel_fx_direction,p(c).getBoolean("minus"+id,false)?"−":"+");
-  v.setTextViewText(R.id.travel_fx_status,base(c).equals(target(c))?"Same currency":rate(c).signum()>0?"Tap digits · "+p(c).getString("date","Cached rate"):"Tap light to download rate");
+  v.setTextViewText(R.id.travel_fx_status,base(c).equals(target(c))?"Same currency":rate(c).signum()>0?p(c).getString("date","Cached rate"):"Rate unavailable");
   v.setOnClickPendingIntent(R.id.travel_fx_refresh,action(c,id,"refresh",true,0));v.setOnClickPendingIntent(R.id.travel_fx_direction,action(c,id,"direction",true,0));v.setOnClickPendingIntent(R.id.travel_fx_settings,launch(c));v.setOnClickPendingIntent(R.id.travel_fx_pair,launch(c));
-  bank(c,v,id,true);bank(c,v,id,false);AppWidgetManager.getInstance(c).updateAppWidget(id,v);
+  int whole=Math.max(wholePlaces(target(c),amount(c,id,true)),wholePlaces(base(c),amount(c,id,false)));int fractional=Math.max(decimals(target(c)),decimals(base(c)));
+  bank(c,v,id,true,whole,fractional);bank(c,v,id,false,whole,fractional);AppWidgetManager.getInstance(c).updateAppWidget(id,v);
  }
  static void refresh(Context c){for(int id:AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,TravelCurrencyWidget.class)))render(c,id);}
  @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){for(int id:ids)render(c,id);}
