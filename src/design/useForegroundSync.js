@@ -1,3 +1,4 @@
+import {automaticNetworkAllowed} from "./travelNetwork.js";
 import {exchangeRecordGroup} from "../services/recordDriveSync.js";
 import {GROUP_COLLECTIONS} from "../services/recordExchangeCore.js";
 import {SYNC_DELAY,nextSyncDelay,nextWakeAt,eligibleRecordGroups,chooseAutomaticGroup,handoffDelay} from "../services/adaptiveSyncSchedule.js";
@@ -20,6 +21,8 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
     const l=latest.current;
     if(!l?.id||running.current||!l.canRun(automatic))return {ok:false,message:"Data sync is unavailable or already running."};
     if(automatic&&(!l.enabled||!l.ready||l.settingsOpen||document.hidden||navigator.onLine===false||paused.current===l.id))return;
+    if(automatic&&!await automaticNetworkAllowed()){setStatus({kind:"idle",message:"Automatic sync paused until Wi-Fi."});return {ok:false,message:"Wi-Fi-only updates"};}
+    if(running.current)return {ok:false,message:"Data sync is already running."};
     const accountId=l.id;
     if(!automatic){paused.current=null;blockedGroups.current.clear();}
     running.current=true;setBusy(true);setStatus({kind:"syncing",message:"Synchronising…"});
@@ -27,6 +30,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
     let ownSession=null;
     try{
       const args=l.makeArgs(automatic);
+      if(automatic){const original=args.request;args.request=async(...params)=>{if(!await automaticNetworkAllowed())throw Error("Network changed; automatic sync paused until Wi-Fi.");return original(...params)};}
       if(!existingSession&&l.ready&&mode==="all")ownSession=await beginCoordinatedSync({request:args.request,cleanupRequest:args.cleanupRequest,storage:localStorage,account:accountId,automatic,progress:update});
       const session=existingSession||ownSession,base={request:session?coordinatedRequest(args.request,session):args.request,account:accountId,storage:localStorage,progress:update};
       let stackResult=null,detailResult=null,locationResult=null;const recordResults=[],recordErrors=[];let rotationPending=false;
