@@ -18,12 +18,12 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
  private static final Object LOCK=new Object();
  private static SharedPreferences p(Context c){return c.getSharedPreferences("ft_native_currency_widget",0);}
  private static String code(String s,String fallback){return s!=null&&s.matches("[A-Z]{3}")?s:fallback;}
- private static int decimals(String c){try{return Math.max(0,Math.min(3,Currency.getInstance(c).getDefaultFractionDigits()));}catch(Exception e){return 2;}}
+ static int decimals(String c){try{return Math.max(0,Math.min(3,Currency.getInstance(c).getDefaultFractionDigits()));}catch(Exception e){return 2;}}
  private static String symbol(String c){try{return Currency.getInstance(c).getSymbol(Locale.UK);}catch(Exception e){return c;}}
  private static BigDecimal number(String s){try{return new BigDecimal(s);}catch(Exception e){return BigDecimal.ZERO;}}
  private static BigDecimal rate(Context c){return number(p(c).getString("rate","0"));}
- private static String base(Context c){return p(c).getString("base","GBP");}
- private static String target(Context c){String z=TimeZone.getDefault().getID();String fallback=z.equals("Asia/Ho_Chi_Minh")||z.equals("Asia/Saigon")?"VND":z.equals("Asia/Bangkok")?"THB":"EUR";return p(c).getString("target",fallback);}
+ static String base(Context c){return p(c).getString("base","GBP");}
+ static String target(Context c){String z=TimeZone.getDefault().getID();String fallback=z.equals("Asia/Ho_Chi_Minh")||z.equals("Asia/Saigon")?"VND":z.equals("Asia/Bangkok")?"THB":"EUR";return p(c).getString("target",fallback);}
  private static long updated(Context c){return p(c).getLong("updated",0);}
  static void sync(Context c,String base,String target,String rate,long updated,String date,String homeInk,String localInk){
   synchronized(LOCK){SharedPreferences s=p(c);base=code(base,"GBP");target=code(target,"EUR");
@@ -33,11 +33,23 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
   ed.apply();}
   refresh(c);
  }
- private static BigDecimal amount(Context c,int id,boolean local){
+ static BigDecimal amount(Context c,int id,boolean local){
   SharedPreferences s=p(c);boolean sourceLocal=s.getBoolean("local"+id,true);BigDecimal a=number(s.getString("amount"+id,"0"));
   BigDecimal r=base(c).equals(target(c))?BigDecimal.ONE:rate(c);
   if(local==sourceLocal)return a;if(r.signum()<=0)return null;
   return local?a.multiply(r):a.divide(r,12,RoundingMode.HALF_UP);
+ }
+ static boolean validId(Context c,int id){AppWidgetProviderInfo info=AppWidgetManager.getInstance(c).getAppWidgetInfo(id);return info!=null&&(new ComponentName(c,TravelCurrencyWidget.class).equals(info.provider)||TravelWidgetStack.isStack(c,id));}
+ static boolean sourceLocal(Context c,int id){return p(c).getBoolean("local"+id,true);}
+ static boolean setAmount(Context c,int id,boolean local,BigDecimal amount){
+  if(!validId(c,id)||amount==null||amount.signum()<0||amount.compareTo(new BigDecimal("999999999999.999"))>0)return false;
+  int d=decimals(local?target(c):base(c));if(amount.stripTrailingZeros().scale()>d)return false;
+  p(c).edit().putBoolean("local"+id,local).putString("amount"+id,amount.toPlainString()).apply();render(c,id);return true;
+ }
+ static void clear(Context c,int id){p(c).edit().remove("amount"+id).remove("local"+id).remove("minus"+id).apply();}
+ private static PendingIntent keyboard(Context c,int id){
+  Intent i=new Intent(c,TravelAmountActivity.class).setData(Uri.parse("ft-amount://"+id)).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+  return PendingIntent.getActivity(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
  }
  private static int ink(Context c,boolean local){try{return Color.parseColor(p(c).getString(local?"localInk":"homeInk",local?"#719FDD":"#43BFA5"));}catch(Exception e){return Color.WHITE;}}
  private static PendingIntent action(Context c,int id,String action,boolean local,int place){
@@ -69,22 +81,24 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
    v.addView(row,x);
   }
  }
- private static void render(Context c,int id){
+ static void render(Context c,int id){
+  if(!validId(c,id)||!TravelWidgetStack.shows(c,id,false))return;
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.travel_currency_widget);
   v.setTextViewText(R.id.travel_fx_pair,target(c)+" ↔ "+base(c));long age=System.currentTimeMillis()-updated(c);
   v.setTextColor(R.id.travel_fx_refresh,updated(c)==0||age>=604800000L?0xffe05b57:age>=86400000L?0xffe6ab37:0xff36b96f);
   v.setTextViewText(R.id.travel_fx_direction,p(c).getBoolean("minus"+id,false)?"−":"+");
   v.setTextViewText(R.id.travel_fx_status,base(c).equals(target(c))?"Same currency":rate(c).signum()>0?p(c).getString("date","Cached rate"):"Rate unavailable");
-  v.setOnClickPendingIntent(R.id.travel_fx_refresh,action(c,id,"refresh",true,0));v.setOnClickPendingIntent(R.id.travel_fx_direction,action(c,id,"direction",true,0));v.setOnClickPendingIntent(R.id.travel_fx_settings,launch(c));v.setOnClickPendingIntent(R.id.travel_fx_pair,launch(c));
+  v.setOnClickPendingIntent(R.id.travel_fx_refresh,action(c,id,"refresh",true,0));v.setOnClickPendingIntent(R.id.travel_fx_direction,action(c,id,"direction",true,0));v.setOnClickPendingIntent(R.id.travel_fx_settings,launch(c));v.setOnClickPendingIntent(R.id.travel_fx_reset,action(c,id,"reset",true,0));v.setOnClickPendingIntent(R.id.travel_fx_keyboard,keyboard(c,id));TravelWidgetStack.bind(c,v,id,R.id.travel_fx_stack,false);
   int whole=Math.max(wholePlaces(target(c),amount(c,id,true)),wholePlaces(base(c),amount(c,id,false)));int fractional=Math.max(decimals(target(c)),decimals(base(c)));
   bank(c,v,id,true,whole,fractional);bank(c,v,id,false,whole,fractional);AppWidgetManager.getInstance(c).updateAppWidget(id,v);
  }
- static void refresh(Context c){for(int id:AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,TravelCurrencyWidget.class)))render(c,id);}
+ static void refresh(Context c){for(int id:AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,TravelCurrencyWidget.class)))render(c,id);for(int id:TravelWidgetStack.ids(c))if(TravelWidgetStack.shows(c,id,false))render(c,id);}
  @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){for(int id:ids)render(c,id);}
  @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle options){render(c,id);}
- @Override public void onDeleted(Context c,int[] ids){for(int id:ids)p(c).edit().remove("amount"+id).remove("local"+id).remove("minus"+id).apply();}
- @Override public void onReceive(Context c,Intent in){super.onReceive(c,in);String a=in.getAction();int id=in.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);if(id<0||a==null)return;
-  if(a.equals("ft.fx.direction")){p(c).edit().putBoolean("minus"+id,!p(c).getBoolean("minus"+id,false)).apply();render(c,id);}
+ @Override public void onDeleted(Context c,int[] ids){for(int id:ids)clear(c,id);}
+ @Override public void onReceive(Context c,Intent in){super.onReceive(c,in);String a=in.getAction();int id=in.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);if(id<0||a==null||!validId(c,id)||!TravelWidgetStack.shows(c,id,false))return;
+  if(a.equals("ft.fx.reset")){clear(c,id);render(c,id);}
+  else if(a.equals("ft.fx.direction")){p(c).edit().putBoolean("minus"+id,!p(c).getBoolean("minus"+id,false)).apply();render(c,id);}
   else if(a.equals("ft.fx.digit")){boolean local=in.getBooleanExtra("local",true);int place=in.getIntExtra("place",0),d=decimals(local?target(c):base(c));if(place< -d||place>11)return;
    BigDecimal n=amount(c,id,local);if(n==null)n=BigDecimal.ZERO;BigDecimal step=BigDecimal.ONE.scaleByPowerOfTen(place);if(p(c).getBoolean("minus"+id,false))step=step.negate();n=n.setScale(d,RoundingMode.HALF_UP).add(step).max(BigDecimal.ZERO).min(new BigDecimal("999999999999.999"));p(c).edit().putBoolean("local"+id,local).putString("amount"+id,n.toPlainString()).apply();render(c,id);}
   else if(a.equals("ft.fx.refresh")){if(!TravelNetworkPolicy.automatic(c)){android.widget.Toast.makeText(c,"Travel mode: refresh in app to approve mobile data",android.widget.Toast.LENGTH_LONG).show();return;}PendingResult pending=goAsync();EXEC.execute(()->{try{download(c);}catch(Exception e){new android.os.Handler(android.os.Looper.getMainLooper()).post(()->android.widget.Toast.makeText(c,"Rate unavailable; cached rate retained",android.widget.Toast.LENGTH_SHORT).show());}finally{refresh(c);pending.finish();}});}
