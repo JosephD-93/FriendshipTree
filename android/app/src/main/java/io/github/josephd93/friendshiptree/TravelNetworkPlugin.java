@@ -29,9 +29,10 @@ public class TravelNetworkPlugin extends Plugin {
   }catch(Exception e){call.reject("Network status unavailable");}
  }
  private long[] totals(NetworkStatsManager manager,int type,long from,long to,boolean device) throws Exception {
-  if(device){NetworkStats.Bucket b=manager.querySummaryForDevice(type,null,from,to);return new long[]{b.getRxBytes(),b.getTxBytes()};}
+  if(device){NetworkStats.Bucket b=manager.querySummaryForDevice(type,null,from,to);if(b==null)throw new IllegalStateException("Usage unavailable");return new long[]{b.getRxBytes(),b.getTxBytes()};}
   long rx=0,tx=0;
   try(NetworkStats stats=manager.queryDetailsForUid(type,null,from,to,Process.myUid())){
+   if(stats==null)throw new IllegalStateException("Usage unavailable");
    NetworkStats.Bucket bucket=new NetworkStats.Bucket();
    while(stats.hasNextBucket()){if(!stats.getNextBucket(bucket))break;rx+=bucket.getRxBytes();tx+=bucket.getTxBytes();}
   }
