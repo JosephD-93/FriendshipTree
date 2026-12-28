@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/task_widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="6dp" android:background="@drawable/travel_widget_bg">
-<LinearLayout android:id="@+id/task_widget_header" android:layout_width="match_parent" android:layout_height="52dp" android:orientation="horizontal" android:gravity="center_vertical">
-<TextView android:id="@+id/task_widget_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="8dp" android:paddingEnd="8dp" android:contentDescription="Switch task category" android:textStyle="bold" android:textSize="18sp" android:textColor="#FFFFFF" android:singleLine="true" />
-<TextView android:id="@+id/task_widget_add" android:layout_width="48dp" android:layout_height="match_parent" android:gravity="center" android:text="+" android:textColor="#FFFFFF" android:textSize="30sp" android:contentDescription="Quick add" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/task_widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="8dp" android:background="@drawable/travel_widget_bg">
+<LinearLayout android:id="@+id/task_widget_header" android:layout_width="match_parent" android:layout_height="32dp" android:layout_marginBottom="4dp" android:orientation="horizontal" android:gravity="center_vertical">
+<TextView android:id="@+id/task_widget_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp" android:includeFontPadding="false" android:contentDescription="Switch task category" android:textStyle="bold" android:textSize="15sp" android:textColor="#FFFFFF" android:singleLine="true" />
+<TextView android:id="@+id/task_widget_add" android:layout_width="32dp" android:layout_height="match_parent" android:gravity="center" android:text="+" android:textColor="#FFFFFF" android:textSize="22sp" android:includeFontPadding="false" android:contentDescription="Quick add" />
 </LinearLayout>
-<FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-<ListView android:id="@+id/task_widget_rows" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@android:color/transparent" android:dividerHeight="5dp" android:scrollbars="vertical" />
+<FrameLayout android:id="@+id/task_widget_body" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+<ListView android:id="@+id/task_widget_rows" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@android:color/transparent" android:dividerHeight="4dp" android:scrollbars="vertical" />
 <TextView android:id="@+id/task_widget_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:text="No tasks" android:textColor="#D0E2DC" android:textSize="13sp" android:visibility="gone"/>
 </FrameLayout>
 </LinearLayout>

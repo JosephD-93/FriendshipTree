@@ -22,6 +22,7 @@ public class TravelNetworkPlugin extends Plugin {
  @PluginMethod public void syncWidgetTheme(PluginCall call){
   try{HomeWidgetTheme.save(getContext(),call.getString("mode","app"),call.getString("bg","#142330"),call.getString("tile","#223746"),call.getString("text","#e8f1f5"),call.getString("accent","#43bfa5"),Boolean.TRUE.equals(call.getBoolean("force",false)));call.resolve();}catch(Exception e){call.reject("Widget appearance unavailable");}
  }
+ @PluginMethod public void currencyWidgetRate(PluginCall call){try{call.resolve(new JSObject(TravelCurrencyWidget.snapshot(getContext()).toString()));}catch(Exception e){call.reject("Currency rate unavailable");}}
  @PluginMethod public void syncCurrencyWidget(PluginCall call){
   try{TravelCurrencyWidget.sync(getContext(),call.getString("base","GBP"),call.getString("target","EUR"),call.getString("rate","0"),call.getLong("updated",0L),call.getString("date",""),call.getString("homeInk","#43bfa5"),call.getString("localInk","#719fdd"));call.resolve();}catch(Exception e){call.reject("Currency widget unavailable");}
  }

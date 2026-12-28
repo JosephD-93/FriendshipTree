@@ -29,10 +29,11 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
   synchronized(LOCK){SharedPreferences s=p(c);base=code(base,"GBP");target=code(target,"EUR");
   boolean changed=!base.equals(base(c))||!target.equals(target(c));
   SharedPreferences.Editor ed=s.edit().putString("base",base).putString("target",target).putString("homeInk",homeInk).putString("localInk",localInk);
-  if(changed||updated>=updated(c))ed.putString("rate",rate).putLong("updated",updated).putString("date",date);
+  if(changed||updated>0&&updated>=updated(c))ed.putString("rate",rate).putLong("updated",updated).putString("date",date);
   ed.apply();}
   refresh(c);
  }
+ static JSONObject snapshot(Context c){synchronized(LOCK){JSONObject o=new JSONObject();try{o.put("base",base(c));o.put("quote",target(c));o.put("rate",rate(c).doubleValue());o.put("updated",updated(c));o.put("date",p(c).getString("date",""));}catch(Exception ignored){}return o;}}
  static BigDecimal amount(Context c,int id,boolean local){
   SharedPreferences s=p(c);boolean sourceLocal=s.getBoolean("local"+id,true);BigDecimal a=number(s.getString("amount"+id,"0"));
   BigDecimal r=base(c).equals(target(c))?BigDecimal.ONE:rate(c);

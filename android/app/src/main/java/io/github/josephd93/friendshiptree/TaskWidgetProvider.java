@@ -55,6 +55,8 @@ public class TaskWidgetProvider extends AppWidgetProvider {
         int s=section(c,id),color=Color.parseColor(COLORS[s]);
         v.setTextViewText(R.id.task_widget_title,ICONS[s]+"  "+LABELS[s]+"  ▾");
         HomeWidgetTheme.root(c,v,R.id.task_widget_root);
+        v.setInt(R.id.task_widget_header,"setBackgroundColor",HomeWidgetTheme.bg(c));
+        v.setInt(R.id.task_widget_body,"setBackgroundColor",HomeWidgetTheme.bg(c));
         HomeWidgetTheme.foreground(c,v,R.id.task_widget_add,R.id.task_widget_empty);
         v.setTextColor(R.id.task_widget_title,s==0?HomeWidgetTheme.accent(c):HomeWidgetTheme.readable(color,HomeWidgetTheme.bg(c)));
         PendingIntent cycle=action(c,id,CYCLE,null);
@@ -73,6 +75,8 @@ public class TaskWidgetProvider extends AppWidgetProvider {
         v.setEmptyView(R.id.task_widget_rows,R.id.task_widget_empty);
         v.setPendingIntentTemplate(R.id.task_widget_rows,rowAction(c,id));
         m.updateAppWidget(id,v);
+        // Explicitly refresh the cached launcher header as well as its collection rows.
+        RemoteViews header=new RemoteViews(c.getPackageName(),R.layout.task_widget);bindHeader(c,header,id);m.partiallyUpdateAppWidget(id,header);
         m.notifyAppWidgetViewDataChanged(id,R.id.task_widget_rows);
     }
 }
