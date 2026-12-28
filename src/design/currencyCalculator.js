@@ -23,3 +23,19 @@ export async function fetchFx(base,quote,fetcher=fetch){
  if(!r.ok)throw Error("Rate lookup unavailable ("+r.status+").");
  return validateRate(await r.json(),base,quote);
 }
+
+ // Digit wheels use the currency's minor units rather than a fixed decimal format.
+export function currencyDecimals(code){try{return new Intl.NumberFormat("en-GB",{style:"currency",currency:code}).resolvedOptions().maximumFractionDigits}catch{return 2}}
+export function wheelPlaces(code,amount=0){
+ const decimals=currencyDecimals(code),major=["VND","IDR","KHR","LAK","IRR","UZS"].includes(code)?9:["JPY","KRW","HUF","CLP","ISK","COP"].includes(code)?7:4;
+ const whole=Number.isFinite(amount)&&amount>=0?Math.floor(amount):0;
+ const count=Math.min(12,Math.max(major,String(whole).length));
+ return Array.from({length:count+decimals},(_,i)=>count-i-1);
+}
+export function wheelUnits(amount,code){const scale=10**currencyDecimals(code);return Math.min(999999999999*scale+scale-1,Math.max(0,Math.round((Number.isFinite(amount)?amount:0)*scale)))}
+export function wheelDigit(amount,code,place){const d=currencyDecimals(code);return Math.floor(wheelUnits(amount,code)/10**(place+d))%10}
+export function spinCurrency(amount,code,place,delta){
+ const decimals=currencyDecimals(code),scale=10**decimals,step=10**(place+decimals);
+ if(!Number.isInteger(place)||place< -decimals||place>11||!Number.isInteger(delta))return wheelUnits(amount,code)/scale;
+ return Math.max(0,Math.min(999999999999*scale+scale-1,wheelUnits(amount,code)+delta*step))/scale;
+}
