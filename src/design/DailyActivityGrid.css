@@ -295,3 +295,10 @@
 .ft-daily-timed-sleep.flight-sleep-overlay:not(.expanded-sleep) .ft-daily-sleep-content{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:5px;width:100%;min-width:0}
 .ft-daily-timed-sleep.flight-sleep-overlay:not(.expanded-sleep) .ft-sleep-bars{grid-template-columns:minmax(0,1fr);width:100%}
 .ft-daily-timed-sleep.flight-sleep-overlay .ft-sleep-meter{min-width:0}
+
+/* Compact cards reserve their own title and time columns. */
+.ft-daily-timed-card.compact:not(.short-duration){display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px;padding:2px 4px}
+.ft-daily-timed-card.compact:not(.short-duration) .ft-daily-card-start,.ft-daily-timed-card.compact:not(.short-duration) .ft-daily-card-title,.ft-daily-timed-card.short-duration .ft-daily-card-title,.ft-daily-timed-card.short-duration .ft-short-duration{position:static;transform:none;width:auto;max-width:100%;min-width:0;text-align:left}
+.ft-daily-timed-card.compact:not(.short-duration) .ft-daily-card-end{display:none}
+.ft-daily-watch-pair{container-type:inline-size}
+@container(max-width:175px){.ft-daily-watch-pair .ft-watch-task-poster{display:none}.ft-daily-watch-pair .ft-watch-timed-bar{padding-right:24px}}
