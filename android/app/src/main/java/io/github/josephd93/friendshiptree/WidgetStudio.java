@@ -38,7 +38,7 @@ final class WidgetStudio {
   // A square image stays circular/square even in a rectangular launcher cell.
   int pixels=clamp(dp(c,edge),24,192);Bitmap bitmap=Bitmap.createBitmap(pixels,pixels,Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(bitmap);
   float pad=Math.min(pixels*.22f,dp(c,gap)/2f),r=pixels/2f;Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-  paint.setColor((ink&0x00ffffff)|0x23000000);
+  paint.setColor(HomeWidgetTheme.tile(c));
   if("circle".equals(shape))canvas.drawCircle(r,r,r-pad,paint);
   else if(!"none".equals(shape)){float radius="square".equals(shape)?0:"rounded".equals(shape)?pixels*.18f:pixels*.28f;canvas.drawRoundRect(pad,pad,pixels-pad,pixels-pad,radius,radius,paint);}
   Drawable icon=c.getDrawable(ICONS[index]).mutate();if(index<18)icon.setTint(ink);
@@ -50,8 +50,8 @@ final class WidgetStudio {
   // Respect launcher constraints instead of rendering unusably tiny touch targets.
   int cols=Math.min(clamp(cfg.optInt("columns",3),1,5),Math.max(1,width/44)),rows=Math.min(clamp(cfg.optInt("rows",2),1,5),Math.max(1,height/44));
   int count=cols*rows,pages=Math.max(1,(keys.size()+count-1)/count),page=Math.floorMod(QuickLogWidget.prefs(c).getInt("page:"+id,0),pages);
-  int edge=Math.min(width/cols,height/rows),ink=QuickLogWidget.prefs(c).getInt("ink",Color.rgb(215,221,216));
-  RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.quick_log_studio_widget);
+  int edge=Math.min(width/cols,height/rows),ink=HomeWidgetTheme.readable(HomeWidgetTheme.wallpaper(c)?HomeWidgetTheme.accent(c):QuickLogWidget.prefs(c).getInt("ink",HomeWidgetTheme.text(c)),HomeWidgetTheme.tile(c));
+  RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.quick_log_studio_widget);HomeWidgetTheme.root(c,v,R.id.ql_root);
   for(int view:new int[]{R.id.ql_title,R.id.ql_more,R.id.ql_settings})v.setTextColor(view,ink);
   v.setTextViewText(R.id.ql_more,pages>1?(page+1)+"/"+pages+" ›":"");v.setViewVisibility(R.id.ql_more,pages>1?View.VISIBLE:View.GONE);
   v.setOnClickPendingIntent(R.id.ql_settings,QuickLogWidget.launch(c,id,"settings"));v.setOnClickPendingIntent(R.id.ql_title,QuickLogWidget.launch(c,id,"settings"));
