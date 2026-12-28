@@ -17,7 +17,13 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name="TravelNetwork")
 public class TravelNetworkPlugin extends Plugin {
  @PluginMethod public void setPolicy(PluginCall call){
-  TravelNetworkPolicy.set(getContext(),Boolean.TRUE.equals(call.getBoolean("wifiOnly",false)));call.resolve();
+  TravelNetworkPolicy.set(getContext(),Boolean.TRUE.equals(call.getBoolean("wifiOnly",false)));TravelDataHomeWidget.refresh(getContext());call.resolve();
+ }
+ @PluginMethod public void syncCurrencyWidget(PluginCall call){
+  try{TravelCurrencyWidget.sync(getContext(),call.getString("base","GBP"),call.getString("target","EUR"),call.getString("rate","0"),call.getLong("updated",0L),call.getString("date",""),call.getString("homeInk","#43bfa5"),call.getString("localInk","#719fdd"));call.resolve();}catch(Exception e){call.reject("Currency widget unavailable");}
+ }
+ @PluginMethod public void syncUsageWidget(PluginCall call){
+  try{TravelDataHomeWidget.sync(getContext(),Boolean.TRUE.equals(call.getBoolean("device",false)),Boolean.TRUE.equals(call.getBoolean("wifi",true)),Boolean.TRUE.equals(call.getBoolean("mobile",true)),Boolean.TRUE.equals(call.getBoolean("tether",false)),call.getDouble("limit",0.0));call.resolve();}catch(Exception e){call.reject("Usage widget unavailable");}
  }
  @PluginMethod public void allowOnce(PluginCall call){
   String host=call.getString("host","");
