@@ -12,7 +12,7 @@ export function validateRate(raw,base,quote,now=Date.now()){
  if(!validCode(base)||!validCode(quote)||raw?.base!==base||raw?.quote!==quote||!number(raw.rate)||!date(raw.date)||Date.parse(raw.date+"T00:00:00Z")>now+86400000)throw Error("Exchange rate unavailable or invalid.");
  return {base,quote,rate:raw.rate,date:raw.date,updated:now};
 }
-export function readFx(storage){try{const d=JSON.parse(storage.getItem(FX_KEY)||"{}");const rates={};for(const r of Object.values(d.rates||{})){try{if(!number(r.updated))continue;const v=validateRate(r,r.base,r.quote,r.updated);rates[pairKey(v.base,v.quote)]=v}catch{}}return {base:validCode(d.base)?d.base:"GBP",target:validCode(d.target)?d.target:null,rates};}catch{return {base:"GBP",target:null,rates:{}}}}
+export function readFx(storage){try{const d=JSON.parse(storage.getItem(FX_KEY)||"{}");const rates={};for(const r of Object.values(d.rates||{})){try{if(!number(r.updated))continue;const v=validateRate(r,r.base,r.quote,r.updated);rates[pairKey(v.base,v.quote)]=v}catch{}}return {base:validCode(d.base)?d.base:"GBP",target:validCode(d.target)?d.target:null,rates,display:normaliseFxDisplay(d.display)};}catch{return {base:"GBP",target:null,rates:{},display:normaliseFxDisplay()}}}
 export function writeFx(storage,state){const rates=Object.fromEntries(Object.entries(state.rates).sort((a,b)=>b[1].updated-a[1].updated).slice(0,60));storage.setItem(FX_KEY,JSON.stringify({...state,rates}));}
 export function cachedFx(rates,base,quote){if(base===quote)return {base,quote,rate:1,date:null,updated:null};const d=rates[pairKey(base,quote)];const inverse=rates[pairKey(quote,base)];return d&&(!inverse||d.updated>=inverse.updated)?d:inverse?{...inverse,base,quote,rate:1/inverse.rate}:null;}
 export function convertFx(amount,rate,fromLocal=true){return typeof amount==="number"&&Number.isFinite(amount)&&amount>=0&&number(rate)?fromLocal?amount/rate:amount*rate:null}
@@ -54,4 +54,34 @@ export function fxFreshness(rate,now=Date.now()){
  if(!rate?.updated||!Number.isFinite(rate.updated))return "red";
  const age=Math.max(0,now-rate.updated),day=86400000;
  return age<day?"green":age<7*day?"amber":"red";
+}
+
+export function normaliseFxDisplay(raw){
+ const modes=["exact","fine","balanced","coarse"],colourModes=["theme","timezone","country","custom"],byCode={};
+ for(const [code,value] of Object.entries(raw?.byCode||{})){if(!validCode(code)||!value||typeof value!=="object")continue;
+ const steps={};for(const band of ["small","medium","large"]){const step=value.steps?.[band];if(typeof step==="number"&&[0,0.01,0.1,1,5,10,50,100,500,1000,5000,10000,50000,100000,1000000].includes(step))steps[band]=step;}
+ byCode[code]={steps,mode:colourModes.includes(value.mode)?value.mode:null,colour:/^#[0-9a-f]{6}$/i.test(value.colour||"")?value.colour:"#43bfa5"};
+ }
+ return {rounding:modes.includes(raw?.rounding)?raw.rounding:"balanced",byCode};
+}
+export function fxBand(amount,code){
+ const high=["VND","IDR","KHR","LAK","IRR","UZS"].includes(code),threshold=high?100000:currencyDecimals(code)===0?1000:100;
+ return amount<threshold?"small":amount<threshold*10?"medium":"large";
+}
+export function preferredCurrencyDisplay(amount,code,settings,active=false){
+ const prefs=normaliseFxDisplay(settings),minor=currencyDecimals(code);
+ if(active||prefs.rounding==="exact"||amount==null||!Number.isFinite(amount)||amount<0)return displayCurrency(amount,code,true);
+ const override=prefs.byCode[code]?.steps?.[fxBand(amount,code)];
+ if(override===0)return displayCurrency(amount,code,true);
+ if(override===undefined&&prefs.rounding==="balanced")return displayCurrency(amount,code,false);
+ const standard=displayCurrency(amount,code,false),threshold=fxBand(amount,code)==="small";
+ let step=override??(threshold?10**(-minor):10**Math.max(-minor,Math.floor(Math.log10(amount))-(prefs.rounding==="fine"?3:1)));
+ step=Math.max(step,10**(-minor));if(amount>0&&amount<step/2)return displayCurrency(amount,code,true);
+ const shown=Math.round(amount/step)*step;
+ return {amount:Number(shown.toFixed(minor)),decimals:Math.min(minor,step>=1?0:step>=0.1?1:2),approximate:step>10**(-minor)&&Math.abs(shown-amount)>1e-8};
+}
+const flagColours={GBP:"#2458a5",VND:"#e34c4c",CNY:"#e34c4c",JPY:"#e34c4c",EUR:"#4677d5",USD:"#4778bd",THB:"#5c72c0",IDR:"#df5353",KRW:"#e34c4c",AUD:"#4778bd",SGD:"#e34c4c",MYR:"#e34c4c",KHR:"#4778bd",LAK:"#e34c4c",INR:"#ed9a42"};
+export function fxCurrencyColour(code,side,settings,{theme,timezone}){
+ const config=normaliseFxDisplay(settings).byCode[code],mode=config?.mode||(side==="home"?"theme":"timezone");
+ return mode==="custom"?config.colour:mode==="country"?flagColours[code]||theme:mode==="timezone"?timezone||theme:theme;
 }
