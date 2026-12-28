@@ -1,5 +1,6 @@
+import {automaticNetworkAllowed} from "./travelNetwork.js";
 import React,{useState,useEffect,useRef} from "react";
-import {Inbox,RefreshCw,Trash2,Settings,CheckCircle,LockKeyhole} from "lucide-react";
+import {Inbox,RefreshCw,Trash2,Settings,CheckCircle,LockKeyhole,LogOut} from "lucide-react";
 import {Capacitor,registerPlugin} from "@capacitor/core";
 import {App} from "@capacitor/app";
 import {parseMixedImport} from "./mixedImportModel.js";
@@ -56,7 +57,8 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
   }
   if(session.url!==u||session.key!==k)onReset?.();session={url:u,key:k,remember:secure()&&remember};setSaved(session.remember);setUrl(u);setKey(k);setConfig(false);setNotice("");applyList(u,k,list);
  });
- const refresh=()=>run(async()=>{
+ const refresh=(automatic=false)=>run(async()=>{
+  if(automatic===true&&!await automaticNetworkAllowed()){setNotice("Automatic refresh paused until Wi-Fi.");return;}
   const current=latest.current;if(current.config)return;
   try{applyList(current.url,current.key,await fetchList(current.url,current.key));setAutoTick(v=>v+1);}catch(e){setConnected(false);throw e;}
  });
@@ -69,15 +71,15 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
     if(!s.key&&secure()){const found=await native.load();if(found.configured)s={url:inboxOrigin(found.url),key:found.key,remember:true};}
     if(!active)return;
     if(s.url&&s.key){session=s;setUrl(s.url);setKey(s.key);setRemember(s.remember);setSaved(s.remember);setConfig(false);
-     try{const list=await fetchList(s.url,s.key);if(active)applyList(s.url,s.key,list);}catch(e){if(active){setError(e.message);setConfig(true);}}}
+     try{if(await automaticNetworkAllowed()){const list=await fetchList(s.url,s.key);if(active)applyList(s.url,s.key,list);}else if(active)setNotice("Automatic refresh paused until Wi-Fi. Tap refresh to check now.");}catch(e){if(active){setError(e.message);setConfig(true);}}}
    }catch(e){if(active){setError(e.message);setConfig(true);}}
    finally{if(active)setRestoring(false);}
   })();
   return()=>{active=false;live.current=false;};
  },[]);
  useEffect(()=>{
-  if(!connected||config||restoring)return;
-  let removed=false,listener;const tick=()=>{if(document.visibilityState==="visible")refresh();};
+  if(config||restoring||!url||!key)return;
+  let removed=false,listener;const tick=()=>{if(document.visibilityState==="visible")refresh(true);};
   const timer=setInterval(tick,60000);window.addEventListener("focus",tick);document.addEventListener("visibilitychange",tick);
   if(Capacitor.isNativePlatform())App.addListener("appStateChange",s=>{if(s.isActive)tick()}).then(h=>{if(removed)h.remove();else listener=h}).catch(()=>{});
   return()=>{removed=true;clearInterval(timer);window.removeEventListener("focus",tick);document.removeEventListener("visibilitychange",tick);listener?.remove();};
@@ -96,6 +98,7 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
   if(!mayAutoArchive({id:archiveReady,approvedId,raw:approvedRaw,storage:localStorage}))return;
   attempted.current=marker;
   run(async()=>{
+   if(!await automaticNetworkAllowed())return;
    const state=latest.current;
    if(state.approvedId!==approvedId||state.approvedRaw!==approvedRaw||!state.connected||state.config)return;
    if(!mayAutoArchive({id:archiveReady,approvedId,raw:approvedRaw,storage:localStorage}))return;
@@ -105,7 +108,7 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
  },[restoring,busy,connected,config,archiveReady,approvedId,approvedRaw,items,autoTick]);
  const edit=()=>{setConfig(v=>!v);setNotice("");};
  return <section style={{border:"1px solid "+p.grid,borderRadius:10,padding:10,display:"grid",gap:8}}>
- <div style={{display:"flex",alignItems:"center",gap:8}}><Inbox size={20}/><strong style={{flex:1}}>AI import inbox {items.length?"("+items.length+")":""}</strong><button type="button" aria-label="Connection settings" disabled={busy||restoring} onClick={edit}><Settings size={18}/></button></div>
+ <div style={{display:"flex",alignItems:"center",gap:8}}>{!standalone&&<><Inbox size={20}/><strong>AI import inbox</strong></>}<small style={{flex:1,color:p.muted}}>{items.length?items.length+" pending":""}</small><button type="button" title="Refresh inbox" aria-label="Refresh inbox" style={{width:36,height:36,padding:4,display:"grid",placeItems:"center"}} disabled={busy||!url||!key||config||restoring} onClick={()=>refresh()}><RefreshCw size={17}/></button><button type="button" title="Connection settings" aria-label="Connection settings" style={{width:36,height:36,padding:4,display:"grid",placeItems:"center"}} disabled={busy||restoring} onClick={edit}><Settings size={18}/></button></div>
  {connected&&<small style={{color:"#45bd65",display:"flex",alignItems:"center",gap:5}}><CheckCircle size={15}/> Connected · {items.length?items.length+" pending message(s)":"No pending imports"}</small>}
  {saved&&<small style={{color:p.muted,display:"flex",gap:5,alignItems:"center"}}><LockKeyhole size={13}/> Remembered on this Android device</small>}
  {restoring?<small role="status">Restoring inbox connection…</small>:<>
@@ -120,8 +123,8 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
  <button type="button" disabled={busy} onClick={generate}>Generate private key</button>
  {key&&<><button type="button" disabled={busy} onClick={calculateHash}>Calculate SHA-256 hash of current key</button><label>Private key <button type="button" onClick={()=>setReveal(v=>!v)}>{reveal?"Hide":"Reveal"}</button><input readOnly type={reveal?"text":"password"} autoComplete="off" value={key} style={{width:"100%"}}/></label><button type="button" onClick={()=>copy(key,"Private key")}>Copy private key</button></>}
  {hash&&<><label>INBOX_KEY_SHA256<input readOnly value={hash} style={{width:"100%"}}/></label><button type="button" onClick={()=>copy(hash,"SHA-256 hash")}>Copy SHA-256 hash</button></>}{copied&&<small role="status">{copied}</small>}</div>}</>}
- <div style={{display:"flex",gap:6}}><button type="button" disabled={busy||!url||!key||config} onClick={refresh}><RefreshCw size={16}/> Refresh inbox</button><button type="button" disabled={busy} onClick={disconnect}>Disconnect</button></div>
- {!config&&items.map(i=><div key={i.id} style={{border:"1px solid "+p.grid,borderRadius:8,padding:8,display:"grid",gap:6}}><strong>{i.count} pending record{i.count===1?"":"s"}</strong><small>{new Date(i.created).toLocaleString()}</small><div style={{display:"flex",gap:6}}><button type="button" disabled={busy||!connected} onClick={()=>load(i.id)}>Review import</button><button type="button" disabled={busy||!connected} onClick={()=>archive(i.id)} aria-label="Archive pending import"><Trash2 size={16}/>{archiveReady===i.id?" Archive imported":""}</button></div></div>)}
+ {config&&(session.key||saved)&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm("Disconnect and clear saved inbox credentials?"))disconnect()}}><LogOut size={16}/> Disconnect</button>}
+ {!config&&items.map(i=><div key={i.id} style={{border:"1px solid "+p.grid,borderRadius:8,padding:8,display:"grid",gap:6}}><div style={{display:"flex",alignItems:"center",gap:6}}><button type="button" disabled={busy||!connected} onClick={()=>load(i.id)} style={{flex:1,minWidth:0,display:"grid",gap:3,textAlign:"left",padding:6}}><strong style={{fontSize:14}}>{i.count} record{i.count===1?"":"s"}{archiveReady===i.id?" · Imported":""}</strong><small style={{fontSize:11,color:p.muted}}>{new Date(i.created).toLocaleString()}</small></button><button type="button" title={archiveReady===i.id?"Archive imported":"Archive pending import"} disabled={busy||!connected} onClick={()=>archive(i.id)} aria-label="Archive pending import" style={{width:36,height:36,padding:4,display:"grid",placeItems:"center"}}><Trash2 size={16}/></button></div></div>)}
  {notice&&<small role="status">{notice}</small>}{error&&<small role="alert">{error}</small>}{busy&&<small role="status">Contacting inbox…</small>}
  </>}
  </section>;
