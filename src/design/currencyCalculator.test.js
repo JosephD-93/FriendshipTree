@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {parse} from "@babel/parser";
-import {currencyForZone,validateRate,readFx,writeFx,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness} from "./currencyCalculator.js";
+import {currencyForZone,validateRate,readFx,writeFx,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness,normaliseFxDisplay,preferredCurrencyDisplay,fxCurrencyColour} from "./currencyCalculator.js";
 const now=Date.parse("2026-12-28T00:00:00Z"),raw={base:"GBP",quote:"VND",date:"2026-12-24",rate:33000};
 test("Currency suggestions and instant bidirectional calculation",()=>{
  assert.equal(currencyForZone("Asia/Ho_Chi_Minh"),"VND");
@@ -66,4 +66,17 @@ test("Rate light tracks last successful refresh, not source date",()=>{
  assert.equal(fxFreshness(rate,now+7*day-1),"amber");
  assert.equal(fxFreshness(rate,now+7*day),"red");
  assert.equal(fxFreshness(null,now),"red");
+});
+
+test("Personal rounding examples, exact input and per-currency colours",()=>{
+ const prefs=normaliseFxDisplay({rounding:"balanced",byCode:{GBP:{steps:{medium:5},mode:"custom",colour:"#123456"},VND:{mode:"country"}}});
+ assert.equal(preferredCurrencyDisplay(128.76,"GBP",prefs).amount,130);
+ assert.equal(preferredCurrencyDisplay(128.76,"GBP",prefs,true).amount,128.76);
+ assert.equal(preferredCurrencyDisplay(128.76,"GBP",{rounding:"exact"}).amount,128.76);
+ assert.equal(fxCurrencyColour("GBP","home",prefs,{theme:"#00ff00",timezone:"#0000ff"}),"#123456");
+ assert.equal(fxCurrencyColour("VND","local",prefs,{theme:"#00ff00",timezone:"#0000ff"}),"#e34c4c");
+ assert.equal(fxCurrencyColour("VND","local",{}, {theme:"#00ff00",timezone:"#0000ff"}),"#0000ff");
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ writeFx(storage,{base:"GBP",target:"VND",rates:{},display:prefs});
+ assert.deepEqual(readFx(storage).display,prefs);
 });
