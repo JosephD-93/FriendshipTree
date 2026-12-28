@@ -138,10 +138,11 @@ public class HealthWidgetProvider extends AppWidgetProvider {
         JSONObject today = state == null ? null : state.optJSONObject("today");
         String listId = list == null ? "" : list.optString("id", "");
         JSONObject counts = today == null ? null : today.optJSONObject(listId);
-        boolean matchWallpaper = "wallpaper".equals(getColorMode(context, widgetId))
+        boolean matchWallpaper = (HomeWidgetTheme.wallpaper(context)||"wallpaper".equals(getColorMode(context, widgetId)))
             && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S;
         views.setInt(R.id.health_widget_root, "setBackgroundResource",
-            matchWallpaper ? R.drawable.health_widget_background_dynamic : R.drawable.health_widget_background);
+            R.drawable.travel_widget_bg);
+        HomeWidgetTheme.root(context,views,R.id.health_widget_root);
         String circleColor = accentColor(context, widgetId, list, matchWallpaper);
 
         views.removeAllViews(R.id.health_widget_grid);
@@ -167,6 +168,7 @@ public class HealthWidgetProvider extends AppWidgetProvider {
                     int count = counts == null ? 0 : counts.optInt(categoryId, 0);
                     int target = Math.max(1, category.optInt("target", 1));
                     RemoteViews item = new RemoteViews(context.getPackageName(), R.layout.health_widget_list_item);
+                    HomeWidgetTheme.foreground(context,item,R.id.health_widget_list_icon,R.id.health_widget_list_label);
                     item.setTextViewText(R.id.health_widget_list_icon, category.optString("icon", "✓"));
                     item.setTextViewText(R.id.health_widget_list_label, category.optString("label", "Item"));
                     item.setImageViewBitmap(R.id.health_widget_list_dots, dotsBitmap(circleColor, count, target));
