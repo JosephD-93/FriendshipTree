@@ -1,4 +1,4 @@
-import {automaticNetworkAllowed} from "./travelNetwork.js";
+import {automaticNetworkAllowed,confirmNetworkDownload} from "./travelNetwork.js";
 import {exchangeRecordGroup} from "../services/recordDriveSync.js";
 import {GROUP_COLLECTIONS} from "../services/recordExchangeCore.js";
 import {SYNC_DELAY,nextSyncDelay,nextWakeAt,eligibleRecordGroups,chooseAutomaticGroup,handoffDelay} from "../services/adaptiveSyncSchedule.js";
@@ -22,6 +22,7 @@ export function useForegroundSync({account,settingsOpen,changeKey,makeArgs,canRu
     if(!l?.id||running.current||!l.canRun(automatic))return {ok:false,message:"Data sync is unavailable or already running."};
     if(automatic&&(!l.enabled||!l.ready||l.settingsOpen||document.hidden||navigator.onLine===false||paused.current===l.id))return;
     if(automatic&&!await automaticNetworkAllowed()){setStatus({kind:"idle",message:"Automatic sync paused until Wi-Fi."});return {ok:false,message:"Wi-Fi-only updates"};}
+    if(!automatic&&!await confirmNetworkDownload("Synchronise with Google Drive","www.googleapis.com"))return {ok:false,message:"Sync cancelled."};
     if(running.current)return {ok:false,message:"Data sync is already running."};
     const accountId=l.id;
     if(!automatic){paused.current=null;blockedGroups.current.clear();}
