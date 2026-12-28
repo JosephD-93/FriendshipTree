@@ -19,6 +19,9 @@ public class TravelNetworkPlugin extends Plugin {
  @PluginMethod public void setPolicy(PluginCall call){
   TravelNetworkPolicy.set(getContext(),Boolean.TRUE.equals(call.getBoolean("wifiOnly",false)));TravelDataHomeWidget.refresh(getContext());call.resolve();
  }
+ @PluginMethod public void syncWidgetTheme(PluginCall call){
+  try{HomeWidgetTheme.save(getContext(),call.getString("mode","app"),call.getString("bg","#142330"),call.getString("tile","#223746"),call.getString("text","#e8f1f5"),call.getString("accent","#43bfa5"));call.resolve();}catch(Exception e){call.reject("Widget appearance unavailable");}
+ }
  @PluginMethod public void syncCurrencyWidget(PluginCall call){
   try{TravelCurrencyWidget.sync(getContext(),call.getString("base","GBP"),call.getString("target","EUR"),call.getString("rate","0"),call.getLong("updated",0L),call.getString("date",""),call.getString("homeInk","#43bfa5"),call.getString("localInk","#719fdd"));call.resolve();}catch(Exception e){call.reject("Currency widget unavailable");}
  }

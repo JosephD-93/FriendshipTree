@@ -42,3 +42,6 @@ test("manual monthly titles override rules and learned titles survive storage an
  assert.equal(readShortTitles(storage).length,0);
  data.set(SHORT_TITLE_KEY,"bad json");assert.deepEqual(readShortTitles(storage),[]);
 });
+
+import {eventSliceForDay} from "./eventEditor.js";
+test("Overnight event stays one record and clips across civil days",()=>{const e={title:"Travel",date:"2026-12-26",endDate:"2026-12-27",startTime:"15:15",endTime:"22:10"};assert.equal(eventError(e),"");assert.deepEqual(eventSliceForDay(e,e.date),{startTime:"15:15",endTime:"24:00",continuesFrom:false,continuesTo:true});assert.deepEqual(eventSliceForDay(e,e.endDate),{startTime:"00:00",endTime:"22:10",continuesFrom:true,continuesTo:false});assert.equal(eventSliceForDay(e,"2026-12-28"),null);assert.match(eventError({...e,endDate:"2026-12-25"}),/date/);});

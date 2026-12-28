@@ -9,11 +9,11 @@ export function shiftDay(day,n){const d=new Date(day+"T12:00:00");d.setDate(d.ge
 export function editable(e){return !e.device&&(e.nativeCalendarEventId==null||!!e.calendarOccurrence)&&e.id!=null;}
 export function changeEvent(e,action,values={},stamp=new Date().toISOString()){
  if(!editable(e))return e;
- const snapshot=x=>({date:x.date,startTime:x.startTime,endTime:x.endTime,plannerStatus:x.plannerStatus||"planned",...(x.title!==undefined?{title:x.title}:{})});
+ const snapshot=x=>({date:x.date,startTime:x.startTime,endTime:x.endTime,...(x.endDate?{endDate:x.endDate}:{}),plannerStatus:x.plannerStatus||"planned",...(x.title!==undefined?{title:x.title}:{})});
  const before=snapshot(e),next={...e};
  if(action==="restore"){const prior=e.plannerHistory?.at(-1)?.before;if(!prior)return e;Object.assign(next,prior);}
  else if(action==="scrap")next.plannerStatus="scrapped";
- else if(["confirm","move","postpone"].includes(action)){for(const k of ["date","startTime","endTime"])if(values[k]!=null)next[k]=values[k];if(typeof values.title==="string"&&values.title.trim())next.title=values.title.trim();next.plannerStatus=action==="confirm"?"completed":"planned";if(next.startTime||next.endTime){const a=weekMinutes(next.startTime),b=weekMinutes(next.endTime);if(a===null||b===null||b<=a)return e;}}
+ else if(["confirm","move","postpone"].includes(action)){for(const k of ["date","startTime","endTime","endDate"])if(values[k]!=null)next[k]=values[k];if(values.date&&e.endDate&&values.endDate==null&&values.date!==e.date){const days=Math.round((Date.parse(e.endDate)-Date.parse(e.date))/86400000);next.endDate=shiftDay(values.date,days);}if(typeof values.title==="string"&&values.title.trim())next.title=values.title.trim();next.plannerStatus=action==="confirm"?"completed":"planned";if(next.startTime||next.endTime){const a=weekMinutes(next.startTime),b=weekMinutes(next.endTime);if(a===null||b===null||(next.endDate&&next.endDate<next.date)||((!next.endDate||next.endDate===next.date)&&b<=a))return e;}}
  else return e;
  return {...next,plannerHistory:[...(e.plannerHistory||[]),{action,before,after:snapshot(next),stamp}]};
 }

@@ -8,12 +8,12 @@ const safe=c=>Number.isFinite(c.visualStart)&&Number.isFinite(c.visualEnd)&&c.vi
 const parentEligible=c=>c.event&&!c.event.schoolDay&&!c.event.taskId&&!c.event.scrapped&&c.event.plannerStatus!=="scrapped"&&!c.workout&&!c.reveal&&c.visualEnd-c.visualStart>=88;
 const childEligible=c=>c.kind!=="main-sleep"&&c.kind!=="personal-calendar"&&!c.reveal;
 const airport=s=>String(s||"").trim().toUpperCase();
-export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=Infinity}={}){
+export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=Infinity,autoFlights=true}={}){
  const clean=cards.filter(safe),used=new Set(),parents=new Set(),photoKeys=new Set(),groups=[],positions={};
  if(!enabled)return {groups,parents,photoKeys,positions};
  const candidates=clean.filter(parentEligible).map(c=>({...c,parent:c}));
  // A connected sequence is visual only, never a new flight booking or inferred attendance.
- const flights=clean.filter(c=>c.flight).sort((a,b)=>a.visualStart-b.visualStart);
+ const flights=clean.filter(c=>autoFlights&&c.flight).sort((a,b)=>a.visualStart-b.visualStart);
  let chain=[];
  const finish=()=>{if(chain.length>1){const first=chain[0],last=chain.at(-1);candidates.push({id:"experience-flight:"+first.id,visualStart:first.visualStart,visualEnd:last.visualEnd,title:"Flights to "+last.flight.destination,flightGroup:true,children:chain});}chain=[]};
  for(const f of flights){const prev=chain.at(-1);if(prev&&(prev.continuesTo||f.continuesFrom||!airport(prev.flight.destination)||airport(prev.flight.destination)!==airport(f.flight.origin)||f.visualStart<prev.visualEnd||f.visualStart-prev.visualEnd>maxLayoverPx||f.flight.startMs-prev.flight.endMs>12*3600000))finish();chain.push(f)}finish();

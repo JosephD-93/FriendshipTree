@@ -64,7 +64,7 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
   return Math.min(12,Math.max(minimum,amount==null?1:amount.max(BigDecimal.ZERO).setScale(decimals(code),RoundingMode.HALF_UP).toBigInteger().toString().length()));
  }
  private static void bank(Context c,RemoteViews v,int id,boolean local,int whole,int fractional){
-  String code=local?target(c):base(c);int d=decimals(code),row=local?R.id.travel_fx_local:R.id.travel_fx_home,color=ink(c,local);
+  String code=local?target(c):base(c);int d=decimals(code),row=local?R.id.travel_fx_local:R.id.travel_fx_home,color=HomeWidgetTheme.readable(HomeWidgetTheme.wallpaper(c)?(local?HomeWidgetTheme.accent(c):HomeWidgetTheme.text(c)):ink(c,local),HomeWidgetTheme.tile(c));
   BigDecimal value=amount(c,id,local);BigDecimal n=value==null?BigDecimal.ZERO:value.max(BigDecimal.ZERO).setScale(d,RoundingMode.HALF_UP);
   int ownWhole=wholePlaces(code,value);String digits=n.movePointRight(d).toBigInteger().toString();
   v.removeAllViews(row);
@@ -74,9 +74,10 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
    else if(i>=0&&i!=whole-1&&(i+1)%3==0)sep(c,v,row,i+1<ownWhole?",":"",0xff8495a3);
    boolean visible=i<ownWhole&&i>=-d;
    RemoteViews x=new RemoteViews(c.getPackageName(),R.layout.travel_widget_digit);
+   HomeWidgetTheme.tint(x,R.id.travel_digit,HomeWidgetTheme.tile(c));
    if(!visible)x.setViewVisibility(R.id.travel_digit,android.view.View.INVISIBLE);
    else{int pos=i+d;char cell=pos<digits.length()?digits.charAt(digits.length()-1-pos):'0';
-    x.setTextViewText(R.id.travel_digit,value==null?"–":String.valueOf(cell));x.setTextColor(R.id.travel_digit,i<0||(i>0&&n.compareTo(BigDecimal.TEN.pow(i))<0)?0xff8495a3:color);
+    x.setTextViewText(R.id.travel_digit,value==null?"–":String.valueOf(cell));x.setTextColor(R.id.travel_digit,i<0||(i>0&&n.compareTo(BigDecimal.TEN.pow(i))<0)?HomeWidgetTheme.readable(HomeWidgetTheme.muted(c),HomeWidgetTheme.tile(c)):color);
     x.setOnClickPendingIntent(R.id.travel_digit,action(c,id,"digit",local,i));}
    v.addView(row,x);
   }
@@ -84,10 +85,11 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
  static void render(Context c,int id){
   if(!validId(c,id)||!TravelWidgetStack.shows(c,id,false))return;
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.travel_currency_widget);
+  HomeWidgetTheme.root(c,v,R.id.travel_fx_root);HomeWidgetTheme.foreground(c,v,R.id.travel_fx_pair,R.id.travel_fx_stack,R.id.travel_fx_reset,R.id.travel_fx_keyboard,R.id.travel_fx_settings,R.id.travel_fx_status);
   v.setTextViewText(R.id.travel_fx_pair,target(c)+" ↔ "+base(c));long age=System.currentTimeMillis()-updated(c);
   v.setTextColor(R.id.travel_fx_refresh,updated(c)==0||age>=604800000L?0xffe05b57:age>=86400000L?0xffe6ab37:0xff36b96f);
   boolean subtract=p(c).getBoolean("minus"+id,false);
-  v.setTextViewText(R.id.travel_fx_direction,subtract?"−":"+");v.setTextColor(R.id.travel_fx_direction,subtract?0xffe6ab37:0xff43bfa5);v.setContentDescription(R.id.travel_fx_direction,subtract?"Subtract on digit tap; switch to add":"Add on digit tap; switch to subtract");
+  v.setTextViewText(R.id.travel_fx_direction,subtract?"−":"+");v.setTextColor(R.id.travel_fx_direction,subtract?HomeWidgetTheme.readable(0xffe6ab37,HomeWidgetTheme.bg(c)):HomeWidgetTheme.accent(c));v.setContentDescription(R.id.travel_fx_direction,subtract?"Subtract on digit tap; switch to add":"Add on digit tap; switch to subtract");
   v.setViewVisibility(R.id.travel_fx_status,android.view.View.GONE);
   v.setOnClickPendingIntent(R.id.travel_fx_refresh,action(c,id,"refresh",true,0));v.setOnClickPendingIntent(R.id.travel_fx_direction,action(c,id,"direction",true,0));v.setOnClickPendingIntent(R.id.travel_fx_settings,launch(c));v.setOnClickPendingIntent(R.id.travel_fx_pair,null);v.setOnClickPendingIntent(R.id.travel_fx_reset,action(c,id,"reset",true,0));v.setOnClickPendingIntent(R.id.travel_fx_keyboard,keyboard(c,id));TravelWidgetStack.bind(c,v,id,R.id.travel_fx_stack,false);
   int whole=Math.max(wholePlaces(target(c),amount(c,id,true)),wholePlaces(base(c),amount(c,id,false)));int fractional=Math.max(decimals(target(c)),decimals(base(c)));

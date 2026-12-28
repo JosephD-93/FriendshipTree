@@ -1,4 +1,4 @@
-import {confirmNetworkDownload,syncCurrencyWidget} from "./travelNetwork.js";
+import {confirmNetworkDownload,syncCurrencyWidget,syncWidgetTheme} from "./travelNetwork.js";
 import React,{useState,useEffect,useRef} from "react";
 import {RefreshCw,ChevronDown,ChevronUp,LocateFixed,Settings} from "lucide-react";
 import {readFx,writeFx,currencyForZone,currencyCodes,pairKey,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness,normaliseFxDisplay,preferredCurrencyDisplay,fxCurrencyColour,mutedCurrencyDigit} from "./currencyCalculator.js";
@@ -24,6 +24,8 @@ function DigitWheel({digit,place,code,onSpin,p,active,missing,ink}){
 export default function CurrencyCalculator({palette:p,zone}){
  const [prefs,setPrefs]=useState(()=>readFx(localStorage)),[open,setOpen]=useState(false),[entry,setEntry]=useState({side:"local",amount:null}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [settingsOpen,setSettingsOpen]=useState(false),[clock,setClock]=useState(Date.now);
+ const [widgetTheme,setWidgetTheme]=useState(()=>localStorage.getItem("ft_widget_theme_mode")==="wallpaper"?"wallpaper":"app");
+ useEffect(()=>{localStorage.setItem("ft_widget_theme_mode",widgetTheme);syncWidgetTheme({mode:widgetTheme,bg:p.background,tile:p.surface,text:p.text,accent:p.accent});},[widgetTheme,p.background,p.surface,p.text,p.accent]);
  const lock=useRef(false),live=useRef(true);
  useEffect(()=>{const tick=()=>setClock(Date.now());const timer=setInterval(tick,60000);window.addEventListener("focus",tick);return()=>{clearInterval(timer);window.removeEventListener("focus",tick)}},[]);
  useEffect(()=>{live.current=true;return()=>{live.current=false}},[]);
@@ -61,7 +63,7 @@ export default function CurrencyCalculator({palette:p,zone}){
  {open&&<div style={{display:"grid",gap:4,padding:"5px 6px",borderTop:"1px solid "+p.grid}}>
  {bank("local",target)}{bank("home",base)}
  <div style={{display:"flex",alignItems:"center",gap:4}}><small style={{color:p.muted,flex:1,fontSize:10}}>{busy?"Checking rate…":rate?.date?"Rate: "+rate.date+" · Frankfurter":same?"Same currency":"Tap the light to download rate."}</small>{prefs.target&&<button type="button" aria-label="Use travel/device currency" title="Use travel/device currency" style={button} onClick={()=>update({target:null})}><LocateFixed size={14}/></button>}</div>
- {settingsOpen&&<div style={{display:"grid",gap:7,padding:7,borderTop:"1px solid "+p.grid}}>
+ {settingsOpen&&<div style={{display:"grid",gap:7,padding:7,borderTop:"1px solid "+p.grid}}><label>Home widget theme <select value={widgetTheme} onChange={e=>setWidgetTheme(e.target.value)} style={button}><option value="app">Match FriendshipTree</option><option value="wallpaper">Match phone colours</option></select></label>
  <small style={{color:p.muted}}>Home-screen widget: tap a digit to change its place value. Use the +/− button to choose increase or decrease. Tap the coloured dot to refresh the exchange rate. The reset arrow clears both amounts; the keyboard button lets you enter either currency directly. The Travel Stack widget switches between currency and data using its page button.</small>
  <strong>Rounding</strong><div style={{display:"flex",flexWrap:"wrap",gap:4}}>{["exact","fine","balanced","coarse"].map(mode=><button key={mode} type="button" aria-pressed={display.rounding===mode} style={{...button,color:display.rounding===mode?p.accent:p.text}} onClick={()=>saveDisplay({rounding:mode})}>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</div>
  <small style={{color:p.muted}}>Only the converted row is rounded. Choose example precision separately for each currency.</small>

@@ -74,3 +74,10 @@ test("Directory parser handles quoted CSV and rejects ambiguous, invalid and clo
  assert.equal(Object.keys(db).length,110);assert.equal(db.AAA.name,'Airport, "Example"');assert.equal(db.AAA.lat,51.45);assert.equal(db.ZZZ,undefined);assert.equal(db.XXX,undefined);assert.equal(airportForLabel("Example",db),null);
  assert.throws(()=>parseAirportDirectory("wrong,header\n1,2"));
 });
+
+test("Recent GPS prevents old travel destination or home taking over the rest of today",()=>{
+ const nowMs=start+9*H,current={t:nowMs,lat:10,lng:20};
+ const last={type:"flight",origin:"LHR",destination:"CAN",startMs:start-H,endMs:start+2*H};
+ const rows=weatherSlots({...base,today:day,nowMs,current,travel:[last]});
+ assert.equal(rows[14].place.key,"10,20");assert.equal(rows[20].place.key,"10,20");
+});

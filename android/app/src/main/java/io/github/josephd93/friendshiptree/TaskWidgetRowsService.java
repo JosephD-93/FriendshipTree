@@ -46,14 +46,16 @@ public class TaskWidgetRowsService extends RemoteViewsService {
         @Override public int getCount(){return failed?1:rows.size();}
         @Override public RemoteViews getViewAt(int position){
             RemoteViews row=new RemoteViews(context.getPackageName(),R.layout.task_widget_row);
+            HomeWidgetTheme.foreground(context,row,R.id.task_widget_text);
             if(failed){row.setTextViewText(R.id.task_widget_text,"Unable to read tasks");row.setViewVisibility(R.id.task_widget_check,View.INVISIBLE);return row;}
             List<JSONObject> snapshot=rows;
             if(position<0||position>=snapshot.size())return null;
             JSONObject task=snapshot.get(position);
             int section=Math.max(0,java.util.Arrays.asList(TaskWidgetProvider.IDS).indexOf(TaskWidgetStore.effective(task,TaskWidgetStore.today())));
-            row.setInt(R.id.task_widget_row_card,"setBackgroundResource",CARD[section]);
+            row.setInt(R.id.task_widget_row_card,"setBackgroundResource",R.drawable.travel_widget_digit_bg);
+            HomeWidgetTheme.tint(row,R.id.task_widget_row_card,HomeWidgetTheme.tile(context));
             row.setTextViewText(R.id.task_widget_text,task.optString("text"));
-            row.setTextColor(R.id.task_widget_check,Color.parseColor(TaskWidgetProvider.COLORS[section]));
+            row.setTextColor(R.id.task_widget_check,section==0?HomeWidgetTheme.readable(HomeWidgetTheme.accent(context),HomeWidgetTheme.tile(context)):HomeWidgetTheme.readable(Color.parseColor(TaskWidgetProvider.COLORS[section]),HomeWidgetTheme.tile(context)));
             row.setContentDescription(R.id.task_widget_check,"Complete "+task.optString("text"));
             row.setOnClickFillInIntent(R.id.task_widget_check,new Intent().putExtra("taskId",task.optString("id")));
             return row;

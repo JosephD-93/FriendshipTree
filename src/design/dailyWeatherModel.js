@@ -55,6 +55,7 @@ export function weatherSlots({day,axis,today,nowMs=Date.now(),stays=[],visits=[]
    const label=event?.placeId||event?.location||active?.location||last?.destination||next?.origin;
    // Recent GPS can override a plan only around the present, never future travel.
    if(day===today&&Math.abs(ms-nowMs)<=H&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=weatherPlace(current,"Current area","Current area");
+   if(!place&&day===today&&!past&&!event&&!active&&(!last||last.endMs<=nowMs)&&(!next||next.startMs>ms)&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=weatherPlace(current,"Current area (assumed)","Current area");
    if(!place&&label){place=resolve(label,places,aliases,event||active?"Planned":"Travel destination (assumed)");const flightEndpoint=!event&&!active&&(last||next)?.type==="flight";if(!place&&flightEndpoint){const airport=airportForLabel(label,airports);place=weatherPlace(airport,"Airport area (assumed)",airport?airport.name+" ("+airport.code+")":null);}if(!place){slots.push({...result,reason:"Choose location",unresolved:String(label)});continue;}}
    if(!place&&day===today&&!past&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=weatherPlace(current,"Current area (assumed)","Current area");
    if(!place&&!past)place=weatherPlace(home,"Home (assumed)","Home area");
