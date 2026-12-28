@@ -108,3 +108,9 @@ key.properties
 .DS_Store
 Thumbs.db
 desktop.ini
+# Cloudflare local/generated runtime configuration
+integrations/mcp/cloudflare/wrangler.toml
+integrations/mcp/cloudflare/wrangler.ci.toml
+**/.wrangler/
+**/.dev.vars
+**/.dev.vars.*
