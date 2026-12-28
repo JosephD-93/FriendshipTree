@@ -16,6 +16,6 @@ export function visibleUsageMetrics(prefs){const fields=[];if(prefs.showWifi!==f
 
 export function travelUsageInterval(day,range,now=Date.now(),wakes=[]){
  if(range==="rolling")return {from:now-86400000,to:now};
- if(range==="wake"){const dateStart=new Date(day+"T00:00:00").getTime(),dateEnd=new Date(day+"T00:00:00");dateEnd.setDate(dateEnd.getDate()+1);const sorted=[...new Set(wakes.filter(x=>Number.isFinite(x)&&x<=now))].sort((a,b)=>a-b);const from=sorted.findLast(x=>x>=dateStart&&x<+dateEnd);if(from==null)return null;const next=sorted.find(x=>x>from);if(next==null&&now>=+dateEnd)return null;return {from,to:next??now};}
+ if(range==="wake"){const dateStart=new Date(day+"T00:00:00").getTime(),dateEnd=new Date(day+"T00:00:00");dateEnd.setDate(dateEnd.getDate()+1);const sorted=[...new Set(wakes.filter(x=>Number.isFinite(x)&&x<=now))].sort((a,b)=>a-b);const current=now>=dateStart&&now<+dateEnd;const from=current?sorted.at(-1):sorted.findLast(x=>x>=dateStart&&x<+dateEnd);if(from==null||(current&&now-from>172800000))return null;const next=sorted.find(x=>x>from);if(next==null&&now>=+dateEnd)return null;return {from,to:next??now};}
  return usageInterval(day,range,now);
 }
