@@ -74,11 +74,11 @@ export function preferredCurrencyDisplay(amount,code,settings,active=false){
  const override=prefs.byCode[code]?.steps?.[fxBand(amount,code)];
  if(override===0)return displayCurrency(amount,code,true);
  if(override===undefined&&prefs.rounding==="balanced")return displayCurrency(amount,code,false);
- const standard=displayCurrency(amount,code,false),threshold=fxBand(amount,code)==="small";
+ const threshold=fxBand(amount,code)==="small";
  let step=override??(threshold?10**(-minor):10**Math.max(-minor,Math.floor(Math.log10(amount))-(prefs.rounding==="fine"?3:1)));
  step=Math.max(step,10**(-minor));if(amount>0&&amount<step/2)return displayCurrency(amount,code,true);
  const shown=Math.round(amount/step)*step;
- return {amount:Number(shown.toFixed(minor)),decimals:Math.min(minor,step>=1?0:step>=0.1?1:2),approximate:step>10**(-minor)&&Math.abs(shown-amount)>1e-8};
+ return {amount:Number(shown.toFixed(minor)),decimals:Math.min(minor,Math.max(0,Math.ceil(-Math.log10(step)))),approximate:step>10**(-minor)&&Math.abs(shown-amount)>1e-8};
 }
 const flagColours={GBP:"#2458a5",VND:"#e34c4c",CNY:"#e34c4c",JPY:"#e34c4c",EUR:"#4677d5",USD:"#4778bd",THB:"#5c72c0",IDR:"#df5353",KRW:"#e34c4c",AUD:"#4778bd",SGD:"#e34c4c",MYR:"#e34c4c",KHR:"#4778bd",LAK:"#e34c4c",INR:"#ed9a42"};
 export function fxCurrencyColour(code,side,settings,{theme,timezone}){
