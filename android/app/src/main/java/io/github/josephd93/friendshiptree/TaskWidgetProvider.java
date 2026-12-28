@@ -54,7 +54,9 @@ public class TaskWidgetProvider extends AppWidgetProvider {
     private static void bindHeader(Context c,RemoteViews v,int id){
         int s=section(c,id),color=Color.parseColor(COLORS[s]);
         v.setTextViewText(R.id.task_widget_title,ICONS[s]+"  "+LABELS[s]+"  ▾");
-        v.setTextColor(R.id.task_widget_title,color);
+        HomeWidgetTheme.root(c,v,R.id.task_widget_root);
+        HomeWidgetTheme.foreground(c,v,R.id.task_widget_add,R.id.task_widget_empty);
+        v.setTextColor(R.id.task_widget_title,s==0?HomeWidgetTheme.accent(c):HomeWidgetTheme.readable(color,HomeWidgetTheme.bg(c)));
         PendingIntent cycle=action(c,id,CYCLE,null);
         v.setOnClickPendingIntent(R.id.task_widget_header,cycle);
         v.setOnClickPendingIntent(R.id.task_widget_title,cycle);
