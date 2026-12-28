@@ -86,8 +86,9 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.travel_currency_widget);
   v.setTextViewText(R.id.travel_fx_pair,target(c)+" ↔ "+base(c));long age=System.currentTimeMillis()-updated(c);
   v.setTextColor(R.id.travel_fx_refresh,updated(c)==0||age>=604800000L?0xffe05b57:age>=86400000L?0xffe6ab37:0xff36b96f);
-  v.setTextViewText(R.id.travel_fx_direction,p(c).getBoolean("minus"+id,false)?"−":"+");
-  v.setTextViewText(R.id.travel_fx_status,base(c).equals(target(c))?"Same currency":rate(c).signum()>0?p(c).getString("date","Cached rate"):"Rate unavailable");
+  boolean subtract=p(c).getBoolean("minus"+id,false);
+  v.setTextViewText(R.id.travel_fx_direction,subtract?"−":"+");v.setTextColor(R.id.travel_fx_direction,subtract?0xffe6ab37:0xff43bfa5);v.setContentDescription(R.id.travel_fx_direction,subtract?"Subtract on digit tap; switch to add":"Add on digit tap; switch to subtract");
+  v.setViewVisibility(R.id.travel_fx_status,android.view.View.GONE);
   v.setOnClickPendingIntent(R.id.travel_fx_refresh,action(c,id,"refresh",true,0));v.setOnClickPendingIntent(R.id.travel_fx_direction,action(c,id,"direction",true,0));v.setOnClickPendingIntent(R.id.travel_fx_settings,launch(c));v.setOnClickPendingIntent(R.id.travel_fx_pair,null);v.setOnClickPendingIntent(R.id.travel_fx_reset,action(c,id,"reset",true,0));v.setOnClickPendingIntent(R.id.travel_fx_keyboard,keyboard(c,id));TravelWidgetStack.bind(c,v,id,R.id.travel_fx_stack,false);
   int whole=Math.max(wholePlaces(target(c),amount(c,id,true)),wholePlaces(base(c),amount(c,id,false)));int fractional=Math.max(decimals(target(c)),decimals(base(c)));
   bank(c,v,id,true,whole,fractional);bank(c,v,id,false,whole,fractional);AppWidgetManager.getInstance(c).updateAppWidget(id,v);
