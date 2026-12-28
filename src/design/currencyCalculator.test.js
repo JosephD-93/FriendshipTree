@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {parse} from "@babel/parser";
-import {currencyForZone,validateRate,readFx,writeFx,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness,normaliseFxDisplay,preferredCurrencyDisplay,fxCurrencyColour} from "./currencyCalculator.js";
+import {currencyForZone,validateRate,readFx,writeFx,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness,normaliseFxDisplay,preferredCurrencyDisplay,fxCurrencyColour,mutedCurrencyDigit} from "./currencyCalculator.js";
 const now=Date.parse("2026-12-28T00:00:00Z"),raw={base:"GBP",quote:"VND",date:"2026-12-24",rate:33000};
 test("Currency suggestions and instant bidirectional calculation",()=>{
  assert.equal(currencyForZone("Asia/Ho_Chi_Minh"),"VND");
@@ -79,4 +79,13 @@ test("Personal rounding examples, exact input and per-currency colours",()=>{
  const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
  writeFx(storage,{base:"GBP",target:"VND",rates:{},display:prefs});
  assert.deepEqual(readFx(storage).display,prefs);
+});
+
+test("Leading zeroes and decimal digits are muted without dimming significant whole digits",()=>{
+ assert.equal(mutedCurrencyDigit(12.34,3),true);
+ assert.equal(mutedCurrencyDigit(12.34,1),false);
+ assert.equal(mutedCurrencyDigit(100,1),false);
+ assert.equal(mutedCurrencyDigit(0,0),false);
+ assert.equal(mutedCurrencyDigit(12.34,-1),true);
+ assert.equal(mutedCurrencyDigit(12.34,-2),true);
 });
