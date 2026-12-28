@@ -41,6 +41,7 @@ export default {
  if(origin)headers={"Access-Control-Allow-Origin":origin,"Vary":"Origin"};
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{...headers,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Max-Age":"300"}});
  if(!await validInboxKey(bearer(req),env.INBOX_KEY_SHA256))return json(401,{error:"Inbox access denied"},headers);
+ if(path==="/inbox/flight-provider"&&req.method==="GET")return json(200,{provider:"FlightAware",configured:!!env.FLIGHTAWARE_API_KEY},headers);
  if(path==="/inbox/flight-lookup"&&req.method==="POST"){
  if(!env.FLIGHTAWARE_API_KEY)return json(503,{error:"Flight provider not configured"},headers);
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type")||""))return json(415,{error:"JSON required"},headers);
