@@ -1,3 +1,4 @@
+import {confirmNetworkDownload} from "./travelNetwork.js";
 import React,{useState,useEffect,useRef} from "react";
 import {RefreshCw,ChevronDown,ChevronUp,LocateFixed,Settings} from "lucide-react";
 import {readFx,writeFx,currencyForZone,currencyCodes,pairKey,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness,normaliseFxDisplay,preferredCurrencyDisplay,fxCurrencyColour,mutedCurrencyDigit} from "./currencyCalculator.js";
@@ -29,7 +30,7 @@ export default function CurrencyCalculator({palette:p,zone}){
  const base=prefs.base,target=prefs.target||currencyForZone(zone)||currencyForZone(Intl.DateTimeFormat().resolvedOptions().timeZone)||"EUR",rate=cachedFx(prefs.rates,base,target);
  const amountFor=(state,side)=>{const n=state.amount??dialStep(state.side==="local"?target:base)*10;return state.side===side?n:convertFx(n,rate?.rate,state.side==="local")};
  const update=patch=>{setError("");setEntry({side:"local",amount:null});setPrefs(old=>{const next={...old,...patch};try{writeFx(localStorage,next)}catch{}return next})};
- const refresh=async()=>{if(lock.current||base===target)return;lock.current=true;setBusy(true);setError("");try{const found=await fetchFx(base,target);if(live.current)setClock(Date.now());if(live.current)setPrefs(old=>{const next={...old,rates:{...old.rates,[pairKey(base,target)]:found}};try{writeFx(localStorage,next)}catch{}return next})}catch(e){if(live.current)setError(e.message||"Rate lookup failed. Cached rate retained.")}finally{lock.current=false;if(live.current)setBusy(false)}};
+ const refresh=async()=>{if(lock.current||base===target)return;if(!await confirmNetworkDownload("Refresh currency exchange rate","api.frankfurter.dev"))return;lock.current=true;setBusy(true);setError("");try{const found=await fetchFx(base,target);if(live.current)setClock(Date.now());if(live.current)setPrefs(old=>{const next={...old,rates:{...old.rates,[pairKey(base,target)]:found}};try{writeFx(localStorage,next)}catch{}return next})}catch(e){if(live.current)setError(e.message||"Rate lookup failed. Cached rate retained.")}finally{lock.current=false;if(live.current)setBusy(false)}};
  const button={border:"1px solid "+p.grid,borderRadius:7,padding:"4px 6px",color:p.text,background:p.surface,display:"inline-flex",alignItems:"center",justifyContent:"center",gap:4};
  const display=normaliseFxDisplay(prefs.display);
  const saveDisplay=patch=>setPrefs(old=>{const next={...old,display:normaliseFxDisplay({...normaliseFxDisplay(old.display),...patch})};try{writeFx(localStorage,next)}catch{}return next});
@@ -51,7 +52,7 @@ export default function CurrencyCalculator({palette:p,zone}){
  return <section aria-label="Travel currency calculator" style={{margin:"0 10px 8px",border:"1px solid "+p.grid,borderRadius:10,background:p.surface,color:p.text,overflow:"hidden"}}>
  <div style={{display:"flex",alignItems:"center",gap:4,padding:5}}>
  <button type="button" style={{...button,border:0,width:30,height:30,flexShrink:0}} title={status+" · Tap to refresh"} aria-label={"Refresh exchange rate · "+status} disabled={busy||same} onClick={()=>refresh()}>{busy?<RefreshCw size={15} color={color}/>:<span aria-hidden style={{width:13,height:13,borderRadius:"50%",background:color,boxShadow:"0 0 6px "+color}}/>}</button>
- {selector("local",target)}<span aria-hidden>↔</span>{selector("home",base)}
+ <button type="button" aria-label="Currency conversion" aria-expanded={open} onClick={()=>setOpen(v=>!v)} style={{...button,border:0,fontWeight:700,fontSize:12,minWidth:0}}>Currency</button>{selector("local",target)}<span aria-hidden>↔</span>{selector("home",base)}
  <button type="button" aria-label="Currency calculator settings" aria-expanded={settingsOpen} style={{...button,marginLeft:"auto",border:0}} onClick={()=>{setSettingsOpen(v=>!v);setOpen(true)}}><Settings size={16}/></button>
  <button type="button" aria-label={open?"Collapse calculator":"Expand calculator"} aria-expanded={open} style={{...button,border:0}} onClick={()=>setOpen(v=>!v)}>{open?<ChevronUp size={15}/>:<ChevronDown size={15}/>}</button>
  </div>

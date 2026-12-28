@@ -73,6 +73,9 @@ public class GoogleDriveAuthorizationPlugin extends Plugin {
     }
 
     private void authorizeScopes(PluginCall call, java.util.List<Scope> scopes) {
+        boolean health=false;for(Scope scope:scopes)if(scope.getScopeUri().contains("googlehealth."))health=true;
+        boolean interactive=Boolean.TRUE.equals(call.getBoolean("interactive",true));
+        if(!(interactive?TravelNetworkPolicy.foreground(getContext(),health?"health.googleapis.com":"www.googleapis.com"):TravelNetworkPolicy.automatic(getContext()))){call.reject("Google network access paused until Wi-Fi","WIFI_ONLY");return;}
         if (pendingCall != null) {
             call.reject("A Google authorization request is already open", "AUTH_IN_PROGRESS");
             return;

@@ -31,6 +31,7 @@ public class PhotoUploadWorker extends Worker {
     }
     private static final class Conflict extends IOException{Conflict(String m){super(m);}}
     private void guard()throws IOException{
+        TravelNetworkPolicy.requireAutomatic(getApplicationContext());
         if(isStopped())throw new IOException("Worker stopped");
         PhotoUploadQueue.requireActive(getApplicationContext(),session);
     }
@@ -151,6 +152,7 @@ public class PhotoUploadWorker extends Worker {
     @NonNull @Override public Result doWork(){
         Context c=getApplicationContext();session=getInputData().getString("session");if(session==null)return Result.success();
         if(!PhotoUploadQueue.active(c,session))return Result.success();
+        if(!TravelNetworkPolicy.automatic(c)){PhotoUploadQueue.message(c,session,"Waiting for Wi-Fi",-1);return Result.retry();}
         try{
             JSONObject m;synchronized(PhotoUploadQueue.LOCK){guard();m=PhotoUploadQueue.read(c,session);}
             PhotoUploadQueue.message(c,session,"Connecting to Google Drive",-1);
