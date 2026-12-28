@@ -89,3 +89,5 @@ test("Leading zeroes and decimal digits are muted without dimming significant wh
  assert.equal(mutedCurrencyDigit(12.34,-1),true);
  assert.equal(mutedCurrencyDigit(12.34,-2),true);
 });
+
+test("Currency and usage widgets appear in both daily calendar modes",()=>{const grid=readFileSync(new URL("./DailyActivityGrid.jsx",import.meta.url),"utf8"),photos=readFileSync(new URL("./CalendarPhotoView.jsx",import.meta.url),"utf8");assert.equal((grid.match(/<CurrencyCalculator palette=/g)||[]).length,1);assert.ok(grid.indexOf("<CurrencyCalculator palette=")<grid.indexOf("<DeviceZoneSuggestion rows="));assert.match(photos,/<CurrencyCalculator palette=\{palette\}/);assert.match(photos,/<TravelDataWidget palette=\{palette\}/);});
