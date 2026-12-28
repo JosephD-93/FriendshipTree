@@ -47,6 +47,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         // again. Keep the renderer bound to this foreground activity and do not waive its
         // priority merely because the WebView is temporarily not visible.
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if(webView!=null)webView.setWebViewClient(new TravelWebViewClient(getBridge(),this));
         if (webView != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, false);
             Log.i(LIFECYCLE_TAG, "WebView renderer priority policy set to BOUND / waiveWhenNotVisible=false");
