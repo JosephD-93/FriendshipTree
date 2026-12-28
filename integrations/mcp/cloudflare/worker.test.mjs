@@ -52,6 +52,10 @@ test("Site submission is opt-in, separate from OAuth and inbox access, and queue
  assert.equal((await submit(key,{body:JSON.stringify(extra)})).status,200);
  assert.equal((await submit(key,{body:JSON.stringify({records:[{...extra.records[2],estimated:undefined}]})})).status,400);
 
+ const compatible={records:[{type:"shopping",name:"Beans",amount:"1 tin",day:"2026-12-27"},{type:"food",name:"Beans",at:"2026-12-27T12:00+00:00",zone:"Europe/London",mealCategory:"lunch",nutrition:{kcal:180},nutritionSource:"Example label",nutritionEstimated:true},{type:"habit",name:"Travel habits",habits:[{label:"Read",target:15,unit:"minutes"}]}]};
+ const compatibleResponse=await submit(key,{body:JSON.stringify(compatible)});assert.equal(compatibleResponse.status,201);const compatibleReceipt=await compatibleResponse.json();assert.equal(compatibleReceipt.count,3);
+ assert.equal((await submit(key,{body:JSON.stringify(compatible)})).status,200);
+ assert.equal((await submit(key,{body:JSON.stringify({records:[{...compatible.records[2],habits:[]}]})})).status,400);
  }finally{db.close();}
 });
 

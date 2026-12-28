@@ -15,7 +15,8 @@ export function normaliseImportTask(raw){
 export const isTaskImport=r=>["task","shopping"].includes(r?.type);
 export const isTravelImport=r=>!isTaskImport(r)&&!isExtra(r);
 export function normaliseShopping(r){
- const text=clean(r.text,200),amount=clean(r.amount,80),day=clean(r.day,10);
+ if(r.text!=null&&r.name!=null&&clean(r.text,200)!==clean(r.name,200))throw Error("Conflicting shopping names");
+ const text=clean(r.text??r.name,200),amount=clean(r.amount,80),day=clean(r.day,10);
  if(!text||!dayValid(day))throw Error("Shopping item requires text and date");
  return {type:"shopping",id:"import-shopping:"+importIdentity(JSON.stringify([text.toLowerCase(),amount,day])),text,amount,day};
 }
@@ -23,7 +24,7 @@ export function parseMixedImport(raw){
  if(typeof raw!=="string"||raw.length>250000)throw Error("Import is too large.");
  const doc=JSON.parse(raw);
  if(doc?.format!=="friendshiptree-import"||![1,2].includes(doc.version)||!Array.isArray(doc.records)||!doc.records.length||doc.records.length>200)throw Error("Expected a FriendshipTree import v1 or v2 with 1–200 records.");
- const records=doc.records.map(r=>r?.type==="task"?normaliseImportTask(r):r?.type==="shopping"?normaliseShopping(r):isExtra(r)?normaliseExtra(r):normaliseRecord(r));
+ const records=doc.records.map(r=>r?.type==="task"?normaliseImportTask(r):r?.type==="shopping"?normaliseShopping(r):r?.type==="food"?normaliseExtra({...r,type:"nutrition",estimated:r.estimated??r.nutritionEstimated}):isExtra(r)?normaliseExtra(r):normaliseRecord(r));
  if(new Set(records.map(r=>r.id)).size!==records.length)throw Error("Duplicate record in import.");
  return records;
 }

@@ -60,5 +60,8 @@ test("Airport GPS is a review flag, not a made-up actual flight time",()=>{
 });
 test("Expanded import UI remains valid JSX and retains device timezone confirmation",()=>{
  for(const name of ["TravelImport.jsx","CalendarAddMenu.jsx","DailyActivityGrid.jsx"]){const c=readFileSync(new URL(name,import.meta.url),"utf8");parse(c,{sourceType:"module",plugins:["jsx"]});}
- const c=readFileSync(new URL("TravelImport.jsx",import.meta.url),"utf8");assert.match(c,/export default function TravelImport/);assert.match(c,/observedZoneRecord\(device.zone,device.at\)/);assert.match(c,/Confirm food, routines &amp; habits/);
+ const c=readFileSync(new URL("TravelImport.jsx",import.meta.url),"utf8");assert.match(c,/export default function TravelImport/);assert.match(c,/observedZoneRecord\(device.zone,device.at\)/);assert.match(c,/Confirm \{\(\{nutrition:"food logs"/);
 });
+
+test("Older shopping and food import shapes share the current native identity",()=>{const a=parseMixedImport(doc([shopping,nutrition]));const {type,estimated,...food}=nutrition;const b=parseMixedImport(doc([{...shopping,text:undefined,name:shopping.text},{...food,type:"food",nutritionEstimated:estimated}]));assert.deepEqual(a,b);});
+test("Create a whole habit list without marking targets completed or awarding points",()=>{const raw={type:"habit",name:"Travel habits",habits:[{label:"Read",target:15,unit:"minutes"},{label:"Walk",target:20,unit:"minutes"}]};const [row]=parseMixedImport(doc([raw]));assert.deepEqual(parseMixedImport(doc([row])),[row]);const lists=addImportedHabits([list],[row]);assert.equal(lists.length,2);assert.equal(lists[1].categories.length,2);assert.equal(lists[1].categories[0].pointsPerServing,0);assert.equal(planMixedImport([],[],[row],{lists})[0].status,"duplicate");assert.equal(planMixedImport([],[],[row],{lists:[{...list,name:raw.name}]})[0].status,"conflict");assert.throws(()=>parseMixedImport(doc([{...raw,habits:[]}])));});

@@ -37,6 +37,13 @@ export function normaliseExtra(r){
   return {type:r.type,...routine};
  }
  if(r.type==="habit"){
+  if(r.habits!==undefined){
+   if(r.listName!=null||r.target!=null||r.unit!=null)throw Error("Choose a new habit list or a single habit, not both");
+   if(!Array.isArray(r.habits)||!r.habits.length||r.habits.length>30)throw Error("Habit list requires 1–30 targets");
+   const listName=clean(name,80),habits=r.habits.map(h=>{if(!obj(h)||Object.keys(h).some(k=>!["label","target","unit"].includes(k)))throw Error("Invalid habit target");return {label:clean(h.label,100),target:num(h.target,.001,100000),unit:clean(h.unit,40)};});
+   if(new Set(habits.map(h=>lower(h.label))).size!==habits.length)throw Error("Repeated habit name");
+   return {type:r.type,id:id("habit-list",[lower(listName)]),name:listName,habits};
+  }
   const listName=clean(r.listName,120),unit=clean(r.unit,40),target=num(r.target,.001,100000);
   return {type:r.type,id:id(r.type,[lower(listName),lower(name)]),name,listName,target,unit};
  }
@@ -45,6 +52,7 @@ export function normaliseExtra(r){
 export function extraObject(r){
  if(r.type==="recipe")return makeRecipePreset({id:r.id,name:r.name,icon:r.icon,rows:r.ingredients,servings:r.servings,portions:r.portions,groupPortionsMode:"manual"});
  if(r.type==="workout"){const {type,...routine}=r;return routine;}
+ if(r.type==="habit"&&Array.isArray(r.habits))return {id:r.id,name:r.name,icon:"📋",color:"#10b981",categories:r.habits.map(h=>({id:id("habit-item",[r.id,lower(h.label)]),label:h.label,icon:"✓",target:h.target,unit:h.unit,pointsPerServing:0,pointsPerOverServing:0}))};
  if(r.type==="habit")return {id:r.id,label:r.name,icon:"✓",target:r.target,unit:r.unit,pointsPerServing:0,pointsPerOverServing:0};
  if(r.type==="nutrition"){
   const has=Object.keys(r.nutrition).length>0;
@@ -62,7 +70,9 @@ export function readExtraState(storage){
 const canonical=x=>Array.isArray(x)?x.map(canonical):obj(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
 export const sameExtra=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 export function planExtra(r,state={}){
- const value=extraObject(r),list=r.type==="habit"?(state.lists||[]).filter(l=>lower(l.name)===lower(r.listName)):null;
+ const value=extraObject(r),newList=r.type==="habit"&&Array.isArray(r.habits);
+ if(newList){const lists=state.lists||[],existing=lists.find(l=>l.id===r.id);if(existing)return {row:r,status:sameExtra(existing,value)?"duplicate":"conflict"};return {row:r,status:lists.some(l=>lower(l.name)===lower(r.name))?"conflict":"new"};}
+ const list=r.type==="habit"?(state.lists||[]).filter(l=>lower(l.name)===lower(r.listName)):null;
  if(list&&list.length!==1)return {row:r,status:"conflict",reason:"Choose an existing, uniquely named habit list: "+r.listName};
  const items=r.type==="recipe"?state.library?.presets||[]:r.type==="nutrition"?state.logs||[]:r.type==="workout"?state.routines||[]:list[0].categories||[];
  const existing=items.find(x=>x.id===r.id);
@@ -74,6 +84,7 @@ export function planExtra(r,state={}){
 export function addImportedHabits(lists,rows){
  let next=lists;
  for(const r of rows){if(r.type!=="habit"||planExtra(r,{lists:next}).status!=="new")continue;
+ if(Array.isArray(r.habits)){next=[...next,extraObject(r)];continue;}
  next=next.map(l=>lower(l.name)===lower(r.listName)?{...l,categories:[...(l.categories||[]),extraObject(r)]}:l);}
  return next;
 }
