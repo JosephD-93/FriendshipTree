@@ -31,16 +31,17 @@ public class DriveAutoWorker extends Worker {
     private static String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
     private static String q(String s){return s.replace("\\","\\\\").replace("'","\\'");}
     private JSONObject request(String token,String url,String method,String type,byte[] body)throws Exception{
+        TravelNetworkPolicy.requireAutomatic(getApplicationContext());
         HttpURLConnection connection=(HttpURLConnection)new URL(url).openConnection();
         try{
             connection.setConnectTimeout(20000);connection.setReadTimeout(45000);connection.setInstanceFollowRedirects(false);
             connection.setRequestMethod(method);connection.setRequestProperty("Authorization","Bearer "+token);
-            if(body!=null){connection.setDoOutput(true);connection.setRequestProperty("Content-Type",type);connection.setFixedLengthStreamingMode(body.length);try(OutputStream out=connection.getOutputStream()){out.write(body);}}
+            if(body!=null){connection.setDoOutput(true);connection.setRequestProperty("Content-Type",type);connection.setFixedLengthStreamingMode(body.length);try(OutputStream out=connection.getOutputStream()){for(int offset=0;offset<body.length;offset+=32768){TravelNetworkPolicy.requireAutomatic(getApplicationContext());out.write(body,offset,Math.min(32768,body.length-offset));}}}
             int code=connection.getResponseCode();
             if(code==401||code==403)throw new IOException("Drive permission or quota error ("+code+")");
             if(code<200||code>=300)throw new IOException("Drive HTTP "+code);
             try(InputStream in=connection.getInputStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
-                byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){bytes.write(buffer,0,n);if(bytes.size()>2_000_000)throw new IOException("Unexpected Drive response size");}
+                byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1){TravelNetworkPolicy.requireAutomatic(getApplicationContext());bytes.write(buffer,0,n);if(bytes.size()>2_000_000)throw new IOException("Unexpected Drive response size");}
                 return new JSONObject(bytes.toString("UTF-8"));
             }
         }finally{connection.disconnect();}
@@ -52,6 +53,7 @@ public class DriveAutoWorker extends Worker {
         JSONArray items=result.getJSONArray("files");return items.length()==0?null:items.getJSONObject(0).getString("id");
     }
     private void ensureActive(Context c,String permission)throws Exception{
+        TravelNetworkPolicy.requireAutomatic(c);
         if(isStopped()||!DriveAutoQueue.active(c,permission))throw new IOException("Backup disabled or account changed");
     }
     private String folder(Context c,String permission,String token,String name,String parent)throws Exception{return folder(c,permission,token,name,parent,null);}
@@ -84,6 +86,7 @@ public class DriveAutoWorker extends Worker {
                 item=DriveAutoQueue.read(c);if(item==null)return Result.success();
                 if(!permission.equals(item.getString("permission"))||email.isEmpty()||permission.isEmpty())return Result.failure();
             }
+            if(!TravelNetworkPolicy.automatic(c)){DriveAutoQueue.statusIfActive(c,permission,"Waiting for Wi-Fi");return Result.retry();}
             DriveAutoQueue.statusIfActive(c,permission,"Uploading in background");
             AuthorizationRequest auth=AuthorizationRequest.builder().setAccount(new Account(email,"com.google")).setRequestedScopes(Collections.singletonList(new Scope(SCOPE))).setOptOutIncludingGrantedScopes(true).build();
             AuthorizationResult result=Tasks.await(Identity.getAuthorizationClient(c).authorize(auth),30,TimeUnit.SECONDS);
