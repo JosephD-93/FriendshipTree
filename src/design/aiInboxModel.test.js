@@ -31,3 +31,5 @@ test("Native credential implementation uses Keystore and no-backup storage",()=>
  assert.match(source,/deleteEntry\(ALIAS\)/);assert.match(activity,/registerPlugin\(InboxCredentialsPlugin.class\)/);
  assert.doesNotMatch(source,/Log\./);
 });
+
+test("Travel data saver pauses automatic updates on mobile, hotspots and unknown networks",async()=>{const {allowsAutomatic,readNetworkPrefs,usageBytes,usageInterval}=await import("./travelNetworkModel.js");const prefs={wifiOnly:true};assert.equal(allowsAutomatic(prefs,{online:true,wifi:true,metered:false}),true);assert.equal(allowsAutomatic(prefs,{online:true,wifi:true,metered:true}),false);assert.equal(allowsAutomatic(prefs,{online:true,wifi:false}),false);assert.equal(allowsAutomatic(prefs,null),false);assert.equal(allowsAutomatic({wifiOnly:false},null),true);assert.equal(usageBytes({download:200,upload:50}),250);assert.equal(usageBytes(null),null);assert.equal(readNetworkPrefs({getItem:()=>null}).wifiOnly,false);const interval=usageInterval("2026-12-28","day",new Date("2026-12-28T12:00:00").getTime());assert.equal(interval.to-interval.from,12*3600000);});
