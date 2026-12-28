@@ -24,3 +24,22 @@ Official docs:
 - https://developers.openai.com/plugins/build/auth
 
 This PR provides deployment code, not a deployed service. The account, database binding, OAuth provider, and real assistant/client handshake are not yet configured.
+
+
+## Existing friendshiptree-ai Worker: GitHub/Cloudflare Builds recovery
+
+The Android/Vite project at the repository root is NOT the Worker. Do not allow Wrangler to auto-configure that project, upgrade Vite for the Worker, or deploy dist as the AI bridge. The Worker entry point is integrations/mcp/cloudflare/worker.mjs.
+
+In the existing Cloudflare Worker, check Settings > Build (the Git connection settings live in Cloudflare, not GitHub):
+- Root directory: integrations/mcp
+- Production branch: main
+- Build command: npm install --no-audit --no-fund && npm test && npm run cloudflare:check
+- Deploy command: npm run cloudflare:deploy:ci
+- Build variables: NODE_VERSION=24, SKIP_DEPENDENCY_INSTALL=1, FT_D1_DATABASE_ID=<UUID of the existing friendshiptree-inbox database, NOT a new database>.
+- Verify the existing Worker runtime settings and bindings match the checked-in example (including the existing INBOX binding and scheduled cleanup). Retain the existing runtime OAuth configuration and secrets. The CI command uses --keep-vars and does not upload any secrets, replace database contents or run migrations. The generated config has no example runtime values and is gitignored.
+- Production deploy fails closed outside main or if the D1 ID is missing/invalid. Do not put runtime keys into build variables or GitHub files.
+- If preview builds are enabled, do not deploy production or upload a version sharing the production D1 database from a feature branch. Use a separately isolated preview configuration, or disable preview builds if desired. The production branch control is not changed by this repository update.
+- Optional build watch paths: integrations/mcp/** to avoid deploying the Worker for unrelated Android UI changes.
+- After the next successful production deployment, verify /health returns HTTP 200, unauthorized inbox access returns 401, the app's authenticated flight-provider check returns the actual configuration status, and review the Cloudflare deployment commit. A health response alone does not verify code version or provider access.
+
+This procedure assumes the existing Worker uses the runtime configuration and D1 binding documented above. If the actual dashboard settings differ (custom routes, bindings, triggers, etc.), reconcile them with the template before using this deploy command. Do not replace the live configuration blindly.
