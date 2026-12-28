@@ -24,6 +24,7 @@ public class TravelNetworkPlugin extends Plugin {
   if(!host.equals("*")&&!host.matches("(?i)[a-z0-9.-]{1,253}")){call.reject("Invalid network destination");return;}
   TravelNetworkPolicy.grant(host);call.resolve();
  }
+ @PluginMethod public void allowed(PluginCall call){JSObject result=new JSObject();result.put("allowed",TravelNetworkPolicy.foreground(getContext(),call.getString("host","")));call.resolve(result);}
  @PluginMethod public void revoke(PluginCall call){TravelNetworkPolicy.revoke();call.resolve();}
  @PluginMethod public void status(PluginCall call){
   JSObject result=new JSObject();
