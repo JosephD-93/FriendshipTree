@@ -17,6 +17,7 @@ final class HomeWidgetTheme {
  static int tile(Context c){return wallpaper(c)?c.getColor(night(c)?android.R.color.system_neutral2_800:android.R.color.system_neutral2_100):app(c,"tile",0xff223746);}
  static int text(Context c){return wallpaper(c)?c.getColor(night(c)?android.R.color.system_neutral1_100:android.R.color.system_neutral1_900):app(c,"text",0xffe8f1f5);}
  static int accent(Context c){return wallpaper(c)?c.getColor(night(c)?android.R.color.system_accent1_200:android.R.color.system_accent1_700):app(c,"accent",0xff43bfa5);}
+ static int dp(Context c,int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
  static int muted(Context c){return blend(text(c),bg(c),0.30);}
  static int blend(int a,int b,double t){return Color.rgb((int)(Color.red(a)*(1-t)+Color.red(b)*t),(int)(Color.green(a)*(1-t)+Color.green(b)*t),(int)(Color.blue(a)*(1-t)+Color.blue(b)*t));}
  static double lum(int c){double[] v={Color.red(c)/255.0,Color.green(c)/255.0,Color.blue(c)/255.0};for(int i=0;i<3;i++)v[i]=v[i]<=.04045?v[i]/12.92:Math.pow((v[i]+.055)/1.055,2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2];}
@@ -26,8 +27,8 @@ final class HomeWidgetTheme {
  static void foreground(Context c,RemoteViews v,int... ids){for(int id:ids)v.setTextColor(id,text(c));}
  static void save(Context c,String mode,String bg,String tile,String text,String accent,boolean force){
   SharedPreferences p=prefs(c);String m="wallpaper".equals(mode)?"wallpaper":"app";
-  if(!force&&p.getInt("renderer",0)==2&&m.equals(p.getString("mode",""))&&bg.equals(p.getString("bg",""))&&tile.equals(p.getString("tile",""))&&text.equals(p.getString("text",""))&&accent.equals(p.getString("accent","")))return;
-  p.edit().putInt("renderer",2).putString("mode",m).putString("bg",bg).putString("tile",tile).putString("text",text).putString("accent",accent).apply();
+  if(!force&&p.getInt("renderer",0)==3&&m.equals(p.getString("mode",""))&&bg.equals(p.getString("bg",""))&&tile.equals(p.getString("tile",""))&&text.equals(p.getString("text",""))&&accent.equals(p.getString("accent","")))return;
+  p.edit().putInt("renderer",3).putString("mode",m).putString("bg",bg).putString("tile",tile).putString("text",text).putString("accent",accent).apply();
   try{TaskWidgetProvider.refresh(c);}catch(Exception e){android.util.Log.e("FTWidgetTheme","Tasks refresh",e);}try{TravelCurrencyWidget.refresh(c);}catch(Exception e){android.util.Log.e("FTWidgetTheme","Currency refresh",e);}try{TravelDataHomeWidget.refresh(c);}catch(Exception e){android.util.Log.e("FTWidgetTheme","Data refresh",e);}try{QuickLogWidget.refresh(c);}catch(Exception e){android.util.Log.e("FTWidgetTheme","Quick log refresh",e);}
   android.appwidget.AppWidgetManager manager=android.appwidget.AppWidgetManager.getInstance(c);for(int id:manager.getAppWidgetIds(new android.content.ComponentName(c,HealthWidgetProvider.class)))HealthWidgetProvider.render(c,manager,id);
  }
