@@ -33,3 +33,4 @@ export async function endForegroundAllowance(){if(Capacitor.isNativePlatform())a
 export async function syncCurrencyWidget(snapshot){if(Capacitor.isNativePlatform())try{await travelNetwork.syncCurrencyWidget(snapshot)}catch{}}
 
 export async function refreshUsageWakeTimes(){await syncUsageWidget(readNetworkPrefs(localStorage));}
+if(typeof window!=="undefined")window.addEventListener("ft-measured-sleep-changed",()=>{refreshUsageWakeTimes().catch(()=>{})});
