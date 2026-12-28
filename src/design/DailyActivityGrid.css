@@ -348,3 +348,12 @@
 .intelligent-daily-grid .ft-daily-watch-pair .ft-watch-task-poster{max-height:100%;top:0;overflow:hidden;flex-shrink:1}
 @container(max-height:35px){.intelligent-daily-grid .ft-daily-watch-pair .ft-watch-task-poster{display:none}.intelligent-daily-grid .ft-daily-watch-pair .ft-watch-credit{display:none}}
 .intelligent-daily-grid .ft-daily-watch-pair .ft-watch-timed-bar{min-width:0}
+
+/* Shared appearance typography; optional details shrink before primary titles. */
+.intelligent-daily-grid .ft-daily-card-title,.intelligent-daily-grid .ft-daily-journey-heading b,.intelligent-daily-grid .ft-daily-sleep-title,.intelligent-daily-grid .ft-watch-timed-bar strong{font-size:calc(var(--ft-ui-body,14px)*.82)}
+.intelligent-daily-grid .ft-daily-card-start,.intelligent-daily-grid .ft-daily-card-end,.intelligent-daily-grid .ft-short-duration,.intelligent-daily-grid .ft-daily-journey-heading small,.intelligent-daily-grid .ft-watch-credit,.intelligent-daily-grid .ft-watch-duration{font-size:calc(var(--ft-ui-caption,12px)*.8)}
+.intelligent-daily-grid .ft-daily-timed-sleep .ft-sleep-meter{font-size:calc(var(--ft-ui-body,14px)*.8)}
+.ft-daily-journey-heading.compact-journey-heading{flex-direction:row;justify-content:flex-start;padding:1px 4px;gap:3px;white-space:nowrap}
+.ft-daily-journey-heading.compact-journey-heading b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(var(--ft-ui-caption,12px)*.85)}
+.ft-daily-journey-heading.compact-journey-heading svg{width:12px;height:12px}
+.ft-journey-photo{z-index:3;pointer-events:auto}
