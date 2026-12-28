@@ -451,10 +451,10 @@ import postcss from "postcss";
 test("journey and daily stylesheets parse as valid CSS before production build",()=>{for(const path of ["./DailyActivityGrid.css","./AdventureReview.css","./JourneyArrow.css"]){const content=readFileSync(new URL(path,import.meta.url),"utf8");assert.doesNotThrow(()=>postcss.parse(content),path);}});
 
 test("daily location editor receives the same photo and journal evidence as the full Journey Tidier",()=>{assert.match(dailyGridSource,/initialJourneyId=\{journeySelection\} healthData=\{healthData\} photos=\{attendancePhotos\} journalNotes=\{journalNotes\}/);assert.match(dailyGridSource,/photoAttendanceCards\(placed,attendancePhotos,people\)/);});
-test("landscape viewing art fits inside its timed bar in Daily view",()=>{assert.match(dailyGridSource,/watchVisualBounds\(c,at,cut,height\)/);assert.match(dailyGridSource,/--watch-poster-shift/);const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/\.ft-daily-watch-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);assert.match(css,/\.ft-watch-condensed-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);});
+test("landscape viewing art fits inside its timed bar in Daily view",()=>{assert.match(dailyGridSource,/watchVisualBounds\(c,at,cut,height,true\)/);assert.match(dailyGridSource,/--watch-poster-shift/);const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/\.ft-daily-watch-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);assert.match(css,/\.ft-watch-condensed-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);});
 
 test("Intelligent journey layout keeps same-hour activities and journey title independently visible",async()=>{
- const {planJourneyLayers,transportMode,photoIntersectsCards,dailyZoom}=await import("./dailyExperienceLayout.js");
+ const {planJourneyLayers,transportMode,photoIntersectsCards,dailyHourPixels}=await import("./dailyExperienceLayout.js");
  const train={id:"train",title:"Train to Manchester",event:{},visualStart:100,visualEnd:152};
  const sleep={id:"sleep",kind:"main-sleep",visualStart:100,visualEnd:152};
  const before=JSON.stringify([train,sleep]),layout=planJourneyLayers([train,sleep]);
@@ -464,8 +464,10 @@ test("Intelligent journey layout keeps same-hour activities and journey title in
  const long=planJourneyLayers([flight,film]);assert.equal(long.groups[0].header.width,100);assert.ok(long.groups[0].header.top>=192);assert.equal(long.positions.film.width,100);
  const partial=planJourneyLayers([train,{...sleep,visualStart:90}]);assert.equal(partial.groups.length,0);assert.equal(partial.placed.length,2);assert.notEqual(partial.placed[0].lane,partial.placed[1].lane);
  assert.equal(photoIntersectsCards([{y:126}],[train],p=>p.y),true);assert.equal(photoIntersectsCards([{y:300}],[train],p=>p.y),false);
- assert.equal(dailyZoom("78"),78);assert.equal(dailyZoom("broken"),52);
+ assert.equal(dailyHourPixels(),60);assert.equal(dailyHourPixels({fontFactor:1.25,densityFactor:1}),75);assert.equal(dailyHourPixels({fontFactor:1,densityFactor:.8}),57);
 });
 test("Intelligent layout applies one collision-safe photo rule and retains travel and classic views",()=>{
- assert.match(dailyGridSource,/planJourneyLayers\(visualCards/);assert.match(dailyGridSource,/!photoConflict&&experience.groups.length===0/);assert.match(dailyGridSource,/aria-label="Timeline zoom"/);assert.match(dailyGridSource,/expanded\|\|unfoldTravel\|\|protectSleep/);assert.match(dailyGridSource,/journeyLayout.parents.has\(c.id\)/);
+ assert.match(dailyGridSource,/planJourneyLayers\(visualCards/);assert.match(dailyGridSource,/!photoConflict&&experience.groups.length===0/);assert.doesNotMatch(dailyGridSource,/aria-label="Timeline zoom"/);assert.match(dailyGridSource,/dailyHourPixels\(p.scale\)\/60/);assert.match(dailyGridSource,/expanded\|\|unfoldTravel\|\|protectSleep/);assert.match(dailyGridSource,/journeyLayout.parents.has\(c.id\)/);
 });
+
+test("Film and photo share a full journey background with a compact header",async()=>{const {planJourneyLayers}=await import("./dailyExperienceLayout.js");const train={id:"train",title:"Train to Manchester",event:{},visualStart:0,visualEnd:60},film={id:"film",kind:"watch-task",visualStart:10,visualEnd:60},photo={key:"p",y:30},extra={key:"q",y:40};const plan=planJourneyLayers([train,film],{photos:[photo,extra],photoY:p=>p.y});assert.equal(plan.groups.length,1);const g=plan.groups[0];assert.equal(g.parent.visualStart,0);assert.equal(g.parent.visualEnd,60);assert.equal(g.header.compact,true);assert.equal(g.header.top,0);assert.equal(g.slots.length,1);assert.ok(g.slots[0].left+g.slots[0].width<=plan.positions.film.left);assert.ok(g.slots[0].top>=g.header.height);assert.ok(g.slots[0].top+g.slots[0].height<=60);assert.equal(plan.photoKeys.has("p"),true);assert.equal(plan.photoKeys.has("q"),false);});
