@@ -15,6 +15,16 @@ async function request(url,key,path,method="GET"){
  if(!res.ok)throw Error("Inbox request failed ("+res.status+"). Check connection settings.");
  return res.json();
 }
+// Reuse existing private inbox authentication without exposing the provider key.
+export async function requestFlightLookup(query){
+ let s=session;
+ if(!s.key&&secure()){const saved=await native.load();if(saved.configured)s={url:inboxOrigin(saved.url),key:saved.key,remember:true};}
+ if(!s.url||!s.key)throw Error("Connect your AI import inbox first.");
+ const res=await fetch(inboxOrigin(s.url)+"/inbox/flight-lookup",{method:"POST",headers:{Authorization:"Bearer "+s.key,"Content-Type":"application/json"},body:JSON.stringify(query),cache:"no-store",redirect:"error",credentials:"omit",signal:AbortSignal.timeout(20000)});
+ const result=await res.json().catch(()=>null);
+ if(!res.ok)throw Error(res.status===503?"Flight provider is not configured on your server.":res.status===404?"Update the private bridge before using flight lookup.":result?.error||"Flight lookup unavailable.");
+ return result;
+}
 export default function AIImportInbox({palette:p,onLoad,standalone=false,archiveReady=null,approvedId=null,approvedRaw="",onArchived,onReset}){
  const [url,setUrl]=useState(session.url),[key,setKey]=useState(session.key),[remember,setRemember]=useState(session.remember),[items,setItems]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[connected,setConnected]=useState(false),[config,setConfig]=useState(!session.url||!session.key),[setup,setSetup]=useState(false),[hash,setHash]=useState(""),[reveal,setReveal]=useState(false),[copied,setCopied]=useState(""),[restoring,setRestoring]=useState(true),[saved,setSaved]=useState(session.remember),[autoTick,setAutoTick]=useState(0);
  const locked=useRef(false),live=useRef(true),attempted=useRef(null),latest=useRef(null);

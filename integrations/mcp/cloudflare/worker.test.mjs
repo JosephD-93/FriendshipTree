@@ -54,3 +54,9 @@ test("Site submission is opt-in, separate from OAuth and inbox access, and queue
 
  }finally{db.close();}
 });
+
+test("Flight lookup is disabled without provider configuration and requires the existing private inbox key",async()=>{
+ const body=JSON.stringify({number:"CZ304",origin:"LHR",destination:"CAN",departure:"2026-12-26T22:00+00:00",arrival:"2026-12-27T17:45+08:00"});
+ const request=(token)=>call("/inbox/flight-lookup",{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body});
+ assert.equal((await request()).status,401);assert.equal((await request("wrong")).status,401);assert.equal((await request("test-only")).status,503);
+});
