@@ -16,12 +16,21 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name="TravelNetwork")
 public class TravelNetworkPlugin extends Plugin {
+ @PluginMethod public void setPolicy(PluginCall call){
+  TravelNetworkPolicy.set(getContext(),Boolean.TRUE.equals(call.getBoolean("wifiOnly",false)));call.resolve();
+ }
+ @PluginMethod public void allowOnce(PluginCall call){
+  String host=call.getString("host","");
+  if(!host.equals("*")&&!host.matches("(?i)[a-z0-9.-]{1,253}")){call.reject("Invalid network destination");return;}
+  TravelNetworkPolicy.grant(host);call.resolve();
+ }
+ @PluginMethod public void revoke(PluginCall call){TravelNetworkPolicy.revoke();call.resolve();}
  @PluginMethod public void status(PluginCall call){
   JSObject result=new JSObject();
   try{
    ConnectivityManager cm=(ConnectivityManager)getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
    NetworkCapabilities caps=cm.getNetworkCapabilities(cm.getActiveNetwork());
-   boolean online=caps!=null&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+   boolean online=caps!=null&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
    boolean wifi=online&&caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
    result.put("online",online);result.put("wifi",wifi);result.put("metered",cm.isActiveNetworkMetered());
    result.put("type",!online?"offline":wifi?"wifi":caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)?"mobile":"other");
