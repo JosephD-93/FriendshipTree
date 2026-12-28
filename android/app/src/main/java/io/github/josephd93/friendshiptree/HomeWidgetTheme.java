@@ -22,12 +22,12 @@ final class HomeWidgetTheme {
  static double lum(int c){double[] v={Color.red(c)/255.0,Color.green(c)/255.0,Color.blue(c)/255.0};for(int i=0;i<3;i++)v[i]=v[i]<=.04045?v[i]/12.92:Math.pow((v[i]+.055)/1.055,2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2];}
  static int readable(int ink,int base){double a=lum(ink),b=lum(base);if((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5)return ink;return b>.179?Color.BLACK:Color.WHITE;}
  static void tint(RemoteViews v,int id,int color){if(Build.VERSION.SDK_INT>=31)v.setColorStateList(id,"setBackgroundTintList",ColorStateList.valueOf(color));}
- static void root(Context c,RemoteViews v,int id){v.setInt(id,"setBackgroundColor",bg(c));}
+ static void root(Context c,RemoteViews v,int id){v.setInt(id,"setBackgroundColor",bg(c));tint(v,id,bg(c));}
  static void foreground(Context c,RemoteViews v,int... ids){for(int id:ids)v.setTextColor(id,text(c));}
  static void save(Context c,String mode,String bg,String tile,String text,String accent,boolean force){
   SharedPreferences p=prefs(c);String m="wallpaper".equals(mode)?"wallpaper":"app";
-  if(!force&&m.equals(p.getString("mode",""))&&bg.equals(p.getString("bg",""))&&tile.equals(p.getString("tile",""))&&text.equals(p.getString("text",""))&&accent.equals(p.getString("accent","")))return;
-  p.edit().putString("mode",m).putString("bg",bg).putString("tile",tile).putString("text",text).putString("accent",accent).apply();
+  if(!force&&p.getInt("renderer",0)==2&&m.equals(p.getString("mode",""))&&bg.equals(p.getString("bg",""))&&tile.equals(p.getString("tile",""))&&text.equals(p.getString("text",""))&&accent.equals(p.getString("accent","")))return;
+  p.edit().putInt("renderer",2).putString("mode",m).putString("bg",bg).putString("tile",tile).putString("text",text).putString("accent",accent).apply();
   try{TaskWidgetProvider.refresh(c);}catch(Exception e){android.util.Log.e("FTWidgetTheme","Tasks refresh",e);}try{TravelCurrencyWidget.refresh(c);}catch(Exception e){android.util.Log.e("FTWidgetTheme","Currency refresh",e);}try{TravelDataHomeWidget.refresh(c);}catch(Exception e){android.util.Log.e("FTWidgetTheme","Data refresh",e);}try{QuickLogWidget.refresh(c);}catch(Exception e){android.util.Log.e("FTWidgetTheme","Quick log refresh",e);}
   android.appwidget.AppWidgetManager manager=android.appwidget.AppWidgetManager.getInstance(c);for(int id:manager.getAppWidgetIds(new android.content.ComponentName(c,HealthWidgetProvider.class)))HealthWidgetProvider.render(c,manager,id);
  }
