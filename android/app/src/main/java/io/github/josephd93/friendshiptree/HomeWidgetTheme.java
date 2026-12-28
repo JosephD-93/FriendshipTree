@@ -1,0 +1,33 @@
+package io.github.josephd93.friendshiptree;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.os.Build;
+import android.widget.RemoteViews;
+
+// Shared palette for the task, currency, data and travel stack widgets.
+final class HomeWidgetTheme {
+ static SharedPreferences prefs(Context c){return c.getSharedPreferences("ft_home_widget_theme",0);}
+ static boolean wallpaper(Context c){return Build.VERSION.SDK_INT>=31&&"wallpaper".equals(prefs(c).getString("mode","app"));}
+ static boolean night(Context c){return (c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;}
+ static int app(Context c,String key,int fallback){try{return Color.parseColor(prefs(c).getString(key,""));}catch(Exception e){return fallback;}}
+ static int bg(Context c){return wallpaper(c)?c.getColor(night(c)?android.R.color.system_neutral1_900:android.R.color.system_neutral1_50):app(c,"bg",0xff142330);}
+ static int tile(Context c){return wallpaper(c)?c.getColor(night(c)?android.R.color.system_neutral2_800:android.R.color.system_neutral2_100):app(c,"tile",0xff223746);}
+ static int text(Context c){return wallpaper(c)?c.getColor(night(c)?android.R.color.system_neutral1_100:android.R.color.system_neutral1_900):app(c,"text",0xffe8f1f5);}
+ static int accent(Context c){return wallpaper(c)?c.getColor(night(c)?android.R.color.system_accent1_200:android.R.color.system_accent1_700):app(c,"accent",0xff43bfa5);}
+ static int muted(Context c){return blend(text(c),bg(c),0.30);}
+ static int blend(int a,int b,double t){return Color.rgb((int)(Color.red(a)*(1-t)+Color.red(b)*t),(int)(Color.green(a)*(1-t)+Color.green(b)*t),(int)(Color.blue(a)*(1-t)+Color.blue(b)*t));}
+ static double lum(int c){double[] v={Color.red(c)/255.0,Color.green(c)/255.0,Color.blue(c)/255.0};for(int i=0;i<3;i++)v[i]=v[i]<=.04045?v[i]/12.92:Math.pow((v[i]+.055)/1.055,2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2];}
+ static int readable(int ink,int base){double a=lum(ink),b=lum(base);if((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5)return ink;return b>.179?Color.BLACK:Color.WHITE;}
+ static void tint(RemoteViews v,int id,int color){if(Build.VERSION.SDK_INT>=31)v.setColorStateList(id,"setBackgroundTintList",ColorStateList.valueOf(color));}
+ static void root(Context c,RemoteViews v,int id){tint(v,id,bg(c));}
+ static void foreground(Context c,RemoteViews v,int... ids){for(int id:ids)v.setTextColor(id,text(c));}
+ static void save(Context c,String mode,String bg,String tile,String text,String accent){
+  SharedPreferences p=prefs(c);String m="wallpaper".equals(mode)?"wallpaper":"app";
+  if(m.equals(p.getString("mode",""))&&bg.equals(p.getString("bg",""))&&tile.equals(p.getString("tile",""))&&text.equals(p.getString("text",""))&&accent.equals(p.getString("accent","")))return;
+  p.edit().putString("mode",m).putString("bg",bg).putString("tile",tile).putString("text",text).putString("accent",accent).apply();
+  TaskWidgetProvider.refresh(c);TravelCurrencyWidget.refresh(c);TravelDataHomeWidget.refresh(c);
+ }
+}
