@@ -39,3 +39,19 @@ export function spinCurrency(amount,code,place,delta){
  if(!Number.isInteger(place)||place< -decimals||place>11||!Number.isInteger(delta))return wheelUnits(amount,code)/scale;
  return Math.max(0,Math.min(999999999999*scale+scale-1,wheelUnits(amount,code)+delta*step))/scale;
 }
+
+ // Approximate only the converted display; the edited amount and cached rate stay unchanged.
+export function displayCurrency(amount,code,exact=false){
+ const decimals=currencyDecimals(code);
+ if(amount==null||!Number.isFinite(amount)||amount<0)return {amount:null,decimals,approximate:false};
+ const highDenomination=["VND","IDR","KHR","LAK","IRR","UZS"].includes(code);
+ const threshold=highDenomination?100000:decimals===0?1000:100;
+ const step=!exact&&amount>=threshold?10**Math.max(0,Math.floor(Math.log10(amount))-2):10**(-decimals);
+ const shown=Math.round(amount/step)*step;
+ return {amount:Number(shown.toFixed(decimals)),decimals:step>=1?0:decimals,approximate:step>10**(-decimals)&&Math.abs(shown-amount)>1e-8};
+}
+export function fxFreshness(rate,now=Date.now()){
+ if(!rate?.updated||!Number.isFinite(rate.updated))return "red";
+ const age=Math.max(0,now-rate.updated),day=86400000;
+ return age<day?"green":age<7*day?"amber":"red";
+}
