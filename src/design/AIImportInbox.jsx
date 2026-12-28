@@ -60,7 +60,7 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
  const refresh=(automatic=false)=>run(async()=>{
   if(automatic===true&&!await automaticNetworkAllowed()){setNotice("Automatic refresh paused until Wi-Fi.");return;}
   const current=latest.current;if(current.config)return;
-  try{applyList(current.url,current.key,await fetchList(current.url,current.key));setAutoTick(v=>v+1);}catch(e){setConnected(false);throw e;}
+  try{applyList(current.url,current.key,await fetchList(current.url,current.key));setNotice("");setAutoTick(v=>v+1);}catch(e){setConnected(false);throw e;}
  });
  // Restore only when this inbox opens. No background polling or credential sync.
  useEffect(()=>{
