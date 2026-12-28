@@ -452,3 +452,20 @@ test("journey and daily stylesheets parse as valid CSS before production build",
 
 test("daily location editor receives the same photo and journal evidence as the full Journey Tidier",()=>{assert.match(dailyGridSource,/initialJourneyId=\{journeySelection\} healthData=\{healthData\} photos=\{attendancePhotos\} journalNotes=\{journalNotes\}/);assert.match(dailyGridSource,/photoAttendanceCards\(placed,attendancePhotos,people\)/);});
 test("landscape viewing art reserves visual space independently of the timed bar",()=>{assert.match(dailyGridSource,/watchVisualBounds\(c,at,cut,height\)/);assert.match(dailyGridSource,/--watch-poster-shift/);const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/\.ft-daily-watch-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);assert.match(css,/\.ft-watch-condensed-pair \.ft-watch-task-poster\{[^}]*aspect-ratio:16\/9/);});
+
+test("Intelligent journey layout keeps same-hour activities and journey title independently visible",async()=>{
+ const {planJourneyLayers,transportMode,photoIntersectsCards,dailyZoom}=await import("./dailyExperienceLayout.js");
+ const train={id:"train",title:"Train to Manchester",event:{},visualStart:100,visualEnd:152};
+ const sleep={id:"sleep",kind:"main-sleep",visualStart:100,visualEnd:152};
+ const before=JSON.stringify([train,sleep]),layout=planJourneyLayers([train,sleep]);
+ assert.equal(transportMode(train),"train");assert.equal(layout.groups.length,1);assert.equal(layout.groups[0].header.width,36);assert.equal(layout.positions.sleep.left,36);assert.equal(layout.positions.sleep.width,64);assert.equal(JSON.stringify([train,sleep]),before);
+ const flight={id:"flight",flight:{},visualStart:0,visualEnd:600};
+ const film={id:"film",kind:"watch-task",visualStart:140,visualEnd:192};
+ const long=planJourneyLayers([flight,film]);assert.equal(long.groups[0].header.width,100);assert.ok(long.groups[0].header.top>=192);assert.equal(long.positions.film.width,100);
+ const partial=planJourneyLayers([train,{...sleep,visualStart:90}]);assert.equal(partial.groups.length,0);assert.equal(partial.placed.length,2);assert.notEqual(partial.placed[0].lane,partial.placed[1].lane);
+ assert.equal(photoIntersectsCards([{y:126}],[train],p=>p.y),true);assert.equal(photoIntersectsCards([{y:300}],[train],p=>p.y),false);
+ assert.equal(dailyZoom("78"),78);assert.equal(dailyZoom("broken"),52);
+});
+test("Intelligent layout applies one collision-safe photo rule and retains travel and classic views",()=>{
+ assert.match(dailyGridSource,/planJourneyLayers\(visualCards/);assert.match(dailyGridSource,/!photoConflict&&experience.groups.length===0/);assert.match(dailyGridSource,/aria-label="Timeline zoom"/);assert.match(dailyGridSource,/expanded\|\|unfoldTravel\|\|protectSleep/);assert.match(dailyGridSource,/journeyLayout.parents.has\(c.id\)/);
+});
