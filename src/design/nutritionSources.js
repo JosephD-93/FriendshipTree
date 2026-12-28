@@ -1,3 +1,4 @@
+import {foregroundNetworkAllowed} from "./travelNetwork.js";
 import {productProfileFromText} from "./productPageNutrition.js";
 import {readOfflinePack} from "./offlineNutritionPack.js";
 import {Capacitor,CapacitorHttp} from "@capacitor/core";
@@ -26,6 +27,7 @@ function usdaRequest(url,key){
 }
 const UA="FriendshipTree/1.0 (https://github.com/JosephD-93/FriendshipTree)";
 async function get(url,asText=false,usdaPersonal=null){
+ if(!await foregroundNetworkAllowed(new URL(url).hostname))throw Error("Online nutrition paused. Use cached foods or allow foreground internet in Data usage settings.");
  const track=(status,headers)=>{if(usdaPersonal===null)return;const raw=headers?.get?headers.get("x-ratelimit-remaining"):Object.entries(headers||{}).find(([k])=>k.toLowerCase()==="x-ratelimit-remaining")?.[1];recordNutritionUsage(localStorage,usdaPersonal,{blocked:status===429,remaining:raw!=null&&String(raw).trim()!==""?Number(raw):null})};
  const headers={Accept:asText?"text/html,application/xhtml+xml":"application/json"};
  if(Capacitor.isNativePlatform()){
