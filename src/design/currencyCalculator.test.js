@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {parse} from "@babel/parser";
+import {currencyForZone,validateRate,readFx,writeFx,cachedFx,convertFx,dialStep,fetchFx} from "./currencyCalculator.js";
+const now=Date.parse("2026-12-28T00:00:00Z"),raw={base:"GBP",quote:"VND",date:"2026-12-24",rate:33000};
+test("Currency suggestions and instant bidirectional calculation",()=>{
+ assert.equal(currencyForZone("Asia/Ho_Chi_Minh"),"VND");
+ assert.equal(currencyForZone("Asia/Saigon"),"VND");
+ assert.equal(currencyForZone("Europe/London"),"GBP");
+ assert.equal(currencyForZone("Unknown"),null);
+ assert.equal(convertFx(330000,33000),10);
+ assert.equal(convertFx(10,33000,false),330000);
+ assert.equal(convertFx(10,undefined),null);
+ assert.equal(convertFx(-1,33000),null);
+ assert.equal(dialStep("VND"),10000);
+});
+test("Cached data retains source date and works in reverse; invalid response rejected",()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ const rate=validateRate(raw,"GBP","VND",now);
+ writeFx(storage,{base:"GBP",target:"VND",rates:{"GBP/VND":rate}});
+ const p=readFx(storage);assert.equal(p.rates["GBP/VND"].date,raw.date);
+ assert.equal(cachedFx(p.rates,"VND","GBP").rate,1/33000);
+ assert.equal(cachedFx(p.rates,"GBP","GBP").rate,1);
+ for(const invalid of [{...raw,rate:0},{...raw,rate:"33000"},{...raw,quote:"USD"},{...raw,date:"2099-12-24"}])assert.throws(()=>validateRate(invalid,"GBP","VND",now));
+});
+test("Refresh sends only validated currency codes to fixed HTTPS provider",async()=>{
+ const out=await fetchFx("GBP","VND",async(url,opts)=>{assert.equal(url,"https://api.frankfurter.dev/v2/rate/gbp/vnd");assert.equal(opts.credentials,"omit");assert.equal(opts.redirect,"error");return {ok:true,json:async()=>({...raw,date:"2020-12-24"})}});
+ assert.equal(out.rate,33000);
+ await assert.rejects(()=>fetchFx("../","VND",()=>{throw Error("must not fetch")}));
+ await assert.rejects(()=>fetchFx("GBP","VND",async()=>({ok:false,status:503})),/503/);
+});
+test("Calculator JSX is valid and wired into daily view",()=>{
+ const c=readFileSync(new URL("./CurrencyCalculator.jsx",import.meta.url),"utf8");parse(c,{sourceType:"module",plugins:["jsx"]});assert.match(c,/aria-label="Amount dial"/);assert.match(c,/Refresh exchange rate/);
+ assert.match(readFileSync(new URL("./DailyActivityGrid.jsx",import.meta.url),"utf8"),/<CurrencyCalculator palette=\{p\}/);
+});
