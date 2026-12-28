@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {parse} from "@babel/parser";
-import {currencyForZone,validateRate,readFx,writeFx,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals} from "./currencyCalculator.js";
+import {currencyForZone,validateRate,readFx,writeFx,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness} from "./currencyCalculator.js";
 const now=Date.parse("2026-12-28T00:00:00Z"),raw={base:"GBP",quote:"VND",date:"2026-12-24",rate:33000};
 test("Currency suggestions and instant bidirectional calculation",()=>{
  assert.equal(currencyForZone("Asia/Ho_Chi_Minh"),"VND");
@@ -47,4 +47,23 @@ test("Digit wheels adapt to travel currencies, carry, borrow and preserve minor 
  assert.equal(convertFx(spinCurrency(320000,"VND",4,1),33000),10);
  assert.equal(convertFx(spinCurrency(9,"GBP",0,1),33000,false),330000);
  assert.equal(wheelPlaces("GBP",123456).length,8);
+});
+
+test("Adaptive precision simplifies only display, and exact mode retains minor units",()=>{
+ assert.deepEqual(displayCurrency(12.345,"GBP"),{amount:12.35,decimals:2,approximate:false});
+ assert.deepEqual(displayCurrency(128.76,"GBP"),{amount:129,decimals:0,approximate:true});
+ assert.deepEqual(displayCurrency(1287.65,"GBP"),{amount:1290,decimals:0,approximate:true});
+ assert.deepEqual(displayCurrency(1287.65,"GBP",true),{amount:1287.65,decimals:2,approximate:false});
+ assert.deepEqual(displayCurrency(1234567,"VND"),{amount:1230000,decimals:0,approximate:true});
+ assert.equal(displayCurrency(12345,"VND").amount,12345);
+ assert.equal(convertFx(1234567,33000),1234567/33000);
+ assert.equal(displayCurrency(null,"GBP").amount,null);
+});
+test("Rate light tracks last successful refresh, not source date",()=>{
+ const day=86400000,rate={updated:now,date:"2026-12-24"};
+ assert.equal(fxFreshness(rate,now+day-1),"green");
+ assert.equal(fxFreshness(rate,now+day),"amber");
+ assert.equal(fxFreshness(rate,now+7*day-1),"amber");
+ assert.equal(fxFreshness(rate,now+7*day),"red");
+ assert.equal(fxFreshness(null,now),"red");
 });
