@@ -115,7 +115,7 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
     </DesignCard>
     <DesignCard palette={p} style={{marginTop:12}}>
       <strong>Display on this device</strong>
-      <p style={{fontSize:p.scale.caption,color:p.muted,margin:"6px 0"}}>Independent of your other devices. Applies to supported controls and cards; calendar time scale and map zoom stay separate.</p>
+      <p style={{fontSize:p.scale.caption,color:p.muted,margin:"6px 0"}}>Independent of your other devices. Text size and display density set a consistent Daily timeline spacing across dates; map zoom stays separate.</p>
       <div role="group" aria-label="Display density" style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,margin:"8px 0"}}>{["compact","balanced","spacious"].map(key=><button type="button" key={key} aria-pressed={d.density===key} onClick={()=>setDisplay({density:key})} style={{...button,flex:1,borderColor:d.density===key?p.accent:p.grid}}>{key[0].toUpperCase()+key.slice(1)}</button>)}</div>
       <label style={{display:"block",marginTop:12}}>Text size <span style={{float:"right"}}>{d.text}%</span><input type="range" min={90} max={125} step={5} value={d.text} onChange={e=>setDisplay({text:Number(e.target.value)})} style={{display:"block",width:"100%",accentColor:p.accent}}/></label>
       <div role="group" aria-label="Shape presets" style={{display:"flex",gap:S.spaceSmall,marginTop:12}}>{[["Flat",0],["Rounded",10],["Pill",20]].map(([label,r])=><button type="button" key={label} aria-pressed={label==="Pill"?d.shape==="pill":!d.shape&&d.rounding===r} style={{...button,flex:1,borderRadius:label==="Pill"?999:r}} onClick={()=>setDisplay({rounding:r,shape:label==="Pill"?"pill":null})}>{label}</button>)}</div>
