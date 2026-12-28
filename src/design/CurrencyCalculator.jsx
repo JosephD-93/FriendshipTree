@@ -1,4 +1,4 @@
-import {confirmNetworkDownload} from "./travelNetwork.js";
+import {confirmNetworkDownload,syncCurrencyWidget} from "./travelNetwork.js";
 import React,{useState,useEffect,useRef} from "react";
 import {RefreshCw,ChevronDown,ChevronUp,LocateFixed,Settings} from "lucide-react";
 import {readFx,writeFx,currencyForZone,currencyCodes,pairKey,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness,normaliseFxDisplay,preferredCurrencyDisplay,fxCurrencyColour,mutedCurrencyDigit} from "./currencyCalculator.js";
@@ -38,6 +38,8 @@ export default function CurrencyCalculator({palette:p,zone}){
  const currentZone=zone||Intl.DateTimeFormat().resolvedOptions().timeZone;
  const zoneInk=z=>{try{return zonedParts(clock,z).colour}catch{return p.accent}};
  const inkFor=(side,code)=>fxCurrencyColour(code,side,display,{theme:p.accent,timezone:zoneInk(side==="home"?"Europe/London":currentZone)});
+ const homeInk=inkFor("home",base),localInk=inkFor("local",target),nativeRate=rate?.rate??0,nativeUpdated=rate?.updated??0,nativeDate=rate?.date??"";
+ useEffect(()=>{if(zone&&zone!==Intl.DateTimeFormat().resolvedOptions().timeZone)return;syncCurrencyWidget({base,target,rate:String(nativeRate),updated:nativeUpdated,date:nativeDate,homeInk,localInk});},[base,target,nativeRate,nativeUpdated,nativeDate,homeInk,localInk,zone]);
  const freshness=fxFreshness(rate,clock),same=base===target;
  const color=same?p.muted:({green:"#36b96f",amber:"#e6ab37",red:"#e05b57"})[freshness];
  const status=same?"Same currency; no refresh needed":!rate?"No rate downloaded":freshness==="green"?"Updated within 24 hours":freshness==="amber"?"Updated within 7 days":"Rate older than 7 days";
