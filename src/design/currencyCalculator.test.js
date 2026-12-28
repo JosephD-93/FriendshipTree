@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {parse} from "@babel/parser";
-import {currencyForZone,validateRate,readFx,writeFx,cachedFx,convertFx,dialStep,fetchFx} from "./currencyCalculator.js";
+import {currencyForZone,validateRate,readFx,writeFx,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals} from "./currencyCalculator.js";
 const now=Date.parse("2026-12-28T00:00:00Z"),raw={base:"GBP",quote:"VND",date:"2026-12-24",rate:33000};
 test("Currency suggestions and instant bidirectional calculation",()=>{
  assert.equal(currencyForZone("Asia/Ho_Chi_Minh"),"VND");
@@ -31,6 +31,20 @@ test("Refresh sends only validated currency codes to fixed HTTPS provider",async
  await assert.rejects(()=>fetchFx("GBP","VND",async()=>({ok:false,status:503})),/503/);
 });
 test("Calculator JSX is valid and wired into daily view",()=>{
- const c=readFileSync(new URL("./CurrencyCalculator.jsx",import.meta.url),"utf8");parse(c,{sourceType:"module",plugins:["jsx"]});assert.match(c,/aria-label="Amount dial"/);assert.match(c,/Refresh exchange rate/);
+ const c=readFileSync(new URL("./CurrencyCalculator.jsx",import.meta.url),"utf8");parse(c,{sourceType:"module",plugins:["jsx"]});assert.match(c,/role="spinbutton"/);assert.match(c,/bank\("local",target\)/);assert.match(c,/bank\("home",base\)/);assert.match(c,/Refresh exchange rate/);
  assert.match(readFileSync(new URL("./DailyActivityGrid.jsx",import.meta.url),"utf8"),/<CurrencyCalculator palette=\{p\}/);
+});
+
+test("Digit wheels adapt to travel currencies, carry, borrow and preserve minor units",()=>{
+ assert.equal(currencyDecimals("VND"),0);assert.equal(currencyDecimals("GBP"),2);
+ assert.equal(wheelPlaces("VND").length,9);assert.equal(wheelPlaces("GBP").length,6);
+ assert.deepEqual(wheelPlaces("JPY").slice(-1),[0]);
+ assert.equal(wheelDigit(345000,"VND",4),4);
+ assert.equal(wheelDigit(12.35,"GBP",-2),5);
+ assert.equal(spinCurrency(99000,"VND",3,1),100000);
+ assert.equal(spinCurrency(10,"GBP",-2,-1),9.99);
+ assert.equal(spinCurrency(0,"GBP",0,-1),0);
+ assert.equal(convertFx(spinCurrency(320000,"VND",4,1),33000),10);
+ assert.equal(convertFx(spinCurrency(9,"GBP",0,1),33000,false),330000);
+ assert.equal(wheelPlaces("GBP",123456).length,8);
 });
