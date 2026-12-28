@@ -1,7 +1,7 @@
 import {confirmNetworkDownload,syncCurrencyWidget,syncWidgetTheme} from "./travelNetwork.js";
 import React,{useState,useEffect,useRef} from "react";
 import {RefreshCw,ChevronDown,ChevronUp,LocateFixed,Settings} from "lucide-react";
-import {readFx,writeFx,currencyForZone,currencyCodes,pairKey,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness,normaliseFxDisplay,preferredCurrencyDisplay,fxCurrencyColour,mutedCurrencyDigit} from "./currencyCalculator.js";
+import {readFx,writeFx,currencyForZone,currencyCodes,pairKey,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness,normaliseFxDisplay,preferredCurrencyDisplay,fxCurrencyColour,mutedCurrencyDigit,compactFxExample} from "./currencyCalculator.js";
 import {zonedParts} from "./travelTimeModel.js";
 const codes=currencyCodes();
 const name=code=>{try{return new Intl.DisplayNames(["en"],{type:"currency"}).of(code)}catch{return code}};
@@ -25,7 +25,7 @@ export default function CurrencyCalculator({palette:p,zone}){
  const [prefs,setPrefs]=useState(()=>readFx(localStorage)),[open,setOpen]=useState(false),[entry,setEntry]=useState({side:"local",amount:null}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [settingsOpen,setSettingsOpen]=useState(false),[clock,setClock]=useState(Date.now);
  const [widgetTheme,setWidgetTheme]=useState(()=>localStorage.getItem("ft_widget_theme_mode")==="wallpaper"?"wallpaper":"app");
- useEffect(()=>{localStorage.setItem("ft_widget_theme_mode",widgetTheme);syncWidgetTheme({mode:widgetTheme,bg:p.background,tile:p.surface,text:p.text,accent:p.accent});},[widgetTheme,p.background,p.surface,p.text,p.accent]);
+ useEffect(()=>{localStorage.setItem("ft_widget_theme_mode",widgetTheme);window.dispatchEvent(new Event("ft-widget-theme-changed"));syncWidgetTheme({mode:widgetTheme,bg:p.surface,tile:p.frame,text:p.text,accent:p.accent});},[widgetTheme,p.background,p.surface,p.text,p.accent]);
  const lock=useRef(false),live=useRef(true);
  useEffect(()=>{const tick=()=>setClock(Date.now());const timer=setInterval(tick,60000);window.addEventListener("focus",tick);return()=>{clearInterval(timer);window.removeEventListener("focus",tick)}},[]);
  useEffect(()=>{live.current=true;return()=>{live.current=false}},[]);
@@ -45,6 +45,7 @@ export default function CurrencyCalculator({palette:p,zone}){
  const freshness=fxFreshness(rate,clock),same=base===target;
  const color=same?p.muted:({green:"#36b96f",amber:"#e6ab37",red:"#e05b57"})[freshness];
  const status=same?"Same currency; no refresh needed":!rate?"No rate downloaded":freshness==="green"?"Updated within 24 hours":freshness==="amber"?"Updated within 7 days":"Rate older than 7 days";
+ const sample=compactFxExample(rate?.rate),compactMoney=(amount,code)=>new Intl.NumberFormat("en-GB",{style:"currency",currency:code,currencyDisplay:"narrowSymbol",minimumFractionDigits:0,maximumFractionDigits:currencyDecimals(code)}).format(amount);
  const selector=(side,code)=><select aria-label={side==="local"?"Local currency":"Home currency"} title={name(code)} value={code} style={{...button,border:0,minWidth:0,fontSize:12,padding:"2px 1px"}} onChange={e=>{update(side==="local"?{target:e.target.value}:{base:e.target.value});setOpen(true)}}>{codes.map(c=><option key={c} value={c}>{flag(c)} {c}</option>)}</select>;
  const bank=(side,code)=>{
  const amount=amountFor(entry,side),active=entry.side===side,shown=preferredCurrencyDisplay(amount,code,display,active),places=wheelPlaces(code,shown.amount).filter(place=>place>=-shown.decimals),tooLarge=shown.amount!=null&&shown.amount>=1e12;
@@ -56,7 +57,7 @@ export default function CurrencyCalculator({palette:p,zone}){
  return <section aria-label="Travel currency calculator" style={{margin:"0 10px 8px",border:"1px solid "+p.grid,borderRadius:10,background:p.surface,color:p.text,overflow:"hidden"}}>
  <div style={{display:"flex",alignItems:"center",gap:4,padding:5}}>
  <button type="button" style={{...button,border:0,width:30,height:30,flexShrink:0}} title={status+" · Tap to refresh"} aria-label={"Refresh exchange rate · "+status} disabled={busy||same} onClick={()=>refresh()}>{busy?<RefreshCw size={15} color={color}/>:<span aria-hidden style={{width:13,height:13,borderRadius:"50%",background:color,boxShadow:"0 0 6px "+color}}/>}</button>
- <button type="button" aria-label="Currency conversion" aria-expanded={open} onClick={()=>setOpen(v=>!v)} style={{...button,border:0,fontWeight:700,fontSize:12,minWidth:0}}>Currency</button>{selector("local",target)}<span aria-hidden>↔</span>{selector("home",base)}
+ {open?<><button type="button" aria-label="Currency conversion" aria-expanded={open} onClick={()=>setOpen(false)} style={{...button,border:0,fontWeight:700,fontSize:12,minWidth:0}}>Currency</button>{selector("local",target)}<span aria-hidden>↔</span>{selector("home",base)}</>:<button type="button" aria-label="Expand currency calculator" onClick={()=>setOpen(true)} style={{...button,flex:1,minWidth:0,border:0,justifyContent:"flex-start",fontWeight:700,fontSize:14,flexWrap:"wrap",columnGap:6}}>{sample?<><span style={{color:localInk}}>{compactMoney(sample.local,target)}</span><span style={{color:p.muted}}>{same?"=":"≈"}</span><span style={{color:homeInk}}>{compactMoney(sample.home,base)}</span></>:<span>{flag(target)} {target} ↔ {flag(base)} {base} · No rate</span>}</button>}
  <button type="button" aria-label="Currency calculator settings" aria-expanded={settingsOpen} style={{...button,marginLeft:"auto",border:0}} onClick={()=>{setSettingsOpen(v=>!v);setOpen(true)}}><Settings size={16}/></button>
  <button type="button" aria-label={open?"Collapse calculator":"Expand calculator"} aria-expanded={open} style={{...button,border:0}} onClick={()=>setOpen(v=>!v)}>{open?<ChevronUp size={15}/>:<ChevronDown size={15}/>}</button>
  </div>
