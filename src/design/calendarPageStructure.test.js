@@ -132,7 +132,7 @@ test("daily long press opens the shared activity editor without range dragging",
  const tools=readFileSync(new URL("./DailyPlannerTools.jsx",import.meta.url),"utf8");
  const css=readFileSync(new URL("./CalendarNavigation.css",import.meta.url),"utf8");
  assert.doesNotMatch(tools,/\["detection","Activity detection"/);assert.match(tools,/contents=\{journal,photos,tasks,settings/);assert.match(source,/automation:detectionPanel/);
- assert.match(source,/photoMode\?React.createElement\(CalendarPhotoView/);assert.match(source,/monthlyContentMode==="photos"\?\[\]:evs\[k\]/);assert.match(source,/captureDate/);
+ assert.match(source,/photoMode\?React.createElement\(CalendarPhotoView/);assert.match(source,/monthlyContentMode==="photos"\?\[\]:overviewOnDay\(k\)/);assert.match(source,/captureDate/);
  const nav=readFileSync(new URL("./CalendarNavigation.jsx",import.meta.url),"utf8");assert.match(nav,/ft-cal-month-photo-switch/);assert.match(source,/ft-photo-journal-view-toggle/);
  const importer=readFileSync(new URL("./CalendarPhotoImport.jsx",import.meta.url),"utf8");assert.match(importer,/jpegCaptureStamp/);assert.match(importer,/datetime-local/);
  });
@@ -150,7 +150,7 @@ test("daily long press opens the shared activity editor without range dragging",
  assert.match(dailyGridSource,/const sleepCard=\{[^\n]*title:mainSleep\?\.estimated\?"Sleep\*":mainSleep\?\.flightMins>0\?"Flight sleep":"Sleep"/);
  // Both views consume the same card title instead of independently choosing a label.
  assert.match(dailyGridSource,/visibleDailyCards\([^\n]*,sleepCard\]/);
- assert.match(dailyGridSource,/ft-condensed-title[^\n]*\{c\.title\}\{c\.kind==="main-sleep"/);
+ assert.match(dailyGridSource,/ft-condensed-title[^\n]*\{c\.title\}\{c\.continuesTo&&" ↓"\}\{c\.kind==="main-sleep"/);
  assert.match(dailyGridSource,/ft-daily-sleep-title[^\n]*<span>\{sleepCard\.title\}<\/span>/);
  assert.match(dailyGridSource,/This is not measured sleep/);
  });
@@ -471,3 +471,7 @@ test("Intelligent layout applies one collision-safe photo rule and retains trave
 });
 
 test("Film and photo share a full journey background with a compact header",async()=>{const {planJourneyLayers}=await import("./dailyExperienceLayout.js");const train={id:"train",title:"Train to Manchester",event:{},visualStart:0,visualEnd:60},film={id:"film",kind:"watch-task",visualStart:10,visualEnd:60},photo={key:"p",y:30},extra={key:"q",y:40};const plan=planJourneyLayers([train,film],{photos:[photo,extra],photoY:p=>p.y});assert.equal(plan.groups.length,1);const g=plan.groups[0];assert.equal(g.parent.visualStart,0);assert.equal(g.parent.visualEnd,60);assert.equal(g.header.compact,true);assert.equal(g.header.top,0);assert.equal(g.slots.length,1);assert.ok(g.slots[0].left+g.slots[0].width<=plan.positions.film.left);assert.ok(g.slots[0].top>=g.header.height);assert.ok(g.slots[0].top+g.slots[0].height<=60);assert.equal(plan.photoKeys.has("p"),true);assert.equal(plan.photoKeys.has("q"),false);});
+
+test("Overview slices retain original event identity and expose overnight continuation",async()=>{const {calendarEventsOnDay,continuationLabel}=await import("./eventEditor.js");const e={id:"a",date:"2026-12-31",endDate:"2027-01-02",startTime:"22:00",endTime:"02:00",title:"Journey"},index={"2026-12-31":[e]};const a=calendarEventsOnDay(index,"2026-12-31",[e]),b=calendarEventsOnDay(index,"2027-01-01",[e]),c=calendarEventsOnDay(index,"2027-01-02",[e]);assert.equal(a.length,1);assert.equal(a[0].endTime,"24:00");assert.equal(b[0].startTime,"00:00");assert.equal(b[0].endTime,"24:00");assert.equal(c[0].endTime,"02:00");assert.equal(c[0].id,e.id);assert.equal(continuationLabel(b[0]),"↑ Journey ↓");assert.equal(e.startTime,"22:00");assert.deepEqual(calendarEventsOnDay(index,"2027-01-03",[e]),[]);});
+test("Measured sleep is clipped to each civil day without counting the whole session twice",async()=>{const {sleepCalendarSlices}=await import("./calendarOverview.js");const s={start:"2026-12-28T22:30:00",end:"2026-12-29T06:30:00",state:"asleep"},a={"2026-12-29":[s]};const before=sleepCalendarSlices(a,"2026-12-28")[0],after=sleepCalendarSlices(a,"2026-12-29")[0];assert.equal(before.id,after.id);assert.equal(before.continuesTo,true);assert.equal(after.continuesFrom,true);assert.equal(before.mins,90);assert.equal(after.mins,390);assert.equal(before.end,1440);assert.equal(after.start,0);});
+test("Overview wiring keeps original daily records and uses shared continuation label",()=>{assert.match(source,/eventsForDay=monthlyContentMode==="photos"\?\[\]:overviewOnDay\(k\)/);assert.match(source,/overviewEvents:Object.fromEntries\(overviewWeekDates/);assert.match(source,/events:\[\.\.\.rawEventsOnDay\(date\)/);assert.match(dailyGridSource,/className=\{"ft-daily-timed-card adaptive-event"/);});
