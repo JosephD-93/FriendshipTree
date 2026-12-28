@@ -1,5 +1,6 @@
 import {useTravel,Flight,DeviceZoneSuggestion,ItineraryBooking,ItineraryIcon} from "./TravelImport.jsx";
 import {planExperiences,EXPERIENCE_LAYOUT_KEY,FLIGHT_DENSITY_KEY,flightDensity} from "./dailyExperienceLayout.js";
+import TravelDataWidget from "./TravelDataWidget.jsx";
 import CurrencyCalculator from "./CurrencyCalculator.jsx";
 import {DailyWeather,DailyWeatherRail,useDailyWeather} from "./DailyWeather.jsx";
 import {readHome} from "./mapPeople.js";
@@ -381,6 +382,7 @@ export default function DailyActivityGrid({day,palette:p,now,events=[],locationT
  <div style={{padding:"0 10px 8px",color:p.text}}><DailyReviewPanel key={day} selectedDay={day} compact tasks={locationTasks} events={events} people={people} calendarNow={now}/></div>
  <DailyWeather weather={weather} palette={p}/>
  <div style={{display:"flex",gap:6,alignItems:"center",justifyContent:"flex-end",padding:"0 10px 6px"}}><button type="button" style={{...btn(p),fontSize:11,color:experienceOn?p.accent:p.muted}} aria-pressed={experienceOn} onClick={()=>changeExperience(!experienceOn)}>{experienceOn?"Experiences":"Classic"}</button>{flightCards.length>0&&<select aria-label="Flight display detail" style={{...btn(p),fontSize:11}} value={density} onChange={e=>changeDensity(e.target.value)}><option value="necessary">Necessary</option><option value="important">Important</option><option value="all">All details</option></select>}</div>
+ <TravelDataWidget palette={p} day={day}/>
  <CurrencyCalculator palette={p} zone={day===now.date?Intl.DateTimeFormat().resolvedOptions().timeZone:axis?.stampAt(Math.min(axis.length-1,720))?.zone}/>
  {condensed&&moodLane&&<MoodDayList day={day} events={events} compact/>}
  {events.filter(e=>weekMinutes(e.startTime)===null).map((e,i)=><button data-ft-snow-surface key={e.id??i} style={{...btn(p),width:"100%"}} onClick={()=>open(e,null)}>{e.title} · All day</button>)}
