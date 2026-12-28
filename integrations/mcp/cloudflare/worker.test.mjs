@@ -60,3 +60,13 @@ test("Flight lookup is disabled without provider configuration and requires the 
  const request=(token)=>call("/inbox/flight-lookup",{method:"POST",headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},body});
  assert.equal((await request()).status,401);assert.equal((await request("wrong")).status,401);assert.equal((await request("test-only")).status,503);
 });
+
+test("Flight setup check is authenticated and returns configuration only",async()=>{
+ const path="/inbox/flight-provider";
+ assert.equal((await call(path)).status,401);
+ assert.equal((await call(path,{headers:{Authorization:"Bearer wrong"}})).status,401);
+ const auth={headers:{Authorization:"Bearer test-only"}};
+ const missing=await call(path,auth);assert.equal(missing.status,200);assert.deepEqual(await missing.json(),{provider:"FlightAware",configured:false});
+ const configured=await worker.fetch(new Request(base+path,auth),{...env,FLIGHTAWARE_API_KEY:"not-a-real-key"},{});
+ assert.equal(configured.status,200);assert.deepEqual(await configured.json(),{provider:"FlightAware",configured:true});
+});
