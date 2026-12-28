@@ -5,7 +5,8 @@ export function eventError(draft){
   if(!draft.title?.trim())return "Enter an event title.";
   const time=t=>typeof t==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   if(!time(draft.startTime)||!time(draft.endTime))return "Choose a start and end time.";
-  if(draft.endTime<=draft.startTime)return "End time must be after start time.";
+  if(draft.endDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(draft.endDate)||!draft.date||draft.endDate<draft.date))return "End date must be on or after start date.";
+  if((!draft.endDate||draft.endDate===draft.date)&&draft.endTime<=draft.startTime)return "End time must be after start time.";
   return "";
 }
 export function eventColourChoices(palette,existing){
@@ -38,4 +39,13 @@ export function groupRing(colors,fallback){
   if(!unique.length)return fallback;
   if(unique.length===1)return unique[0];
   return "conic-gradient("+unique.map((c,i)=>c+" "+(i*100/unique.length)+"% "+((i+1)*100/unique.length)+"%").join(", ")+")";
+}
+
+// A single stored event is clipped to each civil day without duplicating its identity.
+export function eventSliceForDay(event,day){
+ const first=event?.date,last=event?.endDate||first;
+ if(!first||!last||!day||day<first||day>last||!event.startTime||!event.endTime)return null;
+ const start=day===first?event.startTime:"00:00",end=day===last?event.endTime:"24:00";
+ if(end<=start)return null;
+ return {startTime:start,endTime:end,continuesFrom:day>first,continuesTo:day<last};
 }
