@@ -1,6 +1,7 @@
 import {WebStandardStreamableHTTPServerTransport} from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {createRemoteJWKSet,jwtVerify} from "jose";
 import {makeMcp} from "../tools.mjs";
+import {lookupFlight,validateFlightQuery} from "./flightLookup.mjs";
 import {createD1Inbox,validInboxKey} from "./store.mjs";
 const scope="imports:submit";
 const bearer=req=>/^Bearer ([^\s]+)$/i.exec(req.headers.get("Authorization")||"")?.[1]||"";
@@ -40,6 +41,14 @@ export default {
  if(origin)headers={"Access-Control-Allow-Origin":origin,"Vary":"Origin"};
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{...headers,"Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Authorization, Content-Type","Access-Control-Max-Age":"300"}});
  if(!await validInboxKey(bearer(req),env.INBOX_KEY_SHA256))return json(401,{error:"Inbox access denied"},headers);
+ if(path==="/inbox/flight-provider"&&req.method==="GET")return json(200,{provider:"FlightAware",configured:!!env.FLIGHTAWARE_API_KEY},headers);
+ if(path==="/inbox/flight-lookup"&&req.method==="POST"){
+ if(!env.FLIGHTAWARE_API_KEY)return json(503,{error:"Flight provider not configured"},headers);
+ if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get("Content-Type")||""))return json(415,{error:"JSON required"},headers);
+ const q=await limitedBody(req);if(!q||Object.keys(q).sort().join(",")!=="arrival,departure,destination,number,origin")return json(400,{error:"Invalid flight query"},headers);
+ try{validateFlightQuery(q);}catch(e){return json(400,{error:e.message},headers);}
+ try{return json(200,await lookupFlight(q,env.FLIGHTAWARE_API_KEY),headers);}catch{return json(502,{error:"Flight provider unavailable"},headers);}
+ }
  if(path==="/inbox"&&req.method==="GET")return json(200,{items:await inbox.list()},headers);
  const m=/^\/inbox\/([a-f0-9-]{36})(\/archive)?$/.exec(path);
  if(m&&req.method==="GET"&&!m[2]){const payload=await inbox.get(m[1]);return payload?json(200,{payload},headers):json(404,{error:"Import unavailable"},headers);}

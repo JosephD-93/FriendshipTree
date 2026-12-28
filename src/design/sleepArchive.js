@@ -38,7 +38,7 @@ export function archiveSleepSegments(archive={},segments=[]){
  return next;
 }
 export function readSleepArchive(storage){try{return JSON.parse(storage.getItem(SLEEP_ARCHIVE_KEY)||"{}")||{}}catch{return {}}}
-export function rememberSleep(storage,segments){const archive=archiveSleepSegments(readSleepArchive(storage),segments);try{storage.setItem(SLEEP_ARCHIVE_KEY,JSON.stringify(archive))}catch{}return archive;}
+export function rememberSleep(storage,segments){const archive=archiveSleepSegments(readSleepArchive(storage),segments);try{const encoded=JSON.stringify(archive);if(storage.getItem(SLEEP_ARCHIVE_KEY)!==encoded){storage.setItem(SLEEP_ARCHIVE_KEY,encoded);if(typeof window!=="undefined")window.dispatchEvent(new Event("ft-measured-sleep-changed"));}}catch{}return archive;}
 export function measuredSleepWindow(day,now=Date.now()){
  const start=new Date(day+"T12:00:00");start.setDate(start.getDate()-1);
  const end=new Date(day+"T23:59:59.999");return {startDate:start.toISOString(),endDate:new Date(Math.min(+end,now)).toISOString()};

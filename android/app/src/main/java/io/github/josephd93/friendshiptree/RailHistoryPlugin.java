@@ -52,6 +52,7 @@ public class RailHistoryPlugin extends Plugin {
     LocalDate day=LocalDate.parse(date),today=LocalDate.now(java.time.ZoneId.of("Europe/London"));if(day.isAfter(today)||(!search&&!day.isBefore(today))||day.isBefore(today.minusYears(1))){call.reject("Choose a historical date within the last year, before today.");return;}
     String days=day.getDayOfWeek().getValue()==6?"SATURDAY":day.getDayOfWeek().getValue()==7?"SUNDAY":"WEEKDAY";
     JSONObject body=new JSONObject().put("from_loc",from).put("to_loc",to).put("from_time",start.replace(":","")).put("to_time",end.replace(":","")).put("from_date",date).put("to_date",date).put("days",days).put("toc_filter",new JSONArray()).put("tolerance",new JSONArray().put("0"));
+    if(!TravelNetworkPolicy.foreground(getContext(),"api1.raildata.org.uk")){call.reject("Rail lookup paused. Allow foreground internet in Data usage settings.");return;}
     conn=(HttpURLConnection)new URL(ENDPOINT).openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(45000);conn.setRequestMethod("POST");conn.setRequestProperty("Content-Type","application/json");conn.setRequestProperty("Accept","application/json");conn.setRequestProperty("x-apikey",token);conn.setDoOutput(true);
     byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);conn.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=conn.getOutputStream()){out.write(bytes);}
     int status=conn.getResponseCode();
@@ -70,7 +71,8 @@ public class RailHistoryPlugin extends Plugin {
   worker.execute(()->{HttpURLConnection conn=null;try{
    String rid=call.getString("rid","");if(!rid.matches("[A-Za-z0-9]{1,16}")){call.reject("Invalid rail service identifier.");return;}
    String token=read();if(token.isEmpty()){call.reject("Set up your rail key first.");return;}
-   conn=(HttpURLConnection)new URL(ENDPOINT.replace("serviceMetrics","serviceDetails")).openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(20000);conn.setRequestMethod("POST");conn.setRequestProperty("Content-Type","application/json");conn.setRequestProperty("Accept","application/json");conn.setRequestProperty("x-apikey",token);conn.setDoOutput(true);
+   if(!TravelNetworkPolicy.foreground(getContext(),"api1.raildata.org.uk")){call.reject("Rail lookup paused. Allow foreground internet in Data usage settings.");return;}
+    conn=(HttpURLConnection)new URL(ENDPOINT.replace("serviceMetrics","serviceDetails")).openConnection();conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(15000);conn.setReadTimeout(20000);conn.setRequestMethod("POST");conn.setRequestProperty("Content-Type","application/json");conn.setRequestProperty("Accept","application/json");conn.setRequestProperty("x-apikey",token);conn.setDoOutput(true);
    byte[] bytes=new JSONObject().put("rid",rid).toString().getBytes(StandardCharsets.UTF_8);conn.setFixedLengthStreamingMode(bytes.length);try(OutputStream out=conn.getOutputStream()){out.write(bytes);}
    int status=conn.getResponseCode();if(status!=200){call.reject("Rail details returned HTTP "+status);return;}
    ByteArrayOutputStream buffer=new ByteArrayOutputStream();try(InputStream in=conn.getInputStream()){byte[] chunk=new byte[8192];int n;while((n=in.read(chunk))!=-1){if(buffer.size()+n>2*1024*1024)throw new IOException("Response too large");buffer.write(chunk,0,n);}}

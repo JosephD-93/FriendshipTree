@@ -1,3 +1,4 @@
+import {confirmNetworkDownload} from "./travelNetwork.js";
 import React,{useState,useRef} from "react";
 import {registerPlugin,CapacitorHttp} from "@capacitor/core";
 import GoogleHealthHistory from "./GoogleHealthHistory.jsx";
@@ -14,6 +15,7 @@ export default function GoogleHealthConnection(){
  const lock=useRef(false);
  async function connect(){
   if(lock.current)return;
+  if(!await confirmNetworkDownload("Connect Google Health","health.googleapis.com"))return;
   lock.current=true;setBusy(true);setStatus("");
   try{
    const {accessToken}=await auth.authorizeHealth();

@@ -88,7 +88,7 @@ final class PhotoUploadQueue {
     }
     static void schedule(Context c){
         if(!active(c,current(c)))return;
-        NetworkType type=prefs(c).getBoolean("wifi",true)?NetworkType.UNMETERED:NetworkType.CONNECTED;
+        NetworkType type=(TravelNetworkPolicy.enabled(c)||prefs(c).getBoolean("wifi",true))?NetworkType.UNMETERED:NetworkType.CONNECTED;
         WorkManager.getInstance(c).enqueueUniqueWork(WORK,ExistingWorkPolicy.KEEP,new OneTimeWorkRequest.Builder(PhotoUploadWorker.class)
             .setInputData(new Data.Builder().putString("session",current(c)).build())
             .setConstraints(new Constraints.Builder().setRequiredNetworkType(type).build())

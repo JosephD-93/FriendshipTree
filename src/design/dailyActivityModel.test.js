@@ -160,3 +160,23 @@ import {photoStackSections} from "./photoAttendance.js";
 test("photo Stack keeps dimension-specific cells, group connections and unplaced people",()=>{const nodes=[{id:"flower_social",type:"flower"},{id:"hub",type:"hub",label:"Friends"},{id:"a",type:"friend"},{id:"b",type:"friend"},{id:"c",type:"friend"}],links=[{source:"flower_social",target:"hub"},{source:"hub",target:"a"}],positions={"social:hub":{row:1,col:0},"social:a":{row:2,col:3},"knowledge:b":{row:1,col:2}};const result=photoStackSections(nodes,links,positions);assert.deepEqual(result.map(s=>s.id),["social","knowledge","other"]);assert.deepEqual(result[0].cells.map(c=>[c.person.id,c.row,c.col]),[["hub",1,0],["a",2,3]]);assert.equal(result[0].links.length,1);assert.equal(result[1].cells[0].person.id,"b");});
 
 test("correcting a received photo moves attendance to the intended event without changing original capture or planned attendees",()=>{const people=[{id:"a",type:"friend"}],photo={key:"p",sourceType:"daily-journal",captureDate:"2026-12-18T10:30",date:"2026-12-18T20:15",journalTimeSource:"manual",taggedNodeIds:["a"]},cards=[{id:"morning",start:600,end:660,event:{peopleIds:[]}},{id:"evening",start:1200,end:1260,event:{peopleIds:[]}}];const result=photoAttendanceCards(cards,[photo],people);assert.deepEqual(result[0].event.peopleIds,[]);assert.deepEqual(result[1].event.peopleIds,["a"]);assert.deepEqual(cards[1].event.peopleIds,[]);assert.equal(photo.captureDate,"2026-12-18T10:30");assert.deepEqual(photoAttendanceCards(cards,[{...photo,taggedNodeIds:[]}],people),cards);});
+
+test("Experience trial nests contained cards, never partial overlaps, and does not lose photos",async()=>{
+ const {planExperiences,flightDensity}=await import("./dailyExperienceLayout.js");
+ const parent={id:"main",title:"Christmas dinner",event:{},visualStart:0,visualEnd:250};
+ const child={id:"game",event:{},visualStart:70,visualEnd:120};
+ const photo={key:"p",y:145},outside={key:"q",y:300};
+ const result=planExperiences([parent,child],[photo,outside],p=>p.y);
+ assert.equal(result.parents.has("main"),true);assert.equal(result.positions.game.left,36);
+ assert.equal(result.photoKeys.has("p"),true);assert.equal(result.photoKeys.has("q"),false);
+ assert.equal(planExperiences([parent,{...child,visualEnd:300}],[photo],p=>p.y).groups.length,0);
+ assert.equal(planExperiences([parent,child],[photo],p=>p.y,{enabled:false}).groups.length,0);
+ assert.equal(flightDensity("bad"),"important");
+});
+test("Only connected flight legs form a visual journey container",async()=>{
+ const {planExperiences}=await import("./dailyExperienceLayout.js");
+ const a={id:"a",visualStart:0,visualEnd:80,flight:{origin:"MAN",destination:"LHR",startMs:0,endMs:3600000}};
+ const b={id:"b",visualStart:140,visualEnd:240,flight:{origin:"LHR",destination:"CAN",startMs:7200000,endMs:36000000}};
+ const result=planExperiences([a,b],[],p=>p.y);assert.equal(result.groups.length,1);assert.equal(result.groups[0].flightGroup,true);assert.equal(result.parents.size,0);
+ assert.equal(planExperiences([a,{...b,flight:{...b.flight,origin:"LGW"}}],[],p=>p.y).groups.length,0);
+});

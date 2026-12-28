@@ -61,7 +61,7 @@ export function normaliseRecord(raw){
  // Until arrival is recorded, a departure delay shifts the projected arrival by the same amount.
  const endMs=actualArrival?instant(actualArrival,arrivalZone):scheduledEnd+(startMs-scheduledStart);
  if(endMs<=startMs||endMs-startMs>48*HOUR)throw Error("Updated flight duration must be positive and no more than 48 hours.");
- return {type:"flight",id:"flight:"+number+":"+scheduledStart,number,origin,destination,departure,arrival,departureZone,arrivalZone,startMs,endMs,terminal:clean(raw.terminal,40),seat:clean(raw.seat,20),notes:clean(raw.notes,300),...(actualDeparture?{actualDeparture}:{}),...(actualArrival?{actualArrival}:{})};
+ return {type:"flight",id:"flight:"+number+":"+scheduledStart,number,origin,destination,departure,arrival,departureZone,arrivalZone,startMs,endMs,terminal:clean(raw.terminal,40),seat:clean(raw.seat,20),notes:clean(raw.notes,300),...(actualDeparture?{actualDeparture}:{}),...(actualArrival?{actualArrival}:{}),...((actualDeparture||actualArrival)&&clean(raw.actualSource,200)?{actualSource:clean(raw.actualSource,200)}:{})};
 }
 export function parseTravelImport(text){
  if(typeof text!=="string"||text.length>250000)throw Error("Import is too large.");
@@ -71,9 +71,32 @@ export function parseTravelImport(text){
  for(const row of rows){if(ids.has(row.id))throw Error("Duplicate record in file: "+row.id);ids.add(row.id)}
  return rows;
 }
+export function flightDiscrepancies(row,now=Date.now()){
+ const dep=row.actualDeparture?Math.round((Date.parse(row.actualDeparture)-Date.parse(row.departure))/MIN):null;
+ const arr=row.actualArrival?Math.round((Date.parse(row.actualArrival)-Date.parse(row.arrival))/MIN):null;
+ return {departureMinutes:dep,arrivalMinutes:arr,departureUnconfirmed:dep===null&&now>Date.parse(row.departure)+15*MIN,arrivalUnconfirmed:arr===null&&now>row.endMs+15*MIN};
+}
 export function planTravelImport(existing,incoming){
  const byId=new Map(existing.map(r=>[r.id,r]));
- return incoming.map(row=>({row,status:!byId.has(row.id)?"new":JSON.stringify(byId.get(row.id))===JSON.stringify(row)?"duplicate":"conflict"}));
+ return incoming.map(row=>{
+  const current=byId.get(row.id);
+  if(!current)return {row,status:"new"};
+  if(JSON.stringify(current)===JSON.stringify(row))return {row,status:"duplicate"};
+  // Only sourced actual times may update a matching original booking. Preserve local notes,
+  // seat, terminal and previously verified actual times not supplied in the new report.
+  if(row.type==="flight"&&current.type==="flight"&&row.actualSource&&
+    ["number","origin","destination","departure","arrival","departureZone","arrivalZone"].every(k=>current[k]===row[k])&&
+    (!row.actualDeparture||!current.actualDeparture||Date.parse(row.actualDeparture)===Date.parse(current.actualDeparture))&&
+    (!row.actualArrival||!current.actualArrival||Date.parse(row.actualArrival)===Date.parse(current.actualArrival))){
+    try{
+      const updated=normaliseRecord({...current,actualDeparture:row.actualDeparture||current.actualDeparture,actualArrival:row.actualArrival||current.actualArrival,actualSource:row.actualSource});
+      // Exact matching actual instants count as already applied, regardless of local metadata/source.
+      if((!row.actualDeparture||Date.parse(current.actualDeparture)===Date.parse(row.actualDeparture))&&(!row.actualArrival||Date.parse(current.actualArrival)===Date.parse(row.actualArrival))&&(row.actualDeparture||row.actualArrival))return {row,status:"duplicate"};
+      if((row.actualDeparture||row.actualArrival)&&JSON.stringify(updated)!==JSON.stringify(current))return {row,status:"update",previous:current,updated};
+    }catch{}
+  }
+  return {row,status:"conflict"};
+ });
 }
 export function readTravelRecords(storage=localStorage){
  const value=storage.getItem(TRAVEL_KEY);if(value===null)return [];
@@ -163,6 +186,6 @@ export function updateFlightTimes(rows,expected,actualDeparture,actualArrival){
  const current=rows.find(r=>r.id===expected.id);
  if(!current||JSON.stringify(current)!==JSON.stringify(expected))throw Error("Flight changed on another device. Reopen the details and try again.");
  if(current.type!=="flight")throw Error("Not a flight.");
- const updated=normaliseRecord({...current,actualDeparture:localFlightInstant(actualDeparture,current.departureZone),actualArrival:localFlightInstant(actualArrival,current.arrivalZone)});
+ const updated=normaliseRecord({...current,actualDeparture:localFlightInstant(actualDeparture,current.departureZone),actualArrival:localFlightInstant(actualArrival,current.arrivalZone),actualSource:"Manually confirmed"});
  return rows.map(r=>r.id===updated.id?updated:r);
 }

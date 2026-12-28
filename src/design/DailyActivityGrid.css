@@ -276,3 +276,17 @@
 
 /* Match shared theme density/text settings in exercise and swimming dialogs, including portals. */
 .ft-swimming-details{font-size:var(--ft-ui-body,14px);padding:var(--ft-ui-space-large,12px);max-width:100%;max-height:calc(100dvh - 24px)}.ft-swimming-details small{font-size:var(--ft-ui-caption,11px)}.ft-swim-section,.ft-swim-calendar,.ft-swim-heart,.ft-swim-source{padding:var(--ft-ui-space,8px);min-width:0}.ft-swim-row>strong,.ft-swim-row>span{min-width:0;overflow-wrap:anywhere}.ft-swimming-details .ft-swim-row{flex-wrap:wrap}.ft-swim-metrics b,.ft-swim-performance-grid b{font-size:var(--ft-ui-heading,18px);overflow-wrap:anywhere}.ft-swim-metrics>div{min-width:0}.ft-swim-length-number{font-size:11px}.ft-swim-length-chart .ft-swim-length-fill>span{font-size:10px}.ft-swimming-details .ft-swim-heart:has(.ft-swim-heart-pill){padding:0}@media(prefers-reduced-motion:reduce){.ft-swimming-details *,.ft-workout-details *{animation-duration:0.01ms!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}
+
+/* Trial experience projection uses the same vertical timeline coordinates. */
+.ft-daily-experience{position:absolute;left:0;right:0;box-sizing:border-box;border:2px solid;border-radius:12px;overflow:hidden;pointer-events:none}
+.ft-experience-heading{display:grid;gap:3px;padding:5px;box-sizing:border-box;max-height:58px;overflow:hidden;pointer-events:auto}
+.ft-experience-heading>button{font:inherit;font-size:12px;font-weight:700;text-align:left;background:transparent;color:inherit;border:0;padding:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;cursor:pointer}
+.ft-experience-heading>button.ft-experience-confirm{position:absolute;left:4px;bottom:4px;z-index:2;width:22px;height:22px;border-radius:5px;background:#0006;display:grid;place-items:center}
+.ft-experience-people{display:flex;align-items:center;padding-left:2px;min-width:0}
+.ft-experience-people>span{width:18px;height:18px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center;overflow:hidden;background:#263747;font-size:9px;color:white;margin-left:-2px;flex-shrink:0}
+.ft-experience-people img{width:100%;height:100%;object-fit:cover}
+.ft-experience-photo{position:absolute;box-sizing:border-box;z-index:1;overflow:hidden;border-radius:9px;touch-action:pan-y}
+.ft-experience-photo .ft-cal-photo-tile{box-sizing:border-box;position:relative;padding:0;border-radius:9px;overflow:hidden}
+.ft-experience-photo img{width:100%;height:100%;object-fit:cover}
+.ft-daily-editor-layout.flight-docked{grid-template-columns:minmax(0,1fr) minmax(220px, min(34%,340px));align-items:start}
+.ft-flight-docked-panel{position:sticky;top:0;min-width:0}

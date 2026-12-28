@@ -8,6 +8,7 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import App from './App.jsx';
 import {useExerciseControlsImport} from './design/exerciseControls.js';
 import {ProtectedSymptomShortcut} from './design/SymptomDaily.jsx';
+import {initialiseNetworkPolicy} from './design/travelNetwork.js';
 import {installLocationRecorder} from './design/locationRecorder.js';
 import {installLocationInference} from './design/locationInferenceStore.js';
 import {applyPendingRestore} from './services/restoreJournal.js';
@@ -119,6 +120,7 @@ async function boot(){
     const message=await applyPendingRestore();
     if(message)window.alert(message);
     if(Capacitor.isNativePlatform()){try{await hydrateDrinkPresets(localStorage,Preferences)}catch(error){console.warn("Drink preset protection unavailable",error)}}
+    try{await initialiseNetworkPolicy()}catch(error){console.warn('Native data policy unavailable',error)}
     installLocationRecorder();installLocationInference();
     ReactDOM.createRoot(root).render(<FriendshipTreeRoot />);
     confirmAppReady();
