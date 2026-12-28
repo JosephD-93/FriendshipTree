@@ -8,7 +8,7 @@ function DigitWheel({digit,place,code,onSpin,p,active,missing}){
  const drag=useRef(null),node=useRef(null),callback=useRef(onSpin);callback.current=onSpin;
  useEffect(()=>{const el=node.current;const wheel=e=>{e.preventDefault();if(e.deltaY)callback.current(e.deltaY<0?1:-1)};el.addEventListener("wheel",wheel,{passive:false});return()=>el.removeEventListener("wheel",wheel)},[]);
  const move=e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;const steps=Math.trunc((d.y-e.clientY)/14);if(steps){d.moved=true;d.y-=steps*14;onSpin(steps)}};
- const end=e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;drag.current=null;if(!d.moved){const r=e.currentTarget.getBoundingClientRect();onSpin(e.clientY<r.top+r.height/2?1:-1)}};
+ const end=e=>{const d=drag.current;if(!d||d.id!==e.pointerId)return;drag.current=null;if(!d.moved){const r=e.currentTarget.getBoundingClientRect();onSpin(e.clientY<r.top+r.height/2?-1:1)}};
  return <button ref={node} type="button" role="spinbutton" aria-label={code+" digit "+(place>=0?"10 to power "+place:"decimal place "+(-place))} aria-valuemin={0} aria-valuemax={9} aria-valuenow={digit} aria-valuetext={missing?"No rate; edit to enter amount":String(digit)}
  onPointerDown={e=>{if(e.button!==0)return;drag.current={id:e.pointerId,y:e.clientY,moved:false};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={move} onPointerUp={end} onPointerCancel={()=>{drag.current=null}} onLostPointerCapture={()=>{drag.current=null}}
  onKeyDown={e=>{if(["ArrowUp","ArrowDown","Enter"," "].includes(e.key)){e.preventDefault();onSpin(e.key==="ArrowDown"?-1:1)}}} onClick={e=>{if(e.detail===0)onSpin(1)}}
@@ -28,7 +28,7 @@ export default function CurrencyCalculator({palette:p,zone}){
  const bank=(side,code)=>{
  const amount=amountFor(entry,side),places=wheelPlaces(code,amount),active=entry.side===side,tooLarge=amount!=null&&amount>=1e12;
  return <div style={{display:"flex",alignItems:"center",gap:4,minWidth:0}}><select aria-label={side==="local"?"Local currency":"Home currency"} title={name(code)} value={code} style={{...button,width:65,flexShrink:0,fontSize:12,padding:"4px 1px"}} onChange={e=>update(side==="local"?{target:e.target.value}:{base:e.target.value})}>{codes.map(c=><option key={c} value={c}>{c}</option>)}</select>
- <div style={{flex:1,minWidth:0,overflowX:"auto",display:"flex",justifyContent:"flex-end"}}><div style={{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:2,minWidth:"min-content"}}>
+ <div style={{flex:1,minWidth:0,overflowX:"auto",display:"flex"}}><div style={{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:2,minWidth:"min-content",marginLeft:"auto"}}>
  {tooLarge?<strong>{format(amount,code)}</strong>:places.map(place=><React.Fragment key={place}>{place===-1&&<span aria-hidden>.</span>}{place>=0&&place!==places[0]&&(place+1)%3===0&&<span aria-hidden style={{fontSize:9,color:p.muted}}>,</span>}<DigitWheel digit={wheelDigit(amount,code,place)} place={place} code={code} missing={amount==null} active={active} p={p} onSpin={delta=>setEntry(old=>({side,amount:spinCurrency(amountFor(old,side)??0,code,place,delta)}))}/></React.Fragment>)}
  </div></div></div>};
  return <section aria-label="Travel currency calculator" style={{margin:"0 10px 8px",border:"1px solid "+p.grid,borderRadius:10,background:p.surface,color:p.text,overflow:"hidden"}}>
