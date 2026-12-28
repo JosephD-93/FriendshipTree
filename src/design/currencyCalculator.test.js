@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {parse} from "@babel/parser";
-import {currencyForZone,validateRate,readFx,writeFx,cachedFx,convertFx,dialStep,fetchFx} from "./currencyCalculator.js";
+import {currencyForZone,validateRate,readFx,writeFx,cachedFx,convertFx,dialStep,fetchFx,wheelPlaces,wheelDigit,spinCurrency,currencyDecimals,displayCurrency,fxFreshness,normaliseFxDisplay,preferredCurrencyDisplay,fxCurrencyColour} from "./currencyCalculator.js";
 const now=Date.parse("2026-12-28T00:00:00Z"),raw={base:"GBP",quote:"VND",date:"2026-12-24",rate:33000};
 test("Currency suggestions and instant bidirectional calculation",()=>{
  assert.equal(currencyForZone("Asia/Ho_Chi_Minh"),"VND");
@@ -31,6 +31,52 @@ test("Refresh sends only validated currency codes to fixed HTTPS provider",async
  await assert.rejects(()=>fetchFx("GBP","VND",async()=>({ok:false,status:503})),/503/);
 });
 test("Calculator JSX is valid and wired into daily view",()=>{
- const c=readFileSync(new URL("./CurrencyCalculator.jsx",import.meta.url),"utf8");parse(c,{sourceType:"module",plugins:["jsx"]});assert.match(c,/aria-label="Amount dial"/);assert.match(c,/Refresh exchange rate/);
+ const c=readFileSync(new URL("./CurrencyCalculator.jsx",import.meta.url),"utf8");parse(c,{sourceType:"module",plugins:["jsx"]});assert.match(c,/role="spinbutton"/);assert.match(c,/bank\("local",target\)/);assert.match(c,/bank\("home",base\)/);assert.match(c,/Refresh exchange rate/);
  assert.match(readFileSync(new URL("./DailyActivityGrid.jsx",import.meta.url),"utf8"),/<CurrencyCalculator palette=\{p\}/);
+});
+
+test("Digit wheels adapt to travel currencies, carry, borrow and preserve minor units",()=>{
+ assert.equal(currencyDecimals("VND"),0);assert.equal(currencyDecimals("GBP"),2);
+ assert.equal(wheelPlaces("VND").length,9);assert.equal(wheelPlaces("GBP").length,6);
+ assert.deepEqual(wheelPlaces("JPY").slice(-1),[0]);
+ assert.equal(wheelDigit(345000,"VND",4),4);
+ assert.equal(wheelDigit(12.35,"GBP",-2),5);
+ assert.equal(spinCurrency(99000,"VND",3,1),100000);
+ assert.equal(spinCurrency(10,"GBP",-2,-1),9.99);
+ assert.equal(spinCurrency(0,"GBP",0,-1),0);
+ assert.equal(convertFx(spinCurrency(320000,"VND",4,1),33000),10);
+ assert.equal(convertFx(spinCurrency(9,"GBP",0,1),33000,false),330000);
+ assert.equal(wheelPlaces("GBP",123456).length,8);
+});
+
+test("Adaptive precision simplifies only display, and exact mode retains minor units",()=>{
+ assert.deepEqual(displayCurrency(12.345,"GBP"),{amount:12.35,decimals:2,approximate:false});
+ assert.deepEqual(displayCurrency(128.76,"GBP"),{amount:129,decimals:0,approximate:true});
+ assert.deepEqual(displayCurrency(1287.65,"GBP"),{amount:1290,decimals:0,approximate:true});
+ assert.deepEqual(displayCurrency(1287.65,"GBP",true),{amount:1287.65,decimals:2,approximate:false});
+ assert.deepEqual(displayCurrency(1234567,"VND"),{amount:1230000,decimals:0,approximate:true});
+ assert.equal(displayCurrency(12345,"VND").amount,12345);
+ assert.equal(convertFx(1234567,33000),1234567/33000);
+ assert.equal(displayCurrency(null,"GBP").amount,null);
+});
+test("Rate light tracks last successful refresh, not source date",()=>{
+ const day=86400000,rate={updated:now,date:"2026-12-24"};
+ assert.equal(fxFreshness(rate,now+day-1),"green");
+ assert.equal(fxFreshness(rate,now+day),"amber");
+ assert.equal(fxFreshness(rate,now+7*day-1),"amber");
+ assert.equal(fxFreshness(rate,now+7*day),"red");
+ assert.equal(fxFreshness(null,now),"red");
+});
+
+test("Personal rounding examples, exact input and per-currency colours",()=>{
+ const prefs=normaliseFxDisplay({rounding:"balanced",byCode:{GBP:{steps:{medium:5},mode:"custom",colour:"#123456"},VND:{mode:"country"}}});
+ assert.equal(preferredCurrencyDisplay(128.76,"GBP",prefs).amount,130);
+ assert.equal(preferredCurrencyDisplay(128.76,"GBP",prefs,true).amount,128.76);
+ assert.equal(preferredCurrencyDisplay(128.76,"GBP",{rounding:"exact"}).amount,128.76);
+ assert.equal(fxCurrencyColour("GBP","home",prefs,{theme:"#00ff00",timezone:"#0000ff"}),"#123456");
+ assert.equal(fxCurrencyColour("VND","local",prefs,{theme:"#00ff00",timezone:"#0000ff"}),"#e34c4c");
+ assert.equal(fxCurrencyColour("VND","local",{}, {theme:"#00ff00",timezone:"#0000ff"}),"#0000ff");
+ const data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ writeFx(storage,{base:"GBP",target:"VND",rates:{},display:prefs});
+ assert.deepEqual(readFx(storage).display,prefs);
 });
