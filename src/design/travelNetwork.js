@@ -17,8 +17,9 @@ export async function foregroundNetworkAllowed(host){
 }
 export async function confirmNetworkDownload(label,host="*"){
  if(await automaticNetworkAllowed())return true;
- if(!window.confirm(label+" using mobile or an unverified network? "+(host==="*"?"Foreground network requests":"Requests to "+host)+" will be allowed for two minutes. Automatic background backups remain paused."))return false;
- if(Capacitor.isNativePlatform())try{await travelNetwork.allowOnce({host});}catch{throw Error("Could not enable the temporary network allowance.");}
+ const hosts=Array.isArray(host)?host:[host];
+ if(!window.confirm(label+" using mobile or an unverified network? "+(hosts.includes("*")?"Foreground network requests":"Requests to "+hosts.join(", "))+" will be allowed for two minutes. Automatic background backups remain paused."))return false;
+ if(Capacitor.isNativePlatform())try{for(const host of hosts)await travelNetwork.allowOnce({host});}catch{throw Error("Could not enable the temporary network allowance.");}
  return true;
 }
 export async function allowForegroundTemporarily(){return confirmNetworkDownload("Temporarily allow foreground online actions","*");}
