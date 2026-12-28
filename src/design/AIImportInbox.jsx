@@ -15,6 +15,17 @@ async function request(url,key,path,method="GET"){
  if(!res.ok)throw Error("Inbox request failed ("+res.status+"). Check connection settings.");
  return res.json();
 }
+// Check bridge configuration without contacting or charging the provider.
+export async function requestFlightProviderStatus(){
+ let s=session;
+ if(!s.key&&secure()){const saved=await native.load();if(saved.configured)s={url:inboxOrigin(saved.url),key:saved.key,remember:true};}
+ if(!s.url||!s.key)throw Error("Connect your AI import inbox first.");
+ const res=await fetch(inboxOrigin(s.url)+"/inbox/flight-provider",{headers:{Authorization:"Bearer "+s.key},cache:"no-store",redirect:"error",credentials:"omit",signal:AbortSignal.timeout(15000)});
+ if(!res.ok)throw Error(res.status===404?"Update the private bridge before testing flight setup.":res.status===401?"Check your private inbox connection.":"Flight setup check failed.");
+ const result=await res.json();
+ if(result?.provider!=="FlightAware"||typeof result.configured!=="boolean")throw Error("Unexpected bridge response.");
+ return result;
+}
 // Reuse existing private inbox authentication without exposing the provider key.
 export async function requestFlightLookup(query){
  let s=session;
