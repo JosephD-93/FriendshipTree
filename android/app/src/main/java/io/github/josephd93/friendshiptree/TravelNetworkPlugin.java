@@ -38,8 +38,18 @@ public class TravelNetworkPlugin extends Plugin {
   }
   return new long[]{rx,tx};
  }
+ // Android reports tethering as one special UID, not individual hotspot clients.
+ private JSObject mobileTethering(NetworkStatsManager manager,long from,long to){
+  try(NetworkStats stats=manager.querySummary(ConnectivityManager.TYPE_MOBILE,null,from,to)){
+   if(stats==null)return null;
+   long rx=0,tx=0;boolean found=false;NetworkStats.Bucket b=new NetworkStats.Bucket();
+   while(stats.hasNextBucket()){if(!stats.getNextBucket(b))break;if(b.getUid()==NetworkStats.Bucket.UID_TETHERING){found=true;rx+=b.getRxBytes();tx+=b.getTxBytes();}}
+   if(!found)return null;
+   JSObject out=new JSObject();out.put("download",rx);out.put("upload",tx);return out;
+  }catch(Exception e){return null;}
+ }
  @PluginMethod public void usage(PluginCall call){
-  Long from=call.getLong("from"),to=call.getLong("to");boolean device=Boolean.TRUE.equals(call.getBoolean("device",false));
+  Long from=call.getLong("from"),to=call.getLong("to");boolean device=Boolean.TRUE.equals(call.getBoolean("device",false));boolean tether=device&&Boolean.TRUE.equals(call.getBoolean("tether",false));
   if(from==null||to==null||from<0||to<=from||to-from>1000L*60*60*24*370){call.reject("Invalid usage interval");return;}
   getBridge().execute(()->{
    try{
@@ -49,6 +59,7 @@ public class TravelNetworkPlugin extends Plugin {
     for(int type:new int[]{ConnectivityManager.TYPE_WIFI,ConnectivityManager.TYPE_MOBILE}){
      long[] values=totals(manager,type,from,to,device);JSObject entry=new JSObject();entry.put("download",values[0]);entry.put("upload",values[1]);result.put(type==ConnectivityManager.TYPE_WIFI?"wifi":"mobile",entry);
     }
+    if(tether){JSObject shared=mobileTethering(manager,from,to);if(shared!=null)result.put("tether",shared);}
     call.resolve(result);
    }catch(Exception e){call.reject("Android usage statistics unavailable. Device totals may require Usage access.");}
   });
