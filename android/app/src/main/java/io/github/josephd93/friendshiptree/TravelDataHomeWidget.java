@@ -15,7 +15,7 @@ public class TravelDataHomeWidget extends AppWidgetProvider {
  private static SharedPreferences p(Context c){return c.getSharedPreferences("ft_native_data_widget",0);}
  static void sync(Context c,boolean device,boolean wifi,boolean mobile,boolean tether,double limit){p(c).edit().putBoolean("device",device).putBoolean("wifi",wifi).putBoolean("mobile",mobile).putBoolean("tether",tether).putLong("limit",Math.max(0,(long)(limit*1000000))).apply();refresh(c);}
  static void refresh(Context c){int[] ids=AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c,TravelDataHomeWidget.class));EXEC.execute(()->{for(int id:ids)render(c,id);for(int id:TravelWidgetStack.ids(c))if(TravelWidgetStack.shows(c,id,true))render(c,id);});}
- static void refreshId(Context c,int id){EXEC.execute(()->render(c,id));}
+ static void refreshIds(Context c,java.util.List<Integer> ids,Runnable done){EXEC.execute(()->{try{for(int id:ids)render(c,id);}finally{done.run();}});}
  static boolean validId(Context c,int id){AppWidgetProviderInfo info=AppWidgetManager.getInstance(c).getAppWidgetInfo(id);return info!=null&&(new ComponentName(c,TravelDataHomeWidget.class).equals(info.provider)||TravelWidgetStack.isStack(c,id));}
  static void clear(Context c,int id){p(c).edit().remove("range"+id).apply();}
  private static Long bytes(Context c,int type,long start,long end,boolean device,boolean tether){try{
@@ -32,7 +32,7 @@ public class TravelDataHomeWidget extends AppWidgetProvider {
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.travel_data_widget);v.setTextViewText(R.id.travel_data_range,"Data · "+new String[]{"Today","7 days","Month"}[range]);v.setOnClickPendingIntent(R.id.travel_data_range,action(c,id,"ft.data.range"));v.setOnClickPendingIntent(R.id.travel_data_refresh,action(c,id,"ft.data.refresh"));v.setOnClickPendingIntent(R.id.travel_data_settings,TravelCurrencyWidget.launch(c));TravelWidgetStack.bind(c,v,id,R.id.travel_data_stack,true);
   Bundle options=AppWidgetManager.getInstance(c).getAppWidgetOptions(id);boolean compact=!TravelWidgetStack.isStack(c,id)&&options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,100)<106;
   v.setViewVisibility(R.id.travel_data_status,compact?View.GONE:View.VISIBLE);
-  for(int line:new int[]{R.id.travel_data_wifi,R.id.travel_data_mobile,R.id.travel_data_hotspot})v.setTextViewTextSize(line,android.util.TypedValue.COMPLEX_UNIT_SP,compact?12:17);
+  for(int line:new int[]{R.id.travel_data_wifi,R.id.travel_data_mobile,R.id.travel_data_hotspot})v.setTextViewTextSize(line,android.util.TypedValue.COMPLEX_UNIT_SP,compact?(tether?11:12):17);
   Long m=mobile||range==2?bytes(c,ConnectivityManager.TYPE_MOBILE,from,to,device,false):null;
   Long w=wifi?bytes(c,ConnectivityManager.TYPE_WIFI,from,to,device,false):null,t=tether?bytes(c,ConnectivityManager.TYPE_MOBILE,from,to,true,true):null;
   int requested=(wifi?1:0)+(mobile?1:0)+(tether?1:0),received=(wifi&&w!=null?1:0)+(mobile&&m!=null?1:0)+(tether&&t!=null?1:0);
@@ -45,6 +45,6 @@ public class TravelDataHomeWidget extends AppWidgetProvider {
  }
  @Override public void onUpdate(Context c,AppWidgetManager m,int[] ids){PendingResult pending=goAsync();EXEC.execute(()->{try{for(int id:ids)render(c,id);}finally{if(pending!=null)pending.finish();}});}
  @Override public void onReceive(Context c,Intent in){super.onReceive(c,in);int id=in.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,-1);if(id<0||!validId(c,id)||!TravelWidgetStack.shows(c,id,true))return;String a=in.getAction();if("ft.data.range".equals(a))p(c).edit().putInt("range"+id,(p(c).getInt("range"+id,0)+1)%3).apply();else if(!"ft.data.refresh".equals(a))return;PendingResult pending=goAsync();EXEC.execute(()->{try{render(c,id);}finally{pending.finish();}});}
- @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle options){refreshId(c,id);}
+ @Override public void onAppWidgetOptionsChanged(Context c,AppWidgetManager m,int id,Bundle options){PendingResult pending=goAsync();refreshIds(c,java.util.Collections.singletonList(id),()->{if(pending!=null)pending.finish();});}
  @Override public void onDeleted(Context c,int[] ids){for(int id:ids)clear(c,id);}
 }
