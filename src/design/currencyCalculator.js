@@ -85,3 +85,6 @@ export function fxCurrencyColour(code,side,settings,{theme,timezone}){
  const config=normaliseFxDisplay(settings).byCode[code],mode=config?.mode||(side==="home"?"theme":"timezone");
  return mode==="custom"?config.colour:mode==="country"?flagColours[code]||theme:mode==="timezone"?timezone||theme:theme;
 }
+
+// Keep editable placeholders and minor units visually subordinate to the whole amount.
+export function mutedCurrencyDigit(amount,place){return place<0||(place>0&&Number.isFinite(amount)&&amount<10**place);}
