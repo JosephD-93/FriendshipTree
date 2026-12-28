@@ -3,5 +3,24 @@ import {readNetworkPrefs,allowsAutomatic,NETWORK_EVENT,NETWORK_PREF_KEY} from ".
 export const travelNetwork=registerPlugin("TravelNetwork");
 export async function networkStatus(){if(Capacitor.isNativePlatform())try{return await travelNetwork.status()}catch{}return {online:navigator.onLine!==false,wifi:false,metered:true,type:"unknown"};}
 export async function automaticNetworkAllowed(){const prefs=readNetworkPrefs(localStorage);return !prefs.wifiOnly||allowsAutomatic(prefs,await networkStatus());}
-export function saveNetworkPrefs(prefs){localStorage.setItem(NETWORK_PREF_KEY,JSON.stringify(prefs));window.dispatchEvent(new Event(NETWORK_EVENT));}
-export async function confirmNetworkDownload(label){if(await automaticNetworkAllowed())return true;return window.confirm(label+" using mobile or an unverified network?");}
+export async function initialiseNetworkPolicy(){
+ if(Capacitor.isNativePlatform())await travelNetwork.setPolicy({wifiOnly:readNetworkPrefs(localStorage).wifiOnly});
+}
+export async function saveNetworkPrefs(prefs){
+ if(Capacitor.isNativePlatform()&&readNetworkPrefs(localStorage).wifiOnly!==prefs.wifiOnly)await travelNetwork.setPolicy({wifiOnly:prefs.wifiOnly});
+ localStorage.setItem(NETWORK_PREF_KEY,JSON.stringify(prefs));window.dispatchEvent(new Event(NETWORK_EVENT));
+}
+export async function foregroundNetworkAllowed(host){
+ if(await automaticNetworkAllowed())return true;
+ if(Capacitor.isNativePlatform())try{return !!(await travelNetwork.allowed({host})).allowed}catch{}
+ return false;
+}
+export async function confirmNetworkDownload(label,host="*"){
+ if(await automaticNetworkAllowed())return true;
+ if(!window.confirm(label+" using mobile or an unverified network? "+(host==="*"?"Foreground network requests":"Requests to "+host)+" will be allowed for two minutes. Automatic background backups remain paused."))return false;
+ if(Capacitor.isNativePlatform())try{await travelNetwork.allowOnce({host});}catch{throw Error("Could not enable the temporary network allowance.");}
+ return true;
+}
+export async function allowForegroundTemporarily(){return confirmNetworkDownload("Temporarily allow foreground online actions","*");}
+export async function endForegroundAllowance(){if(Capacitor.isNativePlatform())await travelNetwork.revoke();}
+
