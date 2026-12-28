@@ -24,10 +24,11 @@ final class HomeWidgetTheme {
  static void tint(RemoteViews v,int id,int color){if(Build.VERSION.SDK_INT>=31)v.setColorStateList(id,"setBackgroundTintList",ColorStateList.valueOf(color));}
  static void root(Context c,RemoteViews v,int id){tint(v,id,bg(c));}
  static void foreground(Context c,RemoteViews v,int... ids){for(int id:ids)v.setTextColor(id,text(c));}
- static void save(Context c,String mode,String bg,String tile,String text,String accent){
+ static void save(Context c,String mode,String bg,String tile,String text,String accent,boolean force){
   SharedPreferences p=prefs(c);String m="wallpaper".equals(mode)?"wallpaper":"app";
-  if(m.equals(p.getString("mode",""))&&bg.equals(p.getString("bg",""))&&tile.equals(p.getString("tile",""))&&text.equals(p.getString("text",""))&&accent.equals(p.getString("accent","")))return;
+  if(!force&&m.equals(p.getString("mode",""))&&bg.equals(p.getString("bg",""))&&tile.equals(p.getString("tile",""))&&text.equals(p.getString("text",""))&&accent.equals(p.getString("accent","")))return;
   p.edit().putString("mode",m).putString("bg",bg).putString("tile",tile).putString("text",text).putString("accent",accent).apply();
-  TaskWidgetProvider.refresh(c);TravelCurrencyWidget.refresh(c);TravelDataHomeWidget.refresh(c);
+  TaskWidgetProvider.refresh(c);TravelCurrencyWidget.refresh(c);TravelDataHomeWidget.refresh(c);QuickLogWidget.refresh(c);
+  android.appwidget.AppWidgetManager manager=android.appwidget.AppWidgetManager.getInstance(c);for(int id:manager.getAppWidgetIds(new android.content.ComponentName(c,HealthWidgetProvider.class)))HealthWidgetProvider.render(c,manager,id);
  }
 }

@@ -88,3 +88,6 @@ export function fxCurrencyColour(code,side,settings,{theme,timezone}){
 
 // Keep editable placeholders and minor units visually subordinate to the whole amount.
 export function mutedCurrencyDigit(amount,place){return place<0||(place>0&&Number.isFinite(amount)&&amount<10**place);}
+
+// A stable example with a round local amount, independent of the user's dial.
+export function compactFxExample(rate){if(!Number.isFinite(rate)||rate<=0)return null;const scale=10**Math.floor(Math.log10(rate));const candidates=[scale/2,scale,scale*2,scale*5,scale*10].filter(n=>n>0);const local=candidates.reduce((a,b)=>Math.abs(Math.log(b/rate))<Math.abs(Math.log(a/rate))?b:a);return {local,home:local/rate};}

@@ -38,7 +38,7 @@ export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=I
    if(h<header+size+6)continue;
    // The left strip is reserved for title/people/photos. Prefer a full-width gap between children.
    const options=[{left:children.length?2:3,width:children.length?32:94,blocked:[]}];
-   if(children.length)options.unshift({left:38,width:59,blocked:children});
+   if(children.length&&!children.some(c=>c.kind==="watch-task"))options.unshift({left:38,width:59,blocked:children});
    let best=null;
    for(const col of options){const low=group.visualStart+header,high=group.visualEnd-size-4;if(high<low)continue;
     const candidatesY=[Math.max(low,Math.min(high,y-size/2)),low,...col.blocked.map(c=>c.visualEnd+3),...slots.map(s=>s.top+s.height+3)];

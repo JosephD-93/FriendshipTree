@@ -44,7 +44,8 @@ public class QuickLogWidget extends AppWidgetProvider {
   int pages=Math.max(1,(keys.size()+count-1)/count),page=Math.floorMod(prefs(c).getInt("page:"+id,0),pages);
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.quick_log_widget);
   int[] slots={R.id.ql_0,R.id.ql_1,R.id.ql_2,R.id.ql_3,R.id.ql_4,R.id.ql_5};
-  int ink=prefs(c).getInt("ink",Color.rgb(215,221,216));
+  int ink=HomeWidgetTheme.readable(HomeWidgetTheme.wallpaper(c)?HomeWidgetTheme.accent(c):prefs(c).getInt("ink",HomeWidgetTheme.text(c)),HomeWidgetTheme.tile(c));
+  HomeWidgetTheme.root(c,v,R.id.ql_root);for(int slot:slots)HomeWidgetTheme.tint(v,slot,HomeWidgetTheme.tile(c));
   v.setTextColor(R.id.ql_title,ink);v.setTextColor(R.id.ql_more,ink);v.setTextColor(R.id.ql_settings,ink);
   v.setTextViewText(R.id.ql_more,pages>1?(page+1)+"/"+pages+" ›":"");v.setViewVisibility(R.id.ql_more,pages>1?View.VISIBLE:View.GONE);
   v.setOnClickPendingIntent(R.id.ql_settings,launch(c,id,"settings"));v.setOnClickPendingIntent(R.id.ql_title,launch(c,id,"settings"));

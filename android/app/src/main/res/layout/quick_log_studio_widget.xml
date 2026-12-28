@@ -1,4 +1,4 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="3dp" android:background="@drawable/health_widget_background">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/ql_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="3dp" android:background="@drawable/travel_widget_bg">
 <LinearLayout android:layout_width="match_parent" android:layout_height="28dp" android:orientation="horizontal" android:gravity="center_vertical">
 <TextView android:id="@+id/ql_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="5dp" android:text="Quick Log" android:textSize="12sp"/>
 <TextView android:id="@+id/ql_more" android:layout_width="48dp" android:layout_height="match_parent" android:gravity="center" android:contentDescription="Next page"/>

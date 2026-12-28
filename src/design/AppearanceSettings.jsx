@@ -39,6 +39,7 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
   const mode=previewDark?"dark":"light";
   const d=normalizeDisplay(display);
   const p=resolveDesignPalette(a,previewDark,d);
+  const [widgetTheme,setWidgetTheme]=useState(()=>localStorage.getItem("ft_widget_theme_mode")==="wallpaper"?"wallpaper":"app");
   const draft=importPreview||inspirationPreview;
   const demoPalette=draft?{...resolveDesignPalette({...a,...(Object.hasOwn(draft,"presentation")?{presentation:draft.presentation}:{}),...(Object.hasOwn(draft,"categoryColours")?{categoryColours:draft.categoryColours}:{}),...(Object.hasOwn(draft,"categoryFamily")?{categoryFamily:draft.categoryFamily}:{}),...(Object.hasOwn(draft,"habitIconMode")?{habitIconMode:draft.habitIconMode}:{})},previewDark,draft.deviceDisplay||d),...draft[mode]}:p;
   function applyPreset(preset,applyDisplay=false){const id="custom-"+Date.now()+"-"+Math.random().toString(36).slice(2,7);onChange(appearanceWithPreset(a,preset,id));if(applyDisplay&&preset.deviceDisplay)onDisplayChange?.(normalizeDisplay(preset.deviceDisplay));setEditing(null);setPicker(null);setInspirationPreview(null);setImportPreview(null);}
@@ -78,7 +79,7 @@ export default function AppearanceSettings({value,onChange,darkMode,display,onDi
     {draft&&<div className="ft-studio-draft-label" style={{color:demoPalette.text,background:demoPalette.surface}}>Unsaved {importPreview?"import":"inspiration"} preview</div>}
     <div style={{...designVariables(demoPalette),background:demoPalette.background,color:demoPalette.text,borderRadius:demoPalette.scale.radiusCard}}>{demoPane==="components"?<AppearanceComponentCatalogue palette={demoPalette}/>:<StudioPreview palette={demoPalette}/>}</div>
     </section>
-    <section className="ft-studio-settings" aria-label="Appearance settings">
+    <section className="ft-studio-settings" aria-label="Appearance settings"><label style={{display:"grid",gap:6}}>Home-screen widget theme<select value={widgetTheme} onChange={e=>{const mode=e.target.value;setWidgetTheme(mode);localStorage.setItem("ft_widget_theme_mode",mode);window.dispatchEvent(new Event("ft-widget-theme-changed"));}} style={button}><option value="app">Match FriendshipTree</option><option value="wallpaper">Match phone wallpaper colours</option></select></label><button type="button" style={button} onClick={()=>window.dispatchEvent(new Event("ft-widget-theme-changed"))}>Refresh home-screen widgets</button>
     <p style={{fontSize:S.caption,color:p.muted,margin:"0 0 10px"}}>Choose a shared palette. Adjust how distinct category colours look without changing their saved colours. Visual coverage is being extended across the app.</p>
     <div style={{display:"flex",flexWrap:"wrap",gap:S.spaceSmall,marginBottom:S.space}}>
       {[true,false].map(d=><button key={String(d)} type="button" aria-pressed={previewDark===d} onClick={()=>setPreviewDark(d)} style={{...button,flex:1,borderColor:previewDark===d?p.accent:p.grid}}>{d?"Dark preview":"Light preview"}</button>)}
