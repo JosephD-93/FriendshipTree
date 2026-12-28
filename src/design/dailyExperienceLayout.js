@@ -54,3 +54,55 @@ export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=I
  }
  return {groups,parents,photoKeys,positions};
 }
+
+// Daily layout is a projection only: never mutate saved times, photos or bookings.
+// One device-specific scale for every date; never derive it from event density.
+export function dailyHourPixels(scale={}){const font=Number.isFinite(scale?.fontFactor)?Math.max(.9,Math.min(1.25,scale.fontFactor)):1;const density=Number.isFinite(scale?.densityFactor)?Math.max(.8,Math.min(1.25,scale.densityFactor)):1;return Math.round(60*font+16*(density-1));}
+export function transportMode(c){
+ if(c.flight)return "plane";
+ if(c.itinerary?.type==="train")return "train";
+ if(!c.event||c.workout||c.event.schoolDay||c.reveal)return null;
+ const explicit=String(c.event.travelMode||c.event.transportMode||"").toLowerCase();
+ if(["train","rail"].includes(explicit))return "train";
+ if(["car","bus","plane","flight","ferry"].includes(explicit))return explicit==="flight"?"plane":explicit;
+ const title=String(c.title||"").trim();
+ if(/^(?:train|rail journey|train journey)\s+(?:to|from|journey|ride|service)\b/i.test(title))return "train";
+ if(/^(?:bus|coach|car|taxi|ferry)\s+(?:to|from|journey|ride)\b/i.test(title))return /^(bus|coach)/i.test(title)?"bus":/^ferry/i.test(title)?"ferry":"car";
+ return null;
+}
+export function placeDailyLanes(cards){
+ const groups=[];
+ for(const c of cards.filter(safe).slice().sort((a,b)=>a.visualStart-b.visualStart||a.visualEnd-b.visualEnd||String(a.id).localeCompare(String(b.id)))){
+  let g=groups.at(-1);if(!g||c.visualStart>=g.end){g={end:c.visualEnd,cards:[]};groups.push(g)}
+  g.end=Math.max(g.end,c.visualEnd);g.cards.push(c);
+ }
+ return groups.flatMap(g=>{const ends=[];const items=g.cards.map(c=>{let lane=ends.findIndex(x=>x<=c.visualStart);if(lane<0)lane=ends.length;ends[lane]=c.visualEnd;return {...c,lane}});return items.map(c=>({...c,lanes:ends.length}));});
+}
+export function planJourneyLayers(cards,{enabled=true,photos=[],photoY=()=>NaN}={}){
+ const clean=cards.filter(safe),parents=new Set(),children=new Set(),positions={},groups=[],photoKeys=new Set();
+ if(enabled)for(const parent of clean.filter(transportMode).sort((a,b)=>a.visualStart-b.visualStart||b.visualEnd-a.visualEnd)){
+  const inside=clean.filter(c=>c.id!==parent.id&&overlap(c,parent));
+  if(!inside.length||inside.some(c=>!contains(parent,c)||transportMode(c)||c.reveal||c.event?.schoolDay||parents.has(c.id)||children.has(c.id)||c.kind==="personal-calendar"))continue;
+  const h=parent.visualEnd-parent.visualStart;if(h<28)continue;
+  const lanes=placeDailyLanes(inside),count=Math.max(...lanes.map(c=>c.lanes));
+  if(count>2)continue;
+  const occupied=inside.slice().sort((a,b)=>a.visualStart-b.visualStart);
+  let cursor=parent.visualStart,best={start:cursor,end:cursor};
+  for(const c of occupied){if(c.visualStart-cursor>best.end-best.start)best={start:cursor,end:c.visualStart};cursor=Math.max(cursor,c.visualEnd);}
+  if(parent.visualEnd-cursor>best.end-best.start)best={start:cursor,end:parent.visualEnd};
+  const hasFilm=inside.some(c=>c.kind==="watch-task");
+  const availablePhotos=hasFilm?photos.filter(p=>!photoKeys.has(p.key)&&Number.isFinite(photoY(p))&&photoY(p)>=parent.visualStart&&photoY(p)<parent.visualEnd):[];
+  const slots=[];const headerHeight=18;
+  // Reserve a left strip for the actual photograph; the journey remains behind both strips.
+  const photo=availablePhotos[0];if(photo&&h>=44){const size=Math.min(76,h-headerHeight-6);const top=Math.max(parent.visualStart+headerHeight,Math.min(parent.visualEnd-size-3,photoY(photo)-size/2));slots.push({photo,top,height:size,left:2,width:32});photoKeys.add(photo.key);}
+  const free=!slots.length&&best.end-best.start>=36,split=free?0:36;
+  const header=slots.length?{left:0,width:36,top:0,height:headerHeight,compact:true}:free?{left:0,width:100,top:best.start-parent.visualStart,height:Math.min(70,best.end-best.start)}:{left:0,width:split,top:0,height:h};
+  parents.add(parent.id);
+  for(const c of lanes){children.add(c.id);positions[c.id]={left:split+c.lane*(100-split)/c.lanes,width:(100-split)/c.lanes};}
+  groups.push({parent,header,children:lanes,slots,mode:transportMode(parent)});
+ }
+ return {groups,parents,children,positions,photoKeys,placed:[...placeDailyLanes(clean.filter(c=>!parents.has(c.id)&&!children.has(c.id))),...groups.flatMap(g=>[...g.children,{...g.parent,lane:0,lanes:1}])]};
+}
+export function photoIntersectsCards(photos,cards,photoY,size=104){
+ return photos.some(photo=>{const y=photoY(photo);return Number.isFinite(y)&&cards.some(c=>safe(c)&&Math.max(0,y-size/2)<c.visualEnd&&y+size/2>c.visualStart);});
+}

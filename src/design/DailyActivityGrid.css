@@ -302,3 +302,71 @@
 .ft-daily-timed-card.compact:not(.short-duration) .ft-daily-card-end{display:none}
 .ft-daily-watch-pair{container-type:inline-size}
 @container(max-width:175px){.ft-daily-watch-pair .ft-watch-task-poster{display:none}.ft-daily-watch-pair .ft-watch-timed-bar{padding-right:24px}}
+
+/* Daily layout: content yields to available space, never to overlapping labels. */
+.intelligent-daily-grid{--ft-daily-photo-column:minmax(54px,23%)}
+@media(min-width:760px){.intelligent-daily-grid{--ft-daily-photo-column:minmax(85px,23%)}}
+.ft-daily-journey-background{pointer-events:none}
+.ft-daily-journey-heading{pointer-events:auto;border:0;background:transparent;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;padding:3px;overflow:hidden;min-width:0;box-sizing:border-box;cursor:pointer;text-align:center;line-height:1.1}
+.ft-daily-journey-heading b{font-size:11px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;max-width:100%}
+.ft-daily-journey-heading small{font-size:9px;overflow:hidden;max-width:100%;text-overflow:ellipsis;white-space:nowrap}
+.ft-daily-journey-heading svg{flex-shrink:0}
+.intelligent-daily-grid .ft-daily-timed-sleep{container-type:size}
+.intelligent-daily-grid .ft-daily-timed-card{container-type:inline-size}
+.intelligent-daily-grid .ft-daily-timed-card .ft-daily-card-title{min-width:0}
+.intelligent-daily-grid .ft-daily-timed-card.compact:not(.short-duration){grid-template-rows:1fr}
+.intelligent-daily-grid .ft-daily-timed-card.short-duration{grid-template-columns:minmax(0,1fr) auto}
+.intelligent-daily-grid .ft-daily-timed-card.short-duration .ft-short-duration{justify-self:end}
+.intelligent-daily-grid .ft-daily-timed-card.short-duration:has(.ft-daily-corner-tick){padding-right:30px}
+.intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-daily-sleep-content{display:grid;grid-template-columns:minmax(40px,.65fr) minmax(0,2fr);gap:4px;align-items:center}
+.intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-sleep-bars{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:3px}
+.intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-sleep-meter{height:26px;min-width:0;padding:0 4px}
+@container(max-width:220px){
+ .intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-daily-sleep-content{grid-template-columns:minmax(0,1fr);gap:3px}
+ .intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-daily-sleep-title{flex-direction:row;align-items:center;justify-content:flex-start;gap:5px}
+ .intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-sleep-meter{height:22px}
+}
+@container(max-width:130px){
+ .intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-sleep-bars{grid-template-columns:minmax(0,1fr)}
+ .intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-readiness-meter{display:none}
+ .intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-sleep-wake{display:none}
+}
+@container(max-height:43px){
+ .intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-daily-sleep-content{grid-template-columns:minmax(0,1fr)}
+ .intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-daily-sleep-title{display:none}
+ .intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-sleep-meter{height:20px}
+}
+@container(max-width:85px){
+ .intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-sleep-meter svg{display:none}
+ .intelligent-daily-grid .ft-daily-timed-sleep:not(.expanded-sleep) .ft-sleep-meter{grid-template-columns:minmax(0,1fr)}
+ .intelligent-daily-grid .ft-daily-timed-card.compact:not(.short-duration){grid-template-columns:minmax(0,1fr)}
+ .intelligent-daily-grid .ft-daily-timed-card.compact .ft-daily-card-start{display:none}
+ .intelligent-daily-grid .ft-daily-timed-card.short-duration .ft-short-duration{display:none}
+}
+
+.intelligent-daily-grid .ft-daily-watch-pair{container-type:size}
+.intelligent-daily-grid .ft-daily-watch-pair .ft-watch-task-poster{max-height:100%;top:0;overflow:hidden;flex-shrink:1}
+@container(max-height:35px){.intelligent-daily-grid .ft-daily-watch-pair .ft-watch-task-poster{display:none}.intelligent-daily-grid .ft-daily-watch-pair .ft-watch-credit{display:none}}
+.intelligent-daily-grid .ft-daily-watch-pair .ft-watch-timed-bar{min-width:0}
+
+/* Shared appearance typography; optional details shrink before primary titles. */
+.intelligent-daily-grid .ft-daily-card-title,.intelligent-daily-grid .ft-daily-journey-heading b,.intelligent-daily-grid .ft-daily-sleep-title,.intelligent-daily-grid .ft-watch-timed-bar strong{font-size:calc(var(--ft-ui-body,14px)*.82)}
+.intelligent-daily-grid .ft-daily-card-start,.intelligent-daily-grid .ft-daily-card-end,.intelligent-daily-grid .ft-short-duration,.intelligent-daily-grid .ft-daily-journey-heading small,.intelligent-daily-grid .ft-watch-credit,.intelligent-daily-grid .ft-watch-duration{font-size:calc(var(--ft-ui-caption,12px)*.8)}
+.intelligent-daily-grid .ft-daily-timed-sleep .ft-sleep-meter{font-size:calc(var(--ft-ui-body,14px)*.8)}
+.ft-daily-journey-heading.compact-journey-heading{flex-direction:row;justify-content:flex-start;padding:1px 4px;gap:3px;white-space:nowrap}
+.ft-daily-journey-heading.compact-journey-heading b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(var(--ft-ui-caption,12px)*.85)}
+.ft-daily-journey-heading.compact-journey-heading svg{width:12px;height:12px}
+.ft-journey-photo{z-index:3;pointer-events:auto}
+
+/* A three-row grid reserves the time labels before placing the title. */
+.intelligent-daily-grid .adaptive-event:not(.compact):not(.short-duration){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;align-items:center;gap:2px;padding:3px 5px}
+.intelligent-daily-grid .adaptive-event .ft-daily-card-title{position:static;transform:none;width:100%;max-width:100%;padding:0!important;min-width:0;box-sizing:border-box;line-height:1.15}
+.intelligent-daily-grid .adaptive-event:not(.compact):not(.short-duration) .ft-daily-card-start,.intelligent-daily-grid .adaptive-event:not(.compact):not(.short-duration) .ft-daily-card-end{position:static;justify-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.intelligent-daily-grid .adaptive-event:not(.compact):not(.short-duration) .ft-daily-card-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.intelligent-daily-grid .adaptive-event:has(.ft-daily-corner-tick) .ft-daily-card-end{max-width:calc(100% - 28px)}
+.intelligent-daily-grid .adaptive-event:has(.ft-daily-corner-tick):not(.short-duration) .ft-daily-card-title{width:100%;max-width:calc(100% - 24px);justify-self:center}
+.intelligent-daily-grid .adaptive-event.compact:not(.short-duration) .ft-daily-card-start{position:static;transform:none}
+.intelligent-daily-grid .adaptive-event.compact .ft-daily-card-title,.intelligent-daily-grid .adaptive-event.short-duration .ft-daily-card-title{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.intelligent-daily-grid .adaptive-event.compact:has(.ft-daily-corner-tick){padding-right:28px}
+.intelligent-daily-grid .ft-sleep-continuation{font-size:10px;flex-shrink:0}
+@container(max-width:120px){.intelligent-daily-grid .adaptive-event .ft-daily-card-detail{display:none}.intelligent-daily-grid .adaptive-event.compact:not(.short-duration){grid-template-columns:minmax(0,1fr)}.intelligent-daily-grid .adaptive-event.compact .ft-daily-card-start{display:none}}

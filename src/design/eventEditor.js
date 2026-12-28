@@ -49,3 +49,24 @@ export function eventSliceForDay(event,day){
  if(end<=start)return null;
  return {startTime:start,endTime:end,continuesFrom:day>first,continuesTo:day<last};
 }
+
+// Calendar overview projections are disposable display copies, never stored records.
+export function calendarEventOnDay(event,day){
+ if(!event?.date||day<event.date||day>(event.endDate||event.date))return null;
+ if(!event.endDate||event.endDate===event.date)return day===event.date?event:null;
+ if(!event.startTime&&!event.endTime)return {...event,continuesFrom:day>event.date,continuesTo:day<event.endDate};
+ const slice=eventSliceForDay(event,day);
+ return slice?{...event,...slice}:null;
+}
+export function calendarEventsOnDay(index,day,spanning=[]){
+ const out=[],seen=new Set();
+ for(const e of [...(index[day]||[]),...spanning]){
+  if(e.plannerStatus==="scrapped"||seen.has(e.id??e))continue;
+  const view=calendarEventOnDay(e,day);if(!view)continue;
+  seen.add(e.id??e);out.push(view);
+ }
+ return out;
+}
+export function continuationLabel(event,title=event.title||"Event"){
+ return (event.continuesFrom?"↑ ":"")+title+(event.continuesTo?" ↓":"");
+}

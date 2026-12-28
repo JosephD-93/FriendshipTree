@@ -1,6 +1,6 @@
 import CurrencyCalculator from "./CurrencyCalculator.jsx";
 import TravelDataWidget from "./TravelDataWidget.jsx";
-import React,{useState} from "react";
+import React,{useState,useRef,useEffect} from "react";
 import {createPortal} from "react-dom";
 import {X} from "lucide-react";
 import PhotoFaceTagger from "./PhotoFaceTagger.jsx";
@@ -24,9 +24,12 @@ export function CalendarPhotoTile({photo,style={},className="",photoSettings,peo
  const [open,setOpen]=useState(false);const stamp=weekTime(photoMinute(photo)),media=photo.sourceType==="watch-journal";
  return <><button type="button" className={"ft-cal-photo-tile "+(media?"ft-watch-poster-tile ":"")+className} style={{...style,transform:"rotate("+(media?0:photoAngle(photo,photoSettings))+"deg)"}} aria-label={media?"Open viewing: "+photo.mediaTitle:"Open photo at "+stamp} onClick={e=>{e.stopPropagation();setOpen(true)}}><img src={thumb(photo)} alt={media?photo.mediaTitle:""} loading="lazy" decoding="async"/>{!media&&<small>{stamp}</small>}</button>{open&&createPortal(<div className="ft-cal-photo-overlay" role="dialog" aria-modal="true" aria-label="Calendar photo" onClick={e=>{e.stopPropagation();setOpen(false)}}><button type="button" aria-label="Close photo" onClick={()=>setOpen(false)}><X/></button>{media?<img src={photo.dataUrl} alt={photo.mediaTitle} onClick={e=>e.stopPropagation()}/>:<PhotoFaceTagger key={photo.key} photo={photo} people={people} onTagPhoto={onTagPhoto} stamp={stamp}/>}</div>,document.body)}</>
 }
-export function CalendarPhotoRail({photos=[],cut=0,scale=52/60,at=minute=>(minute-cut)*scale,height,size=104,style={},photoSettings,overlay=false,people=[],onTagPhoto,positionMinute=photoMinute}){
+export function CalendarPhotoRail({photos=[],cut=0,scale=52/60,at=minute=>(minute-cut)*scale,height,size:requestedSize=104,fit=false,style={},photoSettings,overlay=false,people=[],onTagPhoto,positionMinute=photoMinute}){
+ const rail=useRef(null),[width,setWidth]=useState(0);
+ useEffect(()=>{if(!fit||!rail.current)return;const node=rail.current,measure=()=>setWidth(node.clientWidth);measure();if(typeof ResizeObserver==="undefined")return;const observer=new ResizeObserver(measure);observer.observe(node);return()=>observer.disconnect()},[fit]);
+ const size=fit?Math.min(requestedSize,Math.max(28,(width||64)-10)):requestedSize,inset=fit?4:14;
  const settings=photoLayout(photoSettings),lanes=collageLanes(photos.filter(photo=>positionMinute(photo)>=cut),settings,positionMinute),step=size*(1-settings.overlap/100)+6,count=Math.max(1,...lanes.map(c=>c.lane+1)),trackHeight=Math.max(height||0,...lanes.map(c=>Math.max(0,at(c.minute)-size/2)+size+8));
- return <div className={"ft-cal-photo-rail"+(overlay?" ft-photo-overlap-rail":"")} style={{...style,height:trackHeight}}><div style={{position:"relative",height:trackHeight,minWidth:size+(count-1)*step+28}}>{lanes.map(({photo,minute,lane})=><CalendarPhotoTile key={photo.key} photo={photo} photoSettings={settings} people={people} onTagPhoto={onTagPhoto} style={{position:"absolute",top:Math.max(0,at(minute)-size/2),left:lane*step+14,width:size,height:size}}/>)}</div></div>
+ return <div ref={rail} className={"ft-cal-photo-rail"+(overlay?" ft-photo-overlap-rail":"")} style={{...style,height:trackHeight}}><div style={{position:"relative",height:trackHeight,minWidth:size+(count-1)*step+inset*2}}>{lanes.map(({photo,minute,lane})=><CalendarPhotoTile key={photo.key} photo={photo} photoSettings={settings} people={people} onTagPhoto={onTagPhoto} style={{position:"absolute",top:Math.max(0,at(minute)-size/2),left:lane*step+inset,width:size,height:size}}/>)}</div></div>
 }
 export function CalendarPhotoStrip({photos=[],photoSettings}){const settings=photoLayout(photoSettings);return <div className="ft-cal-photo-strip">{sortedPhotos(photos).map((photo,i)=><CalendarPhotoTile key={photo.key} photo={photo} photoSettings={settings} style={{marginLeft:i?-64*settings.overlap/100:0}}/>)}</div>}
 
