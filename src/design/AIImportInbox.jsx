@@ -1,4 +1,4 @@
-import {automaticNetworkAllowed} from "./travelNetwork.js";
+import {automaticNetworkAllowed,confirmNetworkDownload} from "./travelNetwork.js";
 import React,{useState,useEffect,useRef} from "react";
 import {Inbox,RefreshCw,Trash2,Settings,CheckCircle,LockKeyhole,LogOut} from "lucide-react";
 import {Capacitor,registerPlugin} from "@capacitor/core";
@@ -21,6 +21,7 @@ export async function requestFlightProviderStatus(){
  let s=session;
  if(!s.key&&secure()){const saved=await native.load();if(saved.configured)s={url:inboxOrigin(saved.url),key:saved.key,remember:true};}
  if(!s.url||!s.key)throw Error("Connect your AI import inbox first.");
+ if(!await confirmNetworkDownload("Contact flight bridge",new URL(inboxOrigin(s.url)).hostname))throw Error("Network request cancelled.");
  const res=await fetch(inboxOrigin(s.url)+"/inbox/flight-provider",{headers:{Authorization:"Bearer "+s.key},cache:"no-store",redirect:"error",credentials:"omit",signal:AbortSignal.timeout(15000)});
  if(!res.ok)throw Error(res.status===404?"Update the private bridge before testing flight setup.":res.status===401?"Check your private inbox connection.":"Flight setup check failed.");
  const result=await res.json();
@@ -32,6 +33,7 @@ export async function requestFlightLookup(query){
  let s=session;
  if(!s.key&&secure()){const saved=await native.load();if(saved.configured)s={url:inboxOrigin(saved.url),key:saved.key,remember:true};}
  if(!s.url||!s.key)throw Error("Connect your AI import inbox first.");
+ if(!await confirmNetworkDownload("Contact flight bridge",new URL(inboxOrigin(s.url)).hostname))throw Error("Network request cancelled.");
  const res=await fetch(inboxOrigin(s.url)+"/inbox/flight-lookup",{method:"POST",headers:{Authorization:"Bearer "+s.key,"Content-Type":"application/json"},body:JSON.stringify(query),cache:"no-store",redirect:"error",credentials:"omit",signal:AbortSignal.timeout(20000)});
  const result=await res.json().catch(()=>null);
  if(!res.ok)throw Error(res.status===503?"Flight provider is not configured on your server.":res.status===404?"Update the private bridge before using flight lookup.":result?.error||"Flight lookup unavailable.");
@@ -50,6 +52,7 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
  });
  const connect=()=>run(async()=>{
   const u=inboxOrigin(url),k=key.trim();let list;
+  if(!await confirmNetworkDownload("Connect AI inbox",new URL(u).hostname))return;
   try{list=await fetchList(u,k)}catch(e){setConnected(false);throw e;}
   // Never replace saved credentials with a key that has not authenticated successfully.
   if(secure()){
@@ -60,6 +63,7 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
  const refresh=(automatic=false)=>run(async()=>{
   if(automatic===true&&!await automaticNetworkAllowed()){setNotice("Automatic refresh paused until Wi-Fi.");return;}
   const current=latest.current;if(current.config)return;
+  if(automatic!==true&&!await confirmNetworkDownload("Refresh AI inbox",new URL(inboxOrigin(current.url)).hostname))return;
   try{applyList(current.url,current.key,await fetchList(current.url,current.key));setNotice("");setAutoTick(v=>v+1);}catch(e){setConnected(false);throw e;}
  });
  // Restore only when this inbox opens. No background polling or credential sync.
@@ -87,8 +91,8 @@ export default function AIImportInbox({palette:p,onLoad,standalone=false,archive
  const generate=()=>run(async()=>{if(key&&!window.confirm("Generate a new key in this window? The server and saved connection are unchanged until you reconnect."))return;const generated=await generateInboxKey();onReset?.();setKey(generated.key);setHash(generated.hash);setConnected(false);setItems([]);setReveal(false);setCopied("");setSetup(true);});
  const calculateHash=()=>run(async()=>{setHash(await inboxKeyHash(key));setCopied("");setSetup(true);});
  const copy=async(value,label)=>{try{await navigator.clipboard.writeText(value);setCopied(label+" copied. "+(label==="Private key"?"Save it in your password manager only.":"Paste it in Cloudflare."));}catch{setError("Clipboard unavailable. Select and copy the value manually.");}};
- const load=id=>run(async()=>{if(!validMessageId(id))throw Error("Invalid message identifier.");const result=await request(url,key,"/inbox/"+id);parseMixedImport(result.payload);onLoad(result.payload,id);});
- const archive=id=>run(async()=>{if(!validMessageId(id)||!window.confirm("Remove this pending message from the server? This does not import or delete any saved app records."))return;await request(url,key,"/inbox/"+id+"/archive","POST");setItems(v=>v.filter(i=>i.id!==id));onArchived?.(id);});
+ const load=id=>run(async()=>{if(!validMessageId(id))throw Error("Invalid message identifier.");if(!await confirmNetworkDownload("Review AI import",new URL(inboxOrigin(url)).hostname))return;const result=await request(url,key,"/inbox/"+id);parseMixedImport(result.payload);onLoad(result.payload,id);});
+ const archive=id=>run(async()=>{if(!validMessageId(id)||!window.confirm("Remove this pending message from the server? This does not import or delete any saved app records."))return;if(!await confirmNetworkDownload("Archive AI import",new URL(inboxOrigin(url)).hostname))return;await request(url,key,"/inbox/"+id+"/archive","POST");setItems(v=>v.filter(i=>i.id!==id));onArchived?.(id);});
  // Archive only an explicitly approved message, and only after rereading exact persisted local records.
  // On failure keep it pending; retry after a successful list refresh, never retry in a tight loop.
  useEffect(()=>{
