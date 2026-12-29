@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {weatherCoord,weatherSlots,weatherGroups,weatherUrl,weatherReading,weatherCondition,cacheFresh,readWeatherPrefs,saveWeatherCache} from "./dailyWeatherModel.js";
+import {weatherTemperatureColor,weatherWaterColor,weatherTimeColor,weatherCoord,weatherSlots,weatherGroups,weatherUrl,weatherReading,weatherCondition,cacheFresh,readWeatherPrefs,saveWeatherCache} from "./dailyWeatherModel.js";
 const day="2026-12-27",today="2026-12-26",start=Date.parse(day+"T00:00:00Z"),H=3600000;
 const axis={length:1440,startMs:start,stampAt:m=>({day,time:String(Math.floor(m/60)).padStart(2,"0")+":00",zone:"UTC"})};
 const base={day,today,axis,nowMs:start-H,home:{lat:53.41,lng:-2.21},places:[],travel:[]};
@@ -80,4 +80,23 @@ test("Recent GPS prevents old travel destination or home taking over the rest of
  const last={type:"flight",origin:"LHR",destination:"CAN",startMs:start-H,endMs:start+2*H};
  const rows=weatherSlots({...base,today:day,nowMs,current,travel:[last]});
  assert.equal(rows[14].place.key,"10,20");assert.equal(rows[20].place.key,"10,20");
+});
+
+test("Weather temperature spectrum and rain probability thresholds",()=>{
+ assert.equal(weatherTemperatureColor(0),"#ffffff");
+ assert.equal(weatherTemperatureColor(15),"#ffe34d");
+ assert.equal(weatherTemperatureColor(25),"#ff941f");
+ assert.equal(weatherTemperatureColor(35),"#c51f32");
+ assert.equal(weatherTemperatureColor(55),"#59216f");
+ assert.notEqual(weatherTemperatureColor(20),weatherTemperatureColor(25));
+ assert.equal(weatherTemperatureColor(null),"#9299a3");
+ for(const [value,color] of [[0,"#9299a3"],[5,"#9299a3"],[6,"#ffffff"],[20,"#ffffff"],[21,"#83cfff"],[50,"#83cfff"],[51,"#388df0"],[100,"#388df0"],[null,"#9299a3"]])assert.equal(weatherWaterColor(value),color);
+});
+test("Weather time uses daylight at the recorded location and marks peak temperature",()=>{
+ const row={ms:7*H,reading:{temp:25,sunrise:6*H,sunset:18*H,isDay:1}};
+ assert.equal(weatherTimeColor(row,30),"#ffa13b");
+ assert.equal(weatherTimeColor({...row,ms:18*H},30),"#ffffff");
+ assert.equal(weatherTimeColor(row,25),"#f05252");
+ assert.equal(weatherTimeColor({reading:{temp:20,isDay:1}},25),"#ffa13b");
+ assert.equal(weatherTimeColor({reading:null},25),"#9299a3");
 });
