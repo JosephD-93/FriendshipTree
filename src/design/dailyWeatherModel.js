@@ -123,6 +123,6 @@ export function weatherTimeColor(row,peak){
  const r=row?.reading;
  if(!r)return "#9299a3";
  if(Number.isFinite(peak)&&r.temp===peak)return "#f05252";
- const daylight=Number.isFinite(r.sunrise)&&Number.isFinite(r.sunset)&&Number.isFinite(row.ms)?row.ms>=r.sunrise&&row.ms<r.sunset:r.isDay===1;
+ const daylight=r.isDay===0||r.isDay===1?r.isDay===1:Number.isFinite(r.sunrise)&&Number.isFinite(r.sunset)&&Number.isFinite(row.ms)&&row.ms>=r.sunrise&&row.ms<r.sunset;
  return daylight?"#ffa13b":"#ffffff";
 }
