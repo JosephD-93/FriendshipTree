@@ -95,8 +95,9 @@ test("Weather temperature spectrum and rain probability thresholds",()=>{
 test("Weather time uses daylight at the recorded location and marks peak temperature",()=>{
  const row={ms:7*H,reading:{temp:25,sunrise:6*H,sunset:18*H,isDay:1}};
  assert.equal(weatherTimeColor(row,30),"#ffa13b");
- assert.equal(weatherTimeColor({...row,ms:18*H},30),"#ffffff");
+ assert.equal(weatherTimeColor({...row,ms:18*H,reading:{...row.reading,isDay:0}},30),"#ffffff");
  assert.equal(weatherTimeColor(row,25),"#f05252");
  assert.equal(weatherTimeColor({reading:{temp:20,isDay:1}},25),"#ffa13b");
+ assert.equal(weatherTimeColor({...row,reading:{...row.reading,isDay:null}},30),"#ffa13b");
  assert.equal(weatherTimeColor({reading:null},25),"#9299a3");
 });
