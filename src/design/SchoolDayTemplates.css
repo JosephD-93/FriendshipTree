@@ -3,3 +3,5 @@
 
 /* Read across in timetable order; wrap lesson details when the phone is narrow. */
 .ft-school-period{grid-template-columns:34px 30px minmax(0,1fr) auto;gap:4px}.ft-school-period .ft-school-type{display:block}.ft-school-period .ft-school-lesson-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 5px;min-width:0;line-height:1.2}.ft-school-lesson-line>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.ft-school-lesson-line>span+span::before{content:"· ";opacity:.6}.ft-school-period-detail{min-width:0}.ft-school-period .ft-school-time{white-space:nowrap}
+
+.ft-school-attendee-controls{position:absolute;left:5px;bottom:3px;z-index:2;max-width:calc(100% - 84px);background:var(--school-bg);border-radius:7px;padding:1px 3px}.ft-school-attendee-controls.expanded{bottom:30px;right:4px;max-width:none;padding:5px;border:1px solid var(--school-grid)}.ft-school-day-card.compact .ft-school-attendee-controls{position:relative;left:auto;right:auto;bottom:auto;max-width:none;justify-self:end}.ft-school-day-card.compact .ft-school-attendee-controls.expanded{width:100%}
