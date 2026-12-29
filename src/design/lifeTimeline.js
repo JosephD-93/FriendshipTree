@@ -1,5 +1,6 @@
 import {calendarDateKey,weekMinutes,weekTime} from "./calendarWeek.js";
 import {isLocationActivity} from "./taskOrganiser.js";
+import {journalMinute} from "./journalEntryModel.js";
 
 export const timelineCategories=[["calendar","Calendar"],["social","Social"],["fitness","Fitness"],["health","Health"],["tasks","Tasks"],["journal","Journal"]];
 const list=value=>Array.isArray(value)?value:[];
@@ -33,8 +34,8 @@ export function lifeTimeline({day,events=[],birthdays=[],people=[],photos=[],not
     }
   }
   for(const n of list(notes?.journal)){
-    const stamp=localStamp(n.createdAt);
-    add("journal:"+String(n.id??n.text),"journal",n.text||"Journal entry",stamp?.day===day?stamp.minute:null,"","FriendshipTree","Logged");
+    if(n.private&&n.hideMarker)continue;
+    add("journal:"+String(n.id??n.text),"journal",n.private?"Protected journal entry":n.text||"Journal entry",journalMinute(n,day),"","FriendshipTree","Logged");
   }
   for(const p of photos){
     const stamp=localStamp(p.captureDate||p.takenAt||p.dateTaken);

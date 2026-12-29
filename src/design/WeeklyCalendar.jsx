@@ -46,7 +46,7 @@ export default function WeeklyCalendar({day,events,overviewEvents=events,birthda
           })}
           {isToday&&activeIndex<0&&nextIndex<0&&marker(false)}
           {showPhotos&&photos[key]?.length>0&&<CalendarPhotoStrip photos={photos[key]} photoSettings={photoSettings}/>}{!birth.length&&!list.length&&<span className="ft-week-empty">No events</span>}
-          <div className="ft-week-summary">{[[ListTodo,total?done+"/"+total:null,"Tasks"],[Flag,d.priorities?.length,"Priorities"],[BookOpen,d.journal?.length,"Journal entries"],[Camera,photos[key]?.length,"Photos"]].map(([Icon,value,label])=>value?<span key={label} title={label} aria-label={label+" "+value}><Icon size={12}/>{value}</span>:null)}</div>
+          <div className="ft-week-summary">{[[ListTodo,total?done+"/"+total:null,"Tasks"],[Flag,d.priorities?.length,"Priorities"],[BookOpen,d.journal?.filter(e=>!e.private||!e.hideMarker).length,"Journal entries"],[Camera,photos[key]?.length,"Photos"]].map(([Icon,value,label])=>value?<span key={label} title={label} aria-label={label+" "+value}><Icon size={12}/>{value}</span>:null)}</div>
         </div>
       </article>;
     })}</div>}
