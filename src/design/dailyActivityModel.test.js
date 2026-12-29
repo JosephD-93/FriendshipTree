@@ -180,3 +180,23 @@ test("Only connected flight legs form a visual journey container",async()=>{
  const result=planExperiences([a,b],[],p=>p.y);assert.equal(result.groups.length,1);assert.equal(result.groups[0].flightGroup,true);assert.equal(result.parents.size,0);
  assert.equal(planExperiences([a,{...b,flight:{...b.flight,origin:"LGW"}}],[],p=>p.y).groups.length,0);
 });
+
+import {dailyActivityCanEdit,editDailyActivity,visibleActivityTimingHistory,dailyActivityDraftError} from "./dailyActivityModel.js";
+test("editing an activity preserves identity, source details and completion; only timing changes are logged",()=>{
+ const e={id:"evt_1",title:"Lunch",date:day,startTime:"10:00",endTime:"11:00",plannerStatus:"completed",createdAt:day+"T08:00:00Z",activityEvidence:[1],peopleIds:["a"]};
+ const n=editDailyActivity(e,{...e,id:"other",startTime:"10:15",notes:"Updated",peopleIds:["b"],plannerStatus:"planned"},day+"T10:00:00Z");
+ assert.equal(n.id,e.id);assert.equal(n.plannerStatus,"completed");assert.deepEqual(n.activityEvidence,[1]);assert.deepEqual(n.peopleIds,["b"]);assert.equal(n.plannerHistory.length,1);
+ assert.equal(editDailyActivity(n,{...n,notes:"Only notes"}).plannerHistory.length,1);
+ assert.equal(editDailyActivity(n,{...n,endTime:"09:00"}),n);
+ assert.equal(dailyActivityCanEdit({...e,device:true}),false);assert.equal(dailyActivityCanEdit({...e,id:"task:1"}),false);
+ assert.equal(dailyActivityCanEdit({...e,nativeCalendarEventId:"linked"}),false);
+});
+test("timing history hides initial corrections and groups later quick adjustments without losing raw history",()=>{
+ const e={id:"evt_2",title:"Visit",date:day,startTime:"10:00",endTime:"11:00",createdAt:day+"T08:00:00Z"};
+ const a=editDailyActivity(e,{...e,startTime:"10:10"},day+"T08:20:00Z");assert.equal(visibleActivityTimingHistory(a).length,0);
+ const b=editDailyActivity(a,{...a,startTime:"10:20"},day+"T09:30:00Z");
+ const c=editDailyActivity(b,{...b,startTime:"10:30"},day+"T09:40:00Z");
+ assert.equal(c.plannerHistory.length,3);assert.equal(visibleActivityTimingHistory(c).length,1);assert.equal(visibleActivityTimingHistory(c)[0].before.startTime,"10:10");assert.equal(visibleActivityTimingHistory(c)[0].after.startTime,"10:30");
+ const d=editDailyActivity(c,{...c,endDate:"2026-12-02",endTime:"01:00"},day+"T11:00:00Z");assert.equal(visibleActivityTimingHistory(d).length,2);
+ assert.equal(dailyActivityDraftError({...e,startTime:"",endTime:""}),"");assert.ok(dailyActivityDraftError({...e,startTime:""}));
+});
