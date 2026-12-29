@@ -79,8 +79,9 @@ try{
    assert.equal(await grid.locator(".ft-daily-food-lane,.ft-symptom-rail").count(),0,"Separate annotation rails remain");
    const blank=grid.locator("main");
    // Background clicks and holds must not select time or create an event.
-   await blank.click({position:{x:Math.max(4,Math.floor(geometry.activityWidth/2)),y:4}});
-   await blank.click({position:{x:Math.max(4,Math.floor(geometry.activityWidth/2)),y:4},delay:550});
+   const blankPoint=await blank.evaluate(el=>{const x=Math.floor(el.clientWidth/2),r=el.getBoundingClientRect(),busy=[...el.querySelectorAll("[data-activity],button")].map(n=>n.getBoundingClientRect());for(let y=4;y<el.clientHeight-4;y+=6){if(!busy.some(b=>r.left+x>=b.left-2&&r.left+x<=b.right+2&&r.top+y>=b.top-2&&r.top+y<=b.bottom+2))return {x,y};}return null;});assert.ok(blankPoint,"No blank time found in fixture");
+   await blank.click({position:blankPoint});
+   await blank.click({position:blankPoint,delay:550});
    assert.equal(await page.getByRole("region",{name:"Create daily activity"}).count(),0);
    assert.equal(await page.getByRole("button",{name:"Add activity at selected time"}).count(),0);
    await page.getByRole("button",{name:"Add daily activity",exact:true}).click();
