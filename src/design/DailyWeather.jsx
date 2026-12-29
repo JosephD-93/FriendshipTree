@@ -65,7 +65,7 @@ export function DailyWeather({weather:w,palette:p}){
  useEffect(()=>{setTarget("day");setResults([]);setSelected(null);setQuery("");setSearchError("")},[w.day]);
  const found=w.rows.filter(r=>r.reading),headline=selected!=null?found.find(r=>r.minute===selected):w.day===w.today?found.find(r=>w.nowMs>=r.ms&&w.nowMs<r.ms+3600000):found.find(r=>r.time==="12:00")||found[0];
  const places=[...new Set(w.rows.filter(r=>r.place).map(r=>placeName(r.place)).filter(Boolean))],temps=found.filter(r=>r.place?.key===headline?.place?.key).map(r=>r.reading.temp);
- const sample=w.rows.filter(r=>r.minute%(interval*60)===0),peak=found.reduce((max,r)=>Number.isFinite(r.reading.temp)?Math.max(max,r.reading.temp):max,-Infinity);
+ const peak=found.reduce((max,r)=>Number.isFinite(r.reading.temp)?Math.max(max,r.reading.temp):max,-Infinity),peakRow=found.find(r=>r.reading.temp===peak),sample=w.rows.filter(r=>r.minute%(interval*60)===0||r.minute===peakRow?.minute);
  const b={border:"1px solid "+p.grid,borderRadius:8,background:p.background,color:p.text,padding:"6px 9px",font:"inherit",minHeight:32};
  const lookup=async()=>{if(query.trim().length<2||searching)return;setSearching(true);setSearchError("");setResults([]);
  try{if(!await confirmNetworkDownload("Search weather location","geocoding-api.open-meteo.com"))return;const u=new URL("https://geocoding-api.open-meteo.com/v1/search");u.search=new URLSearchParams({name:query.trim(),count:"8",language:"en",format:"json"});
@@ -91,7 +91,7 @@ export function DailyWeather({weather:w,palette:p}){
  <button type="button" aria-label="Weather information" aria-expanded={info} onClick={()=>setInfo(v=>!v)} style={b}><Info size={16}/></button>
  <button type="button" aria-label="Weather settings" aria-expanded={settings} onClick={()=>setSettings(v=>!v)} style={b}><Settings size={16}/></button>
  <button type="button" style={b} onClick={w.refresh} aria-label="Refresh weather" disabled={w.loading}><RefreshCw size={15}/></button>
- {info&&<div style={{flexBasis:"100%"}}>{headline&&<div>{label(headline)}</div>}{w.loading?"Updating…":w.paused?"Wi-Fi update paused · cached weather":w.error?"Some weather unavailable; cached data may be shown.":w.rows.some(r=>r.stale)?"Cached weather":w.day<w.today?"Historical model estimates":w.day>w.today?"Forecast · may change":"Forecast / recent model data"} · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" style={{color:p.muted}}>Open-Meteo</a><div>Hourly weather follows recorded and planned locations; tap a time to see its area. The range is for the selected area.</div></div>}
+ {info&&<div style={{flexBasis:"100%"}}>{headline&&<div>{label(headline)}</div>}{w.loading?"Updating…":w.paused?"Wi-Fi update paused · cached weather":w.error?"Some weather unavailable; cached data may be shown.":w.rows.some(r=>r.stale)?"Cached weather":w.day<w.today?"Historical model estimates":w.day>w.today?"Forecast · may change":"Forecast / recent model data"} · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" style={{color:p.muted}}>Open-Meteo</a><div>Hourly weather follows recorded and planned locations; tap a time to see its area. The range is for the selected area. Orange times are daylight, white times are night, red marks the highest temperature. Rain percentages show probability, not humidity. The peak hour is included even between configured intervals.</div></div>}
  </div></div>}
 
  {!found.length&&!w.loading&&<small>Weather unavailable for this day or location. Forecasts extend up to 16 days; older weather is a model estimate.</small>}
