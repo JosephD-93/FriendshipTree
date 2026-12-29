@@ -75,6 +75,40 @@ try{
    assert.ok(geometry.cards>=4,"Missing fixture activities");
    assert.ok(geometry.activityWidth>=110,"Activity column is unreadably narrow");
    assert.deepEqual(geometry.issues,[],"Overlapping or clipped activity content");
+   assert.equal(await grid.locator(".ft-daily-attendee-rail").count(),0,"Permanent people column remains");
+   const coffee=grid.locator(".adaptive-event").filter({has:page.locator(".ft-daily-card-title",{hasText:"Coffee break"})});
+   const dinner=grid.locator(".adaptive-event").filter({has:page.locator(".ft-daily-card-title",{hasText:"Dinner"})});
+   const metrics=async()=>({coffee:await coffee.evaluate(el=>({top:el.offsetTop,height:el.offsetHeight})),dinner:await dinner.evaluate(el=>el.offsetTop),main:await grid.locator("main").evaluate(el=>el.offsetHeight)});
+   const before=await metrics();
+   await coffee.locator(".ft-inline-attendee-bubbles").click();
+   await coffee.locator(".ft-inline-attendee-scroll").waitFor();
+   const after=await metrics();
+   assert.ok(after.coffee.height>before.coffee.height+40,"Short activity did not expand");
+   assert.ok(Math.abs(after.coffee.top-before.coffee.top)<=1,"Activity start shifted");
+   assert.ok(Math.abs((after.dinner-before.dinner)-(after.main-before.main))<=2,"Later events did not follow shared timeline");
+   assert.equal(await coffee.locator(".ft-inline-person:not(.ft-inline-add-person)").count(),3);
+   await coffee.getByRole("button",{name:"Open Alex",exact:true}).click();
+   assert.equal(await page.evaluate(()=>window.__ftFixtureOpenedPerson),"friend-a");
+   await coffee.getByRole("button",{name:"Edit people in Coffee break"}).click();
+   await page.getByRole("dialog",{name:"Edit activity people"}).waitFor();
+   await page.getByRole("button",{name:"Close people picker"}).click();
+   await coffee.screenshot({path:path.join(output,s.name+"-people-expanded.png"),animations:"disabled"});
+   await coffee.locator(".ft-inline-attendee-collapse").click();
+   assert.deepEqual(await metrics(),before,"Collapse did not restore original geometry");
+   if(s.scenario!=="normal"){
+    const journey=grid.locator(".ft-daily-journey-background").first();
+    const trainBefore=await journey.evaluate(el=>el.offsetHeight);
+    await journey.locator(".ft-inline-attendee-bubbles").click();
+    await journey.locator(".ft-inline-attendee-scroll").waitFor();
+    assert.ok(await journey.evaluate(el=>el.offsetHeight)>trainBefore,"Train did not expand");
+    assert.equal(await journey.locator(".ft-inline-person:not(.ft-inline-add-person)").count(),3);
+    const header=journey.locator(".ft-journey-heading-content");
+    assert.ok(await header.evaluate(el=>el.offsetWidth)>await journey.evaluate(el=>el.offsetWidth)*.8,"Free interval did not produce full-width face row");
+    await grid.screenshot({path:path.join(output,s.name+"-journey-expanded.png"),animations:"disabled"});
+    await journey.locator(".ft-inline-attendee-collapse").click();
+    assert.equal(await journey.evaluate(el=>el.offsetHeight),trainBefore);
+   }
+
    if(s.scenario!=="normal"){
     const stack=page.locator(".ft-journey-photo .ft-cal-photo-stack").first();
     await stack.click();const gallery=page.getByRole("dialog",{name:"Photographs in this stack"});

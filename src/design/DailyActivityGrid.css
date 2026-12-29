@@ -377,3 +377,46 @@
 .intelligent-daily-grid>.ft-daily-food-lane,.intelligent-daily-grid>.ft-daily-attendee-rail{min-width:0;box-sizing:border-box}
 .intelligent-daily-grid .ft-cal-photo-tile small{white-space:nowrap;padding-inline:0;overflow:hidden;text-overflow:clip}
 .intelligent-daily-grid .ft-experience-photo .ft-cal-photo-stack{width:100%;height:100%}
+
+/* People belong to the activity, not a permanent side rail. */
+.ft-inline-attendees{min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:2px;pointer-events:auto;touch-action:pan-y;box-sizing:border-box}
+.ft-inline-attendee-bubbles{display:flex;align-items:center;justify-content:flex-end;min-width:0;flex-shrink:0;border:0;background:transparent;color:inherit;padding:0 2px;cursor:pointer;touch-action:manipulation}
+.ft-inline-face{display:grid;place-items:center;flex:0 0 17px;width:17px;height:17px;border-radius:50%;border:1px solid #ffffffb0;color:white;background:#365664;font-size:9px;font-weight:700;overflow:hidden;box-sizing:border-box}
+.ft-inline-face img{width:100%;height:100%;object-fit:cover}
+.ft-inline-attendee-bubbles .ft-inline-face+.ft-inline-face{margin-left:-5px}
+.ft-inline-face-count{background:#203747;font-size:8px}
+.ft-inline-attendees.expanded{width:100%;justify-content:flex-start;align-items:flex-start;min-height:55px}
+.ft-inline-attendee-scroll{display:flex;align-items:flex-start;gap:7px;overflow-x:auto;overflow-y:hidden;flex:1;min-width:0;scrollbar-width:thin;touch-action:pan-x}
+.ft-inline-person{border:0;background:transparent;color:inherit;display:flex;flex-direction:column;align-items:center;gap:2px;padding:1px 0;flex:0 0 40px;width:40px;min-width:0;cursor:pointer;font:inherit}
+.ft-inline-person .ft-inline-face{width:34px;height:34px;flex:0 0 34px;font-size:14px}
+.ft-inline-person small{max-width:100%;font-size:10px;line-height:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft-inline-add-person .ft-inline-face{background:transparent;color:inherit;border:1px dashed currentColor}
+.ft-inline-attendee-collapse{background:transparent;border:0;color:inherit;cursor:pointer;flex:0 0 17px;padding:1px}
+.intelligent-daily-grid .adaptive-event.with-inline-attendees:not(.attendees-expanded):not(.compact):not(.short-duration){grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto}
+.intelligent-daily-grid .adaptive-event.with-inline-attendees:not(.attendees-expanded):not(.compact):not(.short-duration) .ft-daily-card-start,.intelligent-daily-grid .adaptive-event.with-inline-attendees:not(.attendees-expanded):not(.compact):not(.short-duration) .ft-daily-card-end{grid-column:1/-1}
+.intelligent-daily-grid .adaptive-event.with-inline-attendees:not(.attendees-expanded) .ft-daily-card-title{width:auto;max-width:100%;min-width:0;justify-self:stretch;text-align:left}
+.intelligent-daily-grid .adaptive-event.with-inline-attendees:not(.attendees-expanded).compact:not(.short-duration){grid-template-columns:minmax(0,1fr) auto}
+.intelligent-daily-grid .adaptive-event.with-inline-attendees:not(.attendees-expanded).compact .ft-daily-card-start{display:none}
+.intelligent-daily-grid .adaptive-event.with-inline-attendees:not(.attendees-expanded).short-duration{grid-template-columns:minmax(0,1fr) auto auto}
+.intelligent-daily-grid .adaptive-event.with-inline-attendees:not(.attendees-expanded):has(.ft-daily-corner-tick):not(.compact):not(.short-duration) .ft-daily-card-title{max-width:100%}
+.intelligent-daily-grid .adaptive-event.with-inline-attendees.attendees-expanded{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;padding:4px 6px;gap:2px;text-align:left}
+.intelligent-daily-grid .adaptive-event.attendees-expanded .ft-daily-card-title{position:static;transform:none;display:block;width:auto;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;flex:0 0 auto}
+.intelligent-daily-grid .adaptive-event.attendees-expanded .ft-daily-card-start,.intelligent-daily-grid .adaptive-event.attendees-expanded .ft-daily-card-end,.intelligent-daily-grid .adaptive-event.attendees-expanded .ft-short-duration{position:static;transform:none;align-self:flex-start;display:block;flex:0 0 auto;max-width:calc(100% - 28px)}
+.intelligent-daily-grid .adaptive-event.attendees-expanded .ft-daily-card-detail{display:none}
+@container(max-width:135px){.intelligent-daily-grid .adaptive-event.with-inline-attendees:not(.attendees-expanded).short-duration{grid-template-columns:minmax(0,1fr) auto}.intelligent-daily-grid .adaptive-event.with-inline-attendees:not(.attendees-expanded) .ft-short-duration{display:none}}
+@container(max-width:100px){.ft-inline-attendee-bubbles .ft-inline-face:nth-child(2):not(:last-child){display:none}.ft-inline-attendee-bubbles .ft-inline-face{width:15px;height:15px;flex-basis:15px}}
+.ft-journey-heading-content{display:flex;flex-direction:column;align-items:stretch;justify-content:center;min-width:0;pointer-events:auto;box-sizing:border-box;padding:1px 3px;gap:1px;overflow:hidden}
+.ft-journey-heading-content .ft-daily-journey-heading{width:100%;min-height:0;flex:1 1 auto;padding:1px;position:relative}
+.ft-journey-heading-content .ft-inline-attendees{flex:0 0 auto;justify-content:flex-start}
+.ft-journey-heading-content.compact .ft-daily-journey-heading{height:15px;flex:1;min-height:12px}
+.ft-journey-heading-content.expanded .ft-daily-journey-heading{flex:0 1 auto}
+.ft-experience-heading.attendees-expanded{overflow:hidden;gap:2px}
+.ft-experience-heading .ft-inline-attendees{justify-content:flex-start}
+.ft-inline-all-day{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.ft-inline-all-day>button{flex:1;min-width:0;background:none;border:0;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.ft-inline-all-day>.ft-inline-attendees.expanded{flex:1 0 100%}
+.ft-condensed-attendee-row{margin-left:56px;padding:2px 5px}
+.ft-inline-people-picker>input,.ft-inline-people-picker>button{width:100%;min-height:36px;padding:6px;border:1px solid currentColor;border-radius:8px;color:inherit;background:transparent}
+.ft-inline-picker-list{display:grid;gap:5px;max-height:48dvh;overflow:auto;margin:8px 0}
+.ft-inline-picker-list label{display:flex;align-items:center;gap:8px;padding:5px;min-height:36px}
+.ft-inline-picker-list label span:nth-child(2){flex:1}
