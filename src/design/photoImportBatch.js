@@ -7,3 +7,17 @@ export function advancePhotoBatch(batch,outcome){
  const files=batch.files.slice();files[batch.index]=null;
  return {...batch,files,index:batch.index+1,saved:batch.saved+Number(outcome==="saved"),skipped:batch.skipped+Number(outcome==="skipped")};
 }
+
+// Confirm a verified photo anywhere in the remaining queue without skipping
+// the uncertain ones. Preserve their order and release the saved File.
+export function saveVerifiedPhotoAt(batch,index){
+ if(!Number.isInteger(index)||index<batch.index||index>=batch.total||!batch.files[index])return batch;
+ const files=batch.files.slice();files.splice(index,1);files.splice(batch.index,0,null);
+ return {...batch,files,index:batch.index+1,saved:batch.saved+1};
+}
+export function preferredJournalPhotoTime(choices){
+ return choices.find(c=>c.source==="capture")||choices.find(c=>c.source==="selected-time");
+}
+export function journalPhotoReady(draft){
+ return !!draft?.stamp&&!!draft.confirmed;
+}
