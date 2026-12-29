@@ -1,3 +1,4 @@
+import {planPhotoStacks} from "./dailyAdaptiveLayout.js";
 // Read-only visual grouping: never change stored events, times or attendance.
 export const EXPERIENCE_LAYOUT_KEY="ft_daily_experience_layout_v1";
 export const FLIGHT_DENSITY_KEY="ft_daily_flight_density_v1";
@@ -94,7 +95,7 @@ export function planJourneyLayers(cards,{enabled=true,photos=[],photoY=()=>NaN}=
   const availablePhotos=hasFilm?photos.filter(p=>!photoKeys.has(p.key)&&Number.isFinite(photoY(p))&&photoY(p)>=parent.visualStart&&photoY(p)<parent.visualEnd):[];
   const slots=[];const headerHeight=18;
   // Reserve a left strip for the actual photograph; the journey remains behind both strips.
-  const photo=availablePhotos[0];if(photo&&h>=44){const size=Math.min(76,h-headerHeight-6);const top=Math.max(parent.visualStart+headerHeight,Math.min(parent.visualEnd-size-3,photoY(photo)-size/2));slots.push({photo,top,height:size,left:2,width:32});photoKeys.add(photo.key);}
+  if(availablePhotos.length&&h>=44){const size=Math.min(76,h-headerHeight-6);for(const stack of planPhotoStacks(availablePhotos,photoY,{size,minTop:parent.visualStart+headerHeight,maxBottom:parent.visualEnd-3})){slots.push({...stack,left:2,width:32});for(const photo of stack.photos)photoKeys.add(photo.key);}}
   const free=!slots.length&&best.end-best.start>=36,split=free?0:36;
   const header=slots.length?{left:0,width:36,top:0,height:headerHeight,compact:true}:free?{left:0,width:100,top:best.start-parent.visualStart,height:Math.min(70,best.end-best.start)}:{left:0,width:split,top:0,height:h};
   parents.add(parent.id);
