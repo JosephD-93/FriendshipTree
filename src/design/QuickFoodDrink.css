@@ -341,3 +341,14 @@
 .ft-food-batch-panel{display:flex;flex-direction:column;gap:9px;min-width:0;padding:10px;border:1px solid var(--fd-grid);border-radius:var(--ft-ui-radius,12px);background:var(--fd-bg)}
 .ft-food-batch-panel label:not(.ft-batch-choice){display:grid;gap:4px;min-width:0;flex:1;font-size:.9em}.ft-food-batch-panel input:not([type=checkbox]),.ft-food-batch-panel select{width:100%;min-width:0;box-sizing:border-box;padding:7px;border:1px solid var(--fd-grid);background:transparent;color:inherit;border-radius:8px;font:inherit}
 .ft-batch-choice,.ft-batch-inline,.ft-batch-shortcuts{display:flex;align-items:center;gap:7px;min-width:0}.ft-batch-choice span{flex:1;min-width:0;overflow-wrap:anywhere}.ft-batch-choice input{flex:none;accent-color:var(--fd-accent)}.ft-batch-inline>*{flex:1;min-width:0}.ft-batch-portion{display:grid;gap:6px}.ft-batch-shortcuts button{flex:1;min-width:0;padding:7px;border:1px solid var(--fd-grid);border-radius:8px;background:transparent;color:inherit}.ft-batch-bar{height:8px;border-radius:99px;background:var(--fd-grid);overflow:hidden}.ft-batch-bar>span{display:block;height:100%;background:#36a26a}.ft-food-batch-panel>small,.ft-batch-portion>small{color:var(--fd-muted);line-height:1.4}
+
+.ft-food-photo-editor,.ft-food-photo-attachment{display:grid;gap:8px;padding:8px;border-radius:var(--ft-ui-card-radius,14px);background:var(--fd-bg,var(--ft-ui-surface))}
+.ft-food-photo-preview{position:relative;overflow:hidden;width:100%;max-height:none;border-radius:var(--ft-ui-radius,10px);background:var(--fd-grid,#555)}
+.ft-food-photo-preview img{display:block;object-fit:fill}
+.ft-food-photo-actions{display:flex;gap:6px;flex-wrap:wrap}
+.ft-food-photo-actions button,.ft-food-photo-pick{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:6px 10px;border:1px solid var(--fd-grid,var(--ft-ui-grid,#777));border-radius:var(--ft-ui-radius,10px);cursor:pointer;color:inherit;background:transparent;font:inherit}
+.ft-food-photo-pick{position:relative;overflow:hidden}
+.ft-food-photo-pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.ft-food-crop-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ft-food-crop-controls label{display:grid;gap:4px;min-width:0;font-size:12px}
+.ft-food-crop-controls input{min-width:0;width:100%}
