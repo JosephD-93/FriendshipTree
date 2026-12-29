@@ -98,7 +98,8 @@ export function planJourneyLayers(cards,{enabled=true,photos=[],photoY=()=>NaN}=
   // Reserve a left strip for the actual photograph; the journey remains behind both strips.
   if(availablePhotos.length&&h>=Math.max(44,headerHeight+12)){const size=Math.min(76,h-headerHeight-6);for(const stack of planPhotoStacks(availablePhotos,photoY,{size,minTop:parent.visualStart+headerHeight,maxBottom:parent.visualEnd-3})){slots.push({...stack,left:2,width:32});for(const photo of stack.photos)photoKeys.add(photo.key);}}
   const free=!slots.length&&best.end-best.start>=Math.max(36,headerHeight),split=free?0:36;
-  const header=slots.length?{left:0,width:36,top:0,height:headerHeight,compact:true}:free?{left:0,width:100,top:best.start-parent.visualStart,height:Math.min(parent.attendeesExpanded?90:70,best.end-best.start)}:{left:0,width:split,top:0,height:h};
+  const fullHeader=parent.attendeesExpanded&&best.start===parent.visualStart&&best.end-best.start>=headerHeight;
+  const header=slots.length?{left:0,width:fullHeader?100:36,top:0,height:headerHeight,compact:true}:free?{left:0,width:100,top:best.start-parent.visualStart,height:Math.min(parent.attendeesExpanded?90:70,best.end-best.start)}:{left:0,width:split,top:0,height:h};
   parents.add(parent.id);
   for(const c of lanes){children.add(c.id);positions[c.id]={left:split+c.lane*(100-split)/c.lanes,width:(100-split)/c.lanes};}
   groups.push({parent,header,children:lanes,slots,mode:transportMode(parent)});
