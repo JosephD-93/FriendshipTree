@@ -17,6 +17,9 @@ final class HomeWidgetTheme {
  static int tile(Context c){return wallpaper(c)?c.getColor(night(c)?android.R.color.system_neutral2_800:android.R.color.system_neutral2_100):app(c,"tile",0xff223746);}
  static int text(Context c){return wallpaper(c)?c.getColor(night(c)?android.R.color.system_neutral1_100:android.R.color.system_neutral1_900):app(c,"text",0xffe8f1f5);}
  static int accent(Context c){return wallpaper(c)?c.getColor(night(c)?android.R.color.system_accent1_200:android.R.color.system_accent1_700):app(c,"accent",0xff43bfa5);}
+ // The launcher reports minimum height in landscape and maximum height in portrait.
+ static int widgetWidth(Context c,android.os.Bundle options,int fallback){boolean landscape=c.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;int key=landscape?options.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,0):options.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0);return key>0?key:fallback;}
+ static int widgetHeight(Context c,android.os.Bundle options,int fallback){boolean landscape=c.getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;int min=options.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,fallback),max=options.getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,min);return landscape?min:max;}
  static int dp(Context c,int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
  static int muted(Context c){return blend(text(c),bg(c),0.30);}
  static int blend(int a,int b,double t){return Color.rgb((int)(Color.red(a)*(1-t)+Color.red(b)*t),(int)(Color.green(a)*(1-t)+Color.green(b)*t),(int)(Color.blue(a)*(1-t)+Color.blue(b)*t));}

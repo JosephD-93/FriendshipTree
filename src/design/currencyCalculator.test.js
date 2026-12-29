@@ -126,5 +126,15 @@ test("Native currency resizes to the data footprint and uses a cached two-amount
  const java=read("java/io/github/josephd93/friendshiptree/TravelCurrencyWidget.java");
  assert.match(java,/if\(compact\(c,id\)\)\{renderMini\(c,id\);return;\}/);
  const mini=java.slice(java.indexOf("private static void renderMini"),java.indexOf("static void render(Context"));
- assert.match(mini,/rate\(c\)/);assert.match(mini,/keyboard\(c,id\)/);assert.doesNotMatch(mini,/download\(/);
+ assert.match(mini,/rate\(c\)/);assert.match(mini,/keyboard\(c,id,isLocal\)/);assert.doesNotMatch(mini,/download\(/);
+});
+
+test("Launcher mini layouts select correct orientation dimensions and keep amount entry available",()=>{
+ const root="../../android/app/src/main/",read=name=>readFileSync(new URL(root+name,import.meta.url),"utf8"),java="java/io/github/josephd93/friendshiptree/";
+ const theme=read(java+"HomeWidgetTheme.java"),fx=read(java+"TravelCurrencyWidget.java"),entry=read(java+"TravelAmountActivity.java"),data=read(java+"TravelDataHomeWidget.java"),mini=read("res/layout/travel_data_mini_widget.xml");
+ assert.match(theme,/OPTION_APPWIDGET_MAX_HEIGHT/);assert.match(theme,/ORIENTATION_LANDSCAPE/);
+ assert.match(fx,/HomeWidgetTheme.widgetHeight/);assert.match(fx,/keyboard\(c,id,isLocal\)/);
+ assert.match(entry,/getBooleanExtra\("local"/);assert.match(entry,/setNeutralButton\("Reset"/);
+ assert.match(data,/R.layout.travel_data_mini_widget/);assert.equal((mini.match(/<TextView /g)||[]).length,3);assert.match(mini,/orientation="horizontal"/);assert.doesNotMatch(mini,/settings|refresh|range|label/);
+ const weather=readFileSync(new URL("./DailyWeather.jsx",import.meta.url),"utf8");parse(weather,{sourceType:"module",plugins:["jsx"]});assert.match(weather,/<Sun size=\{size\} color="#ffe34d"/);assert.match(weather,/<svg[^>]+fill="none"/);assert.match(weather,/<path stroke="#ffffff" d="M5.5 17/);assert.match(weather,/<header[^\n]+Show weather details[^\n]+<\/header>/);
 });
