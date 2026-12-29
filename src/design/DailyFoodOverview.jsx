@@ -4,7 +4,7 @@ import {createPortal} from "react-dom";
 import {designVariables,onColour} from "./appearance.js";
 import FoodIcon from "./FoodIcon.jsx";
 import RecipeBuilder from "./RecipeBuilder.jsx";
-import {changeFoodLogTime} from "./drinkPresets.js";
+import {changeFoodLogTime,removeFoodLog} from "./drinkPresets.js";
 import NutritionDashboard,{NutritionSettings} from "./NutritionDashboard.jsx";
 import {dashboardNutrition,nutritionPreferences,nutritionText} from "./nutritionDisplay.js";
 import {RECIPE_FIELDS} from "./recipeNutrition.js";
@@ -60,6 +60,16 @@ function MealContributionEditor({row,library,palette:p,onClose,onSaved}){
    <button type="button" className="ft-food-primary" disabled={remember&&!name.trim()} onClick={()=>persist(remember)}><Check size={18}/> {remember?"Save meal and new preset":"Save changes"}</button>
   {error&&<small role="alert">{error}</small>}
  </section>
+}
+// Daily timeline uses the same full contribution/recipe or batch editor as the diary.
+export function DailyFoodEntryEditor({day,id,palette:p,onClose}){
+ const library=useFoodLibrary(),row=readQuickLogs().find(r=>String(r.id)===String(id)&&r.day===day),[notice,setNotice]=useState("");
+ const [draft,setDraft]=useState(()=>row?{time:row.time||"",ml:row.ml??"",kcal:row.kcal??"",mg:row.mg??"",sugar:row.sugar??"",note:row.note||""}:{});
+ const [error,setError]=useState("");
+ if(!row)return null;
+ const meal=["meal","snack"].includes(row.kind),batch=library.batches.find(b=>b.id===row.batchId);
+ const saveDrink=()=>{try{const patch={note:draft.note};for(const k of ["ml","kcal","mg","sugar"]){const value=draft[k];if(value===""&&k!=="ml"){patch[k]=null;continue;}const n=Number(value);if(!Number.isFinite(n)||n<(k==="ml"?1:0))throw Error("Enter valid drink quantities.");patch[k]=n;}saveQuickLogs(changeFoodLogTime(readQuickLogs(),row.id,day,draft.time).map(r=>r.id===row.id&&r.day===day?{...r,...patch}:r));onClose()}catch(e){setError(e.message)}};
+ return createPortal(<div className="ft-task-overlay" style={{...designVariables(p),"--task-bg":p.frame,"--task-surface":p.surface,"--task-grid":p.grid,"--task-text":p.text,"--task-muted":p.muted,"--fd-bg":p.surface,"--fd-ink":p.text,"--fd-grid":p.grid,"--fd-muted":p.muted,"--fd-accent":p.accent,zIndex:1200}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}><section role="dialog" aria-modal="true" aria-label="Edit food and drink" className="ft-task-dialog ft-design-dialog ft-food-selection-dialog"><div className="ft-food-day-heading"><strong>{meal?"Edit meal":"Edit drink"}</strong><button type="button" aria-label="Close food editor" onClick={onClose}><X size={20}/></button></div>{meal?(row.batchId?(batch?<BatchConsumptionEditor row={row} batch={batch} onClose={onClose} onSaved={setNotice}/>:<small>Batch details unavailable on this device.</small>):<MealContributionEditor row={row} library={library} palette={p} onClose={onClose} onSaved={setNotice}/>):<div className="ft-fd-editor"><strong>{row.type||"Drink"}</strong>{[["time","Consumed at","time"],["ml","Volume (ml)","number"],["kcal","Energy (kcal)","number"],["mg","Caffeine (mg)","number"],["sugar","Sugar (g)","number"],["note","Notes","text"]].map(([k,label,type])=><label key={k}>{label}<input type={type} step={type==="number"?"any":undefined} value={draft[k]} onChange={e=>setDraft(d=>({...d,[k]:e.target.value}))}/></label>)}<button type="button" onClick={saveDrink}>Save drink</button></div>}{error&&<small role="alert">{error}</small>}{notice&&<small role="status">{notice}</small>}<button type="button" onClick={()=>{if(window.confirm("Delete this food or drink entry?")){saveQuickLogs(removeFoodLog(readQuickLogs(),row.id,day));onClose()}}}>Delete entry</button></section></div>,document.body);
 }
 export default function DailyFoodOverview({day,palette:p,foodDiaryEntries=[],initialPage="diary",onClose,otherLogs}){
  const library=useFoodLibrary(),[logs,setLogs]=useState(readQuickLogs),[crono,setCrono]=useState(readCronometer),[adding,setAdding]=useState(null),[combining,setCombining]=useState(false),[addMenu,setAddMenu]=useState(false),[foodSettings,setFoodSettings]=useState(false),[page,setPage]=useState(initialPage),[trackerManage,setTrackerManage]=useState(false),[expanded,setExpanded]=useState({}),[dragTarget,setDragTarget]=useState(null),drag=useRef(null),[editing,setEditing]=useState(null),[collectionId,setCollectionId]=useState(""),[notice,setNotice]=useState(""),[referenceOverrides,setReferenceOverrides]=useState(readReferenceOverrides),scrollBody=useRef(null);
