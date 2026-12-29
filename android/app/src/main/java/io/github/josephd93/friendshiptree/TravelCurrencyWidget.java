@@ -48,8 +48,10 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
   p(c).edit().putBoolean("local"+id,local).putString("amount"+id,amount.toPlainString()).apply();render(c,id);return true;
  }
  static void clear(Context c,int id){p(c).edit().remove("amount"+id).remove("local"+id).remove("minus"+id).apply();}
- private static PendingIntent keyboard(Context c,int id){
-  Intent i=new Intent(c,TravelAmountActivity.class).setData(Uri.parse("ft-amount://"+id)).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+ private static PendingIntent keyboard(Context c,int id){return keyboard(c,id,null);}
+ private static PendingIntent keyboard(Context c,int id,Boolean local){
+  Intent i=new Intent(c,TravelAmountActivity.class).setData(Uri.parse("ft-amount://"+id+"/"+(local==null?"default":local?"local":"home"))).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+  if(local!=null)i.putExtra("local",local.booleanValue());
   return PendingIntent.getActivity(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
  }
  private static int ink(Context c,boolean local){try{return Color.parseColor(p(c).getString(local?"localInk":"homeInk",local?"#719FDD":"#43BFA5"));}catch(Exception e){return Color.WHITE;}}
@@ -86,7 +88,7 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
  // The mini layout is a local-only reference/conversion; resize restores all controls.
  private static boolean compact(Context c,int id){
   Bundle options=AppWidgetManager.getInstance(c).getAppWidgetOptions(id);
-  return !TravelWidgetStack.isStack(c,id)&&(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,300)<260||options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,150)<150);
+  return !TravelWidgetStack.isStack(c,id)&&(HomeWidgetTheme.widgetWidth(c,options,300)<260||HomeWidgetTheme.widgetHeight(c,options,150)<112);
  }
  private static String miniText(String code,BigDecimal value){
   if(value==null)return symbol(code)+" —";
@@ -109,7 +111,7 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
    v.setTextViewText(ids[i],miniText(codes[i],values[i]));
    v.setTextColor(ids[i],HomeWidgetTheme.readable(HomeWidgetTheme.wallpaper(c)?(isLocal?HomeWidgetTheme.accent(c):HomeWidgetTheme.text(c)):ink(c,isLocal),HomeWidgetTheme.bg(c)));
    v.setContentDescription(ids[i],codes[i]+" "+(values[i]==null?"rate unavailable":miniText(codes[i],values[i]))+"; "+(reference?"reference conversion; ":"")+"tap to enter amount");
-   v.setOnClickPendingIntent(ids[i],keyboard(c,id));
+   v.setOnClickPendingIntent(ids[i],keyboard(c,id,isLocal));
   }
   AppWidgetManager.getInstance(c).updateAppWidget(id,v);
  }
