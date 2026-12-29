@@ -113,3 +113,7 @@
 .ft-photo-stack-gallery button,.ft-photo-stack-back-button{border:1px solid var(--ft-ui-grid,#748394);border-radius:8px;background:var(--ft-ui-frame,#283444);color:inherit;padding:4px;min-width:0;cursor:pointer}
 .ft-photo-stack-gallery img{width:100%;aspect-ratio:1;object-fit:cover;display:block;border-radius:5px}
 .ft-photo-stack-gallery small{display:block;padding:3px}
+
+.ft-photo-attendee-bubbles{position:absolute;top:2px;left:2px;z-index:2;display:flex;align-items:center;pointer-events:none}
+.ft-photo-attendee-bubbles>span{width:15px;height:15px;display:grid;place-items:center;border:1px solid #ffffffc0;border-radius:50%;background:#284b54;color:white;font-size:8px;font-weight:bold;overflow:hidden}
+.ft-photo-attendee-bubbles>span+span{margin-left:-4px}.ft-photo-attendee-bubbles img{width:100%;height:100%;object-fit:cover}
