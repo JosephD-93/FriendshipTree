@@ -83,8 +83,39 @@ public class TravelCurrencyWidget extends AppWidgetProvider {
    v.addView(row,x);
   }
  }
+ // The mini layout is a local-only reference/conversion; resize restores all controls.
+ private static boolean compact(Context c,int id){
+  Bundle options=AppWidgetManager.getInstance(c).getAppWidgetOptions(id);
+  return !TravelWidgetStack.isStack(c,id)&&(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,300)<260||options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,150)<150);
+ }
+ private static String miniText(String code,BigDecimal value){
+  if(value==null)return symbol(code)+" —";
+  java.text.NumberFormat format=java.text.NumberFormat.getNumberInstance(Locale.UK);
+  format.setGroupingUsed(true);format.setMinimumFractionDigits(0);format.setMaximumFractionDigits(decimals(code));format.setRoundingMode(RoundingMode.HALF_UP);
+  return symbol(code)+" "+format.format(value);
+ }
+ private static void renderMini(Context c,int id){
+  RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.travel_currency_mini_widget);
+  HomeWidgetTheme.root(c,v,R.id.travel_fx_mini_root);
+  boolean reference=!p(c).contains("amount"+id);
+  BigDecimal r=base(c).equals(target(c))?BigDecimal.ONE:rate(c);
+  BigDecimal local=reference?(r.signum()>0?r:null):amount(c,id,true);
+  BigDecimal home=reference?BigDecimal.ONE:amount(c,id,false);
+  int[] ids={R.id.travel_fx_mini_local,R.id.travel_fx_mini_home};
+  String[] codes={target(c),base(c)};
+  BigDecimal[] values={local,home};
+  for(int i=0;i<2;i++){
+   boolean isLocal=i==0;
+   v.setTextViewText(ids[i],miniText(codes[i],values[i]));
+   v.setTextColor(ids[i],HomeWidgetTheme.readable(HomeWidgetTheme.wallpaper(c)?(isLocal?HomeWidgetTheme.accent(c):HomeWidgetTheme.text(c)):ink(c,isLocal),HomeWidgetTheme.bg(c)));
+   v.setContentDescription(ids[i],codes[i]+" "+(values[i]==null?"rate unavailable":miniText(codes[i],values[i]))+"; "+(reference?"reference conversion; ":"")+"tap to enter amount");
+   v.setOnClickPendingIntent(ids[i],keyboard(c,id));
+  }
+  AppWidgetManager.getInstance(c).updateAppWidget(id,v);
+ }
  static void render(Context c,int id){
   if(!validId(c,id)||!TravelWidgetStack.shows(c,id,false))return;
+  if(compact(c,id)){renderMini(c,id);return;}
   RemoteViews v=new RemoteViews(c.getPackageName(),R.layout.travel_currency_widget);
   HomeWidgetTheme.root(c,v,R.id.travel_fx_root);HomeWidgetTheme.foreground(c,v,R.id.travel_fx_pair,R.id.travel_fx_stack,R.id.travel_fx_reset,R.id.travel_fx_keyboard,R.id.travel_fx_settings,R.id.travel_fx_status);
   v.setTextViewText(R.id.travel_fx_pair,target(c)+" ↔ "+base(c));long age=System.currentTimeMillis()-updated(c);
