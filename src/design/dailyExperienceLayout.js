@@ -33,7 +33,7 @@ export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=I
   if(lanes.length>2)continue;
   const split=children.length?36:0;
   for(const {c,lane} of mapped)positions[c.id]={left:split+lane*(100-split)/lanes.length,width:(100-split)/lanes.length};
-  const slots=[];const header=children.length?58:46;
+  const slots=[];const header=group.attendeesExpanded?86:children.length?58:46;
   const photoSize=Math.min(92,Math.max(48,Math.floor((h-header-8)/Math.min(3,inPhotos.length||1))));
   for(const stack of planPhotoStacks(inPhotos,photoY,{size:photoSize,minTop:group.visualStart+header,maxBottom:group.visualEnd-4})){
    const {photo,photos:members}=stack,y=photoY(photo),size=stack.height;
@@ -94,11 +94,11 @@ export function planJourneyLayers(cards,{enabled=true,photos=[],photoY=()=>NaN}=
   if(parent.visualEnd-cursor>best.end-best.start)best={start:cursor,end:parent.visualEnd};
   const hasFilm=inside.some(c=>c.kind==="watch-task");
   const availablePhotos=hasFilm?photos.filter(p=>!photoKeys.has(p.key)&&Number.isFinite(photoY(p))&&photoY(p)>=parent.visualStart&&photoY(p)<parent.visualEnd):[];
-  const slots=[];const headerHeight=18;
+  const slots=[];const headerHeight=parent.attendeesExpanded?84:parent.attendeeCount?32:18;
   // Reserve a left strip for the actual photograph; the journey remains behind both strips.
-  if(availablePhotos.length&&h>=44){const size=Math.min(76,h-headerHeight-6);for(const stack of planPhotoStacks(availablePhotos,photoY,{size,minTop:parent.visualStart+headerHeight,maxBottom:parent.visualEnd-3})){slots.push({...stack,left:2,width:32});for(const photo of stack.photos)photoKeys.add(photo.key);}}
-  const free=!slots.length&&best.end-best.start>=36,split=free?0:36;
-  const header=slots.length?{left:0,width:36,top:0,height:headerHeight,compact:true}:free?{left:0,width:100,top:best.start-parent.visualStart,height:Math.min(70,best.end-best.start)}:{left:0,width:split,top:0,height:h};
+  if(availablePhotos.length&&h>=Math.max(44,headerHeight+12)){const size=Math.min(76,h-headerHeight-6);for(const stack of planPhotoStacks(availablePhotos,photoY,{size,minTop:parent.visualStart+headerHeight,maxBottom:parent.visualEnd-3})){slots.push({...stack,left:2,width:32});for(const photo of stack.photos)photoKeys.add(photo.key);}}
+  const free=!slots.length&&best.end-best.start>=Math.max(36,headerHeight),split=free?0:36;
+  const header=slots.length?{left:0,width:36,top:0,height:headerHeight,compact:true}:free?{left:0,width:100,top:best.start-parent.visualStart,height:Math.min(parent.attendeesExpanded?90:70,best.end-best.start)}:{left:0,width:split,top:0,height:h};
   parents.add(parent.id);
   for(const c of lanes){children.add(c.id);positions[c.id]={left:split+c.lane*(100-split)/c.lanes,width:(100-split)/c.lanes};}
   groups.push({parent,header,children:lanes,slots,mode:transportMode(parent)});
