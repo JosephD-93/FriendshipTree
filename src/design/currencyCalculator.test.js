@@ -107,3 +107,24 @@ test("Collapsed usage reads data without requiring expansion and renders just th
 test("All launcher root backgrounds use the shared palette and native rate can be read by calendar",()=>{const root="../../android/app/src/main/java/io/github/josephd93/friendshiptree/",read=name=>readFileSync(new URL(root+name+".java",import.meta.url),"utf8");assert.match(read("HomeWidgetTheme"),/setInt\(id,"setBackgroundColor",bg\(c\)\)/);for(const name of ["TaskWidgetProvider","TravelCurrencyWidget","TravelDataHomeWidget"])assert.match(read(name),/HomeWidgetTheme.root\(/);assert.match(read("TravelNetworkPlugin"),/currencyWidgetRate/);assert.match(read("TravelCurrencyWidget"),/JSONObject snapshot/);});
 
 test("Native widget headers and metric columns use consistent spacing",()=>{const root="../../android/app/src/main/res/layout/",read=name=>readFileSync(new URL(root+name+".xml",import.meta.url),"utf8");for(const name of ["task_widget","travel_data_widget","travel_currency_widget"])assert.match(read(name),/android:padding="8dp"/);const data=read("travel_data_widget");for(const key of ["wifi","mobile","hotspot"]){assert.ok(data.includes("travel_data_"+key+"_label"));assert.ok(data.includes("travel_data_"+key+"_row"));}assert.match(data,/android:gravity="end"/);});
+
+test("Collapsed currency and data share a row, while expanded panels fill the width",()=>{
+ const read=name=>readFileSync(new URL("./"+name,import.meta.url),"utf8");
+ const currency=read("CurrencyCalculator.jsx"),data=read("TravelDataWidget.jsx");
+ const mini=currency.slice(currency.indexOf("if(!open)return <button"),currency.indexOf('return <section aria-label="Travel currency calculator"'));
+ assert.match(mini,/compactMoney\(sample\.local,target\)/);
+ assert.doesNotMatch(mini,/refresh\(false\)|<Settings|<ChevronDown/);
+ for(const c of [currency,data]){parse(c,{sourceType:"module",plugins:["jsx"]});assert.match(c,/flex:"1 0 100%"/);}
+ for(const name of ["DailyActivityGrid.jsx","CalendarPhotoView.jsx"]){const c=read(name);parse(c,{sourceType:"module",plugins:["jsx"]});assert.match(c,/className="ft-travel-mini-row"/);}
+});
+test("Native currency resizes to the data footprint and uses a cached two-amount mini layout",()=>{
+ const root="../../android/app/src/main/",read=name=>readFileSync(new URL(root+name,import.meta.url),"utf8");
+ const provider=read("res/xml/travel_currency_widget_info.xml"),data=read("res/xml/travel_data_widget_info.xml"),layout=read("res/layout/travel_currency_mini_widget.xml");
+ for(const attr of ["minResizeWidth","minResizeHeight"]){const re=new RegExp('android:'+attr+'="([^"]+)"');assert.equal(provider.match(re)[1],data.match(re)[1]);}
+ assert.equal((layout.match(/<TextView /g)||[]).length,2);
+ assert.doesNotMatch(layout,/refresh|settings|direction/);
+ const java=read("java/io/github/josephd93/friendshiptree/TravelCurrencyWidget.java");
+ assert.match(java,/if\(compact\(c,id\)\)\{renderMini\(c,id\);return;\}/);
+ const mini=java.slice(java.indexOf("private static void renderMini"),java.indexOf("static void render(Context"));
+ assert.match(mini,/rate\(c\)/);assert.match(mini,/keyboard\(c,id\)/);assert.doesNotMatch(mini,/download\(/);
+});
