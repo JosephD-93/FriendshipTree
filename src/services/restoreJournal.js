@@ -1,4 +1,5 @@
 import {openPhotoDatabase,photoWriteTransaction,putPhotoRecord,deletePhotoRecord} from "./photoDatabase.js";
+import {guardJournalRaw,NOTES_KEY} from "./journalRedaction.js";
 // Startup journal for selective restore. No live React state is changed.
 const DB="FriendshipTreeRestoreJournal";
 const MARKER="friendshiptree_restore_pending_v1";
@@ -36,7 +37,9 @@ async function writePhotos(db,entries){
   }}catch(e){t.abort();await done.catch(()=>{});throw e;}
   await done;
 }
-function writeValues(storage,values){for(const [key,value] of Object.entries(values)){if(value===null)storage.removeItem(key);else storage.setItem(key,value);}}
+function safeValues(storage,values){return Object.hasOwn(values,NOTES_KEY)?{...values,[NOTES_KEY]:guardJournalRaw(values[NOTES_KEY],storage)}:values;}
+function writeValues(storage,values){for(const [key,value] of Object.entries(safeValues(storage,values))){if(value===null)storage.removeItem(key);else storage.setItem(key,value);}}
+export async function scrubJournalRecoveryCopies(storage=localStorage){const db=await journal();try{if(await get(db,"pending"))throw Error("Finish the pending restore before changing privacy.");const recovery=await get(db,"recovery");if(recovery)await put(db,"recovery",{...recovery,before:{...recovery.before,values:safeValues(storage,recovery.before.values)},applied:{...recovery.applied,values:safeValues(storage,recovery.applied.values)}});}finally{db.close();}}
 async function writePrefs(prefs,value){if(!prefs)return;if(value===null)await prefs.remove({key:"ft_nodes_backup"});else await prefs.set({key:"ft_nodes_backup",value});}
 async function rollback(db,pdb,p,storage,prefs){
   // Idempotent: retained pending journal permits retry if rollback itself fails.
@@ -51,7 +54,7 @@ export async function stageRestore(values,entries){
   try{
     if(await get(db,"pending"))throw new Error("A restore is already pending; restart the app first");
     localStorage.setItem(MARKER,"1");
-    await put(db,"pending",{phase:"ready",values,photos:entries});
+    await put(db,"pending",{phase:"ready",values:safeValues(localStorage,values),photos:entries});
   }finally{db.close();}
 }
 export async function stageRestoreUndo(storage=localStorage){
@@ -66,7 +69,7 @@ export async function stageRestoreUndo(storage=localStorage){
     const withoutThumbnails=entries=>entries.map(entry=>{if(!entry.record)return entry;const {displayThumbnail,thumbnailVersion,...record}=entry.record;return {...entry,record};});
     if(JSON.stringify(withoutThumbnails(now))!==JSON.stringify(withoutThumbnails(recovery.applied.photos)))throw new Error("Restored photos have changed; automatic undo is blocked");
     storage.setItem(MARKER,"1");
-    await put(db,"pending",{phase:"ready",values:recovery.before.values,photos:recovery.before.photos});
+    await put(db,"pending",{phase:"ready",values:safeValues(storage,recovery.before.values),photos:recovery.before.photos});
   }finally{pdb?.close();db.close();}
 }
 export async function applyPendingRestore(storage=localStorage,prefs=globalThis.window?.Capacitor?.Plugins?.Preferences){
@@ -81,7 +84,7 @@ export async function applyPendingRestore(storage=localStorage,prefs=globalThis.
       return "Interrupted restore rolled back. Your previous data was recovered.";
     }
     if(p.phase!=="ready")throw new Error("Unknown restore journal state");
-    const before={values:Object.fromEntries(Object.keys(p.values).map(k=>[k,storage.getItem(k)])),photos:await readPhotos(pdb,p.photos)};
+    const before={values:safeValues(storage,Object.fromEntries(Object.keys(p.values).map(k=>[k,storage.getItem(k)]))),photos:await readPhotos(pdb,p.photos)};
     if(Object.hasOwn(p.values,"ft_nodes")&&prefs)before.prefs=(await prefs.get({key:"ft_nodes_backup"}))?.value??null;
     const applying={...p,phase:"applying",before};
     await put(db,"pending",applying);
@@ -89,7 +92,7 @@ export async function applyPendingRestore(storage=localStorage,prefs=globalThis.
       await writePhotos(pdb,p.photos);
       writeValues(storage,p.values);
       if(Object.hasOwn(p.values,"ft_nodes"))await writePrefs(prefs,p.values.ft_nodes);
-      await finish(db,{before,applied:{values:p.values,photos:p.photos},at:new Date().toISOString()});
+      await finish(db,{before,applied:{values:safeValues(storage,p.values),photos:p.photos},at:new Date().toISOString()});
       storage.removeItem(MARKER);
       return "Selected backup data restored.";
     }catch(error){
