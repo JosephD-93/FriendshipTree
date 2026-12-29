@@ -21,7 +21,7 @@ const crowded=scenario==="crowded",journey=scenario==="journey"||crowded;
 const events=[
  event("breakfast","Breakfast","08:00","08:30"),
  event("walk","Exploring the city and visiting the market","09:00","11:00",{peopleIds:["friend-a"],color:"#397859"}),
- event("coffee","Coffee break","11:10","11:25"),
+ event("coffee","Coffee break","11:10","11:25",{peopleIds:people.map(p=>p.id)}),
  ...(journey?[event("train","Train to Manchester","13:00","14:00",{peopleIds:people.map(p=>p.id)})]:[]),
  ...(crowded?[event("call","Call a friend","15:00","16:00",{color:"#805b88"}),event("read","Read a book","15:15","15:45",{color:"#4d789b"}),event("evening","Overnight journey","22:00","02:00",{endDate:"2026-11-18"})]:[]),
  event("dinner","Dinner","18:00","19:00")
@@ -41,4 +41,4 @@ async function seed(){
 await seed();
 const root=document.getElementById("root");Object.assign(root.style,{overflow:"auto",background:palette.background,color:palette.text,fontFamily:"Arial, sans-serif",...{padding:"0"}});
 for(const [key,value] of Object.entries(designVariables(palette)))root.style.setProperty(key,value);
-createRoot(root).render(<DailyActivityGrid day={day} palette={palette} now={{date:"2026-11-18",minute:720}} events={events} locationEvents={events} setLocationEvents={noop} setLocationTasks={noop} healthData={healthData} healthLoading={false} onRefreshHealth={noop} onCreate={noop} onChange={noop} onShortTitle={noop} onOpenHealth={noop} onDateStep={noop} onToday={noop} people={people} person={{id:"me"}} journalNotes={{}} calendarPhotos={photos} attendancePhotos={photos} photoSettings={{placement:"beside",overlap:35,angle:0}} foodDiaryEntries={foodDiaryEntries} onDeleteFoodDiaryEntry={noop} onTagPhoto={noop}/>);
+createRoot(root).render(<DailyActivityGrid day={day} palette={palette} now={{date:"2026-11-18",minute:720}} events={events} locationEvents={events} setLocationEvents={noop} setLocationTasks={noop} healthData={healthData} healthLoading={false} onRefreshHealth={noop} onCreate={noop} onChange={noop} onShortTitle={noop} onOpenHealth={noop} onDateStep={noop} onToday={noop} people={people} person={{id:"me"}} journalNotes={{}} calendarPhotos={photos} attendancePhotos={photos} photoSettings={{placement:"beside",overlap:35,angle:0}} foodDiaryEntries={foodDiaryEntries} onDeleteFoodDiaryEntry={noop} onTagPhoto={noop} onPerson={id=>{window.__ftFixtureOpenedPerson=id}}/>);
