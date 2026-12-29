@@ -80,3 +80,36 @@
 .ft-event-head h2{font-size:var(--ft-ui-heading,18px)}
 .ft-event-icon{min-width:var(--ft-ui-touch,44px);min-height:var(--ft-ui-touch,44px)}
 .ft-event-label small,.ft-event-template small{font-size:var(--ft-ui-caption,12px)}
+
+/* Unified activity composer: one identity, schedule and optional detail stack. */
+.ft-compose-head{align-items:center;gap:8px;padding-block:8px}
+.ft-compose-head h2{flex:1;margin:0}
+.ft-event-icon.ft-compose-confirm{color:#85d4a4;background:color-mix(in srgb,#85d4a4 14%,var(--ee-panel));border-radius:var(--ft-ui-radius,10px)}
+.ft-compose-card{display:grid;gap:10px;padding:12px;background:var(--ee-bg);border-radius:var(--ft-ui-card-radius,14px)}
+.ft-event-sheet .ft-compose-card input:not([type=checkbox]){border:0;background:var(--ee-field)}
+.ft-event-sheet .ft-compose-card input.ft-compose-name{font-size:19px;font-weight:650}
+.ft-compose-dates{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:8px;align-items:end}
+.ft-compose-dates.is-extended{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr)}
+.ft-compose-arrow{min-height:var(--ft-ui-touch,44px);border:1px solid var(--ee-border);border-radius:var(--ft-ui-radius,10px);background:var(--ee-field);color:var(--ee-text);display:grid;place-items:center;padding:0}
+.ft-compose-dates.is-extended .ft-compose-arrow{background:transparent;border:0}
+.ft-compose-dates input[type=date]{padding-inline:6px;font-size:13px}
+.ft-event-sheet .ft-compose-card input[type=time]{text-align:center;font-size:22px;font-variant-numeric:tabular-nums;min-height:54px;padding-inline:5px}
+.ft-event-sheet input[data-unused=true]{color:var(--ee-muted);opacity:.65}
+.ft-compose-endpoint{display:flex;align-items:center;gap:2px;position:relative;width:max-content;max-width:100%}
+.ft-compose-endpoint select{appearance:none;background:transparent;color:var(--ee-text);border:0;font:inherit;padding:0 19px 0 0;min-height:0}
+.ft-compose-endpoint svg{position:absolute;right:0;pointer-events:none}
+.ft-compose-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;border-top:1px solid var(--ee-border);font-size:13px}
+.ft-compose-row span,.ft-compose-row label{display:flex;align-items:center;gap:5px}
+.ft-compose-row select{background:var(--ee-field);border:0;border-radius:8px;color:var(--ee-text);font:inherit;min-height:38px;max-width:65%}
+.ft-event-sheet .ft-compose-row input[type=number]{width:70px;min-height:38px;padding:5px;text-align:right}
+.ft-compose-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.ft-compose-weekdays button{border:0;border-radius:8px;background:var(--ee-field);color:var(--ee-muted);min-height:42px;padding:0}
+.ft-compose-weekdays button[aria-pressed=true]{background:var(--ee-accent);color:var(--ee-on-accent)}
+.ft-compose-avatars{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ft-compose-avatars button{width:46px;height:46px;flex:0 0 46px;border-radius:50%;padding:0;border:1px solid var(--ee-border);background:var(--ee-field);color:var(--ee-text);display:grid;place-items:center}
+.ft-compose-avatars .ft-compose-add-person{border-style:dashed;color:var(--ee-accent)}
+.ft-event-sheet textarea.ft-compose-notes{border:0;min-height:84px}
+.ft-compose-advanced{display:grid;gap:8px;color:var(--ee-muted);font-size:13px}
+.ft-compose-advanced>summary{padding:10px 0;cursor:pointer}
+.ft-compose-advanced[open]>:not(summary){margin-top:8px}
+.ft-compose-footer{padding:10px 18px;border-top:1px solid var(--ee-border);color:var(--ee-accent);font-size:13px;flex-shrink:0}

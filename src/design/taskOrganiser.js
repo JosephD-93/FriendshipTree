@@ -24,7 +24,7 @@ export function updateTaskDetails(task,details,today=taskDay()){
  if(task.category==="plan"){
   const preferred=details.preferred||null,deadline=details.deadline||null;
   if(preferred&&deadline&&preferred>deadline)return task;
-  next.preferred=preferred;next.deadline=deadline;
+  next.preferred=preferred;next.deadline=deadline;if(details.deadlineTime!==undefined)next.deadlineTime=deadline?details.deadlineTime:null;
   if(preferred&&deadline&&!task.done)next.awards={...task.awards,schedule:TASK_POINTS.schedule};
  }
  return next;
