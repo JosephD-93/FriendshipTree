@@ -25,7 +25,7 @@ class TaskEditorBoundary extends React.Component{
  componentDidCatch(error){console.error("Calendar task editor failed",error)}
  render(){return this.state.error?<div role="alert" className="ft-task-editor-fields"><strong>Could not open the task editor</strong><small>{this.state.error?.message||String(this.state.error)}</small><button type="button" onClick={this.props.onBack}>Back to Add menu</button></div>:this.props.children}
 }
-const options=[["workout","Start workout",Dumbbell],["event","Event",CalendarPlus],["food","Add food or drink",Apple],["symptom","Symptoms & medication",SymptomIcon],["school","Work timetable",BookOpen],["task","Task",ListTodo],["journal","Journal entry",BookOpen],["photo","Photo journal",Camera],["watch","Film or series",Film],["shopping","Shopping item",ShoppingCart],["travel","Travel & data import",Globe],["ai-inbox","AI import inbox",Inbox]];
+const options=[["workout","Start workout",Dumbbell],["event","Add activity",CalendarPlus],["food","Add food or drink",Apple],["symptom","Symptoms & medication",SymptomIcon],["school","Work timetable",BookOpen],["task","Task",ListTodo],["journal","Journal entry",BookOpen],["photo","Photo journal",Camera],["watch","Film or series",Film],["shopping","Shopping item",ShoppingCart],["travel","Travel & data import",Globe],["ai-inbox","AI import inbox",Inbox]];
 export default function CalendarAddMenu({day,onClose,onEvent,onTaskSave,onShopping,onText,onPhoto,palette,onSchoolDays,tasks,onImportTasks,onImportHabits}){
  const [kind,setKind]=useState(null),[text,setText]=useState(""),[date,setDate]=useState(day||taskDay()),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [expanded,setExpanded]=useState(""),[dropTime,setDropTime]=useState(""),[symptomShortcut,setSymptomShortcut]=useState(null);
@@ -40,12 +40,12 @@ export default function CalendarAddMenu({day,onClose,onEvent,onTaskSave,onShoppi
  const backToMenu=()=>{setTask(null);setKind(null);setDropTime("");setSymptomShortcut(null);setError("")};
  const submitShopping=async(e,next=false)=>{e.preventDefault();if(!date||!shoppingTexts.length||busy)return;setBusy(true);try{await onShopping(date,shoppingTexts);if(next){setRows([{name:"",amount:""}]);setBusy(false)}else onClose()}catch(e){setError(e.message||"Shopping items could not be saved");setBusy(false)}};
  const submit=async e=>{e.preventDefault();if(!text.trim())return;await onText(kind,date,text.trim());onClose()};
- const select=id=>{if(id==="workout"){window.dispatchEvent(new Event("ft-start-workout"));onClose();return;}if(id==="event"){if(date){onEvent(date);onClose()}}else if(id==="task"){startTask()}else setKind(id)};
+ const select=id=>{if(id==="workout"){window.dispatchEvent(new Event("ft-start-workout"));onClose();return;}if(id==="event"){if(date){onEvent(date);onClose()}}else if(id==="task"){if(date){onEvent(date);onClose()}}else setKind(id)};
  const {drag,handlers,tap}=useCalendarQuickAddDrag((id,target)=>{
   if(favourites.some(x=>x.id===id)){logFavourite(id,target.day,target.time);return}
   if(id==="event"){target.grid.dispatchEvent(new CustomEvent(QUICK_ADD_EVENT,{detail:target}));onClose();return}
   setDate(target.day);setDropTime(target.time);
-  if(id==="task")startTask(target.day,target.time);
+  if(id==="task"){onEvent(target.day,target.time);onClose();}
   else{if(id==="symptom")setSymptomShortcut({kind:"symptom",at:new Date(target.day+"T"+target.time).getTime()});setKind(id)}
  });
  const verticalMenu= !kind&&!task&&readVerticalAdd(),{anchorStyle,rowStyle:quickAddRowStyle,presetsStyle:quickAddPresetsStyle}=useQuickAddAnchor();

@@ -7,7 +7,7 @@ export const shiftDay=(day,n)=>{const d=new Date(day+"T12:00:00");d.setDate(d.ge
 export function readRoutines(storage){const raw=storage.getItem(ROUTINE_KEY);if(raw==null)return [];const x=JSON.parse(raw);if(!Array.isArray(x))throw Error("Invalid routines");return x;}
 export function saveRoutines(storage,routines){storage.setItem(ROUTINE_KEY,JSON.stringify(routines));}
 export function validRoutine(r){return !!(r?.id&&r.title?.trim()&&/^\d{4}-\d{2}-\d{2}$/.test(r.startDay)&&["fixed","weekly","interval"].includes(r.mode)&&(r.mode==="fixed"?Array.isArray(r.weekdays)&&r.weekdays.some(n=>Number.isInteger(n)&&n>=0&&n<=6):Number.isInteger(r.count)&&r.count>=1&&r.count<=(r.mode==="weekly"?30:365)));}
-export function routineTask(r,day,id){return {...newTask(r.title,"plan",day,id),preferred:day,scheduledDay:day,time:r.time||null,durationMinutes:r.durationMinutes||30,notes:r.notes||"",templateId:r.templateId||null,dimensionId:sectionId(r.dimensionId),routineId:r.id,routineOccurrence:day};}
+export function routineTask(r,day,id){return {...newTask(r.title,"plan",day,id),preferred:day,scheduledDay:day,time:r.time||null,durationMinutes:r.durationMinutes||30,notes:r.notes||"",location:r.location||"",peopleIds:r.peopleIds||[],color:r.color,templateId:r.templateId||null,dimensionId:sectionId(r.dimensionId),routineId:r.id,routineOccurrence:day};}
 export function weeklyProgress(r,tasks,day){const week=weekDates(day);return tasks.filter(t=>t.routineId===r.id&&t.done&&!t.scrapped&&week.includes(t.completedDay)).length;}
 export function materializeRoutines(tasks,routines,today){
  let next=tasks;const ids=new Set(tasks.map(t=>t.id));

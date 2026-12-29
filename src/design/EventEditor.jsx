@@ -4,19 +4,24 @@ import {readTemplates,saveTemplates,makeTemplate,applyTemplate,shiftEventStart,t
 import {createPortal} from "react-dom";
 import {onColour,resolvePalette,designVariables} from "./appearance.js";
 import {eventPeople,eventError,eventColourChoices,eventGroupIndex,eventGroupSections,groupRing} from "./eventEditor.js";
-import {X,Search,Check,CalendarDays,Clock,MapPin,Users} from "lucide-react";
+import {X,Search,Check,CalendarDays,Clock,MapPin,Users,ArrowRight,Plus,ChevronDown,Repeat} from "lucide-react";
+import {activityKind,activityDuration,activityError,activityTaskDetails,activityRoutine} from "./activityComposer.js";
+import {readRoutines,saveRoutines,TEMPLATE_EVENT} from "./taskRoutines.js";
 import LifeSectionField from "./LifeSectionField.jsx";
 import "./EventEditor.css";
-export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,palette,darkMode,colors,onEvent,onClose}){
+export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,palette,darkMode,colors,onEvent,onTask,onClose}){
   const [query,setQuery]=useState(""),[sort,setSort]=useState("name"),[expanded,setExpanded]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState("");
   const p=palette||resolvePalette(null,darkMode);
+  const universal=typeof onTask==="function";
+  const [extended,setExtended]=useState(()=>!!draft.endDate&&draft.endDate!==draft.date),[endpoint,setEndpoint]=useState("end"),[repeat,setRepeat]=useState("none"),[weekdays,setWeekdays]=useState([1,3,5]),[count,setCount]=useState(3);
+  const kind=universal?activityKind(draft,repeat,endpoint):"event";
   const [learnTitle,setLearnTitle]=useState(true);const [shortTitlePreferences]=useState(()=>readShortTitles(localStorage));
   const original=useRef({...draft,peopleIds:[...(draft.peopleIds||[])]});
   const [initial]=useState(()=>{try{return {templates:readTemplates(localStorage),error:""}}catch(e){return {templates:[],error:"Saved templates could not be read. They have not been overwritten."}}});
   const [templates,setTemplates]=useState(initial.templates),[templateId,setTemplateId]=useState(""),[templateError,setTemplateError]=useState(initial.error),[templateMessage,setTemplateMessage]=useState(""),[newTemplate,setNewTemplate]=useState(false),[removePending,setRemovePending]=useState(false);
   const activeTemplate=templates.find(t=>t.id===templateId);
   const persistTemplates=next=>{if(initial.error){setTemplateError(initial.error);return false}try{saveTemplates(localStorage,next);setTemplates(next);setTemplateError("");return true}catch(e){setTemplateError("Could not save templates on this device. Your previous templates are unchanged.");return false}};
-  const chooseTemplate=id=>{setTemplateMessage("");setRemovePending(false);setError("");if(id==="__new"){setTemplateId("");setNewTemplate(true);return;}setNewTemplate(false);setTemplateId(id);const t=templates.find(x=>x.id===id);if(t){setDraft(prev=>applyTemplate(prev,t));}else{setDraft(prev=>({...original.current,date:prev.date,peopleIds:[...original.current.peopleIds]}));}};
+  const chooseTemplate=id=>{setTemplateMessage("");setRemovePending(false);setError("");if(id==="__new"){setTemplateId("");setNewTemplate(true);return;}setNewTemplate(false);setTemplateId(id);const t=templates.find(x=>x.id===id);if(t){setEndpoint("end");setDraft(prev=>applyTemplate(prev,t));}else{setDraft(prev=>({...original.current,date:prev.date,peopleIds:[...original.current.peopleIds]}));}};
   const saveTemplate=update=>{try{const id=update&&activeTemplate?activeTemplate.id:"template_"+(globalThis.crypto?.randomUUID?.()||Date.now()+"_"+Math.random().toString(36).slice(2));const t={...makeTemplate(draft,id),kind:update&&activeTemplate?.kind?activeTemplate.kind:"event"};const next=update?templates.map(x=>x.id===id?t:x):[...templates,t];if(persistTemplates(next)){setTemplateId(id);setNewTemplate(false);setRemovePending(false);setTemplateMessage(update?"Template updated. Existing events are unchanged.":"Template saved for future events.");}}catch(e){setTemplateError(e.message||"Could not save template.");}};
   const removeTemplate=()=>{if(activeTemplate&&persistTemplates(templates.filter(t=>t.id!==activeTemplate.id))){setTemplateId("");setRemovePending(false);setTemplateMessage("Template removed. Existing events are unchanged.");}};
 
@@ -26,13 +31,52 @@ export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,
   const sections=sort==="group"?eventGroupSections(found,index):[{id:"all",people:found}];
   const patch=values=>{setDraft(prev=>({...prev,...values}));setError("");};
   const toggle=id=>patch({peopleIds:selected.includes(id)?selected.filter(x=>x!==id):[...selected,id]});
-  const date=new Date(draft.date+"T12:00:00");
-  const submit=async e=>{e.preventDefault();if(saving)return;const issue=eventError(draft);if(issue){setError(issue);return;}setSaving(true);try{await onEvent({...draft,title:draft.title.trim(),shortTitle:(draft.shortTitle||"").trim(),id:"evt_"+Date.now()});if(learnTitle&&draft.shortTitle?.trim()){try{rememberShortTitle(localStorage,draft.title,draft.shortTitle);window.dispatchEvent(new Event(SHORT_TITLE_EVENT))}catch{}}onClose();}catch(e){setError(e?.message||"Could not save event");setSaving(false);}};
+  const submit=async e=>{e.preventDefault();if(saving)return;const issue=universal?activityError(draft,repeat,endpoint,weekdays,count):eventError(draft);if(issue){setError(issue);return;}setSaving(true);try{if(universal&&kind==="routine"){const id=globalThis.crypto?.randomUUID?.()||"routine_"+Date.now();const all=readRoutines(localStorage);saveRoutines(localStorage,[...all,activityRoutine(draft,repeat,weekdays,count,id)]);window.dispatchEvent(new Event(TEMPLATE_EVENT));}else if(universal&&kind==="task"){await onTask(activityTaskDetails(draft,endpoint));}else await onEvent({...draft,title:draft.title.trim(),shortTitle:(draft.shortTitle||"").trim(),id:"evt_"+Date.now()});if(learnTitle&&draft.shortTitle?.trim()){try{rememberShortTitle(localStorage,draft.title,draft.shortTitle);window.dispatchEvent(new Event(SHORT_TITLE_EVENT))}catch{}}onClose();}catch(e){setError(e?.message||"Could not save event");setSaving(false);}};
   return createPortal(<div className="ft-event-overlay" style={{...designVariables(p),"--ee-bg":p.background,"--ee-panel":p.frame,"--ee-field":p.surface,"--ee-border":p.grid,"--ee-text":p.text,"--ee-muted":p.muted,"--ee-accent":p.accent,"--ee-on-accent":onColour(p.accent),colorScheme:darkMode?"dark":"light"}} onClick={e=>{if(e.target===e.currentTarget&&!saving)onClose();}}>
     <form className="ft-event-sheet" role="dialog" aria-modal="true" aria-labelledby="ft-event-title" onSubmit={submit}>
-      <header className="ft-event-head"><div><h2 id="ft-event-title">New event</h2><div className="ft-event-date"><CalendarDays size={15}/>{Number.isNaN(date.getTime())?draft.date:date.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</div></div><button type="button" className="ft-event-icon" aria-label="Close event editor" disabled={saving} onClick={onClose}><X size={22}/></button></header>
+      <header className="ft-event-head ft-compose-head"><button type="button" className="ft-event-icon" aria-label="Close activity editor" disabled={saving} onClick={onClose}><X size={22}/></button><h2 id="ft-event-title">{universal?"Add activity":"New event"}</h2><button className="ft-event-icon ft-compose-confirm" type="submit" disabled={saving} aria-label={saving?"Saving":"Confirm activity"}><Check size={24}/></button></header>
       <div className="ft-event-content">
-        <section className="ft-event-template">
+        <div className="ft-compose-card ft-compose-identity"><input className="ft-compose-name" aria-label="Activity name" required value={draft.title} onChange={e=>patch({title:e.target.value})} placeholder="Activity name"/>        <LifeSectionField style={{display:"grid",gap:6,fontSize:13}} value={draft.dimensionId} onChange={v=>patch({dimensionId:v})}/>
+</div>
+        <div className="ft-compose-card">
+          <div className={"ft-compose-dates"+(extended?" is-extended":"")}>
+            <label className="ft-event-label"><span><CalendarDays size={15}/> {extended?"Start date":"Date"}</span><input aria-label="Start date" type="date" required value={draft.date} onChange={e=>patch({date:e.target.value,endDate:extended&&draft.endDate>=e.target.value?draft.endDate:e.target.value})}/></label>
+            {extended?<><button type="button" className="ft-compose-arrow" aria-label="Use single date" onClick={()=>{setExtended(false);patch({endDate:draft.date})}}><ArrowRight size={18}/></button><label className="ft-event-label">{endpoint==="deadline"?"Deadline date":"End date"}<input type="date" required min={draft.date} value={draft.endDate||draft.date} onChange={e=>patch({endDate:e.target.value})}/></label></>:<button type="button" className="ft-compose-arrow" aria-label="Extend to another day" onClick={()=>{setExtended(true);patch({endDate:draft.date})}}><ArrowRight size={22}/></button>}
+          </div>
+          <div className="ft-event-times">
+            <label className="ft-event-label"><span><Clock size={14}/> Start</span><input aria-label="Start time" data-unused={!draft.startTime} required={!universal} type="time" step="60" value={draft.startTime||""} onChange={e=>{if(activeTemplate&&e.target.value&&endpoint==="end"){const value=e.target.value;setDraft(prev=>shiftEventStart(prev,value));setError("");}else patch({startTime:e.target.value});}}/></label>
+            <div className="ft-event-label">{universal?<label className="ft-compose-endpoint"><select aria-label="Endpoint type" value={endpoint} onChange={e=>{setEndpoint(e.target.value);if(e.target.value==="none"){setExtended(false);patch({endTime:"",endDate:draft.date})}}}><option value="end">End</option><option value="deadline">Deadline</option><option value="none">None</option></select><ChevronDown size={14}/></label>:<span>End</span>}<input aria-label={endpoint==="deadline"?"Deadline time":"End time"} data-unused={!draft.endTime||endpoint==="none"} disabled={endpoint==="none"} required={!universal} type="time" step="60" value={draft.endTime||""} onChange={e=>patch({endTime:e.target.value})}/></div>
+          </div>
+          <div className="ft-compose-row"><span>Duration</span>{kind==="event"||endpoint==="end"&&draft.startTime&&draft.endTime?<strong>{activityDuration(draft,endpoint)} min</strong>:<label><input aria-label="Duration in minutes" type="number" min="1" max="1439" value={draft.durationMinutes??30} onChange={e=>patch({durationMinutes:e.target.value})}/> min</label>}</div>
+          {universal&&<><div className="ft-compose-row"><span><Repeat size={16}/> Repeat</span><select aria-label="Repeat" value={repeat} onChange={e=>setRepeat(e.target.value)}><option value="none">Never</option><option value="fixed">Fixed weekdays</option><option value="weekly">Times per week</option><option value="interval">Days after completion</option></select></div>{repeat==="fixed"?<div className="ft-compose-weekdays">{[[1,"M"],[2,"T"],[3,"W"],[4,"T"],[5,"F"],[6,"S"],[0,"S"]].map(([n,label])=><button key={n} type="button" aria-label={["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][n]} aria-pressed={weekdays.includes(n)} onClick={()=>setWeekdays(v=>v.includes(n)?v.filter(x=>x!==n):[...v,n])}>{label}</button>)}</div>:repeat!=="none"&&<label className="ft-event-label">{repeat==="weekly"?"Times per week":"Days between completions"}<input type="number" min="1" max={repeat==="weekly"?30:365} value={count} onChange={e=>setCount(e.target.value)}/></label>}</>}
+        </div>
+        <label className="ft-event-label"><span><MapPin size={14}/> Location</span><input value={draft.location} onChange={e=>patch({location:e.target.value})} placeholder="Add a location (optional)"/></label>
+        <section className="ft-event-section">
+          <span className="ft-event-label">People</span>
+          <div className="ft-compose-avatars">{selected.map(id=>{const person=people.find(x=>x.id===id);return <button key={id} type="button" className="ft-event-avatar" title={person?.label||"Unknown person"} aria-label={"Edit people: "+(person?.label||"Unknown person")} onClick={()=>setExpanded(true)}>{person?.img?<img src={person.img} alt=""/>:person?.label?.[0]||"?"}</button>})}<button type="button" className="ft-compose-add-person" aria-label="Add people or groups" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}><Plus size={22}/></button></div>
+          {expanded&&<>
+            <div className="ft-event-sort" role="group" aria-label="Sort people">
+              <button type="button" aria-pressed={sort==="name"} onClick={()=>setSort("name")}>A–Z</button>
+              <button type="button" aria-pressed={sort==="group"} onClick={()=>setSort("group")}>By group</button>
+            </div>
+            <label className="ft-event-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search people" aria-label="Search people"/></label>
+            <div className="ft-event-people">{sections.map(section=><React.Fragment key={section.id}>
+              {sort==="group"&&<div className="ft-event-group-heading" style={{"--group-colour":section.color||p.muted}}>
+                <span className="ft-event-group-avatar">{section.img?<img src={section.img} alt="" loading="lazy"/>:<Users size={15}/>}</span><span>{section.label}</span>{section.id!=="ungrouped"&&<button type="button" aria-label={"Select group "+section.label} onClick={()=>{const ids=section.people.map(p=>p.id);patch({peopleIds:ids.every(id=>selected.includes(id))?selected.filter(id=>!ids.includes(id)):[...new Set([...selected,...ids])]})}}>{section.people.every(p=>selected.includes(p.id))?"Remove all":"Add all"}</button>}<small>{section.people.length}</small>
+              </div>}
+              {section.people.map(person=>{
+                const memberships=index.memberships.get(person.id)||[];
+                const ring=groupRing(memberships.map(g=>g.color),p.grid);
+                return <button type="button" key={person.id} aria-pressed={selected.includes(person.id)} onClick={()=>toggle(person.id)}>
+                  <span className="ft-event-avatar-ring" style={{background:ring}} title={memberships.map(g=>g.label).join(", ")||"No group"}><span className="ft-event-avatar">{person.img?<img src={person.img} alt="" loading="lazy"/>:person.label[0]}</span></span>
+                  <span className="ft-event-person-name">{person.label}</span><span className="ft-event-check">{selected.includes(person.id)&&<Check size={14}/>}</span>
+                </button>;
+              })}
+            </React.Fragment>)}{!found.length&&<p>No matching people.</p>}</div>
+          </>}
+        </section>
+        <textarea className="ft-compose-notes" rows={3} aria-label="Notes" value={draft.notes||""} onChange={e=>patch({notes:e.target.value})} placeholder="Write notes here..."/>
+        <details className="ft-compose-advanced"><summary>Additional settings</summary>        <section className="ft-event-template">
           <label className="ft-event-label">Activity template<select aria-label="Activity template" value={newTemplate?"__new":templateId} onChange={e=>chooseTemplate(e.target.value)} disabled={saving}>
             <option value="">One-off event</option>
             {templates.filter(t=>t.kind!=="task"&&!t.locationTriggered).sort((a,b)=>a.title.localeCompare(b.title,"en-GB")).map(t=><option key={t.id} value={t.id}>{templateLabel(t)}</option>)}
@@ -47,41 +91,13 @@ export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,
           {removePending&&<div className="ft-event-template-buttons"><small>Remove this saved template? Past events will remain.</small><button type="button" onClick={removeTemplate}>Remove</button><button type="button" onClick={()=>setRemovePending(false)}>Keep</button></div>}
           {templateMessage&&<small role="status">{templateMessage}</small>}{templateError&&<p role="alert" className="ft-event-error">{templateError}</p>}
         </section>
-        <LifeSectionField style={{display:"grid",gap:6,fontSize:13}} value={draft.dimensionId} onChange={v=>patch({dimensionId:v})}/>
-        <label className="ft-event-label">Title<input required value={draft.title} onChange={e=>patch({title:e.target.value})} placeholder="What are you planning?"/></label>
         <label className="ft-event-label">Monthly short title (optional)<input maxLength={80} value={draft.shortTitle||""} placeholder={draft.title?.trim()?monthlyEventTitle({...draft,shortTitle:""},shortTitlePreferences):"Automatic"} onChange={e=>patch({shortTitle:e.target.value})}/><small>Only the monthly display is shortened; your original title stays unchanged.</small></label>
         {!!draft.shortTitle?.trim()&&<label className="ft-event-learn-title"><input type="checkbox" checked={learnTitle} onChange={e=>setLearnTitle(e.target.checked)}/> Remember for similar titles</label>}
-        <div className="ft-event-times"><label className="ft-event-label">Start date<input type="date" required value={draft.date} onChange={e=>patch({date:e.target.value,endDate:draft.endDate&&draft.endDate>=e.target.value?draft.endDate:e.target.value})}/></label><label className="ft-event-label">End date<input type="date" required min={draft.date} value={draft.endDate||draft.date} onChange={e=>patch({endDate:e.target.value})}/></label></div><div className="ft-event-times"><label className="ft-event-label"><span><Clock size={14}/> Start</span><input required type="time" step="60" value={draft.startTime} onChange={e=>{if(activeTemplate){const value=e.target.value;setDraft(prev=>shiftEventStart(prev,value));setError("");}else patch({startTime:e.target.value});}}/></label><label className="ft-event-label">End<input required type="time" step="60" value={draft.endTime} onChange={e=>patch({endTime:e.target.value})}/></label></div>
-        <label className="ft-event-label"><span><MapPin size={14}/> Location</span><input value={draft.location} onChange={e=>patch({location:e.target.value})} placeholder="Add a location (optional)"/></label>
-        <label className="ft-event-label">Notes<textarea rows={3} value={draft.notes} onChange={e=>patch({notes:e.target.value})} placeholder="Anything to remember?"/></label>
         <section className="ft-event-section"><div className="ft-event-label">Event colour</div><div className="ft-event-colours">{eventColourChoices(palette,colors).map(c=><button type="button" key={c} aria-label={"Colour "+c} aria-pressed={draft.color===c} onClick={()=>patch({color:c})} style={{"--swatch":c,color:onColour(c)}}>{draft.color===c&&<Check size={18}/>}</button>)}</div></section>
-        <section className="ft-event-section">
-          <button className="ft-event-people-toggle" type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}><span><Users size={17}/> People <small>{selected.length?selected.length+" selected":"Optional"}</small></span><span>{expanded?"−":"+"}</span></button>
-          {selected.length>0&&<div className="ft-event-chips">{selected.map(id=>{const person=people.find(x=>x.id===id);return <button key={id} type="button" onClick={()=>toggle(id)} aria-label={"Remove "+(person?.label||"person")}>{person?.label||"Unknown person"} <X size={12}/></button>})}</div>}
-          {expanded&&<>
-            <div className="ft-event-sort" role="group" aria-label="Sort people">
-              <button type="button" aria-pressed={sort==="name"} onClick={()=>setSort("name")}>A–Z</button>
-              <button type="button" aria-pressed={sort==="group"} onClick={()=>setSort("group")}>By group</button>
-            </div>
-            <label className="ft-event-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search people" aria-label="Search people"/></label>
-            <div className="ft-event-people">{sections.map(section=><React.Fragment key={section.id}>
-              {sort==="group"&&<div className="ft-event-group-heading" style={{"--group-colour":section.color||p.muted}}>
-                <span className="ft-event-group-avatar">{section.img?<img src={section.img} alt="" loading="lazy"/>:<Users size={15}/>}</span><span>{section.label}</span><small>{section.people.length}</small>
-              </div>}
-              {section.people.map(person=>{
-                const memberships=index.memberships.get(person.id)||[];
-                const ring=groupRing(memberships.map(g=>g.color),p.grid);
-                return <button type="button" key={person.id} aria-pressed={selected.includes(person.id)} onClick={()=>toggle(person.id)}>
-                  <span className="ft-event-avatar-ring" style={{background:ring}} title={memberships.map(g=>g.label).join(", ")||"No group"}><span className="ft-event-avatar">{person.img?<img src={person.img} alt="" loading="lazy"/>:person.label[0]}</span></span>
-                  <span className="ft-event-person-name">{person.label}</span><span className="ft-event-check">{selected.includes(person.id)&&<Check size={14}/>}</span>
-                </button>;
-              })}
-            </React.Fragment>)}{!found.length&&<p>No matching people.</p>}</div>
-          </>}
-        </section>
+</details>
         {error&&<p role="alert" className="ft-event-error">{error}</p>}
       </div>
-      <footer className="ft-event-footer"><button type="button" disabled={saving} onClick={onClose}>Cancel</button><button type="submit" disabled={saving}>{saving?"Saving…":"Save event"}</button></footer>
+      <footer className="ft-compose-footer" aria-live="polite">{kind==="routine"?"Routine":kind==="event"?"Timed activity":endpoint==="deadline"?"Task with deadline":draft.startTime?"Scheduled task":"Task"}</footer>
     </form>
   </div>,document.body);
 }

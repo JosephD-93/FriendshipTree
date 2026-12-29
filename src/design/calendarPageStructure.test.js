@@ -58,7 +58,20 @@ test("storage-writing effects do not return a boolean as a React cleanup",()=>{a
 
 const addMenuSource=readFileSync(new URL("./CalendarAddMenu.jsx",import.meta.url),"utf8");
 const dailyGridSource=readFileSync(new URL("./DailyActivityGrid.jsx",import.meta.url),"utf8");
-test("calendar task editor stays in a single Add portal until saved or cancelled",()=>{assert.match(addMenuSource,/task\?<TaskEditorBoundary key=\{task.id\} onBack=\{backToMenu\}><TaskDetails embedded/);assert.match(addMenuSource,/else if\(id==="task"\)\{startTask\(\)\}/);assert.match(addMenuSource,/await onTaskSave\(task,details\);if\(next\)startTask\(\);else onClose\(\)/);assert.match(source,/onTaskSave:\(task,details\)=>setTasks/);assert.equal((addMenuSource.match(/createPortal\(/g)||[]).length,1);assert.doesNotMatch(addMenuSource,/if\(task\)return/);});
+test("calendar task and event shortcuts open one shared activity editor and retain existing save paths",()=>{
+ const editor=readFileSync(new URL("./EventEditor.jsx",import.meta.url),"utf8");
+ assert.match(addMenuSource,/if\(id==="event"\)\{if\(date\)\{onEvent\(date\);onClose\(\)\}\}else if\(id==="task"\)\{if\(date\)\{onEvent\(date\);onClose\(\)\}\}/);
+ assert.match(source,/onEvent:\(date,startTime="",endTime=""\)=>setDraft\(\{date,title:"",notes:"",location:"",peopleIds:\[\],color:DEFAULT_EVENT_COLOR,startTime,endTime\}\)/);
+ assert.match(source,/draft&&React\.createElement\(EventEditor,\{draft,setDraft,[^\n]+onTask:details=>setTasks/);
+ assert.match(editor,/kind==="task"\)\{await onTask\(activityTaskDetails\(draft,endpoint\)\);\}/);
+ assert.match(editor,/kind==="routine"\)\{[\s\S]*?saveRoutines\(localStorage,\[\.\.\.all,activityRoutine/);
+ assert.match(editor,/else await onEvent\(/);
+ assert.match(editor,/type="submit" disabled=\{saving\}/);
+ assert.match(editor,/aria-label="Close activity editor" disabled=\{saving\} onClick=\{onClose\}/);
+ assert.equal((addMenuSource.match(/createPortal\(/g)||[]).length,1);
+ assert.equal((editor.match(/createPortal\(/g)||[]).length,1);
+ parse(editor,{sourceType:"module",plugins:["jsx"]});
+});
 test("shopping batch and daily sleep refresh are wired",()=>{assert.match(source,/onShopping:\(date,texts\)=>\{const items=texts\.map/);assert.match(addMenuSource,/onShopping\(date,shoppingTexts\)/);assert.match(source,/healthData,healthLoading,onRefreshHealth,gestures:gestureMap/);assert.match(dailyGridSource,/await onRefreshHealth\(\)/);});
 test("daily hour preferences persist independently and both daily grids receive them",()=>{assert.match(source,/localStorage\.setItem\("ft_daily_hour_format_v1",value\)/);assert.match(source,/localStorage\.setItem\("ft_daily_hour_position_v1",value\)/);assert.match(source,/HourLabelSettings,\{value:hourFormat,onChange:changeHourFormat,position:hourPosition,onPosition:changeHourPosition,palette\}/);assert.match(source,/gestures:gestureMap,hourFormat,hourPosition,onOpenHealth,onCreate:/);assert.match(dailyGridSource,/hourLabelMinute\(m,hourPosition\)/);});
 test("sleep is a timed card with a single arrow control, inline progress and refresh inside the details dialog",()=>{assert.match(dailyGridSource,/blocks\.filter\(b=>b\.kind!=="sleep"\)\.map/);assert.match(dailyGridSource,/\.\.\.workouts,sleepCard\],\{condensed,hasSleep,cut\}\)/);assert.match(dailyGridSource,/const cards=visibleDailyCards\(/);assert.match(dailyGridSource,/onClick=\{\(\)=>setExpanded\(v=>!v\)\}/);assert.match(dailyGridSource,/onClick=\{openSleep\}/);assert.match(dailyGridSource,/hasSleep\?setShowSleepDetails\(true\):requestSleep\(\)/);assert.doesNotMatch(dailyGridSource,/className="ft-daily-sleep-refresh"/);assert.match(dailyGridSource,/aria-label="Sleep details"[\s\S]*?<header[^>]*>[\s\S]*?aria-label="Refresh sleep data"[^>]*onClick=\{requestSleep\}/);assert.equal((dailyGridSource.match(/aria-label="Refresh sleep data"/g)||[]).length,1);assert.match(dailyGridSource,/SleepBars main=\{mainSleep\}/);assert.match(dailyGridSource,/className="ft-daily-sleep-shimmer" role="status"/);assert.equal((dailyGridSource.match(/Syncing health data/g)||[]).length,1);const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8");assert.match(css,/translateY\(-50%\)/);assert.match(css,/prefers-reduced-motion/);});
@@ -395,7 +408,8 @@ test("quick-add drag captures the pointer, rejects invalid drops and passes the 
  assert.match(gesture,/elementsFromPoint\(x,y\)/);
  assert.match(addMenuSource,/\.\.\.handlers\(key\)/);
  assert.match(addMenuSource,/initialStart=\{dropTime\}/);
- assert.match(addMenuSource,/startTask\(target.day,target.time\)/);
+ assert.match(addMenuSource,/if\(id==="task"\)\{onEvent\(target.day,target.time\);onClose\(\);\}/);
+ assert.match(source,/onEvent:\(date,startTime="",endTime=""\)=>setDraft\(\{date,[^}]+startTime,endTime\}\)/);
  assert.match(dailyGridSource,/snapQuickAddMinute\(raw,cut\)/);
  assert.match(dailyGridSource,/data-ft-quick-add-grid=\{day\}/);
  assert.match(watch,/addOnly\?initial\(day,initialStart\):null/);
