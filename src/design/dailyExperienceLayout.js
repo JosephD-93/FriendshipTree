@@ -34,8 +34,9 @@ export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=I
   const split=children.length?36:0;
   for(const {c,lane} of mapped)positions[c.id]={left:split+lane*(100-split)/lanes.length,width:(100-split)/lanes.length};
   const slots=[];const header=children.length?58:46;
-  for(const photo of inPhotos){
-   const y=photoY(photo),size=Math.min(92,Math.max(48,Math.floor((h-header-8)/Math.min(3,inPhotos.length||1))));
+  const photoSize=Math.min(92,Math.max(48,Math.floor((h-header-8)/Math.min(3,inPhotos.length||1))));
+  for(const stack of planPhotoStacks(inPhotos,photoY,{size:photoSize,minTop:group.visualStart+header,maxBottom:group.visualEnd-4})){
+   const {photo,photos:members}=stack,y=photoY(photo),size=stack.height;
    if(h<header+size+6)continue;
    // The left strip is reserved for title/people/photos. Prefer a full-width gap between children.
    const options=[{left:children.length?2:3,width:children.length?32:94,blocked:[]}];
@@ -46,7 +47,7 @@ export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=I
     for(const top of candidatesY){if(top<low||top>high||col.blocked.some(c=>top<c.visualEnd+2&&top+size>c.visualStart-2)||slots.some(s=>top<s.top+s.height+2&&top+size>s.top-2&&col.left<s.left+s.width&&col.left+col.width>s.left))continue;
      const score=Math.abs(top+size/2-y)+(col.width<40?12:0);if(!best||score<best.score)best={photo,top,height:size,left:col.left,width:col.width,score};}
    }
-   if(best){slots.push(best);photoKeys.add(photo.key)}
+   if(best){slots.push({...best,photos:members});for(const member of members)photoKeys.add(member.key)}
   }
   if(!children.length&&!slots.length)continue;
   if(group.parent)parents.add(group.id);
