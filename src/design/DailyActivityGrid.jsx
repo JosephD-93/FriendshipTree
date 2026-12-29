@@ -393,8 +393,10 @@ export default function DailyActivityGrid({day,palette:p,now,events:dayEvents=[]
  {day!==(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")})()&&<button type="button" className="ft-daily-inline-today" onClick={onToday}>Today</button>}
  </header>
  
+ <div className="ft-travel-mini-row" style={{display:"flex",flexWrap:"wrap",alignItems:"stretch",gap:6,margin:"0 10px 8px"}}>
  <CurrencyCalculator palette={p} zone={day===now.date?Intl.DateTimeFormat().resolvedOptions().timeZone:axis?.stampAt(Math.min(axis.length-1,720))?.zone}/>
  <TravelDataWidget palette={p} day={day}/>
+ </div>
  {travelRows.length>0&&now.date===day&&<DeviceZoneSuggestion rows={travelRows} palette={p}/>}
  {travelError&&<small role="alert">Travel records could not be read: {travelError}</small>}
  {evidenceOpen&&evidenceAvailable&&<TravelEvidenceDialog key={day} palette={p} axis={axis} recorded={recordedTravel} inferred={inferredTravel} gps={gpsTravel} onClose={()=>setEvidenceOpen(false)}/>}
