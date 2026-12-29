@@ -289,7 +289,15 @@ export default function DailyActivityGrid({day,palette:p,now,events:dayEvents=[]
  const travelProjection=axis?travelSleepProjection(axis,mainSleep?.travelElapsed,expanded||protectSleep,scale):null;
  const baseProjection=travelProjection?{...legacyProjection,...travelProjection,known:!!mainSleep?.travelElapsed}:legacyProjection;
  const focusEvent=events.find(e=>attendeeOpen(e)),focusSlice=focusEvent&&(calendarEventOnDay(focusEvent,day)||focusEvent),focusStart=weekMinutes(focusSlice?.startTime),focusEnd=weekMinutes(focusSlice?.endTime);
- const stretchRange=!condensed&&focusStart!==null&&focusEnd!==null&&focusEnd>focusStart?{start:baseProjection.at(Math.max(baseProjection.cut,focusStart)),end:baseProjection.at(focusEnd),minHeight:transportMode({event:focusEvent,title:focusEvent.title})?156:112}:null;
+ const focusTransport=focusEvent&&transportMode({event:focusEvent,title:focusEvent.title});
+ const stretchRange=(()=>{if(condensed||focusStart===null||focusEnd===null||focusEnd<=focusStart)return null;const a=baseProjection.at(Math.max(baseProjection.cut,focusStart)),z=baseProjection.at(focusEnd);
+  // Prefer a real free interval at the beginning of a journey for the full-width face row.
+  // When another activity starts at the same time the row stays in the reserved side strip.
+  if(focusTransport){const others=[...watchCards,...events.filter(e=>e.id!==focusEvent.id).map(e=>{const s=calendarEventOnDay(e,day)||e;return {start:weekMinutes(s.startTime),end:weekMinutes(s.endTime)}}),...blocks].filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>focusStart&&c.start<focusEnd);const first=Math.min(focusEnd,...others.map(c=>c.start));
+   if(first>focusStart&&first<focusEnd){const end=baseProjection.at(first);if(end>a)return {start:a,end,minHeight:Math.max(88,156-(z-end))};}
+  }
+  return {start:a,end:z,minHeight:focusTransport?156:112};
+ })();
  const projection=withLocalTimeStretch(baseProjection,stretchRange);
  const {start:sleepStart,cut,height,at,inverse,inside,span,known,folded}=projection;
  const hourAt=m=>travelProjection?projection.stretch.map(travelProjection.atElapsed(m)):at(m);
