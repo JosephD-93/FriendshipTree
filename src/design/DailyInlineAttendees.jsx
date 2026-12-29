@@ -14,6 +14,6 @@ export function InlineAttendees({event,people,expanded=false,onToggle,onPerson,o
 }
 export function ActivityPeoplePicker({event,people,palette,onSave,onClose}){
  const candidates=people.filter(p=>p?.id&&p.id!=="me"&&(p.type==="friend"||!p.type));
- const [ids,setIds]=useState(()=>eventAttendeeIds(event,people)),[search,setSearch]=useState("");
+ const [ids,setIds]=useState(()=>[...new Set(event.peopleIds||event.nodeIds||[])]),[search,setSearch]=useState("");
  return createPortal(<div className="ft-daily-actions-overlay" onClick={onClose}><section className="ft-daily-actions ft-inline-people-picker" role="dialog" aria-modal="true" aria-label="Edit activity people" style={{background:palette.surface,color:palette.text,border:"1px solid "+palette.grid,borderRadius:14,padding:12}} onClick={stop}><header className="ft-daily-actions-head"><strong>People · {event.title}</strong><button type="button" aria-label="Close people picker" onClick={onClose}><X size={17}/></button></header><input aria-label="Search people" placeholder="Search people" value={search} onChange={e=>setSearch(e.target.value)}/><div className="ft-inline-picker-list">{candidates.filter(p=>(p.label||"").toLowerCase().includes(search.toLowerCase())).map(p=><label key={p.id}><Face person={p}/><span>{p.label}</span><input type="checkbox" checked={ids.includes(p.id)} onChange={e=>setIds(old=>e.target.checked?[...old,p.id]:old.filter(id=>id!==p.id))}/></label>)}</div><button type="button" onClick={()=>onSave(ids)}>Save people</button></section></div>,document.body);
 }
