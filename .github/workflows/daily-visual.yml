@@ -1,0 +1,41 @@
+name: Daily visual regression
+on:
+  pull_request:
+    paths: ['src/**', 'tests/visual/**', 'package*.json', 'vite.config.*', '.github/workflows/daily-visual.yml']
+  push:
+    branches: [main]
+    paths: ['src/**', 'tests/visual/**', 'package*.json', 'vite.config.*', '.github/workflows/daily-visual.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  daily-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install isolated browser testing dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ft-visual" --no-save --package-lock=false playwright@1.51.1 pngjs@7.0.0
+          "$RUNNER_TEMP/ft-visual/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Render and check the real Daily calendar
+        env:
+          FT_VISUAL_DEPS: ${{ runner.temp }}/ft-visual
+        run: |
+          if [ -d tests/visual/baseline ]; then
+            export FT_VISUAL_BASELINE=tests/visual/baseline
+          fi
+          node tests/visual/daily.mjs
+      - name: Upload screenshots and layout report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-visual-results
+          path: visual-results/
+          if-no-files-found: warn
+          retention-days: 30
