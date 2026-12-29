@@ -4,16 +4,18 @@ import {onColour} from "./appearance.js";
 import "./CalendarNavigation.css";
 import CalendarPhotoImport from "./CalendarPhotoImport.jsx";
 import {displayPhoto} from "../services/photoThumbnails.js";
+import JournalEntryEditor,{JournalMarker} from "./JournalEntryEditor.jsx";
+import {putJournalEntry,removeJournalEntry,journalTime} from "./journalEntryModel.js";
 
 export default function PlannerExtras({day,notes,setNotes,photos,onPhoto,palette,mode="legacy"}){
-  const [journal,setJournal]=useState("");
+  const [editingJournal,setEditingJournal]=useState(null);
   const d=notes?.[day]||{},todos=d.todos||[];
   const update=fn=>setNotes(previous=>{const current=previous?.[day]||{};return {...previous,[day]:{...current,...fn(current)}}});
-  const addJournal=e=>{e.preventDefault();const text=journal.trim();if(!text)return;update(current=>({journal:[...(current.journal||[]),{id:globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random(),text,createdAt:new Date().toISOString()}]}));setJournal("")};
+
   if(mode==="legacy"&&!todos.length)return null;
   return <aside className="ft-planner-extras" style={{"--cal-surface":palette.surface,"--cal-frame":palette.frame,"--cal-grid":palette.grid,"--cal-text":palette.text,"--cal-muted":palette.muted,"--cal-accent":palette.accent,"--cal-on-accent":onColour(palette.accent)}}>
     {mode==="legacy"&&<details className="ft-planner-card"><summary>Previous daily to-do entries ({todos.length})</summary><div className="ft-planner-todos">{todos.map((item,i)=><button key={i} type="button" aria-pressed={!!item.done} onClick={()=>update(current=>({todos:(current.todos||[]).map((t,j)=>i===j?{...t,done:!t.done}:t)}))}><span className="ft-planner-check">{item.done&&<Check size={14}/>}</span><span>{item.text}</span></button>)}</div></details>}
-    {mode==="journal"&&<section className="ft-planner-card"><h3><BookOpen size={17}/>Journal</h3>{(d.journal||[]).length?(d.journal||[]).map(entry=><p key={entry.id} style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",margin:0,fontSize:13}}>{entry.text}</p>):<p className="ft-planner-empty">No journal entries yet.</p>}<form className="ft-daily-journal-form" onSubmit={addJournal}><textarea aria-label="Journal entry" placeholder="What happened today?" rows={4} value={journal} onChange={e=>setJournal(e.target.value)}/><button type="submit" disabled={!journal.trim()}>Save entry</button></form></section>}
+    {mode==="journal"&&<section className="ft-planner-card"><h3><BookOpen size={17}/>Journal</h3>{(d.journal||[]).length?(d.journal||[]).map(entry=><button className="ft-journal-list-row" type="button" key={entry.id} onClick={()=>setEditingJournal({entry})}><JournalMarker entry={entry}/><span>{entry.private?"Protected entry":entry.text}</span><small>{journalTime(entry,day)||"Untimed"}</small></button>):<p className="ft-planner-empty">No journal entries yet.</p>}<button type="button" className="ft-task-primary" onClick={()=>setEditingJournal({})}><Plus size={16}/> Journal entry</button>{editingJournal&&<JournalEntryEditor key={editingJournal.entry?.id||"new"} day={day} entry={editingJournal.entry} notes={notes} palette={palette} onSave={entry=>setNotes(prev=>putJournalEntry(prev,day,entry))} onRemove={id=>setNotes(prev=>removeJournalEntry(prev,day,id))} onClose={()=>setEditingJournal(null)}/>}</section>}
     {mode==="photos"&&<section className="ft-planner-card">
       <h3><Camera size={17}/>My photo journal</h3>
       {photos.length>0&&<div className="ft-planner-journal">{photos.map(photo=><img key={photo.key} src={photo.displayThumbnail||displayPhoto(photo.dataUrl)} alt="" loading="lazy"/>)}</div>}
