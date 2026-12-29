@@ -1,3 +1,4 @@
+import {planPhotoStacks} from "./dailyAdaptiveLayout.js";
 // Read-only visual grouping: never change stored events, times or attendance.
 export const EXPERIENCE_LAYOUT_KEY="ft_daily_experience_layout_v1";
 export const FLIGHT_DENSITY_KEY="ft_daily_flight_density_v1";
@@ -33,8 +34,9 @@ export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=I
   const split=children.length?36:0;
   for(const {c,lane} of mapped)positions[c.id]={left:split+lane*(100-split)/lanes.length,width:(100-split)/lanes.length};
   const slots=[];const header=children.length?58:46;
-  for(const photo of inPhotos){
-   const y=photoY(photo),size=Math.min(92,Math.max(48,Math.floor((h-header-8)/Math.min(3,inPhotos.length||1))));
+  const photoSize=Math.min(92,Math.max(48,Math.floor((h-header-8)/Math.min(3,inPhotos.length||1))));
+  for(const stack of planPhotoStacks(inPhotos,photoY,{size:photoSize,minTop:group.visualStart+header,maxBottom:group.visualEnd-4})){
+   const {photo,photos:members}=stack,y=photoY(photo),size=stack.height;
    if(h<header+size+6)continue;
    // The left strip is reserved for title/people/photos. Prefer a full-width gap between children.
    const options=[{left:children.length?2:3,width:children.length?32:94,blocked:[]}];
@@ -45,7 +47,7 @@ export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=I
     for(const top of candidatesY){if(top<low||top>high||col.blocked.some(c=>top<c.visualEnd+2&&top+size>c.visualStart-2)||slots.some(s=>top<s.top+s.height+2&&top+size>s.top-2&&col.left<s.left+s.width&&col.left+col.width>s.left))continue;
      const score=Math.abs(top+size/2-y)+(col.width<40?12:0);if(!best||score<best.score)best={photo,top,height:size,left:col.left,width:col.width,score};}
    }
-   if(best){slots.push(best);photoKeys.add(photo.key)}
+   if(best){slots.push({...best,photos:members});for(const member of members)photoKeys.add(member.key)}
   }
   if(!children.length&&!slots.length)continue;
   if(group.parent)parents.add(group.id);
@@ -94,7 +96,7 @@ export function planJourneyLayers(cards,{enabled=true,photos=[],photoY=()=>NaN}=
   const availablePhotos=hasFilm?photos.filter(p=>!photoKeys.has(p.key)&&Number.isFinite(photoY(p))&&photoY(p)>=parent.visualStart&&photoY(p)<parent.visualEnd):[];
   const slots=[];const headerHeight=18;
   // Reserve a left strip for the actual photograph; the journey remains behind both strips.
-  const photo=availablePhotos[0];if(photo&&h>=44){const size=Math.min(76,h-headerHeight-6);const top=Math.max(parent.visualStart+headerHeight,Math.min(parent.visualEnd-size-3,photoY(photo)-size/2));slots.push({photo,top,height:size,left:2,width:32});photoKeys.add(photo.key);}
+  if(availablePhotos.length&&h>=44){const size=Math.min(76,h-headerHeight-6);for(const stack of planPhotoStacks(availablePhotos,photoY,{size,minTop:parent.visualStart+headerHeight,maxBottom:parent.visualEnd-3})){slots.push({...stack,left:2,width:32});for(const photo of stack.photos)photoKeys.add(photo.key);}}
   const free=!slots.length&&best.end-best.start>=36,split=free?0:36;
   const header=slots.length?{left:0,width:36,top:0,height:headerHeight,compact:true}:free?{left:0,width:100,top:best.start-parent.visualStart,height:Math.min(70,best.end-best.start)}:{left:0,width:split,top:0,height:h};
   parents.add(parent.id);

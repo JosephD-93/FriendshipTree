@@ -370,3 +370,10 @@
 .intelligent-daily-grid .adaptive-event.compact:has(.ft-daily-corner-tick){padding-right:28px}
 .intelligent-daily-grid .ft-sleep-continuation{font-size:10px;flex-shrink:0}
 @container(max-width:120px){.intelligent-daily-grid .adaptive-event .ft-daily-card-detail{display:none}.intelligent-daily-grid .adaptive-event.compact:not(.short-duration){grid-template-columns:minmax(0,1fr)}.intelligent-daily-grid .adaptive-event.compact .ft-daily-card-start{display:none}}
+
+/* Width budget is calculated for the actual timeline container, including docked panels. */
+.intelligent-daily-grid{width:100%;max-width:100%;box-sizing:border-box;min-width:0}
+.intelligent-daily-grid>main{min-width:0}
+.intelligent-daily-grid>.ft-daily-food-lane,.intelligent-daily-grid>.ft-daily-attendee-rail{min-width:0;box-sizing:border-box}
+.intelligent-daily-grid .ft-cal-photo-tile small{white-space:nowrap;padding-inline:0;overflow:hidden;text-overflow:clip}
+.intelligent-daily-grid .ft-experience-photo .ft-cal-photo-stack{width:100%;height:100%}
