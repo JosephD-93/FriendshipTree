@@ -420,3 +420,10 @@
 .ft-inline-picker-list{display:grid;gap:5px;max-height:48dvh;overflow:auto;margin:8px 0}
 .ft-inline-picker-list label{display:flex;align-items:center;gap:8px;padding:5px;min-height:36px}
 .ft-inline-picker-list label span:nth-child(2){flex:1}
+
+/* Scrapbook structure: clock, photographs, activities, small notes, then location. */
+.intelligent-daily-grid.photo-overlap .ft-photo-overlap-rail{left:0;right:auto}
+.ft-scrapbook-annotations{min-width:0;border-left:1px dotted var(--note-grid);box-sizing:border-box}
+.ft-scrapbook-annotation{position:absolute;left:2px;right:2px;min-width:0;height:26px;border:1px solid;border-radius:7px;display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation;z-index:2}
+.ft-scrapbook-annotation b{position:absolute;right:-1px;bottom:-2px;border-radius:9px;background:var(--note-accent);color:#101b26;min-width:13px;height:13px;display:grid;place-items:center;font-size:9px;padding:0 2px}
+.ft-scrapbook-health-duration{position:absolute;left:50%;width:2px;border-radius:2px;background:var(--note-accent);opacity:.55;pointer-events:none}
