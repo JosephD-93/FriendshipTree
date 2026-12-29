@@ -8,7 +8,7 @@ export function journalTime(entry,day){
 }
 export function journalMinute(entry,day){const t=journalTime(entry,day);return t?Number(t.slice(0,2))*60+Number(t.slice(3)):null;}
 export const journalVaultConfig=notes=>Object.values(notes||{}).flatMap(d=>d?.journal||[]).find(r=>r.private&&r.config)?.config||null;
-export function putJournalEntry(notes,day,entry){const current=notes?.[day]||{},rows=current.journal||[];return {...notes,[day]:{...current,journal:[...rows.filter(r=>r.id!==entry.id),entry].sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||"")))}};}
+export function putJournalEntry(notes,day,entry){const next=Object.fromEntries(Object.entries(notes||{}).map(([d,v])=>[d,Array.isArray(v?.journal)?{...v,journal:v.journal.filter(r=>r.id!==entry.id)}:v]));const current=next[day]||{};return {...next,[day]:{...current,journal:[...(current.journal||[]),entry].sort((a,b)=>String(a.createdAt||"").localeCompare(String(b.createdAt||"")))}};}
 export function removeJournalEntry(notes,day,id){const current=notes?.[day]||{};return {...notes,[day]:{...current,journal:(current.journal||[]).filter(r=>r.id!==id)}};}
 export function journalPlainEntry({id,createdAt,time,text}){if(!id||!text?.trim())throw Error("Write a journal entry.");if(time&&!journalClock(time))throw Error("Choose a valid time.");return {id,createdAt,time:time||"",text:text.trim()};}
 export async function protectJournalEntry(draft,config,key){const plain=journalPlainEntry(draft),payload=await sealActivityPayload(config,key,{id:plain.id,text:plain.text});return {id:plain.id,createdAt:plain.createdAt,time:plain.time,private:true,hideMarker:!!draft.hideMarker,config,payload};}

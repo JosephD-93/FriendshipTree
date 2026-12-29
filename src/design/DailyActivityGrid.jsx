@@ -24,8 +24,10 @@ import EventEditor from "./EventEditor.jsx";
 import {TaskDetails} from "./TaskOrganiser.jsx";
 import {updateTaskDetails} from "./taskOrganiser.js";
 import {DailyFoodEntryEditor} from "./DailyFoodOverview.jsx";
-import JournalEntryEditor,{JournalMarker} from "./JournalEntryEditor.jsx";
+import JournalEntryEditor,{JournalMarker} from "./TierJournalEntryEditor.jsx";
 import {journalMinute,putJournalEntry,removeJournalEntry} from "./journalEntryModel.js";
+import {PrivacyLockButton,usePrivacyTaskCards,usePrivacyJournals} from "./PrivacyAccess.jsx";
+const EMPTY_JOURNALS=Object.freeze([]);
 import DailyReviewPanel from "./DailyReviewPanel.jsx";
 import {useSymptomLane} from "./useSymptomLane.js";
 import {useSymptomSession} from "./symptomSession.js";
@@ -215,7 +217,7 @@ function DailyActivityEditor({draft,setDraft,day,person,appearance,onAppearance,
 }
 export default function DailyActivityGrid({day,palette:p,now,events:dayEvents=[],locationTasks=[],locationEvents=[],setLocationTasks,setLocationEvents,healthData,healthLoading,onRefreshHealth,gestures,hourFormat="24",hourPosition="center",onOpenHealth,onCreate,onChange,onShortTitle,person={id:"me"},appearance,onAppearance,condensed=false,calendarPhotos=[],attendancePhotos=calendarPhotos,journalNotes,setJournalNotes,photoSettings,onDateStep,onToday,people=[],editorLinks=[],editorResolveHubColor=()=>p.accent,editorColors=[],editorDarkMode,onTagPhoto,onPerson,foodDiaryEntries=[],onDeleteFoodDiaryEntry}){
  const events=useMemo(()=>{const seen=new Set(dayEvents.map(e=>e.id));return [...dayEvents,...locationEvents.filter(e=>!seen.has(e.id)&&e.endDate>e.date&&e.plannerStatus!=="scrapped"&&eventSliceForDay(e,day))];},[dayEvents,locationEvents,day]);
- const privateCards=usePrivateCards(day);
+ const legacyPrivateCards=usePrivateCards(day),tierPrivateCards=usePrivacyTaskCards(day),privateCards=[...legacyPrivateCards,...tierPrivateCards];
  const {rows:travelRows,error:travelError}=useTravel(),[flightDetail,setFlightDetail]=useState(null);
  const [experienceOn,setExperienceOn]=useState(()=>localStorage.getItem(EXPERIENCE_LAYOUT_KEY)!=="false"),[density,setDensity]=useState(()=>flightDensity(localStorage.getItem(FLIGHT_DENSITY_KEY)));
  const changeExperience=v=>{setExperienceOn(v);try{localStorage.setItem(EXPERIENCE_LAYOUT_KEY,String(v))}catch{}};
@@ -234,7 +236,7 @@ export default function DailyActivityGrid({day,palette:p,now,events:dayEvents=[]
  const [quickFoodLogs,setQuickFoodLogs]=useState(()=>readQuickLogs());
  useEffect(()=>{const refresh=()=>setQuickFoodLogs(readQuickLogs());const storage=e=>{if(e.key===null||e.key===QUICK_LOG_KEY)refresh()};window.addEventListener(QUICK_LOG_EVENT,refresh);window.addEventListener("storage",storage);refresh();return()=>{window.removeEventListener(QUICK_LOG_EVENT,refresh);window.removeEventListener("storage",storage)}},[]);
  const [annotationCluster,setAnnotationCluster]=useState(null),[journalSelection,setJournalSelection]=useState(null);
- const journalEntries=(journalNotes?.[day]?.journal||[]).filter(e=>!e.private||!e.hideMarker);
+ const journalEntries=usePrivacyJournals(journalNotes?.[day]?.journal||EMPTY_JOURNALS);
  useEffect(()=>setJournalSelection(null),[day]);
  useEffect(()=>setAnnotationCluster(null),[day]);
  const [foodDetailId,setFoodDetailId]=useState(null),[foodEditTime,setFoodEditTime]=useState(""),[foodError,setFoodError]=useState(""),[confirmFoodDelete,setConfirmFoodDelete]=useState(false);
@@ -403,6 +405,7 @@ export default function DailyActivityGrid({day,palette:p,now,events:dayEvents=[]
  const canTick=c=>c.event&&!c.event.schoolDay&&editable(c.event)&&c.event.plannerStatus!=="completed"&&(c.event.locationDetected||day<now.date||day===now.date&&c.end<=now.minute);
  const confirmTick=(e,c)=>{e.stopPropagation();onChange(c.event.id,v=>changeEvent(v,"confirm"));};
  return <section className="ft-daily-page-content" style={{...panel(p),background:p.background,border:0,borderRadius:0,padding:0,overflow:activity&&wide?"visible":"hidden",minWidth:0}}><header className="ft-daily-inline-date">
+ <PrivacyLockButton day={day} palette={p}/>
  <button type="button" aria-label="Previous day" onClick={()=>onDateStep?.(-1)}><ChevronLeft size={20}/></button>
  <strong>{new Date(day+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</strong>
  <button type="button" aria-label="Next day" onClick={()=>onDateStep?.(1)}><ChevronRight size={20}/></button>

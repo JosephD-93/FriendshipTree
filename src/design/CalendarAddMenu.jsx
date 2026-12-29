@@ -27,7 +27,7 @@ class TaskEditorBoundary extends React.Component{
  render(){return this.state.error?<div role="alert" className="ft-task-editor-fields"><strong>Could not open the task editor</strong><small>{this.state.error?.message||String(this.state.error)}</small><button type="button" onClick={this.props.onBack}>Back to Add menu</button></div>:this.props.children}
 }
 const options=[["workout","Start workout",Dumbbell],["event","Add activity",CalendarPlus],["food","Add food or drink",Apple],["symptom","Symptoms & medication",SymptomIcon],["private","Private activity",Lock],["school","Work timetable",BookOpen],["task","Task",ListTodo],["journal","Journal entry",BookOpen],["photo","Photo journal",Camera],["watch","Film or series",Film],["shopping","Shopping item",ShoppingCart],["travel","Travel & data import",Globe],["ai-inbox","AI import inbox",Inbox]];
-import JournalEntryEditor from "./JournalEntryEditor.jsx";
+import JournalEntryEditor from "./TierJournalEntryEditor.jsx";
 export default function CalendarAddMenu({day,onClose,onEvent,onTaskSave,onShopping,onText,onPhoto,palette,onSchoolDays,tasks,onImportTasks,onImportHabits,journalNotes,onJournalSave}){
  const [kind,setKind]=useState(null),[text,setText]=useState(""),[date,setDate]=useState(day||taskDay()),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [expanded,setExpanded]=useState(""),[dropTime,setDropTime]=useState(""),[symptomShortcut,setSymptomShortcut]=useState(null);
