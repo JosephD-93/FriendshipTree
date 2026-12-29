@@ -76,6 +76,27 @@ try{
    assert.ok(geometry.activityWidth>=110,"Activity column is unreadably narrow");
    assert.deepEqual(geometry.issues,[],"Overlapping or clipped activity content");
    assert.equal(await grid.locator(".ft-daily-attendee-rail").count(),0,"Permanent people column remains");
+   assert.equal(await grid.locator(".ft-daily-food-lane,.ft-symptom-rail").count(),0,"Separate annotation rails remain");
+   const blank=grid.locator("main");
+   // Background clicks and holds must not select time or create an event.
+   const blankPoint=await blank.evaluate(el=>{const x=Math.floor(el.clientWidth/2),r=el.getBoundingClientRect(),busy=[...el.querySelectorAll("[data-activity],button")].map(n=>n.getBoundingClientRect());for(let y=4;y<el.clientHeight-4;y+=6){if(!busy.some(b=>r.left+x>=b.left-2&&r.left+x<=b.right+2&&r.top+y>=b.top-2&&r.top+y<=b.bottom+2))return {x,y};}return null;});assert.ok(blankPoint,"No blank time found in fixture");
+   await blank.click({position:blankPoint});
+   await blank.click({position:blankPoint,delay:550});
+   assert.equal(await page.getByRole("region",{name:"Create daily activity"}).count(),0);
+   assert.equal(await page.getByRole("button",{name:"Add activity at selected time"}).count(),0);
+   await page.getByRole("button",{name:"Add daily activity",exact:true}).click();
+   await page.getByRole("region",{name:"Create daily activity"}).waitFor();
+   await page.getByRole("button",{name:"Cancel activity"}).click();
+   if(s.scenario==="crowded"){
+    const notes=grid.locator(".ft-scrapbook-annotations");
+    await notes.waitFor();
+    await notes.getByRole("button",{name:/Show \d+ daily annotations/}).first().click();
+    const dialog=page.getByRole("dialog",{name:"Daily annotations"});await dialog.waitFor();
+    assert.equal(await dialog.getByRole("button",{name:/Fixture drink/}).count(),4);
+    await dialog.getByRole("button",{name:"Close daily annotations"}).click();
+    const rail=grid.locator(":scope > .ft-cal-photo-rail");if(await rail.count()){assert.ok(await rail.evaluate(el=>el.getBoundingClientRect().left)<await blank.evaluate(el=>el.getBoundingClientRect().left),"Photos moved to the right");}
+   }
+
    const coffee=grid.locator(".adaptive-event").filter({has:page.locator(".ft-daily-card-title",{hasText:"Coffee break"})});
    const dinner=grid.locator(".adaptive-event").filter({has:page.locator(".ft-daily-card-title",{hasText:"Dinner"})});
    const metrics=async()=>({coffee:await coffee.evaluate(el=>({top:el.offsetTop,height:el.offsetHeight})),dinner:await dinner.evaluate(el=>el.offsetTop),main:await grid.locator("main").evaluate(el=>el.offsetHeight)});
