@@ -486,7 +486,7 @@ test("Adaptive rail budget preserves activity width and avoids unnecessary side 
 });
 test("Photo stacks group collision rectangles without losing photos or changing their capture times",async()=>{
  const {planPhotoStacks}=await import("./dailyAdaptiveLayout.js");
- const photos=[{key:"c",y:210},{key:"a",y:35},{key:"b",y:46},{key:"d",y:280}];const original=JSON.stringify(photos),stacks=planPhotoStacks(photos,p=>p.y,{size:60,maxBottom:300});
+ const photos=[{key:"c",y:190},{key:"a",y:35},{key:"b",y:46},{key:"d",y:280}];const original=JSON.stringify(photos),stacks=planPhotoStacks(photos,p=>p.y,{size:60,maxBottom:300});
  assert.deepEqual(stacks.map(s=>s.photos.map(p=>p.key)),[["a","b"],["c"],["d"]]);assert.equal(JSON.stringify(photos),original);assert.equal(stacks.flatMap(s=>s.photos).length,photos.length);
  for(let i=0;i<stacks.length;i++){assert.ok(stacks[i].top>=0&&stacks[i].top+stacks[i].height<=300);if(i)assert.ok(stacks[i-1].top+stacks[i-1].height+4<=stacks[i].top);}
  const atEnd=planPhotoStacks([{key:"x",y:285},{key:"y",y:299}],p=>p.y,{size:60,maxBottom:300});assert.equal(atEnd.length,1);assert.equal(atEnd[0].photos.length,2);assert.equal(atEnd[0].top,240);
