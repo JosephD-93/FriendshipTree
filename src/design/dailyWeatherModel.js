@@ -103,3 +103,26 @@ export function readWeatherPrefs(storage){try{const p=JSON.parse(storage.getItem
 export function readWeatherCache(storage){try{return JSON.parse(storage.getItem(WEATHER_CACHE)||"{}")||{};}catch{return {};}}
 export function cacheFresh(entry,g,now){return !!g&&!!entry&&finite(entry.at)&&now-entry.at<(g.historical?30*D:H)&&now>=entry.at;}
 export function saveWeatherCache(storage,cache){try{storage.setItem(WEATHER_CACHE,JSON.stringify(Object.fromEntries(Object.entries(cache).sort((a,b)=>b[1].at-a[1].at).slice(0,70))));}catch{}}
+
+
+/** Presentation only: no additional weather requests. */
+export function weatherTemperatureColor(temp){
+ if(!Number.isFinite(temp))return "#9299a3";
+ const stops=[[-20,"#549fe8"],[0,"#ffffff"],[15,"#ffe34d"],[25,"#ff941f"],[35,"#c51f32"],[45,"#8d224c"],[55,"#59216f"]];
+ if(temp<=stops[0][0])return stops[0][1];
+ for(let i=1;i<stops.length;i++){const [hi,b]=stops[i],[lo,a]=stops[i-1];if(temp<=hi){const t=(temp-lo)/(hi-lo);return "#"+[1,3,5].map(j=>Math.round(parseInt(a.slice(j,j+2),16)*(1-t)+parseInt(b.slice(j,j+2),16)*t).toString(16).padStart(2,"0")).join("");}}
+ return stops[stops.length-1][1];
+}
+export function weatherWaterColor(chance){
+ if(!Number.isFinite(chance)||chance<=5)return "#9299a3";
+ if(chance<=20)return "#ffffff";
+ if(chance<=50)return "#83cfff";
+ return "#388df0";
+}
+export function weatherTimeColor(row,peak){
+ const r=row?.reading;
+ if(!r)return "#9299a3";
+ if(Number.isFinite(peak)&&r.temp===peak)return "#f05252";
+ const daylight=Number.isFinite(r.sunrise)&&Number.isFinite(r.sunset)&&Number.isFinite(row.ms)?row.ms>=r.sunrise&&row.ms<r.sunset:r.isDay===1;
+ return daylight?"#ffa13b":"#ffffff";
+}
