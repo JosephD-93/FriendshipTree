@@ -9,3 +9,8 @@
 .ft-pa-dialog button:focus-visible,.ft-pa-dialog input:focus-visible{outline:2px solid var(--ft-ui-accent,currentColor);outline-offset:2px}
 
 .ft-pixel-reveal{position:absolute;left:0;top:0;width:100%;height:calc(100% + 70px);pointer-events:none;z-index:4;visibility:hidden}.ft-pixel-preview{position:relative;display:grid;place-items:center;height:56px;border-radius:var(--ft-ui-radius,10px);margin:8px 0;isolation:isolate}.ft-pixel-preview strong{font-size:14px}.ft-pa-dialog details:has(.ft-pixel-preview){display:grid;gap:7px}.ft-pa-dialog details:has(.ft-pixel-preview) label{margin:6px 0}
+
+.ft-pa-editor-head{gap:8px;position:sticky;top:0;background:var(--ft-ui-bg,#202b28);z-index:2}
+.ft-pa-editor-head>strong{flex:1;text-align:center}
+.ft-pa-editor-head>button,.ft-pa-editor-head>span{min-width:44px;min-height:44px;display:grid;place-items:center}
+.ft-pa-dialog .ft-pa-confirm{color:#22c55e}
