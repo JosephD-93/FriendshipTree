@@ -1,0 +1,2 @@
+import test from "node:test";import assert from "node:assert/strict";import {privatePhotoValue} from "./privacyPhotoModel.js";
+test("private photo imports retain image and metadata only inside the encrypted payload input",()=>{const dataUrl="data:image/png;base64,AA==";assert.deepEqual(privatePhotoValue({dataUrl,day:"2026-12-30",caption:"test",unrelated:true}),{dataUrl,day:"2026-12-30",caption:"test"});assert.throws(()=>privatePhotoValue({dataUrl:"data:text/html;base64,AA==",day:"2026-12-30"}));assert.throws(()=>privatePhotoValue({dataUrl,day:"invalid"}));});
