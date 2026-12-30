@@ -1,5 +1,5 @@
 import {eventError} from "./eventEditor.js";
-import {sectionId} from "./lifeSections.js";
+import {sectionId,associatedSections,activitySectionFields} from "./lifeSections.js";
 import {weekMinutes,weekTime} from "./calendarWeek.js";
 
 export const TEMPLATE_KEY="ft_event_templates";
@@ -13,10 +13,10 @@ export function readTemplates(storage){
 export function saveTemplates(storage,templates){storage.setItem(TEMPLATE_KEY,JSON.stringify(templates));}
 export function makeTemplate(draft,id){
  const issue=eventError(draft);if(issue)throw Error(issue);
- return {id,title:draft.title.trim(),...(draft.shortTitle?.trim()?{shortTitle:draft.shortTitle.trim()}:{}),startTime:draft.startTime,endTime:draft.endTime,location:draft.location||"",notes:draft.notes||"",color:draft.color,dimensionId:sectionId(draft.dimensionId),peopleIds:[...new Set(Array.isArray(draft.peopleIds)?draft.peopleIds:[])]};
+ return {id,title:draft.title.trim(),...(draft.shortTitle?.trim()?{shortTitle:draft.shortTitle.trim()}:{}),startTime:draft.startTime,endTime:draft.endTime,location:draft.location||"",notes:draft.notes||"",color:draft.color,...activitySectionFields(associatedSections(draft)),peopleIds:[...new Set(Array.isArray(draft.peopleIds)?draft.peopleIds:[])]};
 }
 export function applyTemplate(draft,template){
- return {...draft,title:template.title,shortTitle:template.shortTitle||"",startTime:template.startTime,endTime:template.endTime,location:template.location||"",notes:template.notes||"",color:template.color||draft.color,dimensionId:sectionId(template.dimensionId)||sectionId(draft.dimensionId),peopleIds:[...(template.peopleIds||[])]};
+ return {...draft,title:template.title,shortTitle:template.shortTitle||"",startTime:template.startTime,endTime:template.endTime,location:template.location||"",notes:template.notes||"",color:template.color||draft.color,...activitySectionFields(Array.isArray(template.dimensionIds)?associatedSections(template):sectionId(template.dimensionId)?[sectionId(template.dimensionId)]:associatedSections(draft)),peopleIds:[...(template.peopleIds||[])]};
 }
 export function shiftEventStart(draft,startTime){
  const start=weekMinutes(startTime),oldStart=weekMinutes(draft.startTime),oldEnd=weekMinutes(draft.endTime);

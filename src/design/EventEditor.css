@@ -115,3 +115,17 @@
 .ft-compose-footer{padding:10px 18px;border-top:1px solid var(--ee-border);color:var(--ee-accent);font-size:13px;flex-shrink:0}
 
 .ft-compose-history>div{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--ee-border);overflow-wrap:anywhere}.ft-compose-history small{color:var(--ee-muted)}.ft-compose-remove{min-height:44px;border:1px solid var(--ee-border);border-radius:var(--ft-ui-radius,10px);background:transparent;color:#ef7777;font:inherit}
+
+/* Compact optional details: the active bar is below the square icon row. */
+.ft-compose-tools{display:flex;gap:var(--ft-ui-space,8px);align-items:center}
+.ft-compose-tool{display:grid;place-items:center;flex:0 1 52px;aspect-ratio:1;min-width:var(--ft-ui-touch,44px);min-height:var(--ft-ui-touch,44px);max-width:52px;padding:4px;border:1px solid var(--ee-border);border-radius:var(--ft-ui-radius,10px);background:var(--ee-field);color:var(--ee-muted)}
+.ft-compose-tool[data-filled=true]{color:var(--ee-accent)}
+.ft-compose-tool[aria-expanded=true]{border-color:var(--ee-accent);background:var(--ee-bg)}
+.ft-compose-detail-bar{display:grid;gap:8px;padding:10px;background:var(--ee-bg);border-radius:var(--ft-ui-card-radius,14px);min-width:0}
+.ft-compose-pills,.ft-compose-category-options{display:flex;gap:6px;flex-wrap:wrap}
+.ft-compose-pill,.ft-compose-category-options button,.ft-compose-location-choices button{display:flex;align-items:center;gap:5px;min-height:34px;padding:5px 10px;border:1px solid var(--ee-border);border-radius:18px;background:var(--ee-field);color:var(--ee-text);font:inherit;font-size:13px}
+.ft-compose-pill{background:var(--area-colour);border-color:var(--area-colour)}
+.ft-compose-category-options button i{width:9px;height:9px;border-radius:50%;flex:none}
+.ft-compose-location{display:flex;gap:6px;align-items:center}.ft-compose-location input{flex:1}.ft-compose-location-choices{display:flex;gap:6px;flex-wrap:wrap}
+.ft-compose-head h2{text-align:center}
+@media(max-width:350px){.ft-compose-tools{gap:4px}.ft-compose-tool{flex-basis:44px}}

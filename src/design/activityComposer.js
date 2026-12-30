@@ -1,5 +1,6 @@
 import {eventError} from "./eventEditor.js";
 import {weekMinutes} from "./calendarWeek.js";
+import {associatedSections,activitySectionFields} from "./lifeSections.js";
 export function activityKind(draft,repeat="none",endpoint="end"){
  if(repeat!=="none")return "routine";
  if(endpoint==="deadline"||!draft.startTime||!draft.endTime||endpoint==="none")return "task";
@@ -33,8 +34,8 @@ export function activityError(draft,repeat="none",endpoint="end",weekdays=[],cou
  return "";
 }
 export function activityTaskDetails(draft,endpoint){
- return {text:draft.title.trim(),assignedDay:draft.date,preferred:draft.date,scheduledDay:draft.date,time:draft.startTime||"",deadline:endpoint==="deadline"?(draft.endDate||draft.date):"",deadlineTime:endpoint==="deadline"?draft.endTime||null:null,durationMinutes:activityDuration(draft,endpoint),notes:draft.notes||"",location:draft.location||"",peopleIds:draft.peopleIds||[],color:draft.color,dimensionId:draft.dimensionId};
+ return {text:draft.title.trim(),assignedDay:draft.date,preferred:draft.date,scheduledDay:draft.date,time:draft.startTime||"",deadline:endpoint==="deadline"?(draft.endDate||draft.date):"",deadlineTime:endpoint==="deadline"?draft.endTime||null:null,durationMinutes:activityDuration(draft,endpoint),notes:draft.notes||"",location:draft.location||"",peopleIds:draft.peopleIds||[],color:draft.color,...activitySectionFields(associatedSections(draft))};
 }
 export function activityRoutine(draft,repeat,weekdays,count,id){
- return {id,title:draft.title.trim(),mode:repeat,weekdays,count:Number(count),startDay:draft.date,time:draft.startTime||"",durationMinutes:activityDuration(draft),notes:draft.notes||"",location:draft.location||"",peopleIds:draft.peopleIds||[],color:draft.color,dimensionId:draft.dimensionId};
+ return {id,title:draft.title.trim(),mode:repeat,weekdays,count:Number(count),startDay:draft.date,time:draft.startTime||"",durationMinutes:activityDuration(draft),notes:draft.notes||"",location:draft.location||"",peopleIds:draft.peopleIds||[],color:draft.color,...activitySectionFields(associatedSections(draft))};
 }
