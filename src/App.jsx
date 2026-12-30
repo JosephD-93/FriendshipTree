@@ -1,9 +1,7 @@
 import {convertJournalPhoto} from "./services/privacyPhotoConversion.js";
-import {PHOTO_CONVERSION_EVENT,PHOTO_REDACTED_EVENT,PHOTO_REDACTION_KEY,filterPublicPhotos,readPhotoRedactions,mergePhotoRedactions,isRedactedPhoto} from "./services/privacyPhotoRedaction.js";
+import {PHOTO_CONVERSION_EVENT,PHOTO_REDACTED_EVENT,filterPublicPhotos,isRedactedPhoto} from "./services/privacyPhotoRedaction.js";
 import {cleanupPrivacyBackups,PRIVACY_CLEANUP_EVENT} from "./services/privacyBackupCleanup.js";
-import {guardJournalRaw,NOTES_KEY,REDACTION_KEY} from "./services/journalRedaction.js";
 import {privacyRestoreGuard,validatePrivacyRestore} from "./services/privacyRestoreGuard.js";
-import {guardPrivacyRecordRaw,RECORD_REDACTION_KEY,mergeRecordRedactions,readRecordRedactions} from "./services/privacyRecordRedaction.js";
 import {syncWidgetTheme as publishHomeWidgetTheme} from "./design/travelNetwork.js";
 import {addImportedTasks} from "./design/mixedImportModel.js";
 import {addImportedHabits} from "./design/expandedImportModel.js";
