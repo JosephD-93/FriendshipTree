@@ -63,7 +63,7 @@ export function lockPrivacy(){generation++;grants=[];clearTimeout(timer);emit();
 if(typeof document!=="undefined"){document.addEventListener("visibilitychange",()=>{if(document.hidden)lockPrivacy()});window.addEventListener("pagehide",lockPrivacy);}
 export async function authenticatePrivacy(code,storage=globalThis.localStorage){
  if(Date.now()<blockedUntil)throw Error("Try again later.");
- const token=++generation;
+ lockPrivacy();const token=generation;
  try{const result=await openPrivacyAccess(readPrivacyAccess(storage),code);if(token!==generation||typeof document!=="undefined"&&document.hidden)throw Error("Access closed.");grants=result;failures=0;clearTimeout(timer);timer=setTimeout(lockPrivacy,5*60000);emit();return privacyLevels();}
  catch(e){failures++;blockedUntil=Date.now()+Math.min(30000,1000*2**Math.min(failures,5));throw e;}
 }
@@ -77,8 +77,12 @@ export async function savePrivateTask(rank,draft,storage=globalThis.localStorage
  const id=draft.id||crypto.randomUUID(),day=draft.day,start=draft.start,end=draft.end,title=draft.title?.trim();
  if(!title||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end)||end<=start)throw Error("Enter a name and valid time range.");
  const alias=draft.visibility==="alias"?draft.alias?.trim():"";if(draft.visibility==="alias"&&!alias)throw Error("Enter an alternative name.");
+ const before=storage.getItem(TASK_KEY),existing=readPrivateTasks(storage),prior=existing.find(r=>r.id===id),token=generation;
+ if(prior&&!await revealWithPrivacy(prior,"task"))throw Error("Unlock this private activity before editing it.");
+ if(token!==generation)throw Error("Access closed.");
  const row=await protectWithPrivacy(rank,id,"task",{...draft,day,start,end,title,visibility:draft.visibility,alias});
- storage.setItem(TASK_KEY,JSON.stringify([...readPrivateTasks(storage).filter(r=>r.id!==id),{...row,...(alias?{alias,day,start,end}:{})}]));emit();return row;
+ if(token!==generation||storage.getItem(TASK_KEY)!==before)throw Error("Private records changed; retry.");
+ storage.setItem(TASK_KEY,JSON.stringify([...existing.filter(r=>r.id!==id),{...row,...(alias?{alias,day,start,end}:{})}]));emit();return row;
 }
 export async function importLegacyPrivateActivities(rank,records,storage=globalThis.localStorage){const before=storage.getItem(TASK_KEY),existing=readPrivateTasks(storage),next=[...existing];for(const record of records){if(!record?.id||!record.day||!record.start||!record.end)throw Error("Invalid legacy activity; no migration saved.");const prior=existing.find(r=>r.id===record.id);if(prior){const opened=await revealWithPrivacy(prior,"task");if(!opened||opened.value.legacyId!==record.id)throw Error("Existing private record conflicts with migration.");continue;}const draft={...record,legacyId:record.id,visibility:record.label==="negative"?"hidden":record.visibility==="hidden"?"hidden":"alias"},alias=draft.visibility==="alias"?(record.alias||"Personal time"):"";const row=await protectWithPrivacy(rank,record.id,"task",draft);next.push({...row,...(alias?{alias,day:record.day,start:record.start,end:record.end}:{})});}if(storage.getItem(TASK_KEY)!==before)throw Error("Private records changed; retry.");storage.setItem(TASK_KEY,JSON.stringify(next));emit();return next.length-existing.length;}
 export async function protectExistingRecord(rank,draft,sourceKey,source,storage=globalThis.localStorage){const raw=storage.getItem(sourceKey),rows=JSON.parse(raw||"[]");const stored=rows.find(r=>String(r.id)===String(source.id));if(!stored)throw Error("Original record is not stored on this device.");const id="converted:"+sourceKey+":"+source.id;const existing=readPrivateTasks(storage).find(r=>r.id===id);if(existing){const opened=await revealWithPrivacy(existing,"task");if(!opened||opened.value.sourceKey!==sourceKey||String(opened.value.source?.id)!==String(source.id))throw Error("A conflicting private record exists.");}else await savePrivateTask(rank,{...draft,id,sourceKey,source:stored},storage);if(storage.getItem(sourceKey)!==raw)throw Error("Original record changed; reopen it before removing its public copy.");markPrivateSource(sourceKey,source.id,storage);return id;}
