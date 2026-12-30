@@ -1,5 +1,5 @@
 import {openPhotoDatabase,photoWriteTransaction,putPhotoRecord,deletePhotoRecord} from "./photoDatabase.js";
-import {guardJournalRaw,NOTES_KEY} from "./journalRedaction.js";
+import {guardJournalRaw,NOTES_KEY,REDACTION_KEY} from "./journalRedaction.js";
 import {redactRestorePhotos,PHOTO_REDACTION_KEY,mergePhotoRedactions,readPhotoRedactions} from "./privacyPhotoRedaction.js";
 import {guardPrivacyRecordRaw,RECORD_REDACTION_KEY,mergeRecordRedactions,readRecordRedactions} from "./privacyRecordRedaction.js";
 // Startup journal for selective restore. No live React state is changed.
@@ -39,7 +39,7 @@ async function writePhotos(db,entries){
   }}catch(e){t.abort();await done.catch(()=>{});throw e;}
   await done;
 }
-function safeValues(storage,values){const safe={...values};if(Object.hasOwn(safe,NOTES_KEY))safe[NOTES_KEY]=guardJournalRaw(safe[NOTES_KEY],storage);if(Object.hasOwn(safe,RECORD_REDACTION_KEY))safe[RECORD_REDACTION_KEY]=JSON.stringify(mergeRecordRedactions(JSON.parse(safe[RECORD_REDACTION_KEY]||"{}"),readRecordRedactions(storage)));if(Object.hasOwn(safe,PHOTO_REDACTION_KEY))safe[PHOTO_REDACTION_KEY]=JSON.stringify(mergePhotoRedactions(JSON.parse(safe[PHOTO_REDACTION_KEY]||"{}"),readPhotoRedactions(storage)));for(const k of Object.keys(safe))safe[k]=guardPrivacyRecordRaw(k,safe[k],storage);return safe;}
+function safeValues(storage,values){const safe={...values};if(Object.hasOwn(safe,REDACTION_KEY))safe[REDACTION_KEY]=JSON.stringify({...JSON.parse(safe[REDACTION_KEY]||"{}"),...JSON.parse(storage.getItem(REDACTION_KEY)||"{}")});if(Object.hasOwn(safe,NOTES_KEY))safe[NOTES_KEY]=guardJournalRaw(safe[NOTES_KEY],storage);if(Object.hasOwn(safe,RECORD_REDACTION_KEY))safe[RECORD_REDACTION_KEY]=JSON.stringify(mergeRecordRedactions(JSON.parse(safe[RECORD_REDACTION_KEY]||"{}"),readRecordRedactions(storage)));if(Object.hasOwn(safe,PHOTO_REDACTION_KEY))safe[PHOTO_REDACTION_KEY]=JSON.stringify(mergePhotoRedactions(JSON.parse(safe[PHOTO_REDACTION_KEY]||"{}"),readPhotoRedactions(storage)));for(const k of Object.keys(safe))safe[k]=guardPrivacyRecordRaw(k,safe[k],storage);return safe;}
 function writeValues(storage,values){for(const [key,value] of Object.entries(safeValues(storage,values))){if(value===null)storage.removeItem(key);else storage.setItem(key,value);}}
 export async function scrubJournalRecoveryCopies(storage=localStorage){const db=await journal();try{if(await get(db,"pending"))throw Error("Finish the pending restore before changing privacy.");const recovery=await get(db,"recovery");if(recovery)await put(db,"recovery",{...recovery,before:{...recovery.before,values:safeValues(storage,recovery.before.values),photos:redactRestorePhotos(recovery.before.photos,storage)},applied:{...recovery.applied,values:safeValues(storage,recovery.applied.values),photos:redactRestorePhotos(recovery.applied.photos,storage)}});}finally{db.close();}}
 async function writePrefs(prefs,value){if(!prefs)return;if(value===null)await prefs.remove({key:"ft_nodes_backup"});else await prefs.set({key:"ft_nodes_backup",value});}

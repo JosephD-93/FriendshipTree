@@ -1,6 +1,6 @@
 import {openPhotoDatabase,photoWriteTransaction,deletePhotoRecord} from "./photoDatabase.js";
 import {fingerprintPhoto} from "./photoInventory.js";
-import {sealConvertedTierPhoto,privacyRevision} from "./privacyAccess.js";
+import {sealConvertedTierPhoto} from "./privacyAccess.js";
 import {purgeNativeJournalPhoto,nativePhotoAvailable} from "./nativePhotoAccess.js";
 import {forgetPhotoThumbnail} from "./photoThumbnails.js";
 import {markPhotoRedacted,PHOTO_REDACTED_EVENT} from "./privacyPhotoRedaction.js";

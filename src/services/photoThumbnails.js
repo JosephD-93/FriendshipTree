@@ -57,10 +57,10 @@ export function createThumbnail(source,{timeoutMs=THUMBNAIL_TIMEOUT_MS}={}){
 export async function withPhotoThumbnail(record,makeThumbnail=createThumbnail){
   // A changed record must never inherit a derivative from its old image.
   const {displayThumbnail:old,thumbnailVersion:version,...original}=record;
-  if(!original.dataUrl)return original;
+  if(!original.dataUrl||isRedactedPhoto("gallery",original.key))return original;
   try{
     const thumbnail=displayPhoto(original.dataUrl)!==original.dataUrl?displayPhoto(original.dataUrl):await queuedThumbnail(original.dataUrl,makeThumbnail);
-    if(thumbnail&&thumbnail.startsWith("data:image/")){
+    if(thumbnail&&thumbnail.startsWith("data:image/")&&!isRedactedPhoto("gallery",original.key)){
       remember(original.dataUrl,thumbnail);
       return {...original,displayThumbnail:thumbnail,thumbnailVersion:VERSION};
     }
@@ -130,6 +130,7 @@ export async function fillPhotoThumbnails(db,store,records,{cancelled=()=>false,
     if(record.thumbnailVersion===VERSION&&record.displayThumbnail)continue;
     const next=await withPhotoThumbnail(record,makeThumbnail);
     if(cancelled())break;
+    if(isRedactedPhoto(store,record.key))continue;
     if(next.displayThumbnail){
       changed=true;
       try{await persistPhotoThumbnail(db,store,next);}catch{/* Original is unchanged. */}
