@@ -3,20 +3,45 @@ export const PRIVACY_KEY="ft_privacy_access_v1",TASK_KEY="ft_privacy_tasks_v1",P
 const padSize=4096,randomSecret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,"0")).join("");
 const patternOK=s=>{const a=typeof s==="string"&&s.startsWith("pattern:")?s.slice(8).split("-"):[];return a.length>=6&&a.length<=9&&a.every(x=>/^[0-8]$/.test(x))&&new Set(a).size===a.length};
 export const validPrivacyCode=s=>typeof s==="string"&&(s.startsWith("pattern:")?patternOK(s):validSecret(s));
-function padded(grants){const value={grants,pad:""};const n=padSize-JSON.stringify(value).length;if(n<0)throw Error("Privacy access data too large");value.pad="0".repeat(n);return value;}
+function padded(grants,spares=[]){const value={grants,spares,pad:""};const n=padSize-JSON.stringify(value).length;if(n<0)throw Error("Privacy access data too large");value.pad="0".repeat(n);return value;}
+async function makeSlot(code,grants,spares=[]){const {config,key}=await createVaultConfig(code);return {config,payload:await sealActivityPayload(config,key,padded(grants,spares))};}
+async function newGrant(rank){const secret=randomSecret(),{config}=await createVaultConfig(secret);return {rank,config,secret};}
+function shuffle(slots){for(let i=slots.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[slots[i],slots[j]]=[slots[j],slots[i]];}return slots;}
 export async function createPrivacyAccess(codes){
  if(!Array.isArray(codes)||codes.length<1||codes.length>MAX_TIERS||codes.some(c=>!validPrivacyCode(c))||new Set(codes).size!==codes.length)throw Error("Choose distinct valid access codes or patterns.");
- const grants=[],slots=[];
- for(let i=0;i<codes.length;i++){const secret=randomSecret(),{config}=await createVaultConfig(secret);grants.push({rank:i+1,config,secret});}
- for(let i=0;i<MAX_TIERS;i++){const {config,key}=await createVaultConfig(codes[i]||randomSecret());slots.push({config,payload:await sealActivityPayload(config,key,padded(grants.slice(0,i<codes.length?i+1:0)))});}
- for(let i=slots.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[slots[i],slots[j]]=[slots[j],slots[i]];}
- return {version:1,slots};
+ const grants=await Promise.all(codes.map((_,i)=>newGrant(i+1))),dummy=await Promise.all(Array.from({length:MAX_TIERS-codes.length},()=>makeSlot(randomSecret(),[]))),spares=dummy.map(s=>s.config.vaultId);
+ const slots=await Promise.all(codes.map((code,i)=>makeSlot(code,grants.slice(0,i+1),i===codes.length-1?spares:[])));
+ return {version:2,slots:shuffle([...slots,...dummy])};
 }
-export async function openPrivacyAccess(vault,code){
- if(!validPrivacyCode(code)||vault?.version!==1||vault.slots?.length!==MAX_TIERS)throw Error("Access could not be opened.");
- const results=await Promise.all(vault.slots.map(async slot=>{try{const key=await unlockVault(slot.config,code);const data=await openActivityPayload(slot.config,key,slot.payload);return data.grants?.length?data.grants:null;}catch{return null}}));
- const grants=results.find(Boolean);if(!grants||grants.length>MAX_TIERS||grants.some((g,i)=>g.rank!==i+1||typeof g.secret!=="string"))throw Error("Access could not be opened.");
- return Promise.all(grants.map(async g=>({rank:g.rank,config:g.config,key:await unlockVault(g.config,g.secret)})));
+async function findAccess(vault,code){
+ if(!validPrivacyCode(code)||![1,2].includes(vault?.version)||vault.slots?.length!==MAX_TIERS)throw Error("Access could not be opened.");
+ const results=await Promise.all(vault.slots.map(async(slot,index)=>{try{const key=await unlockVault(slot.config,code);const data=await openActivityPayload(slot.config,key,slot.payload);return data.grants?.length?{index,...data}:null;}catch{return null}}));
+ const access=results.find(Boolean);if(!access||access.grants.length>MAX_TIERS||access.grants.some((g,i)=>g.rank!==i+1||typeof g.secret!=="string"))throw Error("Access could not be opened.");
+ return access;
+}
+export async function openPrivacyAccess(vault,code){const access=await findAccess(vault,code);return Promise.all(access.grants.map(async g=>({rank:g.rank,config:g.config,key:await unlockVault(g.config,g.secret)})));}
+async function unusedCode(vault,code){if(!validPrivacyCode(code))throw Error("Choose a valid new credential.");let used=false;try{await findAccess(vault,code);used=true;}catch{}if(used)throw Error("Choose a different credential.");}
+export async function changePrivacyCredential(vault,current,next){const access=await findAccess(vault,current);await unusedCode(vault,next);const slots=[...vault.slots];slots[access.index]=await makeSlot(next,access.grants,access.spares||[]);return {...vault,slots:shuffle(slots)};}
+export async function addPrivacyCredential(vault,current,next){
+ const access=await findAccess(vault,current);await unusedCode(vault,next);
+ const spare=access.spares?.[0],index=vault.slots.findIndex(s=>s.config.vaultId===spare);
+ if(vault.version!==2||index<0||index===access.index||access.grants.length>=MAX_TIERS)throw Error("This credential cannot make that change.");
+ const slots=[...vault.slots],newGrants=[...access.grants,await newGrant(access.grants.length+1)];
+ slots[access.index]=await makeSlot(current,access.grants);slots[index]=await makeSlot(next,newGrants,access.spares.slice(1));
+ return {...vault,slots:shuffle(slots)};
+}
+export async function removePrivacyCredential(vault,current,lower,records){
+ const access=await findAccess(vault,current),previous=await findAccess(vault,lower);
+ const n=access.grants.length;if(vault.version!==2||n<2||previous.grants.length!==n-1||previous.index===access.index||access.spares?.length!==MAX_TIERS-n||previous.grants.some((g,i)=>g.config.vaultId!==access.grants[i].config.vaultId))throw Error("This credential cannot make that change.");
+ const keys=await openPrivacyAccess(vault,current);
+ for(const {row,kind} of records){const value=await openPrivacyRecord(keys,row,kind);if(!value||value.rank===n)throw Error("Move or remove records protected by this credential before removing it.");}
+ const dummy=await makeSlot(randomSecret(),[]),slots=[...vault.slots];slots[access.index]=dummy;slots[previous.index]=await makeSlot(lower,previous.grants,[...access.spares,dummy.config.vaultId]);return {...vault,slots:shuffle(slots)};
+}
+export function privacyStoredRecords(storage=globalThis.localStorage){const notes=JSON.parse(storage.getItem("ft_planner_notes")||"{}"),ledger=JSON.parse(storage.getItem("ft_journal_redactions_v1")||"{}");return [...Object.values(notes).flatMap(d=>d?.journal||[]).filter(row=>row.privacyVersion===1).map(row=>({row,kind:"journal"})),...Object.values(ledger).map(x=>x.entry).filter(row=>row?.privacyVersion===1).map(row=>({row,kind:"journal"})),...readPrivateTasks(storage).map(row=>({row,kind:"task"}))];}
+export async function updatePrivacyCredentials(action,current,next,storage=globalThis.localStorage){
+ const before=storage.getItem(PRIVACY_KEY),vault=JSON.parse(before||"null");if(!vault)throw Error("Privacy access is not configured.");const stamp=generation;
+ const snapshot=privacyStoredRecords(storage),nextVault=action==="change"?await changePrivacyCredential(vault,current,next):action==="add"?await addPrivacyCredential(vault,current,next):action==="remove"?await removePrivacyCredential(vault,current,next,snapshot):null;
+ if(!nextVault||stamp!==generation||storage.getItem(PRIVACY_KEY)!==before||JSON.stringify(privacyStoredRecords(storage))!==JSON.stringify(snapshot))throw Error("Privacy records changed. Try again.");storage.setItem(PRIVACY_KEY,JSON.stringify(nextVault));lockPrivacy();
 }
 export async function sealPrivacyRecord(grant,id,kind,value){if(!grant||!id)throw Error("Unlock privacy access first.");return {id,privacyVersion:1,payload:await sealActivityPayload(grant.config,grant.key,{id,kind,value})};}
 export async function openPrivacyRecord(grants,row,kind){
