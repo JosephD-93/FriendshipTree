@@ -1,3 +1,4 @@
+import {PHOTO_REDACTION_KEY,mergePhotoRedactions,readPhotoRedactions} from "./privacyPhotoRedaction.js";
 import {normaliseRecord} from "../design/travelTimeModel.js";
 import {validateGymRoutines} from "../design/gymRoutines.js";
 import {validateExerciseRows} from "../design/exerciseJournal.js";
@@ -10,7 +11,7 @@ import {fingerprintPhoto} from "./photoInventory.js";
 import {RECORD_REDACTION_KEY,mergeRecordRedactions,readRecordRedactions,guardPrivacyRecordRaw} from "./privacyRecordRedaction.js";
 export const RESTORE_GROUPS={
   graph:{label:"People, groups, connections and Map/Stack positions",keys:["ft_nodes","ft_links","ft_dimensions","ft_feed_positions","ft_mole_pos","ft_fallenLeaves"]},
-  calendar:{label:"Calendar, activities and planner",keys:["ft_cal_events","ft_cal_recurring","ft_planner_tasks","ft_event_templates","ft_school_day_templates_v1","ft_task_routines","ft_activity_goals","ft_reflection_history","ft_relationship_checkins_v1","ft_activity_contributions_v1","ft_personal_values_v1","ft_personal_experiments_v1","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_travel_records_v1","ft_activities","ft_planner_notes","ft_privacy_access_v1","ft_privacy_tasks_v1","ft_journal_redactions_v1","ft_privacy_record_redactions_v1"]},
+  calendar:{label:"Calendar, activities and planner",keys:["ft_cal_events","ft_cal_recurring","ft_planner_tasks","ft_event_templates","ft_school_day_templates_v1","ft_task_routines","ft_activity_goals","ft_reflection_history","ft_relationship_checkins_v1","ft_activity_contributions_v1","ft_personal_values_v1","ft_personal_experiments_v1","ft_adventure_edits_v1","ft_journey_corrections_v1","ft_travel_records_v1","ft_activities","ft_planner_notes","ft_privacy_access_v1","ft_privacy_tasks_v1","ft_journal_redactions_v1","ft_privacy_record_redactions_v1","ft_privacy_photo_redactions_v1"]},
   health:{label:"Health, food and habits",keys:["ft_health_data","ft_body_composition_v1","ft_state_of_mind_v1","ft_calendar_measured_sleep_v1","ft_sleep_vitals_v1","ft_heart_chart_cache_v1","ft_health_summary_archive_v1","ft_exercise_journal_v1","ft_gym_routines_v1","ft_health_lists","ft_food_diary","ft_quick_log_v1","ft_food_library_v1","ft_drink_presets_v1","ft_cronometer_history_v1","ft_list_scores","ft_habit_categories","ft_habit_history_v2","ft_habit_today","ft_habit_today_v2","ft_habit_last_reset"]},
   appearance:{label:"Appearance and preferences",keys:["ft_settings","ft_flower_presets","ft_calendar_layout","ft_planner_preference","ft_daily_hour_format_v1","ft_daily_hour_position_v1","ft_calendar_photo_layout_v1","ft_adventure_route_style_v2","ft_adventure_simple_route","ft_adventure_simple_map","ft_task_sort_method"]},
   other:{label:"Ideas",keys:["ft_ideas"]},
@@ -77,6 +78,7 @@ export function planRecordRestore(manifest,groups,storage){
         raw=json({...current,...Object.fromEntries(Object.entries(value).filter(([k])=>allowed.includes(k)))});
       }
       if(key===RECORD_REDACTION_KEY)raw=json(mergeRecordRedactions(value,readRecordRedactions(storage)));
+      if(key===PHOTO_REDACTION_KEY)raw=json(mergePhotoRedactions(value,readPhotoRedactions(storage)));
       raw=guardPrivacyRecordRaw(key,raw,storage);
       if(storage.getItem(key)!==raw){values[key]=raw;changes.push(key);}
     }

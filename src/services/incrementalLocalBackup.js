@@ -1,4 +1,5 @@
 import {planBackupSections,sectionFolder,appSectionRefs,hydrateBackupSections,SECTION_FORMAT} from "./backupSections.js";
+import {isRedactedPhoto} from "./privacyPhotoRedaction.js";
 import {readBackupPhotoIndex,saveBackupPhotoIndex,assertBackupPhotoRevision} from "./backupPhotoIndex.js";
 import {jsonTokens,readRequest,writeVerifiedJson} from "./localBackupPackage.js";
 const CHUNK=128*1024, encoder=new TextEncoder(), INDEX="backup.incremental.json";
@@ -104,6 +105,7 @@ export async function writeIncrementalBackup({fs,db,directory,folder,rootPath,ma
   onProgress({stage:"Checking photo journal",done:0,total});
   for(const {store,keys} of groups){
     for(const key of keys){
+      if(isRedactedPhoto(store,key)){onProgress({stage:"Checking photo journal",done:++checked,total});continue;}
       const cached=snapshot?.entries.get(JSON.stringify([store,key]));
       let identity=null,reusable=false;
       const prefix="photos/"+(store==="photos"?"profile":"gallery")+"-";
