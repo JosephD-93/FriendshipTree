@@ -12,7 +12,7 @@ import "./CalendarPhotoView.css";
 const thumb=p=>p.displayThumbnail||displayPhoto(p.dataUrl);
 // Photo-only attendance stays on the image rather than being inferred as activity attendance.
 function PhotoAttendeeBubbles({photos,people}){
- const ids=[...new Set(photos.flatMap(p=>p.taggedNodeIds||[]))],faces=ids.map(id=>people.find(p=>p.id===id)).filter(Boolean);
+ const ids=[...new Set(photos.flatMap(p=>p.taggedNodeIds||[]))].filter(id=>id!=="me"),faces=ids.map(id=>people.find(p=>p.id===id)).filter(Boolean);
  if(!faces.length)return null;
  return <span className="ft-photo-attendee-bubbles" title={faces.map(p=>p.label).join(", ")}>{faces.slice(0,1).map(p=><span key={p.id}>{p.img?<img src={displayPhoto(p.img)} alt=""/>:(p.label||"?").slice(0,1)}</span>)}{faces.length>1&&<span>+{faces.length-1}</span>}</span>;
 }
