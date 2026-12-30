@@ -17,6 +17,38 @@ export function changeEvent(e,action,values={},stamp=new Date().toISOString()){
  else return e;
  return {...next,plannerHistory:[...(e.plannerHistory||[]),{action,before,after:snapshot(next),stamp}]};
 }
+// Edit locally owned ordinary calendar records without changing their completion status.
+export function dailyActivityCanEdit(e){return !!e&&editable(e)&&e.nativeCalendarEventId==null&&!e.calendarOccurrence&&!e.schoolDay&&e.taskId==null&&!String(e.id).startsWith("task:");}
+const timingSnapshot=e=>({date:e.date,endDate:e.endDate||e.date,startTime:e.startTime||"",endTime:e.endTime||""});
+const timingDiff=(a,b)=>!!a&&!!b&&["date","endDate","startTime","endTime"].some(k=>timingSnapshot(a)[k]!==timingSnapshot(b)[k]);
+export function dailyActivityDraftError(d){
+ if(!d.title?.trim())return "Enter an activity name.";
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(d.date||"")||d.endDate&&(!/^\d{4}-\d{2}-\d{2}$/.test(d.endDate)||d.endDate<d.date))return "Choose a valid date range.";
+ const a=weekMinutes(d.startTime),b=weekMinutes(d.endTime);
+ if(!d.startTime&&!d.endTime)return "";
+ return a===null||b===null||((!d.endDate||d.endDate===d.date)&&b<=a)?"Choose a valid start and end time.":"";
+}
+export function editDailyActivity(e,draft,stamp=new Date().toISOString()){
+ if(!dailyActivityCanEdit(e)||dailyActivityDraftError(draft))return e;
+ const next={...e};
+ for(const k of ["title","date","endDate","startTime","endTime","location","notes","peopleIds","shortTitle","dimensionId","color"])if(Object.hasOwn(draft,k))next[k]=draft[k];
+ next.title=next.title.trim();if(!next.endDate||next.endDate===next.date)delete next.endDate;
+ if(!timingDiff(e,next))return next;
+ const snapshot=x=>({...timingSnapshot(x),plannerStatus:x.plannerStatus||"planned",title:x.title});
+ return {...next,plannerHistory:[...(e.plannerHistory||[]),{action:"edit",before:snapshot(e),after:snapshot(next),stamp}]};
+}
+// Retain every timing edit; hide quick initial corrections and group corrections
+// within an hour of the preceding timing change, only in the display.
+export function visibleActivityTimingHistory(e){
+ const rows=(e?.plannerHistory||[]).filter(h=>timingDiff(h.before,h.after)&&Number.isFinite(Date.parse(h.stamp))).slice().sort((a,b)=>Date.parse(a.stamp)-Date.parse(b.stamp));
+ const result=[];let previous=Date.parse(e?.createdAt);
+ for(const row of rows){const time=Date.parse(row.stamp),separate=!Number.isFinite(previous)||time-previous>=3600000;
+  if(separate)result.push({...row});
+  else if(result.length)result[result.length-1]={...result[result.length-1],after:row.after,stamp:row.stamp};
+  previous=time;
+ }
+ return result.filter(h=>timingDiff(h.before,h.after));
+}
 export function historyForDay(events,day){return events.flatMap(e=>(e.plannerHistory||[]).map((h,i)=>({...h,e,i})).filter(h=>h.before.date===day&&(h.action!=="confirm"||["date","startTime","endTime","title"].some(k=>h.before[k]!==h.after[k])))).sort((a,b)=>b.stamp.localeCompare(a.stamp));}
 const minute=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
 const dayOf=t=>calendarDateKey(new Date(t));

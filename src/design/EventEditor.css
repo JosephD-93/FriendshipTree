@@ -113,3 +113,5 @@
 .ft-compose-advanced>summary{padding:10px 0;cursor:pointer}
 .ft-compose-advanced[open]>:not(summary){margin-top:8px}
 .ft-compose-footer{padding:10px 18px;border-top:1px solid var(--ee-border);color:var(--ee-accent);font-size:13px;flex-shrink:0}
+
+.ft-compose-history>div{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--ee-border);overflow-wrap:anywhere}.ft-compose-history small{color:var(--ee-muted)}.ft-compose-remove{min-height:44px;border:1px solid var(--ee-border);border-radius:var(--ft-ui-radius,10px);background:transparent;color:#ef7777;font:inherit}
