@@ -6,7 +6,7 @@ export const flightDensity=value=>["necessary","important","all"].includes(value
 const overlap=(a,b)=>a.visualStart<b.visualEnd&&b.visualStart<a.visualEnd;
 const contains=(a,b)=>a.visualStart<=b.visualStart&&a.visualEnd>=b.visualEnd;
 const safe=c=>Number.isFinite(c.visualStart)&&Number.isFinite(c.visualEnd)&&c.visualEnd>c.visualStart;
-const parentEligible=c=>c.event&&!c.event.schoolDay&&!c.event.taskId&&!c.event.scrapped&&c.event.plannerStatus!=="scrapped"&&!c.workout&&!c.reveal&&c.visualEnd-c.visualStart>=88;
+const parentEligible=c=>(c.itinerary?.type==="activity"||c.event&&!c.event.schoolDay&&!c.event.taskId&&!c.event.scrapped&&c.event.plannerStatus!=="scrapped")&&!c.workout&&!c.reveal&&c.visualEnd-c.visualStart>=88;
 const childEligible=c=>c.kind!=="main-sleep"&&c.kind!=="personal-calendar"&&!c.reveal;
 const airport=s=>String(s||"").trim().toUpperCase();
 export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=Infinity,autoFlights=true}={}){
@@ -40,7 +40,7 @@ export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=I
    if(h<header+size+6)continue;
    // The left strip is reserved for title/people/photos. Prefer a full-width gap between children.
    const options=[{left:children.length?2:3,width:children.length?32:94,blocked:[]}];
-   if(children.length&&!children.some(c=>c.kind==="watch-task"))options.unshift({left:38,width:59,blocked:children});
+   if(children.length)options.unshift({left:2,width:94,blocked:children});
    let best=null;
    for(const col of options){const low=group.visualStart+header,high=group.visualEnd-size-4;if(high<low)continue;
     const candidatesY=[Math.max(low,Math.min(high,y-size/2)),low,...col.blocked.map(c=>c.visualEnd+3),...slots.map(s=>s.top+s.height+3)];
@@ -112,3 +112,28 @@ export function planJourneyLayers(cards,{enabled=true,photos=[],photoY=()=>NaN}=
 export function photoIntersectsCards(photos,cards,photoY,size=104){
  return photos.some(photo=>{const y=photoY(photo);return Number.isFinite(y)&&cards.some(c=>safe(c)&&Math.max(0,y-size/2)<c.visualEnd&&y+size/2>c.visualStart);});
 }
+
+ // Unrelated overlaps cannot disable the scrapbook for the entire day. Place
+ // residual photos inside a suitable existing lane, or in genuine empty space.
+ // Only photos without a safe slot use the separate rail.
+ export function planResidualPhotoSlots(cards,photos,photoY,{height=Infinity,positions={},parents=new Set(),occupied=[],enabled=true}={}){
+  const slots=[],photoKeys=new Set();if(!enabled)return {slots,photoKeys};
+  const rects=cards.filter(safe).map(c=>{const q=positions[c.id];return {...c,left:parents.has(c.id)?0:q?.left??(c.lane||0)/Math.max(1,c.lanes||1)*100,width:parents.has(c.id)?100:q?.width??100/Math.max(1,c.lanes||1)}});
+  const hits=(a,b)=>a.top<b.top+b.height+3&&a.top+a.height+3>b.top&&a.left<b.left+b.width&&a.left+a.width>b.left;
+  const allBlocked=rects.map(c=>({id:c.id,top:c.visualStart,height:c.visualEnd-c.visualStart,left:c.left,width:c.width}));
+  for(const stack of planPhotoStacks(photos,photoY,{size:88,maxBottom:height})){
+   const y=photoY(stack.photo),targets=rects.filter(c=>!parents.has(c.id)&&parentEligible(c)&&c.kind!=="personal-calendar"&&y>=c.visualStart&&y<c.visualEnd&&c.width>=26).sort((a,b)=>b.width-a.width||a.visualStart-b.visualStart);
+   let best=null;
+   const consider=(target,left,width,low,high,size)=>{
+    if(size<40||high<low||width<25)return;
+    const blocks=[...allBlocked.filter(b=>b.id!==target?.id),...occupied,...slots];
+    const top0=Math.max(low,Math.min(high,y-size/2));
+    const options=[top0,...blocks.flatMap(b=>[b.top-size-4,b.top+b.height+4])];
+    for(const top of options){if(top<low||top>high||Math.abs(top+size/2-y)>size*.9)continue;const s={...stack,top,height:size,left,width};if(blocks.some(b=>hits(s,b)))continue;const score=Math.abs(top+size/2-y)+(target?0:24)+(100-width)*.04;if(!best||score<best.score)best={...s,score};}
+   };
+   for(const c of targets){const low=c.visualStart+(c.attendeesExpanded?86:46),end=c.visualEnd-20,size=Math.min(stack.height,end-low);consider(c,c.left+2,Math.max(0,c.width-4),low,end-size,size);}
+   consider(null,2,94,0,height-stack.height,stack.height);
+   if(best){slots.push(best);for(const photo of best.photos)photoKeys.add(photo.key);}
+  }
+  return {slots,photoKeys};
+ }

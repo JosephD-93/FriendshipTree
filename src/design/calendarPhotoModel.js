@@ -23,3 +23,13 @@ export function collageLanes(photos,settings,position=photoMinute){const {overla
 
 // A file's modification time is never silently presented as capture time.
 export function journalPhotoTimeChoices(day,capture,modified,initialTime="",visits=[]){const choices=[];if(capture)choices.push({source:"capture",stamp:capture.slice(0,16),label:"Original capture time"});if(initialTime)choices.push({source:"selected-time",stamp:day+"T"+initialTime,label:"Selected journal time"});for(const v of visits.filter(v=>v.day===day&&v.kind==="stay"&&Number.isInteger(v.start)&&Number.isInteger(v.end)&&v.end>v.start)){const m=Math.min(1439,Math.floor((v.start+v.end)/2));choices.push({source:"venue-estimate",stamp:day+"T"+String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"),label:"Approximate midpoint of "+v.name+" (not capture metadata)"});}if(modified)choices.push({source:"file-modified",stamp:modified,label:"File last modified (may be receipt/download time)"});return choices;}
+
+ // Actual thumbnail fan. Use available space before introducing overlap,
+ // then honour the preferred amount of overlap and bounded rotation.
+ export function photoFanLayout(width,height,count,settings){
+  const {overlap,angle}=photoLayout(settings),w=Math.max(1,width-12),h=Math.max(1,height-12);
+  if(count<=0)return [];
+  const n=Math.min(4,count,Math.max(1,Math.floor(w/34)+1)),tile=Math.min(h,w,Math.max(34,w/(1+(n-1)*(1-overlap/100))));
+  const step=n===1?0:Math.min(tile+5,(w-tile)/(n-1)),total=tile+step*(n-1);
+  return Array.from({length:n},(_,i)=>({left:Math.max(0,(width-total)/2)+step*i,top:Math.max(0,(height-tile)/2),size:tile,angle:n===1?0:(2*i/(n-1)-1)*angle}));
+ }
