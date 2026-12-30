@@ -47,3 +47,18 @@ export function scrapbookAnnotationGroups(entries,at,cut,height,size=26){
  for(const entry of visible){const last=groups.at(-1);if(last&&entry.y<last.top+size+3){last.items.push(entry);}else groups.push({id:entry.id,top:entry.y,items:[entry]});}
  return groups;
 }
+
+// Display the real photographs, spreading as far as their slot permits. The
+// angle and overlap preference only affect presentation, never capture times.
+export function photoFanLayout(count,width,height,{overlap=35,angle=6}={}){
+ if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||count<=0)return [];
+ const n=Math.min(6,Math.floor(count)),pad=Math.min(6,width*.05,height*.05),inner=Math.max(1,width-2*pad),vertical=Math.max(1,height-2*pad);
+ const size=Math.max(1,Math.min(96,vertical,inner));
+ const preferredStep=size*(1-Math.max(0,Math.min(75,overlap))/100);
+ const available=n===1?0:Math.max(0,(inner-size)/(n-1));
+ const step=n===1?0:Math.min(size+4,available,Math.max(preferredStep,available));
+ // In a narrow slot a small vertical fan exposes more than one image.
+ const lift=n===1?0:Math.min(5,Math.max(0,(vertical-size)/(n-1)));
+ const tilt=Math.max(0,Math.min(12,angle));
+ return Array.from({length:n},(_,i)=>({left:pad+i*step,top:pad+i*lift,size,angle:n===1?0:(i-(n-1)/2)*2*tilt/Math.max(1,n-1)}));
+}

@@ -117,3 +117,6 @@
 .ft-photo-attendee-bubbles{position:absolute;top:2px;left:2px;z-index:2;display:flex;align-items:center;pointer-events:none}
 .ft-photo-attendee-bubbles>span{width:15px;height:15px;display:grid;place-items:center;border:1px solid #ffffffc0;border-radius:50%;background:#284b54;color:white;font-size:8px;font-weight:bold;overflow:hidden}
 .ft-photo-attendee-bubbles>span+span{margin-left:-4px}.ft-photo-attendee-bubbles img{width:100%;height:100%;object-fit:cover}
+
+/* Actual image fan, not a single picture with a blank backing card. */
+.ft-cal-photo-stack.ft-photo-fan{overflow:hidden;isolation:isolate}.ft-photo-fan-tile{position:absolute;display:block;box-sizing:border-box;overflow:hidden;border:1px solid var(--cp-grid,var(--ft-ui-grid,#778899));border-radius:8px;box-shadow:0 2px 5px #0007;background:var(--cp-bg,#283444);transform-origin:center}.ft-photo-fan-tile img{width:100%;height:100%;object-fit:cover;display:block}.ft-photo-fan-tile small{position:absolute;bottom:0;left:0;right:0;text-align:center;background:#000a;color:white;font-size:9px;padding:2px 0}.ft-photo-fan .ft-cal-photo-stack-count,.ft-photo-fan .ft-photo-attendee-bubbles{z-index:10}.ft-experience-photo .ft-photo-fan{width:100%;height:100%}

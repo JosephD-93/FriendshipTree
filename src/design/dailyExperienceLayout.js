@@ -6,7 +6,7 @@ export const flightDensity=value=>["necessary","important","all"].includes(value
 const overlap=(a,b)=>a.visualStart<b.visualEnd&&b.visualStart<a.visualEnd;
 const contains=(a,b)=>a.visualStart<=b.visualStart&&a.visualEnd>=b.visualEnd;
 const safe=c=>Number.isFinite(c.visualStart)&&Number.isFinite(c.visualEnd)&&c.visualEnd>c.visualStart;
-const parentEligible=c=>c.event&&!c.event.schoolDay&&!c.event.taskId&&!c.event.scrapped&&c.event.plannerStatus!=="scrapped"&&!c.workout&&!c.reveal&&c.visualEnd-c.visualStart>=88;
+const parentEligible=c=>(c.event&&!c.event.schoolDay&&!c.event.scrapped&&c.event.plannerStatus!=="scrapped"&&!c.event.private||c.itinerary?.type==="activity")&&!c.workout&&!c.reveal&&c.visualEnd-c.visualStart>=88;
 const childEligible=c=>c.kind!=="main-sleep"&&c.kind!=="personal-calendar"&&!c.reveal;
 const airport=s=>String(s||"").trim().toUpperCase();
 export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=Infinity,autoFlights=true}={}){
@@ -40,12 +40,12 @@ export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=I
    if(h<header+size+6)continue;
    // The left strip is reserved for title/people/photos. Prefer a full-width gap between children.
    const options=[{left:children.length?2:3,width:children.length?32:94,blocked:[]}];
-   if(children.length&&!children.some(c=>c.kind==="watch-task"))options.unshift({left:38,width:59,blocked:children});
+   if(children.length)options.unshift({left:3,width:94,blocked:children});
    let best=null;
    for(const col of options){const low=group.visualStart+header,high=group.visualEnd-size-4;if(high<low)continue;
     const candidatesY=[Math.max(low,Math.min(high,y-size/2)),low,...col.blocked.map(c=>c.visualEnd+3),...slots.map(s=>s.top+s.height+3)];
     for(const top of candidatesY){if(top<low||top>high||col.blocked.some(c=>top<c.visualEnd+2&&top+size>c.visualStart-2)||slots.some(s=>top<s.top+s.height+2&&top+size>s.top-2&&col.left<s.left+s.width&&col.left+col.width>s.left))continue;
-     const score=Math.abs(top+size/2-y)+(col.width<40?12:0);if(!best||score<best.score)best={photo,top,height:size,left:col.left,width:col.width,score};}
+     const score=Math.abs(top+size/2-y)+(col.width<40?12:0)+(members.length>1?(100-col.width)*.16:0);if(!best||score<best.score)best={photo,top,height:size,left:col.left,width:col.width,score};}
    }
    if(best){slots.push({...best,photos:members});for(const member of members)photoKeys.add(member.key)}
   }
