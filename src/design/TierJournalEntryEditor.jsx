@@ -12,8 +12,10 @@ import {scrubJournalRecoveryCopies} from "../services/restoreJournal.js";
 export {JournalMarker};
 async function commitPrivacy(day,entry,id){if(localStorage.getItem("friendshiptree_restore_pending_v1"))throw Error("Finish the pending restore before changing privacy.");registerJournalChange(day,entry,id);await scrubJournalRecoveryCopies();}
 export default function TierJournalEntryEditor(props){
- if(props.entry?.private&&!props.entry.privacyVersion)return <LegacyEditor {...props} onSave={async entry=>{await commitPrivacy(props.day,entry);return props.onSave(entry)}} onRemove={props.onRemove?async id=>{await commitPrivacy(props.day,null,id);return props.onRemove(id)}:undefined}/>;
+ if(props.entry?.private&&!props.entry.privacyVersion)return <LegacyMigration {...props}/>;
  return <Editor {...props}/>;
+}
+function LegacyMigration(props){usePrivacyRevision();const migrationLevels=privacyLevels();return <LegacyEditor {...props} migrationLevels={migrationLevels} onMigrate={async(draft,rank)=>{const plain=journalPlainEntry(draft),sealed=await protectWithPrivacy(rank,plain.id,"journal",{text:plain.text});const next={...sealed,createdAt:plain.createdAt,time:plain.time,private:true,hideMarker:!!draft.hideMarker};await commitPrivacy(props.day,next);await props.onSave(next)}} onSave={async entry=>{await commitPrivacy(props.day,entry);return props.onSave(entry)}} onRemove={props.onRemove?async id=>{await commitPrivacy(props.day,null,id);return props.onRemove(id)}:undefined}/>;
 }
 function Editor({day,entry,palette:p,initialTime="",onSave,onRemove,onClose}){
  const rev=usePrivacyRevision(),levels=privacyLevels(),[text,setText]=useState(entry?.private?"":entry?.text||""),[time,setTime]=useState(()=>entry?journalTime(entry,day):initialTime||(calendarDateKey(new Date())===day?new Date().toTimeString().slice(0,5):"")),[protectedEntry,setProtected]=useState(!!entry?.private),[hidden,setHidden]=useState(!!entry?.hideMarker),[rank,setRank]=useState(1),[revealed,setRevealed]=useState(!entry?.private),[revealedRevision,setRevealedRevision]=useState(-1),[accessOpen,setAccessOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
