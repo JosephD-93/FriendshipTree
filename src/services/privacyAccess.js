@@ -74,7 +74,7 @@ export async function savePrivateTask(rank,draft,storage=globalThis.localStorage
  const id=draft.id||crypto.randomUUID(),day=draft.day,start=draft.start,end=draft.end,title=draft.title?.trim();
  if(!title||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(end)||end<=start)throw Error("Enter a name and valid time range.");
  const alias=draft.visibility==="alias"?draft.alias?.trim():"";if(draft.visibility==="alias"&&!alias)throw Error("Enter an alternative name.");
- const row=await protectWithPrivacy(rank,id,"task",{day,start,end,title,visibility:draft.visibility,alias});
+ const row=await protectWithPrivacy(rank,id,"task",{...draft,day,start,end,title,visibility:draft.visibility,alias});
  storage.setItem(TASK_KEY,JSON.stringify([...readPrivateTasks(storage).filter(r=>r.id!==id),{...row,...(alias?{alias,day,start,end}:{})}]));emit();return row;
 }
 export async function deletePrivateTask(row,storage=globalThis.localStorage){if(!await revealWithPrivacy(row,"task"))throw Error("Access closed.");storage.setItem(TASK_KEY,JSON.stringify(readPrivateTasks(storage).filter(r=>r.id!==row.id)));emit();}
