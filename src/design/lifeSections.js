@@ -15,3 +15,6 @@ export function withAssociatedSections(item,ids){
  const valid=[...new Set((Array.isArray(ids)?ids:[]).filter(id=>sectionId(id)))];
  return {...item,dimensionId:valid[0]||sectionId(item?.dimensionId)||null,dimensionIds:valid};
 }
+
+// Explicit activity selections can also clear all areas; legacy primary IDs still work.
+export function activitySectionFields(ids){const valid=[...new Set((Array.isArray(ids)?ids:[]).filter(id=>sectionId(id)))];return {dimensionId:valid[0]||null,dimensionIds:valid};}

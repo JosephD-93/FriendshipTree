@@ -31,7 +31,7 @@ export function dailyActivityDraftError(d){
 export function editDailyActivity(e,draft,stamp=new Date().toISOString()){
  if(!dailyActivityCanEdit(e)||dailyActivityDraftError(draft))return e;
  const next={...e};
- for(const k of ["title","date","endDate","startTime","endTime","location","notes","peopleIds","shortTitle","dimensionId","color"])if(Object.hasOwn(draft,k))next[k]=draft[k];
+ for(const k of ["title","date","endDate","startTime","endTime","location","notes","peopleIds","shortTitle","dimensionId","dimensionIds","color"])if(Object.hasOwn(draft,k))next[k]=draft[k];
  next.title=next.title.trim();if(!next.endDate||next.endDate===next.date)delete next.endDate;
  if(!timingDiff(e,next))return next;
  const snapshot=x=>({...timingSnapshot(x),plannerStatus:x.plannerStatus||"planned",title:x.title});
