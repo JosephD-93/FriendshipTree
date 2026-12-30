@@ -21,3 +21,7 @@ export function preferredJournalPhotoTime(choices){
 export function journalPhotoReady(draft){
  return !!draft?.stamp&&!!draft.confirmed;
 }
+
+// Some Android document providers temporarily fail reads after a multi-selection.
+// Retry only reads, never saves (which might already have committed).
+export async function retryPhotoRead(read,{attempts=3,pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){let error;for(let i=0;i<attempts;i++){try{return await read()}catch(e){error=e;if(i+1<attempts)await pause(120*(i+1));}}throw error;}

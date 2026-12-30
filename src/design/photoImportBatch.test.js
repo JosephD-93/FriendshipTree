@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {parse} from "@babel/parser";
-import {newPhotoBatch,advancePhotoBatch,photoBatchRemaining,saveVerifiedPhotoAt,preferredJournalPhotoTime,journalPhotoReady} from "./photoImportBatch.js";
+import {newPhotoBatch,advancePhotoBatch,photoBatchRemaining,saveVerifiedPhotoAt,preferredJournalPhotoTime,journalPhotoReady,retryPhotoRead} from "./photoImportBatch.js";
 test("multi-photo import preserves order, independently saves/skips and releases processed files",()=>{
  const a={name:"a"},b={name:"b"},c={name:"c"},initial=newPhotoBatch([a,b,c]);
  const first=advancePhotoBatch(initial,"saved");
@@ -39,3 +39,5 @@ test("bulk save checks actual capture metadata, not the selected or manually est
  assert.match(source,/saveVerifiedPhotoAt\(batchRef.current,index\)/);
  assert.match(source,/confirmed:preferred\?\.source==="capture"/);
 });
+
+test("transient photo reads retry without repeating any save",async()=>{let attempts=0;const pauses=[];const result=await retryPhotoRead(async()=>{if(++attempts<3)throw Error("temporary read error");return "image";},{pause:async ms=>pauses.push(ms)});assert.equal(result,"image");assert.equal(attempts,3);assert.deepEqual(pauses,[120,240]);await assert.rejects(()=>retryPhotoRead(async()=>{throw Error("permanent")},{attempts:2,pause:async()=>{}}),/permanent/);});
