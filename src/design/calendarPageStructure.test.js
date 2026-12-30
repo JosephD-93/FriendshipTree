@@ -58,9 +58,11 @@ test("storage-writing effects do not return a boolean as a React cleanup",()=>{a
 
 const addMenuSource=readFileSync(new URL("./CalendarAddMenu.jsx",import.meta.url),"utf8");
 const dailyGridSource=readFileSync(new URL("./DailyActivityGrid.jsx",import.meta.url),"utf8");
-test("calendar task and event shortcuts open one shared activity editor and retain existing save paths",()=>{
+test("calendar task and event shortcuts open their respective reusable editors and retain existing save paths",()=>{
  const editor=readFileSync(new URL("./EventEditor.jsx",import.meta.url),"utf8");
- assert.match(addMenuSource,/if\(id==="event"\)\{if\(date\)\{onEvent\(date\);onClose\(\)\}\}else if\(id==="task"\)\{if\(date\)\{onEvent\(date\);onClose\(\)\}\}/);
+ assert.match(addMenuSource,/if\(id==="event"\)\{if\(date\)\{onEvent\(date\);onClose\(\)\}\}else if\(id==="task"\)\{if\(date\)startTask\(date\)\}/);
+ assert.match(addMenuSource,/setTask\(\{\.\.\.newTask\("","plan",target\),preferred:target,scheduledDay:target,time\}\);setKind\("task"\)/);
+ assert.match(addMenuSource,/<TaskDetails embedded task=\{task\}[\s\S]*?await onTaskSave\(task,details\)/);
  assert.match(source,/onEvent:\(date,startTime="",endTime=""\)=>setDraft\(\{date,title:"",notes:"",location:"",peopleIds:\[\],color:DEFAULT_EVENT_COLOR,startTime,endTime\}\)/);
  assert.match(source,/draft&&React\.createElement\(EventEditor,\{draft,setDraft,[^\n]+onTask:details=>setTasks/);
  assert.match(editor,/kind==="task"\)\{await onTask\(activityTaskDetails\(draft,endpoint\)\);\}/);
@@ -408,7 +410,8 @@ test("quick-add drag captures the pointer, rejects invalid drops and passes the 
  assert.match(gesture,/elementsFromPoint\(x,y\)/);
  assert.match(addMenuSource,/\.\.\.handlers\(key\)/);
  assert.match(addMenuSource,/initialStart=\{dropTime\}/);
- assert.match(addMenuSource,/if\(id==="task"\)\{onEvent\(target.day,target.time\);onClose\(\);\}/);
+ assert.match(addMenuSource,/if\(id==="task"\)\{startTask\(target.day,target.time\);\}/);
+ assert.match(addMenuSource,/<JournalEntryEditor[^>]+initialTime=\{dropTime\}/);
  assert.match(source,/onEvent:\(date,startTime="",endTime=""\)=>setDraft\(\{date,[^}]+startTime,endTime\}\)/);
  assert.match(dailyGridSource,/snapQuickAddMinute\(raw,cut\)/);
  assert.match(dailyGridSource,/data-ft-quick-add-grid=\{day\}/);
@@ -475,7 +478,7 @@ test("Intelligent journey layout keeps same-hour activities and journey title in
  assert.equal(transportMode(train),"train");assert.equal(layout.groups.length,1);assert.equal(layout.groups[0].header.width,36);assert.equal(layout.positions.sleep.left,36);assert.equal(layout.positions.sleep.width,64);assert.equal(JSON.stringify([train,sleep]),before);
  const flight={id:"flight",flight:{},visualStart:0,visualEnd:600};
  const film={id:"film",kind:"watch-task",visualStart:140,visualEnd:192};
- const long=planJourneyLayers([flight,film]);assert.equal(long.groups[0].header.width,100);assert.ok(long.groups[0].header.top>=192);assert.equal(long.positions.film.width,100);
+ const long=planJourneyLayers([flight,film]);assert.equal(long.groups[0].header.width,100);assert.equal(long.groups[0].header.top,0);assert.ok(long.groups[0].header.top+long.groups[0].header.height<=film.visualStart-flight.visualStart);assert.equal(long.positions.film.width,100);
  const partial=planJourneyLayers([train,{...sleep,visualStart:90}]);assert.equal(partial.groups.length,0);assert.equal(partial.placed.length,2);assert.notEqual(partial.placed[0].lane,partial.placed[1].lane);
  assert.equal(photoIntersectsCards([{y:126}],[train],p=>p.y),true);assert.equal(photoIntersectsCards([{y:300}],[train],p=>p.y),false);
  assert.equal(dailyHourPixels(),60);assert.equal(dailyHourPixels({fontFactor:1.25,densityFactor:1}),75);assert.equal(dailyHourPixels({fontFactor:1,densityFactor:.8}),57);
