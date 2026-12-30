@@ -1,5 +1,6 @@
 import {markSyncHint} from "./syncMutationJournal.js";
 import {guardJournalRaw,NOTES_KEY} from "./journalRedaction.js";
+import {guardPrivacyRecordRaw} from "./privacyRecordRedaction.js";
 import {markBackupMutation} from "./backupMutationJournal.js";
 const FT_SAVE_SIZE_WARNING = 2_000_000;
 let ftDiagBuffer = null;
@@ -41,7 +42,7 @@ function log(...args) {
 
 export function saveData(key, value) {
   try {
-    const json = key===NOTES_KEY?guardJournalRaw(JSON.stringify(value)):JSON.stringify(value);
+    const json = key===NOTES_KEY?guardJournalRaw(JSON.stringify(value)):guardPrivacyRecordRaw(key,JSON.stringify(value));
     if (json.length > FT_SAVE_SIZE_WARNING) log(`⚠️ [Persistence] key="${key}" unexpectedly large: ${json.length} chars`);
     const before=localStorage.getItem(key);
     localStorage.setItem(key, json);
@@ -58,7 +59,7 @@ export function loadData(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
     if (raw === null || raw === undefined) return fallback;
-    return JSON.parse(key===NOTES_KEY?guardJournalRaw(raw):raw);
+    return JSON.parse(key===NOTES_KEY?guardJournalRaw(raw):guardPrivacyRecordRaw(key,raw));
   } catch (error) {
     log(`❌ [Persistence] LOAD FAILED key="${key}": ${error.message} — using fallback`);
     return fallback;
@@ -68,7 +69,7 @@ export function loadData(key, fallback) {
 export function saveRaw(key, value) {
   try {
     const before=localStorage.getItem(key);
-    const safe=key===NOTES_KEY?guardJournalRaw(String(value)):value;
+    const safe=key===NOTES_KEY?guardJournalRaw(String(value)):guardPrivacyRecordRaw(key,String(value));
     localStorage.setItem(key, safe);
     markBackupMutation(key,before,String(safe));
     markSyncHint(key,before,String(safe));

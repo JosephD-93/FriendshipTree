@@ -1,0 +1,6 @@
+export const RECORD_REDACTION_KEY="ft_privacy_record_redactions_v1";
+export const PRIVACY_RECORD_KEYS=["ft_cal_events","ft_planner_tasks"];
+export function readRecordRedactions(storage=globalThis.localStorage){return JSON.parse(storage.getItem(RECORD_REDACTION_KEY)||"{}");}
+export function guardPrivacyRecordRaw(key,raw,storage=globalThis.localStorage){if(raw===null||!PRIVACY_RECORD_KEYS.includes(key))return raw;const ids=readRecordRedactions(storage)[key]||{};if(!Object.keys(ids).length)return raw;const rows=JSON.parse(raw);if(!Array.isArray(rows))throw Error("Invalid protected record list");const safe=rows.filter(row=>!Object.hasOwn(ids,String(row.id)));return safe.length===rows.length?raw:JSON.stringify(safe);}
+export function markPrivateSource(key,id,storage=globalThis.localStorage){if(!PRIVACY_RECORD_KEYS.includes(key)||id==null)throw Error("Invalid source record");const ledger=readRecordRedactions(storage);ledger[key]={...(ledger[key]||{}),[String(id)]:true};storage.setItem(RECORD_REDACTION_KEY,JSON.stringify(ledger));const raw=guardPrivacyRecordRaw(key,storage.getItem(key),storage);if(raw!==null)storage.setItem(key,raw);}
+export function mergeRecordRedactions(a,b){return Object.fromEntries(PRIVACY_RECORD_KEYS.map(k=>[k,{...(a?.[k]||{}),...(b?.[k]||{})}]));}

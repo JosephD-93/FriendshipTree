@@ -1,5 +1,6 @@
 import {openPhotoDatabase,photoWriteTransaction,putPhotoRecord,deletePhotoRecord} from "./photoDatabase.js";
 import {guardJournalRaw,NOTES_KEY} from "./journalRedaction.js";
+import {guardPrivacyRecordRaw,RECORD_REDACTION_KEY,mergeRecordRedactions,readRecordRedactions} from "./privacyRecordRedaction.js";
 // Startup journal for selective restore. No live React state is changed.
 const DB="FriendshipTreeRestoreJournal";
 const MARKER="friendshiptree_restore_pending_v1";
@@ -37,7 +38,7 @@ async function writePhotos(db,entries){
   }}catch(e){t.abort();await done.catch(()=>{});throw e;}
   await done;
 }
-function safeValues(storage,values){return Object.hasOwn(values,NOTES_KEY)?{...values,[NOTES_KEY]:guardJournalRaw(values[NOTES_KEY],storage)}:values;}
+function safeValues(storage,values){const safe={...values};if(Object.hasOwn(safe,NOTES_KEY))safe[NOTES_KEY]=guardJournalRaw(safe[NOTES_KEY],storage);if(Object.hasOwn(safe,RECORD_REDACTION_KEY))safe[RECORD_REDACTION_KEY]=JSON.stringify(mergeRecordRedactions(JSON.parse(safe[RECORD_REDACTION_KEY]||"{}"),readRecordRedactions(storage)));for(const k of Object.keys(safe))safe[k]=guardPrivacyRecordRaw(k,safe[k],storage);return safe;}
 function writeValues(storage,values){for(const [key,value] of Object.entries(safeValues(storage,values))){if(value===null)storage.removeItem(key);else storage.setItem(key,value);}}
 export async function scrubJournalRecoveryCopies(storage=localStorage){const db=await journal();try{if(await get(db,"pending"))throw Error("Finish the pending restore before changing privacy.");const recovery=await get(db,"recovery");if(recovery)await put(db,"recovery",{...recovery,before:{...recovery.before,values:safeValues(storage,recovery.before.values)},applied:{...recovery.applied,values:safeValues(storage,recovery.applied.values)}});}finally{db.close();}}
 async function writePrefs(prefs,value){if(!prefs)return;if(value===null)await prefs.remove({key:"ft_nodes_backup"});else await prefs.set({key:"ft_nodes_backup",value});}
