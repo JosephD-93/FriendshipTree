@@ -1,5 +1,6 @@
 import {hasBackupPhotoIndex,markBackupPhotoChange} from "./backupPhotoIndex.js";
 import {createThumbnail,persistPhotoThumbnail} from "./photoThumbnails.js";
+import {isRedactedPhoto} from "./privacyPhotoRedaction.js";
 // Shared database opener: additive indexes, no record rewriting or deletion.
 export const PHOTO_DB_VERSION=5;
 export function openPhotoDatabase(){
@@ -32,7 +33,7 @@ export function queryGalleryPhotos(db,nodeId,{tagged=false,onBatch=()=>{},cancel
       if(cancelled())return;
       if(!cursor){publish();return;}
       const record=cursor.value;
-      if(!tagged||record.sourceType==="group"){
+      if(!isRedactedPhoto("gallery",record.key)&&(!tagged||record.sourceType==="group")){
         all.push(record);batch.push(record);
         if(batch.length>=batchSize)publish();
       }
@@ -58,7 +59,7 @@ export function queryGalleryPreview(db,nodeId,{tagged=false,cancelled=()=>false}
       if(cancelled()||!cursor||visited>=PROFILE_PREVIEW_SCAN_LIMIT)return;
       visited++;
       const r=cursor.value;
-      if(!tagged||r.sourceType==="group"){
+      if(!isRedactedPhoto("gallery",r.key)&&(!tagged||r.sourceType==="group")){
         items.push({key:r.key,date:r.date,captureDate:r.captureDate,displayThumbnail:r.thumbnailVersion===1&&typeof r.displayThumbnail==="string"&&r.displayThumbnail.startsWith("data:image/")&&r.displayThumbnail.length<=350000?r.displayThumbnail:null});
       }
       if(items.length<PROFILE_PREVIEW_LIMIT&&visited<PROFILE_PREVIEW_SCAN_LIMIT)cursor.continue();
@@ -78,7 +79,7 @@ export function repairGalleryPreviewThumbnail(db,item,{cancelled=()=>false,makeT
       tx.oncomplete=()=>resolve(req.result);
       tx.onerror=tx.onabort=()=>reject(tx.error);
     });
-    if(cancelled()||!record?.dataUrl)return item;
+    if(cancelled()||!record?.dataUrl||isRedactedPhoto("gallery",record.key))return item;
     const thumbnail=await makeThumbnail(record.dataUrl);
     if(cancelled()||typeof thumbnail!=="string"||!thumbnail.startsWith("data:image/")||thumbnail.length>350000)return item;
     // The shared writer checks the live original before caching a derivative.
@@ -128,6 +129,7 @@ export function photoWriteTransaction(db,stores){
 }
 export function putPhotoRecord(tx,store,record,method="put"){
   const key=store==="photos"?record.nodeId:record.key;
+  if(isRedactedPhoto(store,key))return deletePhotoRecord(tx,store,key);
   if(tx.objectStoreNames?.contains("syncPhotoIndex"))tx.objectStore("syncPhotoIndex").delete([store,key]);
   markBackupPhotoChange(tx,store,key);
   return tx.objectStore(store)[method](record);
