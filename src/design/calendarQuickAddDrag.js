@@ -1,7 +1,7 @@
 import React,{useRef,useState,useEffect} from "react";
 import {gestureHaptic} from "./haptics.js";
 export const QUICK_ADD_QUERY="ft:quick-add-query",QUICK_ADD_EVENT="ft:quick-add-event";
-export const timedQuickAddKinds=["event","task","watch","food","photo","symptom"];
+export const timedQuickAddKinds=["event","task","watch","food","photo","symptom","journal"];
 export function snapQuickAddMinute(minute,cut=0){return Math.min(1425,Math.max(Math.ceil(cut/15)*15,Math.round(minute/15)*15))}
 export function quickAddTime(minute){return String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0")}
 function findTarget(x,y){
