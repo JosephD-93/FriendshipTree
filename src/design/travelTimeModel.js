@@ -34,6 +34,12 @@ export function importIdentity(value){
  let h=14695981039346656037n;for(const c of String(value)){h^=BigInt(c.codePointAt(0));h=BigInt.asUintN(64,h*1099511628211n);}
  return h.toString(16).padStart(16,"0");
 }
+export function activityLocation(raw){
+ const text=typeof raw.location==="string"?raw.location.trim():"",provided=raw.locationUrl||raw.locationLink||raw.url||"",match=text.match(/https?:\/\/[^\s<>]+/i),link=typeof provided==="string"&&provided.trim()?provided.trim():match?.[0]||"";
+ let locationUrl="";if(link){try{const u=new URL(link);if(["http:","https:"].includes(u.protocol)&&!u.username&&!u.password&&link.length<=2048)locationUrl=link}catch{}}
+ const location=clean(locationUrl&&match?.[0]===locationUrl?text.replace(match[0],"").replace(/\s*[-–—:,(]+\s*$/,"").trim():text,200);
+ return {location,...(locationUrl?{locationUrl}:{})};
+}
 export function normaliseRecord(raw){
  if(!raw||typeof raw!=="object")throw Error("Invalid import record.");
  if(raw.type==="timezone"){
@@ -49,7 +55,8 @@ export function normaliseRecord(raw){
   if(type==="train"&&(!origin||!destination))throw Error("Train origin and destination are required.");
   if(type!=="train"&&startZone!==endZone)throw Error("Only trains may have different endpoint time zones.");
   // Stable identity derives from the booking's original start and name, never from private references.
-  return {type,id:type+":"+startMs+":"+importIdentity(title.toLowerCase()),title,start,end,startZone,endZone,startMs,endMs,origin,destination,location,notes:clean(raw.notes,300)};
+  const originalStart=type==="activity"&&raw.originalStart?clean(raw.originalStart,40):start,originalMs=instant(originalStart,startZone);
+  return {type,id:type+":"+originalMs+":"+importIdentity(title.toLowerCase()),title,start,end,startZone,endZone,startMs,endMs,origin,destination,...(type==="activity"?activityLocation(raw):{location}),notes:clean(raw.notes,type==="activity"?4000:300),...(type==="activity"&&originalStart!==start?{originalStart}:{} )};
  }
  if(raw.type!=="flight")throw Error("Unsupported record type: "+String(raw.type));
  const number=clean(raw.number,20).toUpperCase().replace(/\s/g,""),origin=clean(raw.origin),destination=clean(raw.destination),departure=clean(raw.departure,40),arrival=clean(raw.arrival,40),departureZone=clean(raw.departureZone),arrivalZone=clean(raw.arrivalZone);
@@ -189,3 +196,6 @@ export function updateFlightTimes(rows,expected,actualDeparture,actualArrival){
  const updated=normaliseRecord({...current,actualDeparture:localFlightInstant(actualDeparture,current.departureZone),actualArrival:localFlightInstant(actualArrival,current.arrivalZone),actualSource:"Manually confirmed"});
  return rows.map(r=>r.id===updated.id?updated:r);
 }
+
+// Preserve the imported identity and reject stale edits rather than overwriting another update.
+export function updatePlannedActivity(rows,expected,changes){const current=rows.find(r=>r.id===expected.id);if(!current||JSON.stringify(current)!==JSON.stringify(expected)||current.type!=="activity")throw Error("Activity changed. Reopen details.");const updated=normaliseRecord({...current,...changes,type:"activity",title:current.title,startZone:current.startZone,endZone:current.endZone,originalStart:current.originalStart||current.start});return rows.map(r=>r.id===current.id?updated:r);}

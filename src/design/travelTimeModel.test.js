@@ -64,3 +64,6 @@ test("departure-only correction shifts projected arrival, and invalid local time
  assert.throws(()=>localFlightInstant("2026-03-29T01:30","Europe/London"),/does not exist/);
  assert.equal(localFlightInstant("2026-10-25T01:30+01:00","Europe/London"),"2026-10-25T01:30+01:00");
 });
+
+import {activityLocation,updatePlannedActivity} from "./travelTimeModel.js";
+test("activity notes and supplied location link round-trip while rescheduling keeps original identity",()=>{const row=normaliseRecord({type:"activity",title:"Tour",start:"2026-12-30T09:00+07:00",end:"2026-12-30T10:00+07:00",zone:"Asia/Ho_Chi_Minh",location:"Meet at zoo https://maps.app.goo.gl/abc"});assert.equal(row.location,"Meet at zoo");assert.equal(row.locationUrl,"https://maps.app.goo.gl/abc");const [edited]=updatePlannedActivity([row],row,{notes:"Bring water",start:"2026-12-31T09:00+07:00",end:"2026-12-31T10:00+07:00"});assert.equal(edited.id,row.id);assert.equal(edited.notes,"Bring water");assert.deepEqual(normaliseRecord(edited),edited);assert.equal(planTravelImport([edited],[row])[0].status,"conflict");assert.throws(()=>updatePlannedActivity([edited],row,{notes:"stale"}));assert.equal(activityLocation({location:"Cafe",locationUrl:"javascript:alert(1)"}).locationUrl,undefined);});
