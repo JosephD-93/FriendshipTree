@@ -427,3 +427,11 @@
 .ft-scrapbook-annotation{position:absolute;left:2px;right:2px;min-width:0;height:26px;border:1px solid;border-radius:7px;display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation;z-index:2}
 .ft-scrapbook-annotation b{position:absolute;right:-1px;bottom:-2px;border-radius:9px;background:var(--note-accent);color:#101b26;min-width:13px;height:13px;display:grid;place-items:center;font-size:9px;padding:0 2px}
 .ft-scrapbook-health-duration{position:absolute;left:50%;width:2px;border-radius:2px;background:var(--note-accent);opacity:.55;pointer-events:none}
+
+/* Consistent title alignment: time stays at the edges; title starts at the top/left of its own available row. */
+.intelligent-daily-grid .adaptive-event:not(.compact):not(.short-duration):not(.attendees-expanded){align-items:start;grid-template-rows:auto minmax(0,1fr) auto}
+.intelligent-daily-grid .adaptive-event:not(.compact):not(.short-duration) .ft-daily-card-title{align-self:start;justify-self:start;text-align:left}
+.intelligent-daily-grid .adaptive-event:has(.ft-daily-corner-tick):not(.short-duration) .ft-daily-card-title{justify-self:start}
+.ft-journey-heading-content{justify-content:flex-start}
+.ft-journey-heading-content .ft-daily-journey-heading{flex:0 1 auto;justify-content:flex-start;text-align:left}
+.ft-journey-heading-content.compact .ft-daily-journey-heading{flex:0 1 auto}
