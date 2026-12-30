@@ -39,3 +39,5 @@ test("compact daily reflection controls render only their titles, without second
  `,resolveDir:fileURLToPath(new URL(".",import.meta.url)),loader:"jsx"},bundle:true,write:false,platform:"node",format:"cjs",external:["react","react-dom","react-dom/server"],loader:{".css":"empty"},logLevel:"silent"});
  const mod={exports:{}};new Function("require","module","exports",result.outputFiles[0].text)(require,mod,mod.exports);const html=mod.exports.render();assert.match(html,/>Intentions<\/strong>/);assert.match(html,/>Review<\/strong>/);assert.doesNotMatch(html,/Set intention|Reflect on today|Review saved|<small/);assert.equal((html.match(/aria-expanded="false"/g)||[]).length,2);
 });
+
+test("existing non-shopping task editor uses the shared activity sheet and collapsible detail controls",()=>{const source=require("node:fs").readFileSync(new URL("./TaskOrganiser.jsx",import.meta.url),"utf8");assert.match(source,/className="ft-event-sheet" role="dialog" aria-label="Task details"/);assert.match(source,/aria-label="Choose task dates"/);assert.match(source,/aria-label="Life categories"/);assert.match(source,/templateOpen&&<TaskTemplateFields/);});

@@ -1,0 +1,15 @@
+import React,{useState,useEffect} from "react";
+import {Utensils,Check} from "lucide-react";
+import {readQuickLogs,saveQuickLogs,mergeLogs,QUICK_LOG_EVENT} from "./quickLog.js";
+import {makeFoodLog} from "./drinkPresets.js";
+import {foodPhotoRef,journalFoodKey,linkedMealForPhoto} from "./foodPhotoModel.js";
+import {isRedactedPhoto} from "../services/privacyPhotoRedaction.js";
+import {FoodPhotoAttachment} from "./FoodPhoto.jsx";
+export default function JournalMealTag({photo,stamp,palette,disabled}){
+ const [open,setOpen]=useState(false),[rows,setRows]=useState(()=>readQuickLogs()),[name,setName]=useState(""),[category,setCategory]=useState("uncategorized"),[when,setWhen]=useState(stamp||""),[error,setError]=useState("");
+ const linked=linkedMealForPhoto(rows,photo.key);
+ useEffect(()=>{const refresh=()=>setRows(readQuickLogs());window.addEventListener(QUICK_LOG_EVENT,refresh);return()=>window.removeEventListener(QUICK_LOG_EVENT,refresh)},[]);
+ useEffect(()=>{setWhen(stamp||"")},[stamp]);
+ const save=()=>{try{if(isRedactedPhoto("gallery",photo.key))throw Error("This photo is protected.");const current=readQuickLogs();if(linkedMealForPhoto(current,photo.key)){setRows(current);return;}const row=makeFoodLog({id:"meal-photo:"+photo.key,kind:category==="snack"?"snack":"meal",description:name,day:when.slice(0,10),time:when.slice(11,16)});saveQuickLogs(mergeLogs(current,[{...row,mealCategory:category,foodPhoto:foodPhotoRef(journalFoodKey(photo.key))}]));setRows(readQuickLogs());setError("");}catch(e){setError(e.message||"Meal could not be logged");}};
+ return <section className="ft-photo-details-editor"><button type="button" aria-expanded={open} aria-label={linked?"Meal photo details":"Tag as meal"} onClick={()=>setOpen(v=>!v)} disabled={disabled} style={{color:linked?palette.accent:palette.muted}}><Utensils size={20}/> {linked?"Meal linked":"Tag as meal"}</button>{open&&(linked?<><small>{linked.note} · {linked.day} {linked.time}</small><FoodPhotoAttachment photo={linked.foodPhoto} onCommit={async next=>{if(isRedactedPhoto("gallery",photo.key))throw Error("Photo is protected.");if(next.key!==linked.foodPhoto.key)throw Error("Choose a crop of this journal photo instead of replacing it.");saveQuickLogs(readQuickLogs().map(row=>row.id===linked.id?{...row,foodPhoto:next}:row));}}/></>:<><input aria-label="Meal name" placeholder="Meal name" value={name} onChange={e=>setName(e.target.value)}/><select aria-label="Meal category" value={category} onChange={e=>setCategory(e.target.value)}>{[["uncategorized","Meal"],["breakfast","Breakfast"],["lunch","Lunch"],["dinner","Dinner"],["snack","Snack"]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select><label>Consumed at<input type="datetime-local" value={when.slice(0,16)} onChange={e=>setWhen(e.target.value)}/></label><button type="button" disabled={!name.trim()||!when||disabled} onClick={save}><Check size={20}/> Confirm meal</button><small>Uses the original photo; no nutrition is inferred.</small></>)}{error&&<small role="alert">{error}</small>}</section>;
+}
