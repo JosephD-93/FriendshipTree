@@ -1,7 +1,7 @@
 import {openPhotoDatabase,photoWriteTransaction,putPhotoRecord,deletePhotoRecord} from "./photoDatabase.js";
-import {guardJournalRaw,NOTES_KEY,REDACTION_KEY} from "./journalRedaction.js";
-import {redactRestorePhotos,PHOTO_REDACTION_KEY,mergePhotoRedactions,readPhotoRedactions} from "./privacyPhotoRedaction.js";
-import {guardPrivacyRecordRaw,RECORD_REDACTION_KEY,mergeRecordRedactions,readRecordRedactions} from "./privacyRecordRedaction.js";
+import {redactRestorePhotos} from "./privacyPhotoRedaction.js";
+import {privacyRestoreGuard,validatePrivacyRestore} from "./privacyRestoreGuard.js";
+import {privatePhotoRow} from "./privacyPhotoStore.js";
 // Startup journal for selective restore. No live React state is changed.
 const DB="FriendshipTreeRestoreJournal";
 const MARKER="friendshiptree_restore_pending_v1";
@@ -29,24 +29,27 @@ async function readPhotos(db,entries){
   }
   return previous;
 }
-async function writePhotos(db,entries){
-  if(!entries.length)return;
+async function writePhotos(db,entries,storage=localStorage){
+  const safe=privacyRestoreGuard(storage,{},entries);
+  // A historical ledger alone does not prove the encrypted photo exists on this phone.
+  const deletions=[];for(const key of safe.protectedPhotoKeys){const encrypted=await privatePhotoRow("gallery:"+key);if(encrypted?.privacyVersion===1&&typeof encrypted.payload?.cipher==="string")deletions.push(key);}
+  if(!safe.photos.length&&!deletions.length)return;
   const t=photoWriteTransaction(db,["photos","gallery"]),done=complete(t);
-  try{for(const {store,key,record} of redactRestorePhotos(entries)){
+  try{for(const key of deletions)deletePhotoRecord(t,"gallery",key);for(const {store,key,record} of safe.photos){
     if(!["photos","gallery"].includes(store))throw new Error("Invalid photo store");
     if(record===null)deletePhotoRecord(t,store,key);
     else{if((store==="photos"?record.nodeId:record.key)!==key)throw new Error("Photo identity mismatch");putPhotoRecord(t,store,record);}
   }}catch(e){t.abort();await done.catch(()=>{});throw e;}
   await done;
 }
-function safeValues(storage,values){const safe={...values};if(Object.hasOwn(safe,REDACTION_KEY))safe[REDACTION_KEY]=JSON.stringify({...JSON.parse(safe[REDACTION_KEY]||"{}"),...JSON.parse(storage.getItem(REDACTION_KEY)||"{}")});if(Object.hasOwn(safe,NOTES_KEY))safe[NOTES_KEY]=guardJournalRaw(safe[NOTES_KEY],storage);if(Object.hasOwn(safe,RECORD_REDACTION_KEY))safe[RECORD_REDACTION_KEY]=JSON.stringify(mergeRecordRedactions(JSON.parse(safe[RECORD_REDACTION_KEY]||"{}"),readRecordRedactions(storage)));if(Object.hasOwn(safe,PHOTO_REDACTION_KEY))safe[PHOTO_REDACTION_KEY]=JSON.stringify(mergePhotoRedactions(JSON.parse(safe[PHOTO_REDACTION_KEY]||"{}"),readPhotoRedactions(storage)));for(const k of Object.keys(safe))safe[k]=guardPrivacyRecordRaw(k,safe[k],storage);return safe;}
+function safeValues(storage,values){return privacyRestoreGuard(storage,values).values;}
 function writeValues(storage,values){for(const [key,value] of Object.entries(safeValues(storage,values))){if(value===null)storage.removeItem(key);else storage.setItem(key,value);}}
 export async function scrubJournalRecoveryCopies(storage=localStorage){const db=await journal();try{if(await get(db,"pending"))throw Error("Finish the pending restore before changing privacy.");const recovery=await get(db,"recovery");if(recovery)await put(db,"recovery",{...recovery,before:{...recovery.before,values:safeValues(storage,recovery.before.values),photos:redactRestorePhotos(recovery.before.photos,storage)},applied:{...recovery.applied,values:safeValues(storage,recovery.applied.values),photos:redactRestorePhotos(recovery.applied.photos,storage)}});}finally{db.close();}}
 async function writePrefs(prefs,value){if(!prefs)return;if(value===null)await prefs.remove({key:"ft_nodes_backup"});else await prefs.set({key:"ft_nodes_backup",value});}
 async function rollback(db,pdb,p,storage,prefs){
   // Idempotent: retained pending journal permits retry if rollback itself fails.
-  await writePhotos(pdb,p.before.photos);
   writeValues(storage,p.before.values);
+  await writePhotos(pdb,p.before.photos,storage);
   if(Object.hasOwn(p.before,"prefs"))await writePrefs(prefs,p.before.prefs);
   await finish(db,null);
   storage.removeItem(MARKER);
@@ -55,8 +58,10 @@ export async function stageRestore(values,entries){
   const db=await journal();
   try{
     if(await get(db,"pending"))throw new Error("A restore is already pending; restart the app first");
+    validatePrivacyRestore(localStorage,values);
+    const safe=privacyRestoreGuard(localStorage,values,entries);
     localStorage.setItem(MARKER,"1");
-    await put(db,"pending",{phase:"ready",values:safeValues(localStorage,values),photos:redactRestorePhotos(entries)});
+    await put(db,"pending",{phase:"ready",values:safe.values,photos:safe.photos});
   }finally{db.close();}
 }
 export async function stageRestoreUndo(storage=localStorage){
@@ -86,15 +91,20 @@ export async function applyPendingRestore(storage=localStorage,prefs=globalThis.
       return "Interrupted restore rolled back. Your previous data was recovered.";
     }
     if(p.phase!=="ready")throw new Error("Unknown restore journal state");
-    const before={values:safeValues(storage,Object.fromEntries(Object.keys(p.values).map(k=>[k,storage.getItem(k)]))),photos:await readPhotos(pdb,p.photos)};
+    try{validatePrivacyRestore(storage,p.values)}catch(error){await finish(db,null);storage.removeItem(MARKER);return "Restore blocked: "+error.message;}
+    const safe=privacyRestoreGuard(storage,p.values,p.photos);
+    const beforeRaw=Object.fromEntries(Object.keys(safe.values).map(k=>[k,storage.getItem(k)]));
+    // The recovery point must never keep plaintext protected by the incoming ledger.
+    const effective={getItem:key=>Object.hasOwn(safe.values,key)&&key.includes("redactions_v1")?safe.values[key]:storage.getItem(key)};
+    const before={values:safeValues(effective,beforeRaw),photos:await readPhotos(pdb,safe.photos)};
     if(Object.hasOwn(p.values,"ft_nodes")&&prefs)before.prefs=(await prefs.get({key:"ft_nodes_backup"}))?.value??null;
-    const applying={...p,phase:"applying",before};
+    const applying={...p,values:safe.values,photos:safe.photos,phase:"applying",before};
     await put(db,"pending",applying);
     try{
-      await writePhotos(pdb,p.photos);
-      writeValues(storage,p.values);
+      writeValues(storage,safe.values);
+      await writePhotos(pdb,safe.photos,storage);
       if(Object.hasOwn(p.values,"ft_nodes"))await writePrefs(prefs,p.values.ft_nodes);
-      await finish(db,{before,applied:{values:safeValues(storage,p.values),photos:redactRestorePhotos(p.photos,storage)},at:new Date().toISOString()});
+      await finish(db,{before,applied:{values:safeValues(storage,safe.values),photos:redactRestorePhotos(safe.photos,storage)},at:new Date().toISOString()});
       storage.removeItem(MARKER);
       return "Selected backup data restored.";
     }catch(error){
