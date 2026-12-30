@@ -3,5 +3,5 @@ export function activityDateSelection(draft,extended,field,date){
  if(!extended)return {patch:{date,endDate:date},next:""};
  if(field==="start")return {patch:{date,endDate:draft.endDate&&draft.endDate>=date?draft.endDate:date},next:"end"};
  const [start,end]=[draft.date,date].sort();
- return {patch:{date:start,endDate:end},next:""};
+ return {patch:{date:start,endDate:end},next:"end"};
 }
