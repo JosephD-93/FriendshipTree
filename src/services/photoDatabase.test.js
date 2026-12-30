@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {queryGalleryPhotos,queryProfilePhotos,openPhotoDatabase,PHOTO_DB_VERSION,queryGalleryPreview,repairGalleryPreviewThumbnail,PROFILE_PREVIEW_LIMIT,PROFILE_PREVIEW_SCAN_LIMIT} from "./photoDatabase.js";
+import {queryGalleryPhotos,queryCalendarGalleryPhotos,queryProfilePhotos,openPhotoDatabase,PHOTO_DB_VERSION,queryGalleryPreview,repairGalleryPreviewThumbnail,PROFILE_PREVIEW_LIMIT,PROFILE_PREVIEW_SCAN_LIMIT} from "./photoDatabase.js";
 import {pendingPhotoThumbnails,fillPhotoThumbnails} from "./photoThumbnails.js";
 const records=[
   {key:"1",nodeId:"a",dataUrl:"data:image/png;base64,AAE="},
@@ -141,4 +141,10 @@ test("failed thumbnail generation leaves the original and preview unchanged",asy
   const item={key:"1",displayThumbnail:null};
   const db={transaction(){const tx={objectStore(){return {get(){return {result:{key:"1",dataUrl:"unreadable"}}}}}};queueMicrotask(()=>tx.oncomplete());return tx}};
   assert.deepEqual(await repairGalleryPreviewThumbnail(db,item,{makeThumbnail:async()=>null,persist:async()=>assert.fail("Do not persist failed thumbnails")}),item);
+});
+
+test("secondary calendar scan streams dated photos without repeating the owner's journal",async()=>{
+ const rows=[{key:"journal",nodeId:"me",sourceType:"daily-journal",date:"2026-12-30T10:00",dataUrl:"image"},{key:"friend",nodeId:"a",sourceType:"manual",captureDate:"2026-12-30T12:00",dataUrl:"image"},{key:"legacy",nodeId:"a",sourceType:"daily-journal",date:"2026-12-30T11:00",dataUrl:"image"},{key:"undated",nodeId:"a",dataUrl:"image"}],batches=[];
+ const db={transaction(){const tx={objectStore(){return {openCursor(){const req={};let i=0;const step=()=>queueMicrotask(()=>{let continued=false;req.result=i<rows.length?{value:rows[i++],continue(){continued=true;step()}}:null;req.onsuccess();if(!continued)queueMicrotask(()=>tx.oncomplete())});step();return req}}}};return tx}};
+ const result=await queryCalendarGalleryPhotos(db,{batchSize:1,onBatch:items=>batches.push(items.map(p=>p.key))});assert.deepEqual(result.map(p=>p.key),["friend","legacy"]);assert.deepEqual(batches,[["friend"],["legacy"]]);
 });

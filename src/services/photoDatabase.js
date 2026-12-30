@@ -150,7 +150,7 @@ export function clearPhotoStore(tx,store){
   if(cancelled())return Promise.resolve([]);
   return new Promise((resolve,reject)=>{const tx=db.transaction("gallery","readonly"),req=tx.objectStore("gallery").openCursor(),all=[];let batch=[];
    const publish=()=>{if(batch.length&&!cancelled()){onBatch(batch);batch=[];}};
-   req.onsuccess=()=>{const cursor=req.result;if(cancelled())return;if(!cursor){publish();return;}const p=cursor.value;if(p.sourceType!=="daily-journal"&&p.dataUrl&&(p.captureDate||p.takenAt||p.dateTaken)&&!isRedactedPhoto("gallery",p.key)){all.push(p);batch.push(p);if(batch.length>=batchSize)publish();}cursor.continue();};
+   req.onsuccess=()=>{const cursor=req.result;if(cancelled())return;if(!cursor){publish();return;}const p=cursor.value;if(!(p.nodeId==="me"&&p.sourceType==="daily-journal")&&p.dataUrl&&(p.captureDate||p.takenAt||p.dateTaken||(p.sourceType==="daily-journal"&&p.date))&&!isRedactedPhoto("gallery",p.key)){all.push(p);batch.push(p);if(batch.length>=batchSize)publish();}cursor.continue();};
    req.onerror=()=>reject(req.error);tx.oncomplete=()=>{publish();resolve(cancelled()?[]:all)};tx.onerror=tx.onabort=()=>reject(tx.error);
   });
  }
