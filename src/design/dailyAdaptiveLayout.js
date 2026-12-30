@@ -52,13 +52,14 @@ export function scrapbookAnnotationGroups(entries,at,cut,height,size=26){
 // angle and overlap preference only affect presentation, never capture times.
 export function photoFanLayout(count,width,height,{overlap=35,angle=6}={}){
  if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0||count<=0)return [];
- const n=Math.min(6,Math.floor(count)),pad=Math.min(6,width*.05,height*.05),inner=Math.max(1,width-2*pad),vertical=Math.max(1,height-2*pad);
- const size=Math.max(1,Math.min(96,vertical,inner));
- const preferredStep=size*(1-Math.max(0,Math.min(75,overlap))/100);
+ const n=Math.min(6,Math.floor(count)),tilt=Math.max(0,Math.min(12,angle)),pad=Math.min(4+tilt*.45,width*.08,height*.08),inner=Math.max(1,width-2*pad),vertical=Math.max(1,height-2*pad);
+ const maxSize=Math.max(1,Math.min(96,vertical,inner));
+ // Prefer distinct readable images. If a full-size row cannot fit, reduce
+ // the tile size before permitting overlap; don't hide every rear photo.
+ const exposed=1-Math.max(0,Math.min(75,overlap))/100;
+ const size=n===1?maxSize:Math.min(maxSize,Math.max(Math.min(44,maxSize),inner/(1+(n-1)*exposed)));
  const available=n===1?0:Math.max(0,(inner-size)/(n-1));
- const step=n===1?0:Math.min(size+4,available,Math.max(preferredStep,available));
- // In a narrow slot a small vertical fan exposes more than one image.
- const lift=n===1?0:Math.min(5,Math.max(0,(vertical-size)/(n-1)));
- const tilt=Math.max(0,Math.min(12,angle));
+ const step=n===1?0:Math.min(size+4,available);
+ const lift=n===1?0:Math.min(4,Math.max(0,(vertical-size)/(n-1)));
  return Array.from({length:n},(_,i)=>({left:pad+i*step,top:pad+i*lift,size,angle:n===1?0:(i-(n-1)/2)*2*tilt/Math.max(1,n-1)}));
 }

@@ -28,21 +28,22 @@ export function planExperiences(cards,photos,photoY,{enabled=true,maxLayoverPx=I
   if(h<88)continue;
   const inPhotos=photos.filter(p=>!photoKeys.has(p.key)&&Number.isFinite(photoY(p))&&photoY(p)>=group.visualStart&&photoY(p)<group.visualEnd);
   if(!children.length&&!inPhotos.length)continue;
+  if((group.parent?.event?.taskId||group.parent?.itinerary)&&!inPhotos.length)continue;
   const lanes=[],mapped=children.slice().sort((a,b)=>a.visualStart-b.visualStart||a.visualEnd-b.visualEnd).map(c=>{let lane=lanes.findIndex(end=>end<=c.visualStart);if(lane<0)lane=lanes.length;lanes[lane]=c.visualEnd;return {c,lane}});
   // More than two concurrent children would make phone cards unreadable.
   if(lanes.length>2)continue;
   const split=children.length?36:0;
   for(const {c,lane} of mapped)positions[c.id]={left:split+lane*(100-split)/lanes.length,width:(100-split)/lanes.length};
-  const slots=[];const header=group.attendeesExpanded?86:children.length?58:46;
-  const photoSize=Math.min(92,Math.max(48,Math.floor((h-header-8)/Math.min(3,inPhotos.length||1))));
-  for(const stack of planPhotoStacks(inPhotos,photoY,{size:photoSize,minTop:group.visualStart+header,maxBottom:group.visualEnd-4})){
+  const slots=[];const header=group.attendeesExpanded?86:58,footer=20;
+  const photoSize=Math.min(92,Math.max(48,Math.floor((h-header-footer-8)/Math.min(3,inPhotos.length||1))));
+  for(const stack of planPhotoStacks(inPhotos,photoY,{size:photoSize,minTop:group.visualStart+header,maxBottom:group.visualEnd-footer})){
    const {photo,photos:members}=stack,y=photoY(photo),size=stack.height;
-   if(h<header+size+6)continue;
+   if(h<header+size+footer+2)continue;
    // The left strip is reserved for title/people/photos. Prefer a full-width gap between children.
    const options=[{left:children.length?2:3,width:children.length?32:94,blocked:[]}];
    if(children.length)options.unshift({left:3,width:94,blocked:children});
    let best=null;
-   for(const col of options){const low=group.visualStart+header,high=group.visualEnd-size-4;if(high<low)continue;
+   for(const col of options){const low=group.visualStart+header,high=group.visualEnd-size-footer;if(high<low)continue;
     const candidatesY=[Math.max(low,Math.min(high,y-size/2)),low,...col.blocked.map(c=>c.visualEnd+3),...slots.map(s=>s.top+s.height+3)];
     for(const top of candidatesY){if(top<low||top>high||col.blocked.some(c=>top<c.visualEnd+2&&top+size>c.visualStart-2)||slots.some(s=>top<s.top+s.height+2&&top+size>s.top-2&&col.left<s.left+s.width&&col.left+col.width>s.left))continue;
      const score=Math.abs(top+size/2-y)+(col.width<40?12:0)+(members.length>1?(100-col.width)*.16:0);if(!best||score<best.score)best={photo,top,height:size,left:col.left,width:col.width,score};}
@@ -96,7 +97,7 @@ export function planJourneyLayers(cards,{enabled=true,photos=[],photoY=()=>NaN}=
   if(!inside.length&&!availablePhotos.length)continue;
   const slots=[];const headerHeight=parent.attendeesExpanded?84:parent.attendeeCount?32:18;
   // Reserve a left strip for the actual photograph; the journey remains behind both strips.
-  if(availablePhotos.length&&h>=Math.max(44,headerHeight+12)){const size=Math.min(76,h-headerHeight-6);for(const stack of planPhotoStacks(availablePhotos,photoY,{size,minTop:parent.visualStart+headerHeight,maxBottom:parent.visualEnd-3})){slots.push({...stack,left:2,width:inside.length?32:Math.min(94,Math.max(42,size)),});for(const photo of stack.photos)photoKeys.add(photo.key);}}
+  if(availablePhotos.length&&h>=Math.max(44,headerHeight+12)){const size=Math.min(76,h-headerHeight-6);for(const stack of planPhotoStacks(availablePhotos,photoY,{size,minTop:parent.visualStart+headerHeight,maxBottom:parent.visualEnd-3})){const childOverlap=inside.some(c=>stack.top<c.visualEnd&&stack.top+stack.height>c.visualStart);slots.push({...stack,left:2,width:childOverlap?32:stack.photos.length>1?94:Math.min(94,Math.max(42,size)),});for(const photo of stack.photos)photoKeys.add(photo.key);}}
   if(!inside.length&&!slots.length)continue;
   // Anchor every heading to the start; reserve a left strip if a child covers it.
   const startGap=inside.length?Math.min(...inside.map(c=>c.visualStart))-parent.visualStart:h;
