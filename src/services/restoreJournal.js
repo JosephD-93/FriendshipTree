@@ -1,6 +1,7 @@
 import {openPhotoDatabase,photoWriteTransaction,putPhotoRecord,deletePhotoRecord} from "./photoDatabase.js";
 import {redactRestorePhotos} from "./privacyPhotoRedaction.js";
-import {privacyRestoreGuard} from "./privacyRestoreGuard.js";
+import {privacyRestoreGuard,validatePrivacyRestore} from "./privacyRestoreGuard.js";
+import {privatePhotoRow} from "./privacyPhotoStore.js";
 // Startup journal for selective restore. No live React state is changed.
 const DB="FriendshipTreeRestoreJournal";
 const MARKER="friendshiptree_restore_pending_v1";
@@ -30,9 +31,11 @@ async function readPhotos(db,entries){
 }
 async function writePhotos(db,entries,storage=localStorage){
   const safe=privacyRestoreGuard(storage,{},entries);
-  if(!safe.photos.length&&!safe.protectedPhotoKeys.length)return;
+  // A historical ledger alone does not prove the encrypted photo exists on this phone.
+  const deletions=[];for(const key of safe.protectedPhotoKeys){const encrypted=await privatePhotoRow("gallery:"+key);if(encrypted?.privacyVersion===1&&typeof encrypted.payload?.cipher==="string")deletions.push(key);}
+  if(!safe.photos.length&&!deletions.length)return;
   const t=photoWriteTransaction(db,["photos","gallery"]),done=complete(t);
-  try{for(const key of safe.protectedPhotoKeys)deletePhotoRecord(t,"gallery",key);for(const {store,key,record} of safe.photos){
+  try{for(const key of deletions)deletePhotoRecord(t,"gallery",key);for(const {store,key,record} of safe.photos){
     if(!["photos","gallery"].includes(store))throw new Error("Invalid photo store");
     if(record===null)deletePhotoRecord(t,store,key);
     else{if((store==="photos"?record.nodeId:record.key)!==key)throw new Error("Photo identity mismatch");putPhotoRecord(t,store,record);}
@@ -55,8 +58,9 @@ export async function stageRestore(values,entries){
   const db=await journal();
   try{
     if(await get(db,"pending"))throw new Error("A restore is already pending; restart the app first");
-    localStorage.setItem(MARKER,"1");
+    validatePrivacyRestore(localStorage,values);
     const safe=privacyRestoreGuard(localStorage,values,entries);
+    localStorage.setItem(MARKER,"1");
     await put(db,"pending",{phase:"ready",values:safe.values,photos:safe.photos});
   }finally{db.close();}
 }
@@ -87,6 +91,7 @@ export async function applyPendingRestore(storage=localStorage,prefs=globalThis.
       return "Interrupted restore rolled back. Your previous data was recovered.";
     }
     if(p.phase!=="ready")throw new Error("Unknown restore journal state");
+    try{validatePrivacyRestore(storage,p.values)}catch(error){await finish(db,null);storage.removeItem(MARKER);return "Restore blocked: "+error.message;}
     const safe=privacyRestoreGuard(storage,p.values,p.photos);
     const beforeRaw=Object.fromEntries(Object.keys(safe.values).map(k=>[k,storage.getItem(k)]));
     // The recovery point must never keep plaintext protected by the incoming ledger.
