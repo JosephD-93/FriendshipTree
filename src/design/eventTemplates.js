@@ -1,6 +1,7 @@
 import {eventError} from "./eventEditor.js";
 import {sectionId,associatedSections,activitySectionFields} from "./lifeSections.js";
 import {weekMinutes,weekTime} from "./calendarWeek.js";
+import {activityError,activityDuration} from "./activityComposer.js";
 
 export const TEMPLATE_KEY="ft_event_templates";
 export function readTemplates(storage){
@@ -29,3 +30,12 @@ export function makeTaskTemplate(form,id){const duration=Number(form.durationMin
 export function applyTaskTemplate(form,t){return {...form,templateId:t.id,dimensionId:t.dimensionId||form.dimensionId||null,text:t.title,time:t.startTime||"",durationMinutes:templateDuration(t),notes:t.notes||"",location:t.location||"",color:t.color,peopleIds:t.peopleIds||[],calendarKeywords:t.detection?.calendarKeywords||"",workoutKeywords:t.detection?.workoutKeywords||"",placeId:t.detection?.placeId||""};}
 export function durationLabel(mins){const h=Math.floor(mins/60),m=mins%60;return [h?h+"h":"",m?m+"m":""].filter(Boolean).join(" ");}
 export function templateLabel(t){return [t.title,t.startTime,durationLabel(templateDuration(t))].filter(Boolean).join(" · ");}
+
+// Reusable composer settings are date-free; do not create a live activity.
+export function makeComposerTemplate(draft,id,{kind,endpoint="end",repeat="none",weekdays=[],count=3}){
+ const issue=activityError(draft,repeat,endpoint,weekdays,count);if(issue)throw Error(issue);
+ if(draft.endDate&&draft.endDate!==draft.date)throw Error("Save a single-day template; select the date range when using it.");
+ if(kind==="event")return {...makeTemplate(draft,id),kind:"event",composer:{endpoint:"end",repeat:"none"}};
+ const duration=activityDuration(draft,endpoint),t=makeTaskTemplate({text:draft.title,time:draft.startTime,durationMinutes:duration,notes:draft.notes,location:draft.location,color:draft.color,dimensionId:draft.dimensionId,peopleIds:draft.peopleIds},id);
+ return {...t,...activitySectionFields(associatedSections(draft)),endTime:draft.endTime||"",composer:{endpoint,repeat,weekdays:[...weekdays],count:Number(count)}};
+}
