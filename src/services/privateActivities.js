@@ -11,6 +11,7 @@ const get=()=>transact("readonly",s=>s.get("data"));
 const put=value=>transact("readwrite",s=>s.put(value,"data"));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export const readActivityVault=get;
+export async function retireActivityVault(expected){if(writing)throw Error("Private activity save in progress.");lockActivities();const d=await db();try{await new Promise((resolve,reject)=>{const t=d.transaction("vault","readwrite"),s=t.objectStore("vault"),r=s.get("data");r.onsuccess=()=>{if(!same(r.result,expected)){t.abort();return;}s.delete("data")};t.oncomplete=resolve;t.onerror=t.onabort=()=>reject(Error("Legacy calendar changed; retry."));});}finally{d.close();}event();}
 export async function compareActivityVault(expected,next){const d=await db();try{return await new Promise((resolve,reject)=>{const t=d.transaction("vault","readwrite"),s=t.objectStore("vault"),r=s.get("data");let mismatch=false;r.onsuccess=()=>{if(!same(r.result,expected)){mismatch=true;t.abort();return;}s.put(next,"data");};t.oncomplete=()=>resolve();t.onerror=t.onabort=()=>reject(Error(mismatch?"Local calendar changed during sync; retry":"Calendar write failed"));});}finally{d.close();}}
 export async function applyActivitySync(expected,next){if(writing)throw Error("Private activity save in progress; retry sync");lockActivities();await compareActivityVault(expected,next);event();}
 export async function activityVaultId(){return (await get())?.config?.vaultId||null;}

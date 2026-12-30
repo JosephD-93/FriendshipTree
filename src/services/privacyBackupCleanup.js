@@ -18,6 +18,7 @@ async function rewrite(fs,directory,path,value){
  const final=await backupIdentity(await read(fs,directory,path));if(final.hash!==expected.hash)throw Error("Rewritten backup verification failed.");
  return expected.size;
 }
+async function finishPackage(fs,directory,root,target){const marker=root+"/manifest.json.partial";if(target.status!=="privacy-cleanup"||!target.manifest||!target.index||target.index.manifestSize!==(await backupIdentity(target.manifest)).size)throw Error("Invalid pending privacy rewrite");for(const [file,value] of [["manifest.json",target.manifest],["backup.incremental.json",target.index]]){const path=root+"/"+file,current=await read(fs,directory,path);if((await backupIdentity(current)).hash!==(await backupIdentity(value)).hash)await rewrite(fs,directory,path,value);}await fs.deleteFile({directory,path:marker});}
 export async function cleanupPrivacyBackups(fs,{storage=globalThis.localStorage,customFolder,onProgress=()=>{}}={}){
  const ledger=JSON.parse(storage.getItem(REDACTION_KEY)||"{}"),ids=new Set(Object.keys(ledger));
  const report={rewritten:0,sectionsRemoved:0,errors:[],rootsChecked:0};if(!ids.size)return report;
@@ -28,7 +29,7 @@ export async function cleanupPrivacyBackups(fs,{storage=globalThis.localStorage,
   const refs=new Set(),stale=new Set();let rootOK=true;
   for(const d of dirs){const root=prefix+nameOf(d);onProgress(report.rewritten);
    try{
-    const names=new Set((await list(fs,directory,root)).map(nameOf));if(!names.has("manifest.json")||names.has("manifest.json.partial"))throw Error("Incomplete package");
+    const names=new Set((await list(fs,directory,root)).map(nameOf));if(!names.has("manifest.json"))throw Error("Incomplete package");if(names.has("manifest.json.partial")){const pending=await read(fs,directory,root+"/manifest.json.partial");if(pending.status!=="privacy-cleanup")throw Error("Incomplete package");await finishPackage(fs,directory,root,pending);report.rewritten++;}
     const manifest=await read(fs,directory,root+"/manifest.json");
     if(manifest.format===SECTION_FORMAT){
       const index=await read(fs,directory,root+"/backup.incremental.json");if(index.version!==2||!Array.isArray(manifest.appDataSections)||JSON.stringify(index.sections)!==JSON.stringify(manifest.appDataSections))throw Error("Section index mismatch");
@@ -42,18 +43,15 @@ export async function cleanupPrivacyBackups(fs,{storage=globalThis.localStorage,
       const verified=await backupIdentity(await read(fs,directory,base+name));if(verified.hash!==id.hash)throw Error("New section verification failed");
       const updated={...manifest,appDataSections:manifest.appDataSections.map(x=>x===old?ref:x)},manifestSize=(await backupIdentity(updated)).size;
       // Mark the package incomplete while its two files are updated; never expose mismatched references.
-      await writeVerifiedJson(fs,{directory,path:root+"/manifest.json.partial",value:{status:"privacy-cleanup"}});
-      await rewrite(fs,directory,root+"/manifest.json",updated);
-      await rewrite(fs,directory,root+"/backup.incremental.json",{...index,sections:updated.appDataSections,manifestSize,stateHash:(await backupIdentity(updated)).hash});
-      await fs.deleteFile({directory,path:root+"/manifest.json.partial"});
+      const target={status:"privacy-cleanup",manifest:updated,index:{...index,sections:updated.appDataSections,manifestSize,stateHash:(await backupIdentity(updated)).hash}};
+      await writeVerifiedJson(fs,{directory,path:root+"/manifest.json.partial",value:target});await finishPackage(fs,directory,root,target);
       stale.add(old.name);refs.add(name);report.rewritten++;
     }else if(manifest.localStorageData&&typeof manifest.localStorageData[NOTES_KEY]==="string"){
       const raw=manifest.localStorageData[NOTES_KEY],safe=removeHistoricalJournalCopies(raw,ids);if(raw===safe)continue;
       const updated={...manifest,localStorageData:{...manifest.localStorageData,[NOTES_KEY]:safe}};
       if(names.has("backup.incremental.json")){
         const index=await read(fs,directory,root+"/backup.incremental.json");if(index.version!==1)throw Error("Unsupported recovery index");
-        await writeVerifiedJson(fs,{directory,path:root+"/manifest.json.partial",value:{status:"privacy-cleanup"}});
-        const manifestSize=await rewrite(fs,directory,root+"/manifest.json",updated);await rewrite(fs,directory,root+"/backup.incremental.json",{...index,manifestSize,stateHash:(await backupIdentity(updated)).hash});await fs.deleteFile({directory,path:root+"/manifest.json.partial"});
+        const identity=await backupIdentity(updated),target={status:"privacy-cleanup",manifest:updated,index:{...index,manifestSize:identity.size,stateHash:identity.hash}};await writeVerifiedJson(fs,{directory,path:root+"/manifest.json.partial",value:target});await finishPackage(fs,directory,root,target);
       }else await rewrite(fs,directory,root+"/manifest.json",updated);
       report.rewritten++;
     }
