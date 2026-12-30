@@ -2,10 +2,11 @@ import {Capacitor} from "@capacitor/core";
 import {Preferences} from "@capacitor/preferences";
 import {gestureHaptic} from "./haptics.js";
 import React,{useEffect,useRef,useState,useId} from "react";
-import {Apple,Undo2,Settings2,Check,X,CalendarDays,Clock,Search,ChevronLeft,ChevronRight,BookOpen,ScanBarcode} from "lucide-react";
+import {Apple,Undo2,Settings2,Check,X,CalendarDays,Clock,Search,ChevronLeft,ChevronRight,BookOpen,ScanBarcode,Camera} from "lucide-react";
 import {AddLogIcon,LogInfo} from "./LogControls.jsx";
 import DrinkIcon from "./DrinkIcon.jsx";
 import MealComposer from "./MealComposer.jsx";
+import {FoodPhotoEditor} from "./FoodPhoto.jsx";
 import FoodIcon from "./FoodIcon.jsx";
 import RecipeBuilder from "./RecipeBuilder.jsx";
 import FoodSearchChoices from "./FoodSearchChoices.jsx";
@@ -38,7 +39,7 @@ function PresetButton({kind,size,label,preset,palette,onLog,onEdit,disabled,favo
 export default function QuickFoodDrink({day,palette:p,initialOpen=false,initialTime="",initialMode,onClose,onDateChange,mealCategory,existingMeal=false}){
  const target=day||localDay(new Date()),[open,setOpen]=useState(initialOpen),[mode,setMode]=useState(()=>initialMode||(initialTime?"food":"drink")),[presets,setPresets]=useState(readDrinkPresets),[edit,setEdit]=useState(null),[status,setStatus]=useState(""),[error,setError]=useState(""),[last,setLast]=useState(null),[food,setFood]=useState(""),[foodKind,setFoodKind]=useState(mealCategory==="snack"?"snack":"meal"),[savedScale,setSavedScale]=useState("1"),[foodTime,setFoodTime]=useState(()=>initialFoodEditorTime(initialTime,target,mealCategory)),[search,setSearch]=useState(""),[barcodeOpen,setBarcodeOpen]=useState(false),[settings,setSettings]=useState(false),[libraryTab,setLibraryTab]=useState("meals"),[picked,setPicked]=useState(null),[recipeReady,setRecipeReady]=useState(false),[recipeInitial,setRecipeInitial]=useState(null),[recipeRemember,setRecipeRemember]=useState(false),[foodText,setFoodText]=useState(""),[textReview,setTextReview]=useState(null),[rememberCorrections,setRememberCorrections]=useState(true);
  const continueMeal=["breakfast","lunch","dinner"].includes(mealCategory);
- const [addedComponents,setAddedComponents]=useState(0);
+ const [addedComponents,setAddedComponents]=useState(0),[photoName,setPhotoName]=useState("");
  const [category,setCategory]=useState("mains"),[mealReady,setMealReady]=useState(false),mealFormId=useId(),recipeFormId=useId();
  const [batchLogs,setBatchLogs]=useState(readQuickLogs);
  useEffect(()=>{const refresh=()=>setBatchLogs(readQuickLogs());window.addEventListener(QUICK_LOG_EVENT,refresh);window.addEventListener("storage",refresh);return()=>{window.removeEventListener(QUICK_LOG_EVENT,refresh);window.removeEventListener("storage",refresh)}},[]);
@@ -81,7 +82,7 @@ export default function QuickFoodDrink({day,palette:p,initialOpen=false,initialT
  {!initialOpen&&<button type="button" className="ft-add-log-action" aria-expanded={open} onClick={()=>{if(!open&&!initialTime)setFoodTime(foodEditorTime(localTime(new Date()),target));setOpen(v=>!v)}}><AddLogIcon icon={Apple}/><span>Add food or drink</span></button>}
  {open&&<>
  <header className="ft-fd-window-header">
- <div className="ft-fd-header-left"><div className="ft-fd-header-title">{(mode==="recipe"||mode==="text"||mode==="library"||selectedPreset)&&<button type="button" className="ft-food-icon-action" aria-label="Back to food selection" onClick={()=>{setPicked(null);setRecipeReady(false);setMode(mode==="recipe"&&textReview?"text":"food")}}><ChevronLeft size={21}/></button>}<strong>{(existingMeal||addedComponents>0)&&continueMeal?"Add to "+mealCategory:mealCategory?({breakfast:"Add breakfast",lunch:"Add lunch",dinner:"Add dinner",snack:"Add snack",drink:"Add drink",uncategorized:"Add food"})[mealCategory]||"Add food or drink":"Add food or drink"}</strong></div><div className="ft-fd-date-time">
+ <div className="ft-fd-header-left"><div className="ft-fd-header-title">{(mode==="recipe"||mode==="text"||mode==="photo"||mode==="library"||selectedPreset)&&<button type="button" className="ft-food-icon-action" aria-label="Back to food selection" onClick={()=>{setPicked(null);setRecipeReady(false);setMode(mode==="recipe"&&textReview?"text":"food")}}><ChevronLeft size={21}/></button>}<strong>{(existingMeal||addedComponents>0)&&continueMeal?"Add to "+mealCategory:mealCategory?({breakfast:"Add breakfast",lunch:"Add lunch",dinner:"Add dinner",snack:"Add snack",drink:"Add drink",uncategorized:"Add food"})[mealCategory]||"Add food or drink":"Add food or drink"}</strong></div><div className="ft-fd-date-time">
  <label className="ft-fd-date-chip"><CalendarDays size={14}/><span>{dateLabel}</span>{onDateChange&&<input aria-label="Consumption date" type="date" value={target} max={localDay(new Date())} onChange={e=>changeDate(e.target.value)}/>}</label>
  <label className="ft-fd-time-chip"><Clock size={14}/><input title="Time actually consumed" aria-label="Consumption time" type="time" step="600" value={foodTime} onChange={e=>changeTime(e.target.value)}/></label>
  </div></div>
@@ -91,7 +92,8 @@ export default function QuickFoodDrink({day,palette:p,initialOpen=false,initialT
  <div ref={bodyRef} className="ft-fd-scroll-body">
  {(mode==="food"&&!selectedPreset||mode==="drink")&&<div className="ft-fd-tabs ft-fd-category-tabs" role="group" aria-label="Food categories">{[["mains","Mains"],["sides","Sides"],["desserts","Desserts"],["drink","Drinks"]].map(([id,label])=><button key={id} type="button" aria-pressed={mode==="food"?id===category:mode===id} onClick={()=>{setEdit(null);setSettings(false);setPicked(null);if(id==="drink")setMode("drink");else{setCategory(id);setMode("food")}}}>{label}</button>)}<button type="button" className="ft-food-icon-action" aria-label="Manage food library" onClick={()=>{setLibraryTab("meals");setMode("library")}}><BookOpen size={18}/></button></div>}
  {future&&<small role="alert">Choose today or a previous date to log consumption.</small>}
- {mode==="drink"?<>
+ {mode==="food"&&<button type="button" className="ft-food-secondary" onClick={()=>{setPhotoName("");setMode("photo")}}><Camera size={20}/> Log food with photo</button>}
+ {mode==="photo"?<section className="ft-fd-editor"><label>Food or meal name<input value={photoName} onChange={e=>setPhotoName(e.target.value)} placeholder="What did you eat?"/></label><small>Photo and name only. Add ingredients or portions in the diary afterwards; nutrition is not inferred from the image.</small><FoodPhotoEditor disabled={future||!foodTime||!photoName.trim()} onCancel={()=>setMode("food")} onCommit={photo=>{const row=makeFoodLog({kind:foodKind,description:photoName,day:target,time:foodTime,id:crypto.randomUUID()});store({...row,foodPhoto:photo});setPhotoName("");afterMealComponent();setMode("food");}}/></section>:mode==="drink"?<>
  <div className="ft-fd-grid"><span/><small>Small</small><small>Medium</small><small>Large</small>{DRINKS.map(([key,label])=><React.Fragment key={key}><span>{label==="Soft drink"?"Fizzy":label}</span>{SIZES.map((s,i)=><PresetButton key={i} kind={key} size={i} label={label} preset={presets[key][i]} palette={p} disabled={(future||!foodTime)&&!settings} favourite={libraryData.drinkFavourites.includes(key+":"+i)} onFavourite={()=>toggleDrinkFavourite(key,i)} settings={settings} onLog={()=>settings?startEdit(key,i,true):log(key,i)} onEdit={()=>startEdit(key,i,settings)}/>)}</React.Fragment>)}</div>
  <div className="ft-fd-actions"><button type="button" aria-pressed={settings} onClick={()=>{setSettings(v=>!v);setEdit(null)}}><Settings2 size={15}/> {settings?"Done editing presets":"Edit presets"}</button><button type="button" onClick={()=>{setSettings(false);startEdit("water",1)}}>Custom amount</button></div>
  <LogInfo label="How to use drink presets">{settings?"Tap any icon to edit its default.":"Tap to log · hold to favourite. Use Edit presets to customise."}</LogInfo>
