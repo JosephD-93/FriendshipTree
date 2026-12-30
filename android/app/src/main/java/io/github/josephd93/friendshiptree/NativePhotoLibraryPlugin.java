@@ -29,6 +29,9 @@ public class NativePhotoLibraryPlugin extends Plugin {
             call.resolve(new JSObject(library.readBlob(call.getString("id"),call.getString("mime"),call.getInt("bytes",0)).toString()));
         }catch(Exception e){reject(call,e);}
     }
+    @PluginMethod public void purgeGalleryPhoto(PluginCall call){
+        try(NativePhotoLibrary library=new NativePhotoLibrary(getContext())){call.resolve(new JSObject(library.purgeGalleryPhoto(call.getString("key"),call.getString("id")).toString()));}catch(Exception e){reject(call,e);}
+    }
     @PluginMethod public void status(PluginCall call){
         try(NativePhotoLibrary library=new NativePhotoLibrary(getContext())){call.resolve(new JSObject(library.status().toString()));}catch(Exception e){reject(call,e);}
     }

@@ -1,5 +1,6 @@
 import {backupPhotoTransaction,markBackupPhotoChange} from "./backupPhotoIndex.js";
 import {photoFileMetadata} from "./photoFileInfo.js";
+import {isRedactedPhoto} from "./privacyPhotoRedaction.js";
 // Display derivatives are disposable; the original dataUrl remains authoritative.
 export const THUMBNAIL_SIZE=256;
 const VERSION=1, MAX_MEMORY_ENTRIES=1024;
@@ -19,9 +20,10 @@ function remember(source,thumbnail){
   thumbnails.delete(source);thumbnails.set(source,thumbnail);
   if(thumbnails.size>MAX_MEMORY_ENTRIES)thumbnails.delete(thumbnails.keys().next().value);
 }
+export function forgetPhotoThumbnail(source){thumbnails.delete(source);thumbnailWork.delete(source);}
 export function displayPhoto(source){return thumbnails.get(source)||source;}
 export function rememberPhotoThumbnails(records){
-  for(const record of records)if(record?.thumbnailVersion===VERSION)remember(record.dataUrl,record.displayThumbnail);
+  for(const record of records)if(record?.thumbnailVersion===VERSION&&!isRedactedPhoto("gallery",record.key))remember(record.dataUrl,record.displayThumbnail);
 }
 export const THUMBNAIL_TIMEOUT_MS=5000;
 // Settle even if Android WebView never fires an image load/error event.
@@ -55,10 +57,10 @@ export function createThumbnail(source,{timeoutMs=THUMBNAIL_TIMEOUT_MS}={}){
 export async function withPhotoThumbnail(record,makeThumbnail=createThumbnail){
   // A changed record must never inherit a derivative from its old image.
   const {displayThumbnail:old,thumbnailVersion:version,...original}=record;
-  if(!original.dataUrl)return original;
+  if(!original.dataUrl||isRedactedPhoto("gallery",original.key))return original;
   try{
     const thumbnail=displayPhoto(original.dataUrl)!==original.dataUrl?displayPhoto(original.dataUrl):await queuedThumbnail(original.dataUrl,makeThumbnail);
-    if(thumbnail&&thumbnail.startsWith("data:image/")){
+    if(thumbnail&&thumbnail.startsWith("data:image/")&&!isRedactedPhoto("gallery",original.key)){
       remember(original.dataUrl,thumbnail);
       return {...original,displayThumbnail:thumbnail,thumbnailVersion:VERSION};
     }
@@ -110,7 +112,7 @@ export function persistPhotoThumbnail(db,store,record){
     const timer=setTimeout(()=>{try{tx.abort();}catch{}reject(new Error("Thumbnail write timed out"));},5000);
     req.onsuccess=()=>{
       const current=req.result;
-      if(current?.dataUrl===record.dataUrl&&record.displayThumbnail){
+      if(current?.dataUrl===record.dataUrl&&record.displayThumbnail&&!isRedactedPhoto(store,key)){
         markBackupPhotoChange(tx,store,key);
         table.put({...current,displayThumbnail:record.displayThumbnail,thumbnailVersion:VERSION});
       }
@@ -124,10 +126,11 @@ export async function fillPhotoThumbnails(db,store,records,{cancelled=()=>false,
   const pending=pendingPhotoThumbnails(records),total=pending.length;
   for(const record of pending){
     if(cancelled())break;
-    if(!record?.dataUrl)continue;
+    if(!record?.dataUrl||isRedactedPhoto(store,record.key))continue;
     if(record.thumbnailVersion===VERSION&&record.displayThumbnail)continue;
     const next=await withPhotoThumbnail(record,makeThumbnail);
     if(cancelled())break;
+    if(isRedactedPhoto(store,record.key))continue;
     if(next.displayThumbnail){
       changed=true;
       try{await persistPhotoThumbnail(db,store,next);}catch{/* Original is unchanged. */}

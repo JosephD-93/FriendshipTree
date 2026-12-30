@@ -1,3 +1,4 @@
+import {isRedactedPhoto} from "./privacyPhotoRedaction.js";
 // Bounded local package writer. Keep the existing v5 JSON format and restore paths.
 const CHUNK = 128 * 1024;
 const encoder = new TextEncoder();
@@ -80,6 +81,7 @@ export async function writeLocalBackupPackage({fs,db,directory,rootPath,manifest
     const names=store==="photos"?photoFiles:galleryFiles;
     const prefix=store==="photos"?"profile":"gallery";
     for (const key of keys) {
+      if(isRedactedPhoto(store,key)){report("Skipped protected photo");continue;}
       const record=await readRequest(db,store,"get",key);
       if (!record) throw Error("Photo collection changed during backup; retry");
       if (record.dataUrl) {

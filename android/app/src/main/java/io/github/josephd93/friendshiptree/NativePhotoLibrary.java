@@ -127,6 +127,30 @@ final class NativePhotoLibrary extends SQLiteOpenHelper {
             return status();
         }
     }
+    JSONObject purgeGalleryPhoto(String key,String id)throws Exception{
+        if(key==null||key.isEmpty()||key.length()>500)throw new IOException("Invalid photo key");
+        synchronized(LOCK){
+            SQLiteDatabase db=getWritableDatabase();file(id);
+            // A previous snapshot may have older bytes for this same gallery key.
+            java.util.LinkedHashSet<String> blobs=new java.util.LinkedHashSet<>();blobs.add(id);
+            try(Cursor c=db.rawQuery("SELECT DISTINCT blob FROM records WHERE store='gallery' AND record_key=?",new String[]{key})){while(c.moveToNext())blobs.add(c.getString(0));}
+            // Only remove the current blob; older distinct images may still be public.
+            if(blobs.size()!=1)throw new IOException("Older native photo versions require separate review");
+            try(Cursor c=db.rawQuery("SELECT COUNT(*) FROM records WHERE blob=? AND NOT (store='gallery' AND record_key=?)",new String[]{id,key})){c.moveToFirst();if(c.getInt(0)>0)throw new IOException("Native image is also referenced by another record");}
+            try(Cursor c=db.rawQuery("SELECT COUNT(*) FROM snapshots WHERE state='staging'",null)){c.moveToFirst();if(c.getInt(0)>0)throw new IOException("Finish native photo migration before protecting a photo");}
+            db.execSQL("PRAGMA secure_delete=ON");
+            db.beginTransaction();try{
+                db.delete("records","store='gallery' AND record_key=?",new String[]{key});
+                db.execSQL("UPDATE snapshots SET expected=(SELECT COUNT(*) FROM records WHERE snapshot=snapshots.id)+issues");
+                db.setTransactionSuccessful();
+            }finally{db.endTransaction();}
+            File target=file(id);
+            new AtomicFile(target).delete();
+            if(target.exists()||new File(target.getPath()+".bak").exists()||new File(target.getPath()+".new").exists())throw new IOException("Native image deletion not verified");
+            try(Cursor c=db.rawQuery("SELECT COUNT(*) FROM records WHERE store='gallery' AND record_key=?",new String[]{key})){c.moveToFirst();if(c.getInt(0)>0)throw new IOException("Native metadata deletion not verified");}
+            return new JSONObject().put("verified",true);
+        }
+    }
     JSONObject status()throws Exception{
         synchronized(LOCK){
             SQLiteDatabase db=getReadableDatabase();String id;

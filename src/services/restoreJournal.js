@@ -1,4 +1,7 @@
 import {openPhotoDatabase,photoWriteTransaction,putPhotoRecord,deletePhotoRecord} from "./photoDatabase.js";
+import {guardJournalRaw,NOTES_KEY,REDACTION_KEY} from "./journalRedaction.js";
+import {redactRestorePhotos,PHOTO_REDACTION_KEY,mergePhotoRedactions,readPhotoRedactions} from "./privacyPhotoRedaction.js";
+import {guardPrivacyRecordRaw,RECORD_REDACTION_KEY,mergeRecordRedactions,readRecordRedactions} from "./privacyRecordRedaction.js";
 // Startup journal for selective restore. No live React state is changed.
 const DB="FriendshipTreeRestoreJournal";
 const MARKER="friendshiptree_restore_pending_v1";
@@ -19,7 +22,7 @@ async function finish(db,recovery){
 }
 async function readPhotos(db,entries){
   const previous=[];
-  for(const {store,key} of entries){
+  for(const {store,key} of redactRestorePhotos(entries)){
     if(!["photos","gallery"].includes(store)||typeof key!=="string"||!key)throw new Error("Invalid restore photo key");
     const record=await req(db.transaction(store,"readonly").objectStore(store).get(key));
     previous.push({store,key,record:record??null});
@@ -29,14 +32,16 @@ async function readPhotos(db,entries){
 async function writePhotos(db,entries){
   if(!entries.length)return;
   const t=photoWriteTransaction(db,["photos","gallery"]),done=complete(t);
-  try{for(const {store,key,record} of entries){
+  try{for(const {store,key,record} of redactRestorePhotos(entries)){
     if(!["photos","gallery"].includes(store))throw new Error("Invalid photo store");
     if(record===null)deletePhotoRecord(t,store,key);
     else{if((store==="photos"?record.nodeId:record.key)!==key)throw new Error("Photo identity mismatch");putPhotoRecord(t,store,record);}
   }}catch(e){t.abort();await done.catch(()=>{});throw e;}
   await done;
 }
-function writeValues(storage,values){for(const [key,value] of Object.entries(values)){if(value===null)storage.removeItem(key);else storage.setItem(key,value);}}
+function safeValues(storage,values){const safe={...values};if(Object.hasOwn(safe,REDACTION_KEY))safe[REDACTION_KEY]=JSON.stringify({...JSON.parse(safe[REDACTION_KEY]||"{}"),...JSON.parse(storage.getItem(REDACTION_KEY)||"{}")});if(Object.hasOwn(safe,NOTES_KEY))safe[NOTES_KEY]=guardJournalRaw(safe[NOTES_KEY],storage);if(Object.hasOwn(safe,RECORD_REDACTION_KEY))safe[RECORD_REDACTION_KEY]=JSON.stringify(mergeRecordRedactions(JSON.parse(safe[RECORD_REDACTION_KEY]||"{}"),readRecordRedactions(storage)));if(Object.hasOwn(safe,PHOTO_REDACTION_KEY))safe[PHOTO_REDACTION_KEY]=JSON.stringify(mergePhotoRedactions(JSON.parse(safe[PHOTO_REDACTION_KEY]||"{}"),readPhotoRedactions(storage)));for(const k of Object.keys(safe))safe[k]=guardPrivacyRecordRaw(k,safe[k],storage);return safe;}
+function writeValues(storage,values){for(const [key,value] of Object.entries(safeValues(storage,values))){if(value===null)storage.removeItem(key);else storage.setItem(key,value);}}
+export async function scrubJournalRecoveryCopies(storage=localStorage){const db=await journal();try{if(await get(db,"pending"))throw Error("Finish the pending restore before changing privacy.");const recovery=await get(db,"recovery");if(recovery)await put(db,"recovery",{...recovery,before:{...recovery.before,values:safeValues(storage,recovery.before.values),photos:redactRestorePhotos(recovery.before.photos,storage)},applied:{...recovery.applied,values:safeValues(storage,recovery.applied.values),photos:redactRestorePhotos(recovery.applied.photos,storage)}});}finally{db.close();}}
 async function writePrefs(prefs,value){if(!prefs)return;if(value===null)await prefs.remove({key:"ft_nodes_backup"});else await prefs.set({key:"ft_nodes_backup",value});}
 async function rollback(db,pdb,p,storage,prefs){
   // Idempotent: retained pending journal permits retry if rollback itself fails.
@@ -51,7 +56,7 @@ export async function stageRestore(values,entries){
   try{
     if(await get(db,"pending"))throw new Error("A restore is already pending; restart the app first");
     localStorage.setItem(MARKER,"1");
-    await put(db,"pending",{phase:"ready",values,photos:entries});
+    await put(db,"pending",{phase:"ready",values:safeValues(localStorage,values),photos:redactRestorePhotos(entries)});
   }finally{db.close();}
 }
 export async function stageRestoreUndo(storage=localStorage){
@@ -66,7 +71,7 @@ export async function stageRestoreUndo(storage=localStorage){
     const withoutThumbnails=entries=>entries.map(entry=>{if(!entry.record)return entry;const {displayThumbnail,thumbnailVersion,...record}=entry.record;return {...entry,record};});
     if(JSON.stringify(withoutThumbnails(now))!==JSON.stringify(withoutThumbnails(recovery.applied.photos)))throw new Error("Restored photos have changed; automatic undo is blocked");
     storage.setItem(MARKER,"1");
-    await put(db,"pending",{phase:"ready",values:recovery.before.values,photos:recovery.before.photos});
+    await put(db,"pending",{phase:"ready",values:safeValues(storage,recovery.before.values),photos:redactRestorePhotos(recovery.before.photos,storage)});
   }finally{pdb?.close();db.close();}
 }
 export async function applyPendingRestore(storage=localStorage,prefs=globalThis.window?.Capacitor?.Plugins?.Preferences){
@@ -81,7 +86,7 @@ export async function applyPendingRestore(storage=localStorage,prefs=globalThis.
       return "Interrupted restore rolled back. Your previous data was recovered.";
     }
     if(p.phase!=="ready")throw new Error("Unknown restore journal state");
-    const before={values:Object.fromEntries(Object.keys(p.values).map(k=>[k,storage.getItem(k)])),photos:await readPhotos(pdb,p.photos)};
+    const before={values:safeValues(storage,Object.fromEntries(Object.keys(p.values).map(k=>[k,storage.getItem(k)]))),photos:await readPhotos(pdb,p.photos)};
     if(Object.hasOwn(p.values,"ft_nodes")&&prefs)before.prefs=(await prefs.get({key:"ft_nodes_backup"}))?.value??null;
     const applying={...p,phase:"applying",before};
     await put(db,"pending",applying);
@@ -89,7 +94,7 @@ export async function applyPendingRestore(storage=localStorage,prefs=globalThis.
       await writePhotos(pdb,p.photos);
       writeValues(storage,p.values);
       if(Object.hasOwn(p.values,"ft_nodes"))await writePrefs(prefs,p.values.ft_nodes);
-      await finish(db,{before,applied:{values:p.values,photos:p.photos},at:new Date().toISOString()});
+      await finish(db,{before,applied:{values:safeValues(storage,p.values),photos:redactRestorePhotos(p.photos,storage)},at:new Date().toISOString()});
       storage.removeItem(MARKER);
       return "Selected backup data restored.";
     }catch(error){

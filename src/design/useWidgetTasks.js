@@ -3,6 +3,7 @@ import {useQuickLogImport} from "./quickLog.js";
 import {registerPlugin,Capacitor} from "@capacitor/core";
 import {App} from "@capacitor/app";
 import {taskDelta,applyTaskDelta} from "./taskWidgetDelta.js";
+import {filterPrivateTasks,readRecordRedactions} from "../services/privacyRecordRedaction.js";
 import {materializeRoutines,readRoutines,TEMPLATE_EVENT} from "./taskRoutines.js";
 import {taskDay} from "./taskOrganiser.js";
 import {stageLiveLocationTasks,DISMISSED_KEY} from "./activityDetection.js";
@@ -13,7 +14,7 @@ const generate=tasks=>{try{return stageLiveLocationTasks(materializeRoutines(tas
 const native=registerPlugin("TaskWidget");
 const localKey="ft_planner_tasks", snapshotKey="ft_task_widget_snapshot_v1";
 function read(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));return Array.isArray(v)?v:fallback}catch{return fallback}}
-function readSnapshot(){try{const v=JSON.parse(localStorage.getItem(snapshotKey));if(Array.isArray(v?.tasks)&&(v.baseline===null||Array.isArray(v.baseline)))return v}catch{}return {tasks:read(localKey,[]),baseline:null}}
+function readSnapshot(){try{const v=JSON.parse(localStorage.getItem(snapshotKey));if(Array.isArray(v?.tasks)&&(v.baseline===null||Array.isArray(v.baseline)))return {...v,tasks:filterPrivateTasks(v.tasks),baseline:v.baseline===null?null:filterPrivateTasks(v.baseline)}}catch{}return {tasks:filterPrivateTasks(read(localKey,[])),baseline:null}}
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch(e){console.warn("Task widget cache:",e)}}
 export default function useWidgetTasks(){
  useQuickLogImport();
@@ -21,7 +22,7 @@ export default function useWidgetTasks(){
  const [tasks,setState]=useState(initial.tasks);
  const current=useRef(tasks),baseline=useRef(initial.baseline),busy=useRef(false),again=useRef(false),mounted=useRef(false);
  const enabled=Capacitor.getPlatform()==="android";
- const publish=useCallback(next=>{current.current=next;save(snapshotKey,{tasks:next,baseline:baseline.current});save(localKey,next);if(mounted.current)setState(next)},[]);
+ const publish=useCallback(next=>{next=filterPrivateTasks(next);if(baseline.current)baseline.current=filterPrivateTasks(baseline.current);current.current=next;save(snapshotKey,{tasks:next,baseline:baseline.current});save(localKey,next);if(mounted.current)setState(next)},[]);
  const sync=useCallback(async()=>{
   if(!enabled||!mounted.current)return;
   if(busy.current){again.current=true;return;}
@@ -29,13 +30,13 @@ export default function useWidgetTasks(){
   try{
    do{
     again.current=false;
-    const sent=current.current,previous=baseline.current;
+    const sent=filterPrivateTasks(current.current),previous=baseline.current;
     const delta=taskDelta(previous||[],sent);
-    const result=await native.exchange({seed:previous===null?sent:null,...(previous===null?{upserts:[],removals:[]}:delta)});
+    const removals=[...new Set([...delta.removals,...Object.keys(readRecordRedactions().ft_planner_tasks||{})])];const result=await native.exchange({seed:previous===null?sent:null,upserts:previous===null?[]:delta.upserts,removals});
     if(!Array.isArray(result.tasks))throw Error("Invalid task widget response");
     const pending=taskDelta(sent,current.current);
-    baseline.current=result.tasks;
-    const merged=applyTaskDelta(result.tasks,pending),generated=generate(merged);publish(generated);
+    baseline.current=filterPrivateTasks(result.tasks);
+    const merged=filterPrivateTasks(applyTaskDelta(result.tasks,pending)),generated=generate(merged);publish(generated);
     if(pending.upserts.length||pending.removals.length||generated!==merged)again.current=true;
    }while(again.current&&mounted.current);
   }catch(e){console.warn("Task widget sync failed; local changes retained",e)}
