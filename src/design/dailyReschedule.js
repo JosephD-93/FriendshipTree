@@ -20,7 +20,7 @@ export function planReschedule(candidates,keys,day,days=0,minutes=0){
  else{const values={date:a.day,endDate:b.day,startTime:a.time,endTime:b.time};
  if(c.kind==="task"){if(a.day!==b.day)throw Error(c.title+" would cross midnight.");if(c.record.deadline&&a.day>c.record.deadline)throw Error(c.title+" would move beyond its deadline. Adjust the deadline separately.");next=changeScheduledTask(c.record,e=>changeEvent(e,"move",values),a.day);}
  else next=changeEvent(c.record,"move",values);
- if(next===c.record)throw Error("Could not move "+c.title);}
+ if(next===c.record&&(days||minutes))throw Error("Could not move "+c.title);}
  return {...c,next,newDay:a.day,newStart:a.time,newEndDay:b.day,newEnd:b.time};
  });
 }
