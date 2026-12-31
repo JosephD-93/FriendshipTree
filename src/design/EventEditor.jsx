@@ -16,9 +16,11 @@ import {lifeSections,associatedSections} from "./lifeSections.js";
 import {LIFE_HEX,hexDots,toggleActivitySection,editorTitle,mapsSearchUrl} from "./activityEditorDetails.js";
 import {dailyActivityDraftError} from "./dailyActivityModel.js";
 import "./EventEditor.css";
+import "./WritingSurface.css";
+import {BookOpen} from "lucide-react";
 function FilledDateArrow({reverse=false}){return <svg width="26" height="26" viewBox="0 0 44 44" aria-hidden="true" style={{transform:reverse?"rotate(180deg)":undefined}}><path d="M10 18 H26" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round"/><path d="M25 11 Q23.7 10.2 23.7 12 V24 Q23.7 25.8 25 25 L33 19.4 Q34.6 18 33 16.6 Z" fill="currentColor"/></svg>}
 function LifeHex({ids,palette:p,colour}){return <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">{hexDots.map(({x,y},i)=><circle key={i} cx={x} cy={y} r="3.7" fill={ids.length?categoryColour(p,LIFE_HEX[i]):"currentColor"}/>)}<circle cx="18" cy="18" r="4.6" fill={colour||"currentColor"}/></svg>}
-export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,palette,darkMode,colors,onEvent,onTask,onClose,editing=false,editDetails,privacyControl,timingHistory,onRemove}){
+export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,palette,darkMode,colors,onEvent,onTask,onClose,editing=false,editDetails,privacyControl,timingHistory,onRemove,onJournal}){
   const [query,setQuery]=useState(""),[sort,setSort]=useState("name"),[expanded,setExpanded]=useState(false),[detail,setDetail]=useState(""),[shortOpen,setShortOpen]=useState(false),[historyOpen,setHistoryOpen]=useState(false),[locationMenu,setLocationMenu]=useState(false),[locationMessage,setLocationMessage]=useState(""),[saving,setSaving]=useState(false),[error,setError]=useState("");
   const p=palette||resolvePalette(null,darkMode);
   const universal=!editing&&typeof onTask==="function";
@@ -69,7 +71,7 @@ export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,
           </div>
         </div>
         <div className="ft-compose-tools" role="group" aria-label="Activity details">
-          {[[ "life","Life categories",areaIds.length>0,<LifeHex ids={areaIds} palette={p} colour={draft.color}/>],["people","People",selected.length>0,<UserRound size={24}/>],...(universal?[["repeat","Repeat",repeat!=="none",<Repeat size={24}/>]]:[]),["location","Location",!!draft.location?.trim(),<MapPin size={24}/>],["notes","Notes",!!draft.notes?.trim(),<NotebookPen size={24}/>]].map(([id,label,filled,icon])=><button key={id} type="button" className="ft-compose-tool" aria-label={label} title={label} aria-expanded={detail===id} data-filled={filled} onClick={()=>{toggleDetail(id);setShortOpen(false)}}>{icon}</button>)}{privacyControl}
+          {[[ "life","Life categories",areaIds.length>0,<LifeHex ids={areaIds} palette={p} colour={draft.color}/>],["people","People",selected.length>0,<UserRound size={24}/>],...(universal?[["repeat","Repeat",repeat!=="none",<Repeat size={24}/>]]:[]),["location","Location",!!draft.location?.trim(),<MapPin size={24}/>],["notes","Notes",!!draft.notes?.trim(),<NotebookPen size={24}/>]].map(([id,label,filled,icon])=><button key={id} type="button" className="ft-compose-tool" aria-label={label} title={label} aria-expanded={detail===id} data-filled={filled} onClick={()=>{toggleDetail(id);setShortOpen(false)}}>{icon}</button>)}{onJournal&&<button type="button" className="ft-compose-tool" aria-label="Write or edit a memory" title="Write or edit a memory" onClick={onJournal}><BookOpen size={24}/></button>}{privacyControl}
         </div>
         {detail==="life"&&<section className="ft-compose-detail-bar" aria-label="Life categories">        <section className="ft-event-section"><div className="ft-event-label">Activity colour</div><div className="ft-event-colours">{eventColourChoices(palette,colors).map(c=><button type="button" key={c} aria-label={"Colour "+c} aria-pressed={draft.color===c} onClick={()=>patch({color:c})} style={{"--swatch":c,color:onColour(c)}}>{draft.color===c&&<Check size={18}/>}</button>)}</div></section>
 <div className="ft-compose-pills">{lifeSections.filter(([id])=>areaIds.includes(id)).map(([id,label])=><button type="button" key={id} className="ft-compose-pill" style={{"--area-colour":categoryColour(p,id),color:onColour(categoryColour(p,id))}} aria-label={"Remove "+label} onClick={()=>patch(toggleActivitySection(draft,id))}>{label}<X size={13}/></button>)}</div><div className="ft-compose-category-options">{lifeSections.filter(([id])=>!areaIds.includes(id)).map(([id,label])=><button type="button" key={id} onClick={()=>patch(toggleActivitySection(draft,id))}><i style={{background:categoryColour(p,id)}}/>{label}</button>)}</div></section>}
@@ -98,7 +100,7 @@ export default function EventEditor({draft,setDraft,nodes,links,resolveHubColor,
             </React.Fragment>)}{!found.length&&<p>No matching people.</p>}</div>
           </>}
         </section>}
-        {detail==="notes"&&<section className="ft-compose-detail-bar" aria-label="Notes details"><textarea className="ft-compose-notes" rows={3} aria-label="Notes" value={draft.notes||""} onChange={e=>patch({notes:e.target.value})} placeholder="Write notes here..."/></section>}
+        {detail==="notes"&&<section className="ft-compose-detail-bar" aria-label="Notes details"><textarea className="ft-compose-notes ft-writing-field" rows={3} aria-label="Notes" value={draft.notes||""} onChange={e=>patch({notes:e.target.value})} placeholder="Write notes here..."/></section>}
         {editing&&editDetails}
         {editing&&onRemove&&<button type="button" className="ft-compose-remove" disabled={saving} onClick={onRemove}>Remove activity</button>}
         {error&&<p role="alert" className="ft-event-error">{error}</p>}
