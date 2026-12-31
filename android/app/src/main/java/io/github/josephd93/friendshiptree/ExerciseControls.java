@@ -35,7 +35,7 @@ public final class ExerciseControls extends AppWidgetProvider {
  static void applyConfiguration(Context c,JSONObject cfg,boolean edit)throws Exception{
   JSONObject prior=state(c);if(edit?!active(prior):active(prior))throw new Exception(edit?"Start workout first":"Finish the current workout controls first");
   JSONArray templates=cfg.getJSONArray("templates");String type=cfg.getString("type");boolean deferred=cfg.optBoolean("deferSelection");
-  if(!Arrays.asList("strength","climb").contains(type)||(!deferred&&templates.length()<1)||templates.length()>12||cfg.toString().length()>250000||edit&&deferred)throw new Exception("Invalid workout configuration");
+  if(!Arrays.asList("strength","climb").contains(type)||(!deferred&&templates.length()<1)||templates.length()>12||cfg.toString().length()>250000||edit&&deferred&&!"strength".equals(type))throw new Exception("Invalid workout configuration");
   long now=System.currentTimeMillis(),start=deferred?cfg.getLong("startMs"):templates.getJSONObject(0).getLong("startMs");
   JSONArray keys=deferred?cfg.getJSONArray("sessionKeys"):templates.getJSONObject(0).getJSONArray("sessionKeys");
   if(keys.length()<1||keys.length()>4)throw new Exception("Invalid session identity");
