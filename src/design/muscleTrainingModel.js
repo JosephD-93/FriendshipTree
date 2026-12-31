@@ -56,10 +56,10 @@ family("Vertical pull","Back","Cable","pulldown","back:5 biceps:3 forearms:2 sho
 family("Vertical pull","Back","Bodyweight","pullup","back:5 biceps:3 forearms:3 core:1","lats:5 trapLower:3 biLong:3 biShort:3 brachialis:3 grip:3","Pull-up|Neutral-grip Pull-up|Wide-grip Pull-up");
 family("Vertical pull","Back","Bodyweight","pullup","back:5 biceps:4 forearms:3","lats:5 biLong:4 biShort:4 brachialis:4 grip:3","Chin-up");
 family("Vertical pull","Back","Assisted","pullup","back:5 biceps:3 forearms:2","lats:5 biLong:3 biShort:3","Assisted Pull-up|Assisted Chin-up");
-family("Horizontal pull","Back","Cable","row","back:5 biceps:3 shoulders:3 forearms:2","lats:4 trapMiddle:5 rhomboids:5 deltRear:3 brachialis:3 grip:2","Seated Cable Row|Wide-grip Cable Row|Single-arm Cable Row|Chest-supported Cable Row");
+family("Horizontal pull","Back","Cable","row","back:5 biceps:3 shoulders:3 forearms:2","lats:4 teresMajor:3 trapMiddle:5 rhomboids:5 deltRear:3 biLong:3 biShort:3 brachialis:3 grip:2","Seated Cable Row|Wide-grip Cable Row|Single-arm Cable Row|Chest-supported Cable Row");
 family("Horizontal pull","Back","Barbell","bentrow","back:5 biceps:3 shoulders:3 forearms:3 core:2 hamstrings:1","lats:4 trapMiddle:5 rhomboids:5 erectors:3 deltRear:3 grip:3","Bent-over Row (Barbell)|Pendlay Row|Underhand Barbell Row|T-bar Row");
 family("Horizontal pull","Back","Dumbbell","bentrow","back:5 biceps:3 shoulders:3 forearms:2","lats:5 trapMiddle:4 rhomboids:4 deltRear:3 grip:2","One-arm Dumbbell Row|Chest-supported Dumbbell Row|Incline Dumbbell Row");
-family("Horizontal pull","Back","Machine","row","back:5 biceps:3 shoulders:3","lats:4 trapMiddle:5 rhomboids:5 deltRear:3","Machine Row|Chest-supported Machine Row|High Row (Machine)");
+family("Horizontal pull","Back","Machine","row","back:5 biceps:3 shoulders:3","lats:4 teresMajor:3 trapMiddle:5 rhomboids:5 deltRear:3 biLong:3 biShort:3 brachialis:3","Machine Row|Chest-supported Machine Row|High Row (Machine)");
 family("Horizontal pull","Back","Bodyweight","row","back:5 biceps:3 shoulders:3 core:2","lats:4 trapMiddle:5 rhomboids:5 deltRear:3","Inverted Row|TRX Row");
 family("Shoulder extension","Back","Cable","pulldown","back:5 core:1 triceps:2","lats:5 triLong:2","Straight-arm Pulldown|Cable Pullover");
 family("Shoulder extension","Back","Dumbbell","bench","back:4 chest:3 triceps:2","lats:4 pecStern:3 triLong:2","Dumbbell Pullover");
@@ -135,7 +135,7 @@ family("Combined pull","Full body","Other","overhead","back:4 core:4 shoulders:3
 for(const e of OLYMPIC_LIFTS)family(e.pattern,"Olympic weightlifting","Barbell",e.pose,e.roles,e.heads,e.name);
 export const MUSCLE_EXERCISES=Object.freeze(catalog);
 // Only explicit aliases, no substring guesses for a personal exercise.
-for(const [alias,name] of [...OLYMPIC_ALIASES,["deadlift","Deadlift (Barbell)"],["rdl","Romanian Deadlift"],["bench press","Bench Press (Barbell)"],["squat","Squat (Barbell)"],["lat pull down","Lat Pulldown"],["pull up","Pull-up"],["push up","Push-up"],["cable flye","Cable Fly"],["leg curls","Leg Curl"],["barbell row","Bent-over Row (Barbell)"]])aliases.set(muscleNameKey(alias),aliases.get(muscleNameKey(name)));
+for(const [alias,name] of [...OLYMPIC_ALIASES,["deadlift","Deadlift (Barbell)"],["rdl","Romanian Deadlift"],["bench press","Bench Press (Barbell)"],["squat","Squat (Barbell)"],["lat pull down","Lat Pulldown"],["pull up","Pull-up"],["push up","Push-up"],["cable flye","Cable Fly"],["leg curls","Leg Curl"],["barbell row","Bent-over Row (Barbell)"],["horizontal row","Machine Row"],["horizontal rows","Machine Row"],["horizontal machine row","Machine Row"],["seated machine row","Machine Row"],["seated row","Seated Cable Row"],["cable row","Seated Cable Row"],["horizontal cable row","Seated Cable Row"],["low row","Seated Cable Row"]])aliases.set(muscleNameKey(alias),aliases.get(muscleNameKey(name)));
 export function validateMuscleEmphasis(value){if(!value||typeof value!=="object"||Array.isArray(value)||!Object.keys(value).length||Object.entries(value).some(([id,n])=>!HEAD_GROUP.has(id)||!Number.isInteger(n)||n<1||n>5))throw Error("Invalid personal muscle emphasis");return value;}
 export const muscleProfile=(name,variant,emphasis)=>{
  const base=aliases.get(muscleNameKey(name))||null,p=variantProfile(base,variant);

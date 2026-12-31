@@ -92,3 +92,10 @@ export async function downloadRenderedPack(signal,progress=()=>{},{url=RENDERED_
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX)throw Error("Anatomy download exceeds size limit");parts.push(value);progress(size,total)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
  return new Blob(parts,{type:"application/gzip"});
 }
+
+// Coverage of the installed render is independent of exercise involvement.
+export function missingActiveRenderedRoles(pack,headBand,regionRoles=null){if(!pack)return [];const allowed=regionRoles?new Set(regionRoles):null,available=new Set(rolesForPack(pack));return FULL_BODY_ROLES.filter(id=>id!=="bone"&&!available.has(id)&&(!allowed||allowed.has(id))&&headBand(id)>0).sort((a,b)=>headBand(b)-headBand(a));}
+// Legacy full-body packs contain one combined skeleton raster. Repaint its upper
+// head region only in the anterior view, after muscle outlines. This is a
+// bounded compositing approximation, not a separate segmented skull mesh.
+export function frontSkullOverlay(view,bone,full){if(!full||view?.id!=="front"||bone?.role!=="bone"||![bone.x,bone.y,bone.w,bone.h].every(Number.isFinite)||bone.w<=0||bone.h<=0)return null;return {x:bone.x,y:bone.y,w:bone.w,h:Math.max(1,Math.round(bone.h*.14))};}
