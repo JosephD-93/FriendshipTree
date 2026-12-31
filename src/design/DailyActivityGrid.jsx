@@ -447,7 +447,7 @@ export default function DailyActivityGrid({day,palette:p,now,events:dayEvents=[]
  <CurrencyCalculator palette={p} zone={day===now.date?Intl.DateTimeFormat().resolvedOptions().timeZone:axis?.stampAt(Math.min(axis.length-1,720))?.zone}/>
  <TravelDataWidget palette={p} day={day}/>
  </div>
- <GrabReceiptImport day={day} compact/><div id={"ft-spending-"+day}><TripExpenses start={day}/></div>
+ <GrabReceiptImport day={day} compact/><div id={"ft-spending-"+day}><TripExpenses start={day} zone={day===now.date?Intl.DateTimeFormat().resolvedOptions().timeZone:axis?.stampAt(Math.min(axis.length-1,720))?.zone}/></div>
  {travelRows.length>0&&now.date===day&&<DeviceZoneSuggestion rows={travelRows} palette={p}/>}
  {travelError&&<small role="alert">Travel records could not be read: {travelError}</small>}
  {evidenceOpen&&evidenceAvailable&&<TravelEvidenceDialog key={day} palette={p} axis={axis} recorded={recordedTravel} inferred={inferredTravel} gps={gpsTravel} onClose={()=>setEvidenceOpen(false)}/>}
