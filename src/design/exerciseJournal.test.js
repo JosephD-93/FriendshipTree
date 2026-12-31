@@ -276,7 +276,7 @@ test("compact gym layout keeps one pinned header and inputs before technique and
  assert.ok(gym.includes("ft-gym-start-time")&&journal.includes("gymHeaderTarget"));
  assert.ok(gym.indexOf('<div className="ft-gym-table">')<gym.indexOf('<PulldownTechnique compact name={e.name}'));
  assert.ok(gym.indexOf('<PulldownTechnique compact name={e.name}')<gym.indexOf('<MuscleSummary profile='));
- assert.ok(gym.includes("setLines(n=>n%3+1)")&&gym.includes("onCollapse={()=>setMuscleOpen(null)}"));
+ assert.ok(gym.includes("setLines(n=>n%3+1)")&&gym.includes("onCollapse={()=>{setFigureOpen(null);setMuscleOpen(null)}}"));
  assert.ok(tech.includes('draft:changeVariant(name,x.draft,x.id,value)')&&tech.includes("ft-technique-square"));
  assert.ok(rendered.indexOf("infoOpen&&<div")<rendered.indexOf("Manage anatomy downloads"));
  for(const file of ["GymWorkout.jsx","ExerciseJournal.jsx","WorkoutDetails.jsx","PulldownTechnique.jsx","TechniqueIcon.jsx","RenderedAnatomyView.jsx"])assert.doesNotThrow(()=>transformSync(read(file),{loader:"jsx"}));
