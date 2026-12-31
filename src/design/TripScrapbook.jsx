@@ -1,4 +1,4 @@
-import {zoneAt,travelDayBoundary} from "./travelTimeModel.js";
+import {zoneAt} from "./travelTimeModel.js";
 import React,{useEffect,useState} from "react";
 import {getDay,getTimelineJourneys,ADVENTURE_EVENT} from "./adventureStorage.js";
 import {journeySegments,JOURNEY_MODES} from "./adventureModel.js";
