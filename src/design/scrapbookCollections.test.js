@@ -4,3 +4,6 @@ test("photos have a single owner, prefer activities and retain ambiguity",()=>{c
 test("collections omit protected entries and preserve distinct dates",()=>{const notes={"2026-12-31":{journal:[{id:"a",kind:"Highlight",rating:5,text:"yes",links:["place:x"]},{id:"b",private:true,text:"no"}]}};const c=memoryCollections(notes);assert.equal(c.All.length,1);assert.equal(c.Places[0].day,"2026-12-31");assert.equal(c.Highlights.length,1);assert.equal(c.Favourites.length,1)});
 test("trip range includes both ends, rejects invalid/oversized dates",()=>{assert.deepEqual(tripDays("2026-12-31","2027-01-02"),["2026-12-31","2027-01-01","2027-01-02"]);assert.deepEqual(tripDays("2026-02-30","2026-03-04"),[]);assert.deepEqual(tripDays("2026-01-01","2026-12-31"),[])});
 test("pinned tools first, then frequent and recent tools, invalid ids ignored",()=>{assert.deepEqual(rankDailyTools(["a","b","c","d"],["c","x"],{b:{count:4},d:{count:4,last:5}},3),["c","d","b"])});
+
+import {profilePhotoLoadDelay} from "./scrapbookCollections.js";
+test("default photo delay remains one minute; map/manual and startup are optional",()=>{assert.equal(profilePhotoLoadDelay(null),60000);assert.equal(profilePhotoLoadDelay("deferred"),60000);assert.equal(profilePhotoLoadDelay("map"),null);assert.equal(profilePhotoLoadDelay("startup"),0)});

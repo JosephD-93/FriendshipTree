@@ -18,3 +18,5 @@ export const PROFILE_PHOTO_LOAD_EVENT="ft-load-profile-photos";
 export const PROFILE_PHOTO_POLICY="ft_profile_photo_load_policy_v1";
 export const DAILY_TOOL_KEY="ft_daily_toolkit_v1";
 export function rankDailyTools(ids,pinned,usage,limit=5){const valid=[...new Set(ids)],pins=[...new Set(pinned)].filter(id=>valid.includes(id));const recent=valid.filter(id=>!pins.includes(id)).sort((a,b)=>(usage[b]?.count||0)-(usage[a]?.count||0)||(usage[b]?.last||0)-(usage[a]?.last||0));return [...pins,...recent].slice(0,Math.max(limit,pins.length))}
+
+export function profilePhotoLoadDelay(policy){return policy==="map"?null:policy==="startup"?0:60000;}
