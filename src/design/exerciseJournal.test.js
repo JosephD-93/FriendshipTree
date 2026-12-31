@@ -131,7 +131,7 @@ test("detailed muscle drawings use known fibres and shape-following selection; e
  assert.ok(jsx.includes('clipPath=')&&jsx.includes('className="ft-muscle-selection" d={d}'));
  assert.ok(css.includes('outline:none!important;-webkit-tap-highlight-color:transparent'));
  assert.ok(jsx.includes('Muscle involvement*')&&!jsx.includes('Estimated involvement'));
- assert.ok(gym.includes('onCollapse={()=>setMuscleOpen(null)}'));
+ assert.ok(gym.includes('onCollapse={()=>{setFigureOpen(null);setMuscleOpen(null)}}'));
  assert.ok(technique.includes('details.current.open=false'));
  for(const source of [jsx,gym,technique])assert.doesNotThrow(()=>transformSync(source,{loader:"jsx"}));
 });
@@ -277,7 +277,7 @@ test("compact gym layout keeps one pinned header and inputs before technique and
  assert.ok(gym.indexOf('<div className="ft-gym-table">')<gym.indexOf('<PulldownTechnique compact name={e.name}'));
  assert.ok(gym.indexOf('<PulldownTechnique compact name={e.name}')<gym.indexOf('<MuscleSummary profile='));
  assert.ok(gym.includes("setLines(n=>n%3+1)")&&gym.includes("onCollapse={()=>setMuscleOpen(null)}"));
- assert.ok(tech.includes('changeVariant(name,v,id,next[0])')&&tech.includes("ft-technique-square"));
+ assert.ok(tech.includes('draft:changeVariant(name,x.draft,x.id,value)')&&tech.includes("ft-technique-square"));
  assert.ok(rendered.indexOf("infoOpen&&<div")<rendered.indexOf("Manage anatomy downloads"));
  for(const file of ["GymWorkout.jsx","ExerciseJournal.jsx","WorkoutDetails.jsx","PulldownTechnique.jsx","TechniqueIcon.jsx","RenderedAnatomyView.jsx"])assert.doesNotThrow(()=>transformSync(read(file),{loader:"jsx"}));
 });
