@@ -52,6 +52,7 @@ const familyMap=new Map(Object.entries(names).flatMap(([id,list])=>list.split("|
 export const MOVEMENT_VARIANT_NAMES=Object.values(names).flatMap(n=>n.split("|"));
 familyMap.set("deadlift","hinge");
 familyMap.set("rdl","hinge");
+for(const name of ["horizontal row","horizontal rows","horizontal machine row","seated machine row","seated row","cable row","horizontal cable row","low row"])familyMap.set(name,"row");
 export const movementFamily=name=>familyMap.get(key(name))||null;
 export function movementFields(name){const family=movementFamily(name);if(!family)return [];
  // Do not show cable attachment choices for dumbbell, barbell or bodyweight rows.
