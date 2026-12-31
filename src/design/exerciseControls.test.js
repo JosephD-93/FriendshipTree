@@ -61,7 +61,7 @@ test("gym draft and reopen context survive fresh reads and timer uses saved time
 test("gym inline fields and global minimise control are present",()=>{
  const src=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),details=readFileSync(new URL("WorkoutDetails.jsx",import.meta.url),"utf8"),dock=readFileSync(new URL("ActiveGymDock.jsx",import.meta.url),"utf8");
  assert.match(src,/<CompletedCell record=\{s.actual\} field="kg"/);
- assert.match(src,/<CompletedCell record=\{s.actual\} field="reps"/);
+ assert.match(src,/<CompletedCell record=\{s.actual\} field=\{validHoldSeconds\(s.actual.holdSeconds\)\?"holdSeconds":"reps"\}/);
  assert.doesNotMatch(src,/Edit completed set/);
  assert.match(src,/aria-label="Minimise gym workout" onClick=\{\(\)=>\{setEndConfirm\(false\);onClose\(\)\}\}/);assert.match(src,/createPortal\(headerControls,headerTarget\)/);assert.match(details,/gymHeaderTarget=\{kind==="strength"\?gymHeaderTarget:undefined\}/);assert.match(details,/onGymClose=\{kind==="strength"\?onClose:undefined\}/);assert.match(dock,/Resume gym workout/);
  assert.doesNotThrow(()=>transformSync(dock,{loader:"jsx"}));
