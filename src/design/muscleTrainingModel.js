@@ -29,12 +29,36 @@ export const ROLE_LABELS=["Not mapped","Very low","Low","Moderate","High","Very 
 const parse=s=>Object.fromEntries(s.trim().split(/\s+/).filter(Boolean).map(v=>{const [id,n]=v.split(":");return [id,Number(n)]}));
 const catalog=[],aliases=new Map();
 export const muscleNameKey=n=>String(n||"").trim().toLowerCase().replace(/[\u2010-\u2015]/g,"-").replace(/\s+/g," ");
+// Qualitative anatomy audit: include meaningful assisting and stabilising heads,
+// but do not promote bracing to direct hypertrophy work.
+const groupHeads={chest:["pecClav","pecStern"],back:["erectors"],shoulders:["deltFront"],biceps:["biLong","biShort","brachialis"],triceps:["triLong","triLateral","triMedial"],forearms:["grip"],core:["rectus","oblique","transverse"],glutes:["gluteMax"],quads:["vastLat","vastMed","vastInt"],hamstrings:["bfLong","semiT","semiM"],adductors:["addMagnus"],hipFlexors:["iliopsoas"],calves:["gastMed","gastLat","soleus"],shin:["tibAnt"]};
 function family(pattern,muscle,equipment,pose,roles,heads,names){
  const groups=parse(roles),detail=parse(heads);
+ const add=(ids,n)=>{for(const id of ids.split(" "))if(!detail[id])detail[id]=n};
+ if(pattern==="Horizontal pull"){
+  add("teresMajor trapLower biLong biShort brachialis brachioradialis",2);
+  add("infra teresMinor grip",1);
+  if(equipment==="Barbell"){add("gluteMax bfLong semiT semiM vastLat vastMed vastInt rectus oblique transverse multifidus",1);}
+  if(equipment==="Bodyweight"){add("rectus oblique transverse gluteMax",1);}
+ }
+ if(pattern==="Vertical pull"){add("teresMajor biLong biShort brachialis brachioradialis trapLower",2);add("grip infra teresMinor",1);}
+ if(pattern==="Horizontal push"||pattern==="Vertical push"){add("triLong triLateral triMedial",3);add("deltFront",2);if(pattern==="Vertical push")add("trapUpper trapLower serratus",2);if(pose==="pushup")add("rectus oblique transverse gluteMax",1);}
+ if(pattern==="Squat"||pattern==="Lunge"){add("addMagnus",2);if(equipment!=="Machine"){add("rectus oblique transverse erectors soleus gastMed gastLat",1);add("gluteMed",2);}}
+ if(pattern==="Hip hinge"){add("rectus oblique transverse",1);if(equipment==="Barbell"||equipment==="Dumbbell")add("grip",2);}
+ if(pattern==="Shoulder abduction"){add("trapUpper serratus",2);}
+ if(pattern==="Elbow flexion"){add("brachioradialis",2);add("grip",1);}
+ // Fill omitted individual heads for explicitly listed broad roles, conservatively.
+ for(const [group,n] of Object.entries(groups))if(!Object.keys(detail).some(id=>HEAD_GROUP.get(id)===group))for(const id of groupHeads[group]||[])detail[id]=Math.min(n,3);
  for(const [id,n] of Object.entries(detail)){const group=HEAD_GROUP.get(id);if(!group)throw Error("Unknown muscle "+id);groups[group]=Math.max(groups[group]||0,n)}
  for(const [id,n] of Object.entries(groups))if(!GROUP_BY_ID.has(id)||!Number.isInteger(n)||n<1||n>5)throw Error("Invalid group role "+id);
  for(const name of names.split("|")){
-  const entry={name,muscle,equipment,pose,pattern,roles:groups,detail,loadType:equipment==="Bodyweight"?"bodyweight":equipment==="Assisted"?"assisted":"external"};
+  const individual={...detail},individualGroups={...groups};
+  if(pattern==="Horizontal pull"&&equipment==="Dumbbell"&&/One-arm Dumbbell Row/i.test(name)){
+   for(const id of ["erectors","multifidus","rectus","oblique","transverse","gluteMax","bfLong","semiT","semiM"])individual[id]=1;
+  }
+  if(name==="Bent-over Rear Delt Raise"){for(const id of ["erectors","multifidus","gluteMax","bfLong","semiT","semiM","rectus","oblique","transverse"])individual[id]=1;}
+  for(const [id,n] of Object.entries(individual)){const group=HEAD_GROUP.get(id);individualGroups[group]=Math.max(individualGroups[group]||0,n);}
+  const entry={name,muscle,equipment,pose,pattern,roles:individualGroups,detail:individual,loadType:equipment==="Bodyweight"?"bodyweight":equipment==="Assisted"?"assisted":"external"};
   const key=muscleNameKey(name);if(aliases.has(key))throw Error("Duplicate muscle exercise "+name);catalog.push(entry);aliases.set(key,entry);
  }
 }
