@@ -60,6 +60,19 @@ public class WalletEvidencePlugin extends Plugin {
             }catch(Exception e){call.reject("Could not clear Wallet evidence");}
         }
     }
+    @PluginMethod public void monzoStatus(PluginCall call){
+        synchronized(MonzoPaymentEvidence.LOCK){try{
+            JSONObject state=MonzoPaymentEvidence.read(getContext());JSONArray rows=MonzoPaymentEvidence.prune(state.optJSONArray("records"),System.currentTimeMillis());
+            if(state.optJSONArray("records")!=null&&rows.length()!=state.optJSONArray("records").length()){state.put("records",rows);MonzoPaymentEvidence.write(getContext(),state);}
+            JSObject result=new JSObject();result.put("enabled",state.optBoolean("enabled",false));result.put("permission",permitted());result.put("connected",WalletEvidenceService.connected);result.put("records",rows);result.put("lastSeen",state.optLong("lastSeen",0));result.put("skipped",state.optInt("skipped",0));call.resolve(result);
+        }catch(Exception e){call.reject("Could not read Monzo payment evidence");}}
+    }
+    @PluginMethod public void monzoEnabled(PluginCall call){
+        synchronized(MonzoPaymentEvidence.LOCK){try{JSONObject state=MonzoPaymentEvidence.read(getContext());state.put("enabled",Boolean.TRUE.equals(call.getBoolean("enabled",false)));MonzoPaymentEvidence.write(getContext(),state);call.resolve();}catch(Exception e){call.reject("Could not change Monzo evidence preference");}}
+    }
+    @PluginMethod public void monzoClear(PluginCall call){
+        synchronized(MonzoPaymentEvidence.LOCK){try{JSONObject old=MonzoPaymentEvidence.read(getContext());MonzoPaymentEvidence.write(getContext(),new JSONObject().put("enabled",old.optBoolean("enabled",false)));call.resolve();}catch(Exception e){call.reject("Could not clear Monzo evidence");}}
+    }
     private void diagnosticResult(PluginCall call){
         try{if(!permitted()||!WalletEvidenceService.connected)SocialNotificationDiagnostic.stop(true);
             JSObject r=JSObject.fromJSONObject(SocialNotificationDiagnostic.status());

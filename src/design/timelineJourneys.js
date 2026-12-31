@@ -1,7 +1,7 @@
 import {calendarDateKey} from "./calendarWeek.js";
 import {parseCoords} from "./locationHistory.js";
 import {JOURNEY_MODES} from "./adventureModel.js";
-const modes={walking:"walking",on_foot:"walking",running:"running",cycling:"cycling",on_bicycle:"cycling",in_passenger_vehicle:"vehicle",in_vehicle:"vehicle",driving:"vehicle",in_bus:"bus",in_train:"train",in_rail_vehicle:"train",in_subway:"train",in_tram:"train",motorcycling:"vehicle",in_motorcycle:"vehicle"};
+const modes={walking:"walking",on_foot:"walking",running:"running",cycling:"cycling",on_bicycle:"cycling",in_passenger_vehicle:"vehicle",in_vehicle:"vehicle",driving:"vehicle",in_bus:"bus",in_train:"train",in_rail_vehicle:"train",in_subway:"train",in_tram:"train",motorcycling:"scooter",in_motorcycle:"scooter",in_motorbike:"scooter"};
 const normal=s=>String(s||"").toLowerCase().trim().replace(/[\s-]+/g,"_");
 const date=v=>typeof v==="string"&&/^\d{13}$/.test(v)?Number(v):typeof v==="number"?v:Date.parse(v);
 const point=v=>{if(!v)return null;const p=parseCoords(v.latLng||v.point||v);if(p)return p;const lat=v.latitudeE7/1e7,lng=v.longitudeE7/1e7;return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null};
@@ -31,12 +31,13 @@ export function importTimelineJourneys(raw,now=Date.now()){
 }
 const overlap=(a,b)=>Math.max(0,Math.min(a.end,b.end)-Math.max(a.start,b.start));
 export function applyTimelineJourneys(day,gps=[],imported=[],stays=[],points=[]){
- const rows=imported.filter(r=>r.day===day&&r.source==="google-maps-timeline"&&Object.hasOwn(JOURNEY_MODES,r.mode)&&r.end>r.start&&r.start>=0&&r.end<=1440);
+ const rows=imported.filter(r=>r.day===day&&["google-maps-timeline","grab-receipt"].includes(r.source)&&Object.hasOwn(JOURNEY_MODES,r.mode)&&r.end>r.start&&r.start>=0&&r.end<=1440);
  let result=gps.slice();
  for(const row of rows){
   // Do not overwrite confirmed stays, competing imported modes or explicit
   // journey corrections. Uncertain overlapping stays remain available for review.
-  if(stays.some(s=>overlap(s,row)>0)||rows.some(r=>r.id!==row.id&&overlap(r,row)>0))continue;
+  if(stays.some(s=>overlap(s,row)>0)||rows.some(r=>r.id!==row.id&&overlap(r,row)>0&&!(row.source==="grab-receipt"&&r.source==="google-maps-timeline")&&!(row.source==="google-maps-timeline"&&r.source==="grab-receipt")))continue;
+  if(row.source==="google-maps-timeline"&&rows.some(r=>r.source==="grab-receipt"&&overlap(r,row)>0))continue;
   const matches=result.filter(j=>overlap(j,row)>0);
   if(matches.some(j=>j.corrected||j.start<row.start||j.end>row.end))continue;
   const observed=points.filter(p=>Number.isFinite(p.t)&&p.t>=row.startMs&&p.t<=row.endMs);
