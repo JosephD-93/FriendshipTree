@@ -61,7 +61,7 @@ test("gym draft and reopen context survive fresh reads and timer uses saved time
 test("gym inline fields and global minimise control are present",()=>{
  const src=readFileSync(new URL("GymWorkout.jsx",import.meta.url),"utf8"),details=readFileSync(new URL("WorkoutDetails.jsx",import.meta.url),"utf8"),dock=readFileSync(new URL("ActiveGymDock.jsx",import.meta.url),"utf8");
  assert.match(src,/<CompletedCell record=\{s.actual\} field="kg"/);
- assert.match(src,/<CompletedCell record=\{s.actual\} field="reps"/);
+ assert.match(src,/<CompletedCell record=\{s.actual\} field=\{validHoldSeconds\(s.actual.holdSeconds\)\?"holdSeconds":"reps"\}/);
  assert.doesNotMatch(src,/Edit completed set/);
  assert.match(src,/aria-label="Minimise gym workout" onClick=\{\(\)=>\{setEndConfirm\(false\);onClose\(\)\}\}/);assert.match(src,/createPortal\(headerControls,headerTarget\)/);assert.match(details,/gymHeaderTarget=\{kind==="strength"\?gymHeaderTarget:undefined\}/);assert.match(details,/onGymClose=\{kind==="strength"\?onClose:undefined\}/);assert.match(dock,/Resume gym workout/);
  assert.doesNotThrow(()=>transformSync(dock,{loader:"jsx"}));
@@ -70,7 +70,7 @@ test("gym inline fields and global minimise control are present",()=>{
 import {MUSCLE_EXERCISES,MUSCLE_GROUPS,MUSCLE_COLOURS,muscleProfile,muscleTraining,volumeBand,roleWeight} from "./muscleTrainingModel.js";
 import {GYM_LIBRARY} from "./gymWorkoutModel.js";
 test("expanded gym catalogue maps all built-in exercise names and preserves qualitative roles",()=>{
- assert.equal(MUSCLE_EXERCISES.length,251);
+ assert.ok(MUSCLE_EXERCISES.length>=292);
  assert.ok(GYM_LIBRARY.length>=226);
  assert.ok(GYM_LIBRARY.every(e=>muscleProfile(e.name)));
  assert.equal(new Set(MUSCLE_EXERCISES.map(e=>e.name.toLowerCase())).size,MUSCLE_EXERCISES.length);

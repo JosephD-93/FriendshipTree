@@ -52,6 +52,9 @@ const familyMap=new Map(Object.entries(names).flatMap(([id,list])=>list.split("|
 export const MOVEMENT_VARIANT_NAMES=Object.values(names).flatMap(n=>n.split("|"));
 familyMap.set("deadlift","hinge");
 familyMap.set("rdl","hinge");
+for(const name of ["horizontal row","horizontal rows","horizontal machine row","seated machine row","seated row","cable row","horizontal cable row","low row"])familyMap.set(name,"row");
+for(const name of ["ring row","feet-elevated inverted row","archer inverted row","australian pull up","australian pull-up","australian rows","bodyweight row"])familyMap.set(name,"row");
+for(const name of ["archer pull-up","chest-to-bar pull-up","commando pull-up","ring pull-up","l-sit pull-up","one-arm pull-up","pull ups","pull-ups","chin ups","chin-ups"])familyMap.set(name,"pullup");
 export const movementFamily=name=>familyMap.get(key(name))||null;
 export function movementFields(name){const family=movementFamily(name);if(!family)return [];
  // Do not show cable attachment choices for dumbbell, barbell or bodyweight rows.
@@ -82,7 +85,7 @@ export function applyMovementVariant(p,v){
  const up=(id,baseline=1)=>{detail[id]=Math.min(5,Math.max(baseline,(detail[id]||0)+1))};
  const down=id=>{if(detail[id]>1)detail[id]--};
  const say=(s)=>changes.push(s);
- if(f==="row"){if(v.elbows==="flared"||v.path==="chest"){up("deltRear",3);up("trapMiddle",3);say("Higher pull / flared elbows may bias horizontal shoulder abduction and scapular retraction.");}if(v.elbows==="tucked"&&v.path!=="chest"){up("lats",4);up("teresMajor",2);say("Tucked elbows and a lower path may favour shoulder extension.");}if(v.support==="chest"||v.support==="hand"){down("erectors");say("External support may reduce trunk extensor demand.");}}
+ if(f==="row"){if(v.elbows==="flared"||v.path==="chest"){up("deltRear",3);up("trapMiddle",3);say("Higher pull / flared elbows may bias horizontal shoulder abduction and scapular retraction.");}if(v.elbows==="tucked"&&v.path!=="chest"){up("lats",4);up("teresMajor",2);say("Tucked elbows and a lower path may favour shoulder extension.");}if(v.support==="chest"||v.support==="hand"){down("erectors");if(v.support==="chest"){for(const id of ["gluteMax","bfLong","semiT","semiM","vastLat","vastMed","vastInt","multifidus","rectus","oblique","transverse"])if(detail[id]===1)delete detail[id];for(const group of ["glutes","hamstrings","quads","core"])if(roles[group]===1)delete roles[group];}say("External support may reduce trunk and lower-body stabilisation.");}}
  if(f==="pullup"){if(v.grip==="supinated"){up("biLong",3);up("biShort",3);say("Underhand grip may increase elbow-flexor contribution.");}if(v.posture==="hollow"){up("rectus",2);say("Hollow posture may increase abdominal bracing.");}if(v.posture==="arched"&&v.path==="chest"){up("trapMiddle",2);up("rhomboids",2);say("Chest-to-bar with an arched torso may increase scapular retraction.");}}
  if(f==="press"){if(v.angle==="incline"||v.angle==="low"){up("pecClav",4);up("deltFront",3);down("pecStern");say("Incline changes the pressing angle and may increase clavicular pectoral / anterior shoulder contribution.");}if(v.angle==="decline"){up("pecStern",4);down("deltFront");say("Decline changes the shoulder angle; sternocostal contribution may be relatively greater.");}if(v.width==="narrow"){up("triLateral",3);up("triMedial",3);say("Narrower grip may increase elbow-extension demand; findings vary with load and technique.");}}
  if(f==="overhead"){if(v.support==="standing"){up("rectus",2);say("Standing requires more unsupported trunk stabilisation.");}if(v.path==="forward"){up("pecClav",2);say("An angled press changes shoulder flexion mechanics.");}}
