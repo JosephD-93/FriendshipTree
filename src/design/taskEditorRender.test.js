@@ -41,3 +41,5 @@ test("compact daily reflection controls render only their titles, without second
 });
 
 test("existing non-shopping task editor uses the shared activity sheet and collapsible detail controls",()=>{const source=require("node:fs").readFileSync(new URL("./TaskOrganiser.jsx",import.meta.url),"utf8");assert.match(source,/className="ft-event-sheet" role="dialog" aria-label="Task details"/);assert.match(source,/aria-label="Choose task dates"/);assert.match(source,/aria-label="Life categories"/);assert.match(source,/templateOpen&&<TaskTemplateFields/);});
+
+test("task cards have one sorting grip and no redundant side icon",()=>{const source=require("node:fs").readFileSync(new URL("./TaskOrganiser.jsx",import.meta.url),"utf8");const row=source.slice(source.indexOf("function TaskRow("),source.indexOf("export default function TaskOrganiser"));assert.match(row,/<TaskDragHandle/);assert.match(row,/ft-task-check/);assert.doesNotMatch(row,/ft-task-handle/);});
