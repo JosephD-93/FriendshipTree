@@ -1,0 +1,8 @@
+// Static positions have a time measurement, not a fictional repetition count.
+const key=n=>String(n||"").trim().toLowerCase().replace(/[\u2010-\u2015]/g,"-").replace(/\s+/g," ");
+const names=["Plank","Side Plank","Copenhagen Plank","Wall Sit","Dead Hang","Towel Hang","Hollow Hold","Hollow Body Hold","L-sit","Tuck L-sit","V-sit","Front Lever","Tuck Front Lever","Advanced Tuck Front Lever","Straddle Front Lever","Back Lever","Tuck Back Lever","Planche","Tuck Planche","Advanced Tuck Planche","Straddle Planche","Handstand","Wall Handstand","Frog Stand","Flexed-arm Hang","Support Hold","Ring Support Hold","Glute Bridge Hold","Arch Hold","Reverse Plank"];
+export const TIMED_HOLD_NAMES=Object.freeze(names);
+const known=new Set(names.map(key));export const isTimedHold=name=>known.has(key(name))||known.has(key(name).replace(/ hold$/,""))||known.has(key(name).replace(/^(l|v) sit$/,"$1-sit"));
+export const validHoldSeconds=n=>Number.isInteger(n)&&n>=1&&n<=3600;
+export const elapsedHoldSeconds=(start,now)=>Number.isFinite(start)&&start>0&&Number.isFinite(now)&&now>=start?Math.min(3600,Math.floor((now-start)/1000)):0;
+export function holdHistory(rows,name,loadType="bodyweight"){const days=new Map();for(const r of rows){if(r.type!=="strength"||key(r.name)!==key(name)||r.loadType!==loadType||!validHoldSeconds(r.holdSeconds)||r.setType==="warmup"||r.setType==="technique")continue;days.set(r.day,Math.max(days.get(r.day)||0,r.holdSeconds))}return [...days].sort(([a],[b])=>a.localeCompare(b)).map(([day,seconds])=>({day,seconds}));}

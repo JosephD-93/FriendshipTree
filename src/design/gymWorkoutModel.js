@@ -1,3 +1,4 @@
+import {isTimedHold,validHoldSeconds} from "./calisthenicsModel.js";
 import {preferredPreset,techniqueSnapshot} from "./personalExercisePresets.js";
 import {normalizeVariant,variantKey} from "./exerciseVariants.js";
 import {replaceSetEffort,effortFields} from "./setEffortModel.js";
@@ -16,18 +17,19 @@ const LEGACY_GYM_LIBRARY=library.map(([name,muscle,equipment,pose])=>({name,musc
 export const GYM_LIBRARY=[...new Map([...MUSCLE_EXERCISES,...LEGACY_GYM_LIBRARY].map(e=>[gymNameKey(e.name),e])).values()];
 export function gymLibrary(rows){const found=new Map(GYM_LIBRARY.map(e=>[gymNameKey(e.name),e]));for(const r of rows.filter(r=>r.type==="strength").slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt))){const k=gymNameKey(r.name);if(!found.has(k))found.set(k,{name:r.name,muscle:"Personal",equipment:r.loadType==="bodyweight"?"Bodyweight":r.loadType==="assisted"?"Assisted":"Other",loadType:r.loadType,pose:"custom"});}return [...found.values()].sort((a,b)=>a.name.localeCompare(b.name));}
 export function lastGymSets(rows,name,before,variant,matchTechnique=false){const matching=rows.filter(r=>r.type==="strength"&&gymNameKey(r.name)===gymNameKey(name)&&r.startMs<before&&(!matchTechnique||variantKey(name,r.variant)===variantKey(name,variant)));if(!matching.length)return [];const latest=Math.max(...matching.map(r=>r.startMs));return matching.filter(r=>r.startMs===latest).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));}
-const form=r=>({loadType:r.loadType,kg:r.kg==null?"":String(r.kg),reps:String(r.reps??""),repMin:r.repMin??"",repMax:r.repMax??""});
-export function makeGymPlanExercise(exercise,rows,w,id=()=>crypto.randomUUID()){const last=lastGymSets(rows,exercise.name,w.startMs),preset=preferredPreset(exercise.name),setup=techniqueSnapshot(preset||last.at(-1)),previous=lastGymSets(rows,exercise.name,w.startMs,setup.variant,true);return {name:exercise.name,restSeconds:120,...setup,sets:(previous.length?previous:[{loadType:exercise.loadType||"external",kg:null,reps:""}]).map((r,i)=>({id:id(),...form(r),previous:previous[i]?{kg:r.kg,reps:r.reps,loadType:r.loadType}:null}))};}
+const form=r=>({loadType:r.loadType,kg:r.kg==null?"":String(r.kg),reps:String(r.reps??""),repMin:r.repMin??"",repMax:r.repMax??"",...(Object.hasOwn(r,"holdSeconds")?{holdSeconds:String(r.holdSeconds??"")}:{})});
+const holdSetup=setup=>{const next={...setup};if(next.variant?.tempo!==undefined){next.variant={...next.variant};delete next.variant.tempo;if(!Object.keys(next.variant).length)delete next.variant;}return next;};
+export function makeGymPlanExercise(exercise,rows,w,id=()=>crypto.randomUUID()){if(isTimedHold(exercise.name)){const previous=lastGymSets(rows.filter(r=>validHoldSeconds(r.holdSeconds)),exercise.name,w.startMs),setup=holdSetup(techniqueSnapshot(preferredPreset(exercise.name)||previous.at(-1)));return {name:exercise.name,restSeconds:120,...setup,sets:(previous.length?previous:[{loadType:"bodyweight",kg:null}]).map(r=>({id:id(),loadType:r.loadType,kg:r.kg==null?"":String(r.kg),holdSeconds:"",previous:validHoldSeconds(r.holdSeconds)?{holdSeconds:r.holdSeconds,loadType:r.loadType,kg:r.kg}:null}))};}const last=lastGymSets(rows,exercise.name,w.startMs),preset=preferredPreset(exercise.name),setup=techniqueSnapshot(preset||last.at(-1)),previous=lastGymSets(rows,exercise.name,w.startMs,setup.variant,true);return {name:exercise.name,restSeconds:120,...setup,sets:(previous.length?previous:[{loadType:exercise.loadType||"external",kg:null,reps:""}]).map((r,i)=>({id:id(),...form(r),previous:previous[i]?{kg:r.kg,reps:r.reps,loadType:r.loadType}:null}))};}
 export function mergePlanExercises(plan,chosen,rows,w,id){const keys=new Set(plan.map(e=>gymNameKey(e.name)));return [...plan,...chosen.filter(e=>{const k=gymNameKey(e.name);if(!k||keys.has(k))return false;keys.add(k);return true}).map(e=>makeGymPlanExercise(e,rows,w,id))];}
 // Explicit set IDs take priority. Other records (native notification, legacy journal)
 // occupy the first available slot, in chronological order. Neither is written here.
 export function reconcileGymSets(exercise,current){const actual=current.filter(r=>r.type==="strength"&&gymNameKey(r.name)===gymNameKey(exercise.name)).slice().sort((a,b)=>a.createdAt.localeCompare(b.createdAt));const assigned=new Map(),ids=new Set(exercise.sets.map(s=>s.id));for(const r of actual)if(ids.has(r.id))assigned.set(r.id,r);const extra=[];for(const r of actual){if(ids.has(r.id))continue;const slot=exercise.sets.find(s=>!assigned.has(s.id));if(slot)assigned.set(slot.id,r);else extra.push(r);}return [...exercise.sets.map(s=>({...s,actual:assigned.get(s.id)||null})),...extra.map(r=>({id:r.id,...form(r),previous:null,actual:r}))];}
 export function nextGymSet(exercise,current){return reconcileGymSets(exercise,current).find(s=>!s.actual)||null;}
-export function gymSetDraft(exercise,set){return {name:exercise.name,loadType:set.loadType,kg:set.kg,reps:set.reps,repMin:set.repMin,repMax:set.repMax,notes:"",...techniqueSnapshot(exercise)};}
+export function gymSetDraft(exercise,set){return isTimedHold(exercise.name)?{name:exercise.name,loadType:set.loadType,kg:set.kg,holdSeconds:set.holdSeconds??"",notes:"",...holdSetup(techniqueSnapshot(exercise))}:{name:exercise.name,loadType:set.loadType,kg:set.kg,reps:set.reps,repMin:set.repMin,repMax:set.repMax,notes:"",...techniqueSnapshot(exercise)};}
 export function makeCompletedGymSet(w,event,exercise,set,now=new Date()){return makeExerciseRow({w,event,draft:{...gymSetDraft(exercise,set),...effortFields(set)},id:set.id,now});}
 export function gymPlanKey(w){return "ft_gym_draft_v1:"+w.id;}
 export function readGymPlan(w,storage=globalThis.localStorage){try{const x=JSON.parse(storage.getItem(gymPlanKey(w))||"null");if(!x||!Array.isArray(x.exercises)||x.exercises.length>100||!x.exercises.every(e=>typeof e.name==="string"&&Array.isArray(e.sets)&&e.sets.length<=200&&e.sets.every(s=>typeof s.id==="string")))return {exercises:[],startedAt:0,finishedAt:0};return x;}catch{return {exercises:[],startedAt:0,finishedAt:0};}}
-export function addGymSet(exercise,actual,id=()=>crypto.randomUUID()){const last=exercise.sets.at(-1)||actual.at(-1)||{loadType:"external",kg:"",reps:""};return {...exercise,sets:[...exercise.sets,{id:id(),...form(last),previous:null}]};}
+export function addGymSet(exercise,actual,id=()=>crypto.randomUUID()){const last=exercise.sets.at(-1)||actual.at(-1)||{loadType:"external",kg:"",reps:""};return {...exercise,sets:[...exercise.sets,{id:id(),...form(last),...(isTimedHold(exercise.name)?{holdSeconds:"",reps:"",repMin:"",repMax:""}:{}),previous:null}]};}
 
 export const ACTIVE_GYM_KEY="ft_active_gym_session_v1",ACTIVE_GYM_EVENT="ft-active-gym-session";
 export function saveGymSession(w,event,plan,storage=globalThis.localStorage){
@@ -56,7 +58,7 @@ export function activeGymTimer(plan,rows,now=Date.now()){
  return {last,elapsed,remaining,target,restPhase,label:remaining>0?"Rest":last?"Since last set":"Workout"};
 }
 export function editCompletedGymField(rows,id,field,value,expected){
- if(!["kg","reps"].includes(field))throw Error("Unsupported set field");
+ if(!["kg","reps","holdSeconds"].includes(field))throw Error("Unsupported set field");
  const prior=rows.find(r=>r.id===id&&r.type==="strength");
  if(!prior)throw Error("Recorded set no longer exists");
  if(prior[field]!==expected)throw Error("Set changed; reopen it before editing");
@@ -105,4 +107,4 @@ export function discardGymSessionRows(rows,w,event,plan){
 }
 
 // An empty editor is not an instruction to erase a planned or completed value.
-export function gymCellReplacement(field,raw){const text=String(raw??"").trim();if(!text||!["kg","reps"].includes(field))return null;const n=Number(text);return Number.isFinite(n)&&(field==="kg"?n>=0&&n<=1000:Number.isInteger(n)&&n>=1&&n<=500)?text:null;}
+export function gymCellReplacement(field,raw){const text=String(raw??"").trim();if(!text||!["kg","reps","holdSeconds"].includes(field))return null;const n=Number(text);return Number.isFinite(n)&&(field==="kg"?n>=0&&n<=1000:Number.isInteger(n)&&n>=1&&n<=(field==="holdSeconds"?3600:500))?text:null;}
