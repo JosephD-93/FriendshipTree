@@ -12,7 +12,7 @@ export function overpassQuery(b){if(!validRegion(b))throw Error("Zoom into a tow
 const good=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
 const siteAmenity=t=>/^(school|college|university|kindergarten)$/.test(t?.amenity||"");
 const areaKind=t=>t?.building&&t.building!=="no"?"building":siteAmenity(t)?"site":t?.amenity==="parking"?"parking":null;
-const shape=(id,points,tags={},kind)=>{const ps=points.filter(good);if(!ps.length)return null;return {id,points:ps,name:String(tags.name||"").slice(0,100),kind:kind||(tags.place?"settlement":tags.highway?"road":tags.waterway?"waterway":tags.railway&&ps.length>1?"railway":tags.natural==="water"&&ps.length>2?"water":ps.length>2&&areaKind(tags)?areaKind(tags):tags.leisure&&ps.length>1?"park":ps.length===1?"poi":"line"),road:tags.highway||"",bounds:{s:Math.min(...ps.map(p=>p.lat)),n:Math.max(...ps.map(p=>p.lat)),w:Math.min(...ps.map(p=>p.lng)),e:Math.max(...ps.map(p=>p.lng))}};};
+const shape=(id,points,tags={},kind)=>{const ps=points.filter(good);if(!ps.length)return null;return {id,points:ps,name:String(tags.name||"").slice(0,100),kind:kind||(tags.place?"settlement":tags.highway?"road":tags.waterway?"waterway":tags.railway&&ps.length>1?"railway":tags.natural==="water"&&ps.length>2?"water":ps.length>2&&areaKind(tags)?areaKind(tags):tags.leisure&&ps.length>1?"park":ps.length===1?"poi":"line"),road:tags.highway||"",...(tags.highway?Object.fromEntries(["oneway","junction","access","motor_vehicle","motorcycle","motorcar"].filter(k=>typeof tags[k]==="string").map(k=>[k,tags[k]])):{}),bounds:{s:Math.min(...ps.map(p=>p.lat)),n:Math.max(...ps.map(p=>p.lat)),w:Math.min(...ps.map(p=>p.lng)),e:Math.max(...ps.map(p=>p.lng))}};};
 export function mapFeatures(raw){
  const out=[];
  if(Array.isArray(raw?.elements)){
@@ -124,7 +124,7 @@ export function measureMapPointers(points){
 }
 
 // Conservative journey estimates from recorded movement, not the mere absence of a stay.
-export const JOURNEY_MODES={walking:"Walking",running:"Running",cycling:"Cycling",car:"Car",bus:"Bus",train:"Train",vehicle:"Vehicle (type uncertain)",unknown:"Travel (type uncertain)"};
+export const JOURNEY_MODES={walking:"Walking",running:"Running",cycling:"Cycling",scooter:"Scooter / motorbike",car:"Car",bus:"Bus",train:"Train",vehicle:"Vehicle (type uncertain)",unknown:"Travel (type uncertain)"};
 function lineDistance(p,a,b){
  const k=Math.cos(p.lat*Math.PI/180),x=(a.lng-p.lng)*k,y=a.lat-p.lat,dx=(b.lng-a.lng)*k,dy=b.lat-a.lat;
  const t=Math.max(0,Math.min(1,-(x*dx+y*dy)/(dx*dx+dy*dy||1)));
@@ -207,13 +207,14 @@ export function estimateJourneys(day,points=[],zones=[],regions=[],places=[],axi
   return [...rest.map(c=>remove.has(c.id)?{id:c.id,mode:c.mode}:c),{id:j.id,mode,...(profile?{profile}:{})}];
  }
  export function applyJourneyCorrections(journeys,corrections=[]){
-  const supported=m=>["walking","running","cycling","car","bus","train"].includes(m);
+  const supported=m=>["walking","running","cycling","scooter","car","bus","train"].includes(m);
   return journeys.map(j=>{
    const exact=corrections.find(c=>c.id===j.id);
    if(exact&&Object.hasOwn(JOURNEY_MODES,exact.mode))return {...j,mode:exact.mode,name:JOURNEY_MODES[exact.mode],corrected:true};
+   if(j.source==="grab-receipt")return j;
    const p=journeyProfile(j);
    if(!p)return j;
-   const compatible=m=>j.mode===m||j.mode==="unknown"||j.mode==="vehicle"&&["car","bus","train"].includes(m);
+   const compatible=m=>j.mode===m||j.mode==="unknown"||j.mode==="vehicle"&&["scooter","car","bus","train"].includes(m);
    const close=(a,b,max)=>Number.isFinite(distanceMetres(a,b))&&distanceMetres(a,b)<=max;
    const ratio=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&a>0&&b>0&&Math.max(a/b,b/a)<=1.5;
    const matches=corrections.filter(c=>{const q=c.profile;return q&&supported(c.mode)&&compatible(c.mode)&&close(p.from,q.from,100)&&close(p.to,q.to,100)&&close(p.middle,q.middle,200)&&ratio(p.distance,q.distance)&&ratio(p.speed,q.speed)&&ratio(p.minutes,q.minutes)});

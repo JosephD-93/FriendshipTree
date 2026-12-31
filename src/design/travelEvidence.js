@@ -33,7 +33,7 @@ export function applyTravelEvidence(day,journeys,workouts=[],intervals=[]){
   const active=candidates.filter(c=>c.mode!=="vehicle");
   const unique=[...new Set(active.map(c=>c.mode))];
   const vehicle=candidates.some(c=>c.mode==="vehicle");
-  if(j.mode==="train"||j.mode==="bus"||unique.length>1||unique.length&&(vehicle||car.eligible)||j.learned&&unique.length&&unique[0]!==j.mode)return j;
+  if(j.source==="grab-receipt"||j.mode==="scooter"||j.mode==="train"||j.mode==="bus"||unique.length>1||unique.length&&(vehicle||car.eligible)||j.learned&&unique.length&&unique[0]!==j.mode)return j;
   if(unique.length===1){const match=active.find(c=>c.mode===unique[0]);return {...j,...match,name:modes[match.mode]};}
   if((vehicle||["vehicle","car","unknown"].includes(j.mode))&&(!j.learned||j.mode==="car")&&car.eligible&&!alternate)return {...j,mode:"car",name:"Car",evidence:car.bookended&&carCoverage<duration*.5?"Car Bluetooth at both ends; inferred continuity through disconnection":"Your car’s Bluetooth connection",carCoverage:car.coverage,carBookended:car.bookended};
   if(vehicle&&["unknown","walking","running","cycling"].includes(j.mode)&&!j.learned)return {...j,mode:"vehicle",name:modes.vehicle,evidence:candidates.find(c=>c.mode==="vehicle")?.evidence||"Activity recognition"};
