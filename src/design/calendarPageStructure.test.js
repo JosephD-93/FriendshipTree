@@ -232,7 +232,7 @@ test("Adventure multi-select exposes journey merge alongside same-location corre
 
 import {WALKING_STEPS,RUNNING_STEPS,journeyArrowLayout} from "./journeyArrowModel.js";
 test("daily journey rail uses shared downward arrows with fixed-size central mode icons",()=>{
- assert.match(dailyGridSource,/<JourneyArrow mode=\{j.mode\} height=\{h\}\/>/);
+ assert.match(dailyGridSource,/<JourneyArrow mode=\{j.mode\} height=\{h\} provider=\{j.provider\}\/>/);
  const css=readFileSync(new URL("./DailyActivityGrid.css",import.meta.url),"utf8"),arrow=readFileSync(new URL("./JourneyArrow.jsx",import.meta.url),"utf8"),arrowCss=readFileSync(new URL("./JourneyArrow.css",import.meta.url),"utf8");
  assert.match(css,/\.ft-daily-location-stay\{border-width:3px/);
  assert.match(arrow,/<JourneyModeIcon mode=\{mode\} size=\{18\}/);

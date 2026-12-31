@@ -187,7 +187,7 @@ test("travel and internal movement use the theme foreground while uncertain stop
  assert.match(daily,/\.ft-daily-internal-movement\{[^}]*background:var\(--location-travel\)/);
 });
 
-test("Journey Tidier and transport picker share the daily journey glyphs",()=>{const viewer=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8"),editor=readFileSync(new URL("./JourneyRecordEditor.jsx",import.meta.url),"utf8");assert.match(viewer,/<JourneyArrow mode=\{m.mode\}\/>/);assert.match(editor,/<JourneyModeIcon mode=\{mode\} size=\{22\}\/>/);assert.doesNotMatch(viewer,/React\.createElement\(journeyIcon/);});
+test("Journey Tidier and transport picker share the daily journey glyphs",()=>{const viewer=readFileSync(new URL("./AdventureViewer.jsx",import.meta.url),"utf8"),editor=readFileSync(new URL("./JourneyRecordEditor.jsx",import.meta.url),"utf8");assert.match(viewer,/<JourneyArrow mode=\{m.mode\} provider=\{m.provider\}\/>/);assert.match(editor,/<JourneyModeIcon mode=\{mode\} size=\{22\}\/>/);assert.doesNotMatch(viewer,/React\.createElement\(journeyIcon/);});
 
 test("full-screen reconstruction keeps original editor and independent scrolling",()=>{
  const read=p=>readFileSync(new URL("./"+p,import.meta.url),"utf8"),viewer=read("AdventureViewer.jsx"),centre=read("DailyReviewCentre.jsx"),timeline=read("ReconstructionTimeline.jsx"),style=read("DailyReviewCentre.css");
