@@ -1,4 +1,5 @@
 import React,{useState,useEffect} from "react";
+import {Star} from "lucide-react";
 import {MUSCLE_GROUPS,MUSCLE_COLOURS,ROLE_LABELS,muscleProfile} from "./muscleTrainingModel.js";
 import {variantKey,variantLabel} from "./exerciseVariants.js";
 import {EXERCISE_PRESET_EVENT,readExercisePresets,presetsFor,saveExercisePreset,preferExercisePreset,deleteExercisePreset,techniqueSnapshot} from "./personalExercisePresets.js";
@@ -25,7 +26,7 @@ export default function ExercisePresetPicker({name,variant,emphasis,onApply,disa
  const presets=presetsFor(name,rows);
  function act(fn){try{setRows(fn());setError("")}catch(e){setError(e.message)}}
  const match=p=>variantKey(name,variant)===variantKey(name,p.variant)&&JSON.stringify(emphasis||{})===JSON.stringify(p.emphasis||{});
- return <details className="ft-personal-emphasis"><summary><b>Favourite setups</b><small>{presets.length} saved</small></summary>
+ return <details className="ft-personal-emphasis"><summary className="ft-gym-favourite-summary"><span className="ft-gym-category is-favourite"><span><Star size={24} fill="currentColor"/></span><small>Favourites</small></span><small>{presets.length} saved</small></summary>
  {presets.map(p=><div className="ft-exercise-preset" key={p.id}><button type="button" className="ft-preset-select" disabled={disabled} onClick={()=>onApply(techniqueSnapshot(p))}><b>{p.label}{match(p)?" · Current":""}</b><small>{variantLabel(p.name,p.variant)}{p.emphasis?" · "+Object.keys(p.emphasis).length+" personal adjustments":""}</small></button><button type="button" aria-label={p.preferred?"Remove default "+p.label:"Make default "+p.label} aria-pressed={p.preferred} onClick={()=>act(()=>preferExercisePreset(p.id))}>{p.preferred?"★":"☆"}</button><button type="button" aria-label={"Remove "+p.label} onClick={()=>setRemove(p.id)}>×</button>{remove===p.id&&<div className="ft-preset-confirm"><small>Delete this saved setup? Completed sets are unchanged.</small><button type="button" onClick={()=>{act(()=>deleteExercisePreset(p.id));setRemove(null)}}>Delete</button><button type="button" onClick={()=>setRemove(null)}>Cancel</button></div>}</div>)}
  <label className="ft-muscle-target">Save current setup<input value={label} maxLength={60} placeholder="e.g. Narrow neutral" onChange={e=>setLabel(e.target.value)}/></label>
  <button type="button" disabled={disabled||!label.trim()||(!variant&&!Object.keys(emphasis||{}).length)} onClick={()=>act(()=>{const next=saveExercisePreset({id:crypto.randomUUID(),name,label,variant,emphasis});setLabel("");return next})}>Save favourite</button>

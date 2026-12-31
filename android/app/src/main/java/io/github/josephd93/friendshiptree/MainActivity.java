@@ -57,6 +57,12 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     }
 
     @Override
+    public void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+    }
+
+    @Override
     public void onStart() {
         super.onStart();
         Log.i(LIFECYCLE_TAG, "onStart");
