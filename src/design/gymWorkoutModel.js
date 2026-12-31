@@ -103,3 +103,6 @@ export function discardGymSessionRows(rows,w,event,plan){
  const remove=new Set(matches.filter(r=>!protectedIds.has(r.id)&&Date.parse(r.createdAt)>=plan.startedAt).map(r=>r.id));
  return rows.filter(r=>!remove.has(r.id));
 }
+
+// An empty editor is not an instruction to erase a planned or completed value.
+export function gymCellReplacement(field,raw){const text=String(raw??"").trim();if(!text||!["kg","reps"].includes(field))return null;const n=Number(text);return Number.isFinite(n)&&(field==="kg"?n>=0&&n<=1000:Number.isInteger(n)&&n>=1&&n<=500)?text:null;}

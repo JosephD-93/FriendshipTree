@@ -6,3 +6,5 @@
 .ft-journey-mode-icon{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:18px;height:18px;max-width:100%;display:block}
 .ft-journey-arrowhead{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:14px;height:10px;max-width:100%;max-height:100%;display:block}
 .ft-journey-arrow.short .ft-journey-stem{display:none}
+
+.ft-journey-grab{position:absolute;left:50%;top:calc(50% + 7px);transform:translateX(-50%);font-size:7px;line-height:9px;font-weight:900;letter-spacing:-.4px;color:#008b48;background:#f0fff5;border-radius:3px;padding:0 1px;white-space:nowrap;z-index:2}

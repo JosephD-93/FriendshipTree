@@ -42,6 +42,7 @@ public class WalletEvidenceService extends NotificationListenerService {
     @Override public void onNotificationPosted(StatusBarNotification sbn){
         // Independently opted-in evidence processors; unsupported packages are ignored.
         if(sbn==null)return;
+        if(MonzoPaymentEvidence.PACKAGE.equals(sbn.getPackageName())){MonzoPaymentEvidence.posted(this,sbn);return;}
         if(!WALLET.equals(sbn.getPackageName())){SocialNotificationDiagnostic.observe(sbn,false);ConversationEvidence.posted(this,sbn);return;}
         long now=System.currentTimeMillis(),t=sbn.getPostTime();
         if(t<=0||t>now||now-t>120000L)return;

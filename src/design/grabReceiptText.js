@@ -1,0 +1,8 @@
+// Extract only explicitly labelled fields from pasted plain-text receipts. Never infer trip times from email/transaction time.
+export function extractGrabText(text,zone="Asia/Ho_Chi_Minh"){
+ const blocks=String(text).trim().split(/\n\s*={3,}\s*\n/);if(!blocks[0]||blocks.length>200)throw Error("Paste up to 200 receipts separated by === lines.");
+ return blocks.map(block=>{const lines=block.split(/\r?\n/),field=(names)=>{for(const l of lines){const i=l.indexOf(":");if(i>=0&&names.includes(l.slice(0,i).trim().toLowerCase()))return l.slice(i+1).trim()}return ""};const id=field(["booking id","booking reference","booking code","mã đặt xe"]),service=field(["service","service type","ride type"])||block.match(/\b(GrabBike|GrabCar|GrabTaxi|JustGrab)\b/i)?.[0]||"";const status=field(["status","ride status"]).toLowerCase();const raw=field(["total","total fare","amount paid","fare"]),match=raw.match(/^(?:VND|₫|đ)\s*([\d,. ]+)$|^([\d,. ]+)\s*(?:VND|₫|đ)$/i);const amount=match?Number((match[1]||match[2]).replace(/[,. ]/g,"")):undefined;const iso=v=>/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)?v:undefined;
+ if(!id||!service)throw Error("Receipt needs an explicit booking reference and service. Use the structured import for unrecognised layouts.");
+ return {bookingId:id,service,zone,status:["completed","cancelled","refunded"].includes(status)?status:"unknown",start:iso(field(["pickup time","pick-up time","actual pickup time"])),end:iso(field(["drop-off time","dropoff time","actual drop-off time"])),paidAt:iso(field(["payment time","paid at"])),from:field(["pickup","pick-up","pickup address","pick-up address"]),to:field(["drop-off","dropoff","drop-off address","destination"]),...(Number.isFinite(amount)?{amount,currency:"VND"}:{})};
+ });
+}

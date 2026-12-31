@@ -157,7 +157,7 @@ family("Trunk stability","Core","Bodyweight","crunch","core:5 back:3 shoulders:3
 family("Combined push","Full body","Barbell","squat","quads:5 glutes:4 shoulders:5 triceps:4 core:3","vastLat:5 vastMed:5 vastInt:5 gluteMax:4 deltFront:5 triLateral:4","Thruster");
 family("Combined pull","Full body","Other","overhead","back:4 core:4 shoulders:3 glutes:3","lats:4 rectus:4 oblique:3","Ball Slam");
 for(const e of OLYMPIC_LIFTS)family(e.pattern,"Olympic weightlifting","Barbell",e.pose,e.roles,e.heads,e.name);
-export const MUSCLE_EXERCISES=Object.freeze(catalog);
+
 // Only explicit aliases, no substring guesses for a personal exercise.
 // Bodyweight progressions: qualitative roles, not measured activation.
 // https://www.acefitness.org/continuing-education/certified/february-2021/7780/how-to-design-body-weight-training-workouts-using-the-ace-integrated-fitness-training-model/
@@ -177,6 +177,7 @@ family("Hip flexion","Core","Bodyweight","crunch","hipFlexors:4 core:5 shoulders
 family("Trunk flexion","Core","Bodyweight","crunch","core:5 hipFlexors:3","rectus:5 oblique:3 iliopsoas:3","Dragon Flag|Hollow Body Rock");
 family("Trunk rotation","Core","Bodyweight","pullup","core:5 hipFlexors:3 forearms:2","oblique:5 internalOblique:5 rectus:4 iliopsoas:3 grip:2","Hanging Windshield Wiper");
 family("Combined push","Full body","Bodyweight","pushup","chest:4 shoulders:3 triceps:3 quads:4 glutes:4 core:2 calves:2","pecStern:4 deltFront:3 triLateral:3 triMedial:3 vastLat:4 vastMed:4 vastInt:4 gluteMax:4 gastMed:2 gastLat:2 soleus:2 rectus:2","Burpee");
+export const MUSCLE_EXERCISES=Object.freeze(catalog);
 for(const [alias,name] of [...OLYMPIC_ALIASES,["deadlift","Deadlift (Barbell)"],["rdl","Romanian Deadlift"],["bench press","Bench Press (Barbell)"],["squat","Squat (Barbell)"],["lat pull down","Lat Pulldown"],["pull up","Pull-up"],["push up","Push-up"],["cable flye","Cable Fly"],["leg curls","Leg Curl"],["barbell row","Bent-over Row (Barbell)"],["horizontal row","Machine Row"],["horizontal rows","Machine Row"],["horizontal machine row","Machine Row"],["seated machine row","Machine Row"],["seated row","Seated Cable Row"],["cable row","Seated Cable Row"],["horizontal cable row","Seated Cable Row"],["low row","Seated Cable Row"],["press up","Push-up"],["press ups","Push-up"],["press-up","Push-up"],["press-ups","Push-up"],["push ups","Push-up"],["pushups","Push-up"],["push-ups","Push-up"],["diamond press up","Diamond Push-up"],["diamond press ups","Diamond Push-up"],["incline press up","Incline Push-up"],["incline press ups","Incline Push-up"],["decline press up","Decline Push-up"],["decline press ups","Decline Push-up"],["australian pull up","Inverted Row"],["australian pull-up","Inverted Row"],["australian rows","Inverted Row"],["bodyweight row","Inverted Row"],["muscle up","Muscle-up"],["muscle ups","Muscle-up"],["pull ups","Pull-up"],["pull-ups","Pull-up"],["chin ups","Chin-up"],["chin-ups","Chin-up"]])aliases.set(muscleNameKey(alias),aliases.get(muscleNameKey(name)));
 export function validateMuscleEmphasis(value){if(!value||typeof value!=="object"||Array.isArray(value)||!Object.keys(value).length||Object.entries(value).some(([id,n])=>!HEAD_GROUP.has(id)||!Number.isInteger(n)||n<1||n>5))throw Error("Invalid personal muscle emphasis");return value;}
 export const muscleProfile=(name,variant,emphasis)=>{
