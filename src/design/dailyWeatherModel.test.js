@@ -101,3 +101,8 @@ test("Weather time uses daylight at the recorded location and marks peak tempera
  assert.equal(weatherTimeColor({...row,reading:{...row.reading,isDay:null}},30),"#ffa13b");
  assert.equal(weatherTimeColor({reading:null},25),"#9299a3");
 });
+
+import {namedWeatherPlace,weatherFreshness,pinnedWeatherSlots,normalizeWeatherPins} from "./dailyWeatherModel.js";
+test("known current location names are retained only for matching coarse coordinates",()=>{assert.equal(namedWeatherPlace({lat:10.01,lng:20.01},[],{city:{lat:10,lng:20,name:"City"}}).name,"City");assert.equal(namedWeatherPlace({lat:11,lng:20},[],{city:{lat:10,lng:20,name:"City"}}).name,"Unnamed area");});
+test("weather freshness is configurable and turns red after 24 hours",()=>{assert.equal(weatherFreshness(start,start+2*H,3),"green");assert.equal(weatherFreshness(start,start+3*H,3),"amber");assert.equal(weatherFreshness(start,start+24*H,3),"red");});
+test("pinned weather uses its own civil day and zone",()=>{const pin={id:"home",name:"Home",lat:53,lng:-2,zone:"Europe/London"};assert.equal(normalizeWeatherPins([pin]).length,1);assert.equal(pinnedWeatherSlots(pin,day)[0].day,day);assert.equal(pinnedWeatherSlots({...pin,zone:"Asia/Ho_Chi_Minh"},day)[0].ms,start-7*H);});
