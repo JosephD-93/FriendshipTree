@@ -138,3 +138,6 @@ test("Launcher mini layouts select correct orientation dimensions and keep amoun
  assert.match(data,/R.layout.travel_data_mini_widget/);assert.equal((mini.match(/<TextView /g)||[]).length,3);assert.match(mini,/orientation="horizontal"/);assert.doesNotMatch(mini,/settings|refresh|range|label/);
  const weather=readFileSync(new URL("./DailyWeather.jsx",import.meta.url),"utf8");parse(weather,{sourceType:"module",plugins:["jsx"]});assert.match(weather,/<Sun size=\{size\} color="#ffe34d"/);assert.match(weather,/<svg[^>]+fill="none"/);assert.match(weather,/<path stroke="#ffffff" d="M5.5 17/);assert.match(weather,/<header[^\n]+Show weather details[^\n]+<\/header>/);
 });
+
+import {currencyAcross} from "./currencyCalculator.js";
+test("three currency conversion uses a single input, cached common-base rates and no invented rate",()=>{const rates={"GBP/VND":{rate:33000},"GBP/USD":{rate:1.25}};assert.equal(currencyAcross(330000,"VND","USD","GBP",rates),12.5);assert.equal(currencyAcross(12.5,"USD","VND","GBP",rates),330000);assert.equal(currencyAcross(10,"GBP","JPY","GBP",rates),null);const storage={getItem:()=>JSON.stringify({base:"GBP",target:"VND",third:"USD"})};assert.equal(readFx(storage).third,"USD")});
