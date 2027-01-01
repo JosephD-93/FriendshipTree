@@ -1,3 +1,4 @@
+import {travelDayBoundary,zonedParts} from "./travelTimeModel.js";
 import {airportForLabel} from "./weatherAirports.js";
 // Local-only location resolution. Never send labels, events, or full GPS history to weather services.
 const H=3600000,D=24*H,finite=Number.isFinite;
@@ -22,6 +23,20 @@ function resolve(label,places,aliases,source){
  const c=alias|| (candidates.length===1?candidates[0]:null);
  return weatherPlace(c,source,alias?.name||c?.name||label);
 }
+export function namedWeatherPlace(v,places=[],aliases={},override,home){
+ const c=weatherCoord(v);if(!c)return null;const same=x=>{const p=weatherCoord(x);return p&&p.lat===c.lat&&p.lng===c.lng;};
+ const known=[override,...Object.values(aliases),...places.filter(p=>p.status==="recognised"),home].filter(x=>same(x)&&typeof x.name==="string"&&x.name.trim()&&!/^\d+[.\s]*$/.test(x.name.trim()));
+ const name=v.name||v.label||known[0]?.name||(same(home)?"Home area":"Unnamed area");
+ return weatherPlace(v,"Current area",name);
+}
+export const weatherFreshness=(at,now=Date.now(),hours=3)=>!finite(at)||at<=0||at>now?"unknown":now-at>=24*H?"red":now-at>=hours*H?"amber":"green";
+export const weatherFreshnessColour=(at,now,hours)=>({green:"#36b96f",amber:"#e6ab37",red:"#e05b57",unknown:"#9299a3"})[weatherFreshness(at,now,hours)];
+export function normalizeWeatherPins(raw){return (Array.isArray(raw)?raw:[]).filter(p=>p&&typeof p.id==="string"&&typeof p.name==="string"&&weatherCoord(p)&&validZone(p.zone)).slice(0,5).map(p=>({...weatherCoord(p),id:p.id,name:p.name.slice(0,120),zone:p.zone}));}
+function validZone(zone){try{if(!zone)return false;new Intl.DateTimeFormat("en",{timeZone:zone});return true}catch{return false}}
+export function pinnedWeatherSlots(pin,day){
+ const next=new Date(Date.parse(day+"T00:00:00Z")+D).toISOString().slice(0,10),a=travelDayBoundary(day,pin.zone),b=travelDayBoundary(next,pin.zone),place=weatherPlace(pin,"Pinned");
+ const out=[];for(let ms=a;ms<b;ms+=H){const stamp=zonedParts(ms,pin.zone);out.push({minute:(ms-a)/60000,ms,time:stamp.time,day:stamp.day,zone:pin.zone,place});}return out;
+}
 function recorded(v,places){
  const p=places.find(p=>matches(p,v.placeId));
  if(v.ambiguous||v.reviewOnly||p?.status==="hidden"||v.status==="hidden")return null;
@@ -44,7 +59,7 @@ export function weatherSlots({day,axis,today,nowMs=Date.now(),stays=[],visits=[]
    const stay=(!axis?stays:[]).filter(v=>v.start<=wall&&v.end>wall).map(v=>recorded(v,places)).filter(Boolean);
    const candidates=stay.length?stay:valid;
    if(candidates.length&&new Set(candidates.map(v=>v.key)).size===1)place=candidates[0];
-   if(!place&&!candidates.length){const gps=points.filter(p=>finite(p.t)&&p.t<=nowMs&&Math.abs(p.t-ms)<=H/2&&weatherCoord(p)).sort((a,b)=>Math.abs(a.t-ms)-Math.abs(b.t-ms))[0];place=weatherPlace(gps,"Recorded GPS","Recorded area");}
+   if(!place&&!candidates.length){const gps=points.filter(p=>finite(p.t)&&p.t<=nowMs&&Math.abs(p.t-ms)<=H/2&&weatherCoord(p)).sort((a,b)=>Math.abs(a.t-ms)-Math.abs(b.t-ms))[0];place=gps?{...namedWeatherPlace(gps,places,aliases,override,home),source:"Recorded GPS"}:null;}
   }
   if(!place&&traveling){slots.push({...result,reason:"In transit"});continue;}
   if(!place&&day>=today){
@@ -54,10 +69,10 @@ export function weatherSlots({day,axis,today,nowMs=Date.now(),stays=[],visits=[]
    const next=rows.find(r=>["flight","train"].includes(r.type)&&r.startMs>ms&&r.startMs-ms<=D);
    const label=event?.placeId||event?.location||active?.location||last?.destination||next?.origin;
    // Recent GPS can override a plan only around the present, never future travel.
-   if(day===today&&Math.abs(ms-nowMs)<=H&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=weatherPlace(current,"Current area","Current area");
-   if(!place&&day===today&&!past&&!event&&!active&&(!last||last.endMs<=nowMs)&&(!next||next.startMs>ms)&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=weatherPlace(current,"Current area (assumed)","Current area");
+   if(day===today&&Math.abs(ms-nowMs)<=H&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=namedWeatherPlace(current,places,aliases,override,home);
+   if(!place&&day===today&&!past&&!event&&!active&&(!last||last.endMs<=nowMs)&&(!next||next.startMs>ms)&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place={...namedWeatherPlace(current,places,aliases,override,home),source:"Current area (assumed)"};
    if(!place&&label){place=resolve(label,places,aliases,event||active?"Planned":"Travel destination (assumed)");const flightEndpoint=!event&&!active&&(last||next)?.type==="flight";if(!place&&flightEndpoint){const airport=airportForLabel(label,airports);place=weatherPlace(airport,"Airport area (assumed)",airport?airport.name+" ("+airport.code+")":null);}if(!place){slots.push({...result,reason:"Choose location",unresolved:String(label)});continue;}}
-   if(!place&&day===today&&!past&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=weatherPlace(current,"Current area (assumed)","Current area");
+   if(!place&&day===today&&!past&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place={...namedWeatherPlace(current,places,aliases,override,home),source:"Current area (assumed)"};
    if(!place&&!past)place=weatherPlace(home,"Home (assumed)","Home area");
   }
   slots.push({...result,place,reason:place?null:result.reason});
@@ -99,7 +114,7 @@ export function weatherCondition(code,isDay){
  if(code>=51&&code<=82)return "rain";
  return "unknown";
 }
-export function readWeatherPrefs(storage){try{const p=JSON.parse(storage.getItem(WEATHER_PREFS)||"{}");return {enabled:p.enabled===true,rail:p.rail===true,animations:p.animations===true,aliases:p.aliases||{},days:p.days||{}};}catch{return {enabled:false,rail:false,animations:false,aliases:{},days:{}};}}
+export function readWeatherPrefs(storage){try{const p=JSON.parse(storage.getItem(WEATHER_PREFS)||"{}");return {enabled:p.enabled===true,rail:p.rail===true,animations:p.animations===true,aliases:p.aliases||{},days:p.days||{},pins:normalizeWeatherPins(p.pins),freshHours:[1,2,3,4,6].includes(p.freshHours)?p.freshHours:3};}catch{return {enabled:false,rail:false,animations:false,aliases:{},days:{},pins:[],freshHours:3};}}
 export function readWeatherCache(storage){try{return JSON.parse(storage.getItem(WEATHER_CACHE)||"{}")||{};}catch{return {};}}
 export function cacheFresh(entry,g,now){return !!g&&!!entry&&finite(entry.at)&&now-entry.at<(g.historical?30*D:H)&&now>=entry.at;}
 export function saveWeatherCache(storage,cache){try{storage.setItem(WEATHER_CACHE,JSON.stringify(Object.fromEntries(Object.entries(cache).sort((a,b)=>b[1].at-a[1].at).slice(0,70))));}catch{}}
