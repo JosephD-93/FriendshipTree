@@ -50,3 +50,5 @@
 .ft-anatomy-info-row{display:flex;justify-content:flex-end}.ft-anatomy-rendered .ft-anatomy-info-circle{display:grid;place-items:center;border:0;background:transparent;padding:4px;min-width:32px;min-height:32px}.ft-anatomy-info-panel{display:grid;gap:7px;padding:8px;border:1px solid var(--swim-grid,currentColor);border-radius:8px}.ft-anatomy-info-panel details>button{display:block;margin:5px 0}.ft-anatomy-source{display:grid;gap:4px}
 
 .ft-technique-tiles{grid-template-columns:repeat(auto-fill,minmax(65px,1fr))}.ft-technique-square{max-width:92px}.ft-technique-tiles>button{max-width:100px}
+
+.ft-anatomy-layer-switch{display:flex;align-items:center;justify-content:flex-end;gap:8px}.ft-muscle-panel .ft-anatomy-layer-square,.ft-fitness-toolkit .ft-anatomy-layer-square{width:38px;height:38px;min-width:38px;flex:0 0 38px;padding:6px;display:grid;place-items:center;border:1px solid var(--swim-grid,currentColor);border-radius:8px;background:transparent;color:inherit}.ft-gym-shared-anatomy{display:grid;gap:8px;min-width:0;scroll-margin-block:16px}
