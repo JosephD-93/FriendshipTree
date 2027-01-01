@@ -26,7 +26,7 @@ function resolve(label,places,aliases,source){
 export function namedWeatherPlace(v,places=[],aliases={},override,home){
  const c=weatherCoord(v);if(!c)return null;const same=x=>{const p=weatherCoord(x);return p&&p.lat===c.lat&&p.lng===c.lng;};
  const known=[override,...Object.values(aliases),...places.filter(p=>p.status==="recognised"),home].filter(x=>same(x)&&typeof x.name==="string"&&x.name.trim()&&!/^\d+[.\s]*$/.test(x.name.trim()));
- const name=v.name||v.label||known[0]?.name||(same(home)?"Home area":"Unnamed area");
+ const name=known[0]?.name||v.name||v.label||(same(home)?"Home area":"Unnamed area");
  return weatherPlace(v,"Current area",name);
 }
 export const weatherFreshness=(at,now=Date.now(),hours=3)=>!finite(at)||at<=0||at>now?"unknown":now-at>=24*H?"red":now-at>=hours*H?"amber":"green";
@@ -69,7 +69,7 @@ export function weatherSlots({day,axis,today,nowMs=Date.now(),stays=[],visits=[]
    const next=rows.find(r=>["flight","train"].includes(r.type)&&r.startMs>ms&&r.startMs-ms<=D);
    const label=event?.placeId||event?.location||active?.location||last?.destination||next?.origin;
    // Recent GPS can override a plan only around the present, never future travel.
-   if(day===today&&Math.abs(ms-nowMs)<=H&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=namedWeatherPlace(current,places,aliases,override,home);
+   if(day===today&&Math.abs(ms-nowMs)<=H&&weatherCoord(current)&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place=namedWeatherPlace(current,places,aliases,override,home);
    if(!place&&day===today&&!past&&!event&&!active&&(!last||last.endMs<=nowMs)&&(!next||next.startMs>ms)&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place={...namedWeatherPlace(current,places,aliases,override,home),source:"Current area (assumed)"};
    if(!place&&label){place=resolve(label,places,aliases,event||active?"Planned":"Travel destination (assumed)");const flightEndpoint=!event&&!active&&(last||next)?.type==="flight";if(!place&&flightEndpoint){const airport=airportForLabel(label,airports);place=weatherPlace(airport,"Airport area (assumed)",airport?airport.name+" ("+airport.code+")":null);}if(!place){slots.push({...result,reason:"Choose location",unresolved:String(label)});continue;}}
    if(!place&&day===today&&!past&&current&&finite(current.t)&&nowMs-current.t<=2*H&&current.t<=nowMs)place={...namedWeatherPlace(current,places,aliases,override,home),source:"Current area (assumed)"};
