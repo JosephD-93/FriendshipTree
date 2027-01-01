@@ -8,7 +8,7 @@ import {RENDERED_PACK_URL,FULL_BODY_PACK_URL,HIGH_RES_PACK_URL,COMPLETE_PACK_URL
 const labels=new Map(MUSCLE_GROUPS.flatMap(([group,,heads])=>heads.map(([id,label])=>[id,{group,label}])));
 const mb=n=>(n/1048576).toFixed(1)+" MB";
 function loadPng(s){return new Promise((ok,fail)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>fail(Error("An anatomical image could not be decoded"));im.src="data:image/png;base64,"+s;});}
-export default function RenderedAnatomyView({headBand,head,selected,onSelect,autoGroup="full"}){
+export default function RenderedAnatomyView({headBand,head,selected,onSelect,autoGroup="full",colours=MUSCLE_COLOURS}){
  const [pack,setPack]=useState(null),[status,setStatus]=useState("loading"),[error,setError]=useState(""),[progress,setProgress]=useState(null),[size,setSize]=useState(0),[oldSize,setOldSize]=useState(0),[angle,setAngle]=useState(()=>selected||autoGroup!=="full"?focusAngle(selected||autoGroup,head,headBand):preferredRenderedView(headBand)),[bones,setBones]=useState(true),[depth,setDepth]=useState("all"),[isolate,setIsolate]=useState(false),[infoOpen,setInfoOpen]=useState(false);
  const focusGroup=selected||autoGroup;
  const [region,setRegion]=useState(focusGroup);
@@ -35,7 +35,7 @@ export default function RenderedAnatomyView({headBand,head,selected,onSelect,aut
   for(const l of layers){
    const level=levels[l.role]||0,bone=l.role==="bone",active=level>0;
    scratch.width=l.w;scratch.height=l.h;const s=scratch.getContext("2d");if(!s)continue;
-   s.drawImage(l.bitmap,0,0);s.globalCompositeOperation="multiply";s.fillStyle=bone?"#c5cdd2":active?MUSCLE_COLOURS[level]||"#e65a61":"#e1e7ed";s.fillRect(0,0,l.w,l.h);s.globalCompositeOperation="destination-in";s.drawImage(l.bitmap,0,0);
+   s.drawImage(l.bitmap,0,0);s.globalCompositeOperation="multiply";s.fillStyle=bone?"#c5cdd2":active?colours[level]||"#e65a61":"#e1e7ed";s.fillRect(0,0,l.w,l.h);s.globalCompositeOperation="destination-in";s.drawImage(l.bitmap,0,0);
    ctx.globalAlpha=bone?.82:active?.96:.20;ctx.drawImage(scratch,l.x,l.y);
    if(!bone){ctx.globalAlpha=active?.38:.90;ctx.drawImage(l.outline,l.x,l.y);}
   }
@@ -44,7 +44,7 @@ export default function RenderedAnatomyView({headBand,head,selected,onSelect,aut
   const bone=layers.find(l=>l.role==="bone"),skull=frontSkullOverlay(view,bone,full);
   if(skull){ctx.globalAlpha=1;ctx.save();ctx.beginPath();ctx.rect(skull.x,skull.y,skull.w,skull.h);ctx.clip();ctx.drawImage(bone.bitmap,bone.x,bone.y);ctx.restore();}
   ctx.globalAlpha=1;ctx.setTransform(1,0,0,1,0,0);
- },[view,images,bones,depth,isolate,head,headInRegion,full,crop.x,crop.y,crop.w,crop.h,JSON.stringify(levels)]);
+ },[view,images,bones,depth,isolate,head,headInRegion,full,crop.x,crop.y,crop.w,crop.h,JSON.stringify(levels),JSON.stringify(colours)]);
  async function install(blob){const p=await installRenderedPack(blob);if(alive.current){setPack(p);setSize(blob.size);setAngle(a=>viewsForPack(p).some(([id])=>id===a)?a:preferredRenderedView(headBand));setStatus("ready");setProgress(null);}}
  async function download(url=FULL_BODY_PACK_URL){if(task.current)return;const ctrl=new AbortController();task.current=ctrl;setError("");setStatus("downloading");try{const b=await downloadRenderedPack(ctrl.signal,(n,total)=>{if(alive.current)setProgress([n,total])},{url});if(!ctrl.signal.aborted)await install(b);}catch(e){if(alive.current){setStatus(pack?"ready":"missing");setError(ctrl.signal.aborted?"Download cancelled.":e.message+". If direct download fails, use the separate file link and import.")}}finally{task.current=null;if(alive.current)setProgress(null)}}
  async function openDownload(e){if(!Capacitor.isNativePlatform())return;e.preventDefault();try{await Browser.open({url:e.currentTarget.href})}catch(err){setError("Could not open browser: "+err.message)}}
@@ -67,7 +67,7 @@ export default function RenderedAnatomyView({headBand,head,selected,onSelect,aut
  <canvas ref={canvas} width={crop.w} height={crop.h} aria-label={"Pre-rendered anatomy "+regionLabel+" "+angle} style={{visibility:images?.id===angle?"visible":"hidden",aspectRatio:crop.w+"/"+crop.h,maxHeight:"min(60vh,480px)",objectFit:"contain"}}/></div>{images?.id!==angle&&<small>Loading angle…</small>}
  <div className="ft-anatomy-material-controls"><label><input type="checkbox" checked={bones} onChange={e=>setBones(e.target.checked)}/> Skeleton</label><label><input type="checkbox" checked={isolate&&!!head&&headInRegion&&roles.includes(head)} disabled={!head||!headInRegion||!roles.includes(head)} onChange={e=>setIsolate(e.target.checked)}/> Isolate muscle</label></div>
  <div className="ft-rendered-navigation">{[["all","All"],["outer","Outer"],["deep","Deep"]].map(([id,label])=><button type="button" key={id} aria-pressed={depth===id} onClick={()=>{setDepth(id);setIsolate(false)}}>{label}</button>)}</div>
- {missingActive.length>0&&<small className="ft-anatomy-source">Not rendered in this pack: {missingActive.map(id=>labels.get(id)?.label||id).join(", ")}. Still included in muscle totals. See anatomy downloads (ⓘ).</small>}{relevant.length?<><small>Involved muscles in this pack</small><div className="ft-rendered-muscles">{relevant.map(id=><button type="button" key={id} aria-pressed={head===id} onClick={()=>choose(id)}><i style={{background:MUSCLE_COLOURS[levels[id]]}}/>{labels.get(id)?.label||id}</button>)}</div></>:<small>No involved muscles are covered by this pack. Use the existing diagrams.</small>}
+ {missingActive.length>0&&<small className="ft-anatomy-source">Not rendered in this pack: {missingActive.map(id=>labels.get(id)?.label||id).join(", ")}. Still included in muscle totals. See anatomy downloads (ⓘ).</small>}{relevant.length?<><small>Involved muscles in this pack</small><div className="ft-rendered-muscles">{relevant.map(id=><button type="button" key={id} aria-pressed={head===id} onClick={()=>choose(id)}><i style={{background:colours[levels[id]]}}/>{labels.get(id)?.label||id}</button>)}</div></>:<small>No involved muscles are covered by this pack. Use the existing diagrams.</small>}
  <details><summary>Inspect other muscles</summary><select aria-label="Select a muscle" value={options.some(o=>o.id===head)?head:""} onChange={e=>choose(e.target.value)}><option value="">Choose muscle</option>{options.map(o=><option value={o.id} key={o.id}>{o.label}</option>)}</select></details>
  </>}
 
