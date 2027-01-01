@@ -1,12 +1,12 @@
 import React,{useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
-import {Settings2,X,Grip,Pin,BookOpen,Image,CalendarPlus,ListChecks,Map,HeartPulse,ShoppingBag,CarFront} from "lucide-react";
+import {Settings2,X,Grip,Pin,BookOpen,Image,CalendarPlus,ListChecks,Map,HeartPulse,ShoppingBag} from "lucide-react";
 import {designVariables} from "./appearance.js";
 import {mapFabBounds,mapFabPosition,snapMapFab} from "./mapFabLayout.js";
 import {rankDailyTools,DAILY_TOOL_KEY,PROFILE_PHOTO_POLICY,PROFILE_PHOTO_LOAD_EVENT} from "./scrapbookCollections.js";
 import "./DailyToolkit.css";
 const read=()=>{try{return JSON.parse(localStorage.getItem(DAILY_TOOL_KEY))||{}}catch{return {}}};
-const icons={journal:BookOpen,activity:CalendarPlus,move:ListChecks,journeys:Map,health:HeartPulse,photos:Image,spending:ShoppingBag,grab:CarFront};
+const icons={journal:BookOpen,activity:CalendarPlus,move:ListChecks,journeys:Map,health:HeartPulse,photos:Image,spending:ShoppingBag};
 export default function DailyToolkit({palette:p,actions=[]}){const [prefs,setPrefs]=useState(read),[open,setOpen]=useState(false),[settings,setSettings]=useState(false),[policy,setPolicy]=useState(()=>localStorage.getItem(PROFILE_PHOTO_POLICY)||"deferred"),[bounds,setBounds]=useState(()=>mapFabBounds(window.innerWidth,window.innerHeight)),[drag,setDrag]=useState(null);const gesture=useRef(null);
  useEffect(()=>{const measure=()=>setBounds(mapFabBounds(window.innerWidth,window.innerHeight,document.querySelector(".ft-bottom-tabs")?.getBoundingClientRect()));measure();window.addEventListener("resize",measure);return()=>window.removeEventListener("resize",measure)},[]);
  useEffect(()=>{try{localStorage.setItem(DAILY_TOOL_KEY,JSON.stringify(prefs))}catch{}},[prefs]);
