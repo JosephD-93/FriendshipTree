@@ -40,3 +40,6 @@ test("muscle growth goals retain individual heads, equipment and circumference t
  assert.equal(normalizeMuscleTargets([g.muscleTargets[0],g.muscleTargets[0]]),null);
  assert.deepEqual(normalizeMuscleTargets(undefined),[]);
 });
+
+import {sessionMuscleHeadDemand} from "./sessionDemandModel.js";
+test("live session anatomy updates when later completed sets are added and drafts do not contribute",()=>{const a={id:"first",type:"strength",name:"Push-up",reps:10,effort:"hard"},b={id:"second",type:"strength",name:"Seated Cable Row",reps:10,effort:"hard"};assert.equal(sessionMuscleDemand([a]).find(g=>g.id==="back").level,0);assert.ok(sessionMuscleDemand([a,b]).find(g=>g.id==="back").level>0);assert.ok(sessionMuscleHeadDemand([a,b]).find(g=>g.id==="lats").level>0);assert.equal(sessionMuscleHeadDemand([a,{...b,reps:""}]).find(g=>g.id==="lats").level,0);});
