@@ -12,7 +12,7 @@ export function validateRate(raw,base,quote,now=Date.now()){
  if(!validCode(base)||!validCode(quote)||raw?.base!==base||raw?.quote!==quote||!number(raw.rate)||!date(raw.date)||Date.parse(raw.date+"T00:00:00Z")>now+86400000)throw Error("Exchange rate unavailable or invalid.");
  return {base,quote,rate:raw.rate,date:raw.date,updated:now};
 }
-export function readFx(storage){try{const d=JSON.parse(storage.getItem(FX_KEY)||"{}");const rates={};for(const r of Object.values(d.rates||{})){try{if(!number(r.updated))continue;const v=validateRate(r,r.base,r.quote,r.updated);rates[pairKey(v.base,v.quote)]=v}catch{}}return {base:validCode(d.base)?d.base:"GBP",target:validCode(d.target)?d.target:null,rates,display:normaliseFxDisplay(d.display)};}catch{return {base:"GBP",target:null,rates:{},display:normaliseFxDisplay()}}}
+export function readFx(storage){try{const d=JSON.parse(storage.getItem(FX_KEY)||"{}");const rates={};for(const r of Object.values(d.rates||{})){try{if(!number(r.updated))continue;const v=validateRate(r,r.base,r.quote,r.updated);rates[pairKey(v.base,v.quote)]=v}catch{}}return {base:validCode(d.base)?d.base:"GBP",target:validCode(d.target)?d.target:null,third:validCode(d.third)?d.third:null,rates,display:normaliseFxDisplay(d.display)};}catch{return {base:"GBP",target:null,third:null,rates:{},display:normaliseFxDisplay()}}}
 export function writeFx(storage,state){const rates=Object.fromEntries(Object.entries(state.rates).sort((a,b)=>b[1].updated-a[1].updated).slice(0,60));storage.setItem(FX_KEY,JSON.stringify({...state,rates}));}
 export function cachedFx(rates,base,quote){if(base===quote)return {base,quote,rate:1,date:null,updated:null};const d=rates[pairKey(base,quote)];const inverse=rates[pairKey(quote,base)];return d&&(!inverse||d.updated>=inverse.updated)?d:inverse?{...inverse,base,quote,rate:1/inverse.rate}:null;}
 export function convertFx(amount,rate,fromLocal=true){return typeof amount==="number"&&Number.isFinite(amount)&&amount>=0&&number(rate)?fromLocal?amount/rate:amount*rate:null}
@@ -91,3 +91,6 @@ export function mutedCurrencyDigit(amount,place){return place<0||(place>0&&Numbe
 
 // A stable example with a round local amount, independent of the user's dial.
 export function compactFxExample(rate){if(!Number.isFinite(rate)||rate<=0)return null;const scale=10**Math.floor(Math.log10(rate));const candidates=[scale/2,scale,scale*2,scale*5,scale*10].filter(n=>n>0);const local=candidates.reduce((a,b)=>Math.abs(Math.log(b/rate))<Math.abs(Math.log(a/rate))?b:a);return {local,home:local/rate};}
+
+// All displayed amounts derive from one edited amount via a common base.
+export function currencyAcross(amount,from,to,base,rates){if(!Number.isFinite(amount)||amount<0)return null;if(from===to)return amount;const a=cachedFx(rates,base,from),b=cachedFx(rates,base,to);return a?.rate>0&&b?.rate>0?amount/a.rate*b.rate:null;}
