@@ -24,7 +24,7 @@ public class TravelNetworkPlugin extends Plugin {
  }
  @PluginMethod public void currencyWidgetRate(PluginCall call){try{call.resolve(new JSObject(TravelCurrencyWidget.snapshot(getContext()).toString()));}catch(Exception e){call.reject("Currency rate unavailable");}}
  @PluginMethod public void syncCurrencyWidget(PluginCall call){
-  try{TravelCurrencyWidget.sync(getContext(),call.getString("base","GBP"),call.getString("target","EUR"),call.getString("rate","0"),call.getLong("updated",0L),call.getString("date",""),call.getString("homeInk","#43bfa5"),call.getString("localInk","#719fdd"));call.resolve();}catch(Exception e){call.reject("Currency widget unavailable");}
+  try{TravelCurrencyWidget.sync(getContext(),call.getString("base","GBP"),call.getString("target","EUR"),call.getString("rate","0"),call.getLong("updated",0L),call.getString("date",""),call.getString("homeInk","#43bfa5"),call.getString("localInk","#719fdd"));TravelCurrencyWidget.syncThird(getContext(),call.getString("third",""),call.getString("thirdRate","0"),call.getLong("thirdUpdated",0L),call.getString("thirdInk","#A4B5C1"));call.resolve();}catch(Exception e){call.reject("Currency widget unavailable");}
  }
  @PluginMethod public void syncUsageWidget(PluginCall call){
   try{TravelDataHomeWidget.sync(getContext(),Boolean.TRUE.equals(call.getBoolean("device",false)),Boolean.TRUE.equals(call.getBoolean("wifi",true)),Boolean.TRUE.equals(call.getBoolean("mobile",true)),Boolean.TRUE.equals(call.getBoolean("tether",false)),call.getDouble("limit",0.0),call.getArray("wakes"));call.resolve();}catch(Exception e){call.reject("Usage widget unavailable");}
