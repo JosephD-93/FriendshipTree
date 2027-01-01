@@ -1,0 +1,33 @@
+import React,{useEffect,useRef,useState} from "react";
+import {Capacitor} from "@capacitor/core";
+import {LocalNotifications} from "@capacitor/local-notifications";
+import {Timer,Play,Square} from "lucide-react";
+import {gestureHaptic} from "./haptics.js";
+import {INTERVAL_MODES,intervalPhases,intervalState,readWorkoutTimer,writeWorkoutTimer,timerNotifications} from "./workoutIntervalModel.js";
+import "./FitnessToolkit.css";
+const android=()=>Capacitor.getPlatform()==="android";
+export async function cancelWorkoutIntervals(workoutId){const r=readWorkoutTimer();if(!r||r.workoutId!==workoutId)return;if(r.alertIds.length&&android())await LocalNotifications.cancel({notifications:r.alertIds.map(id=>({id}))});writeWorkoutTimer(null);}
+const fmt=n=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0");
+const initial={mode:"tabata",work:20,rest:10,roundRest:60,rounds:8,stations:""};
+export default function WorkoutIntervals({workoutId,exercises,disabled=false}){
+ const [draft,setDraft]=useState(()=>({...initial,stations:exercises.slice(0,4).map(e=>e.name).join("\n")})),[run,setRun]=useState(()=>{const r=readWorkoutTimer();return r?.workoutId===workoutId?r:null}),[now,setNow]=useState(Date.now()),[alerts,setAlerts]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState("");const previous=useRef(null),lock=useRef(false);
+ const status=intervalState(run,now),active=status&&!status.done;
+ useEffect(()=>{if(!run)return;const id=setInterval(()=>setNow(Date.now()),200);return()=>clearInterval(id)},[run]);
+ useEffect(()=>{if(!run||!status)return;if(previous.current!==null&&previous.current!==status.index&&!run.alertIds.length&&document.visibilityState==="visible")gestureHaptic("tick");previous.current=status.index;},[run,status?.index]);
+ const field=(name,value)=>setDraft(p=>({...p,[name]:value}));
+ function mode(value){setDraft(p=>({...p,mode:value,...(value==="tabata"?{work:20,rest:10,rounds:8}:value==="hold"?{work:30,rounds:1}:value==="superset"?{work:30,rest:0,roundRest:90,rounds:3,stations:exercises.slice(0,2).map(e=>e.name).join("\n")}:value==="circuit"?{work:30,rest:15,roundRest:60,rounds:3,stations:exercises.slice(0,4).map(e=>e.name).join("\n")}:{work:30,rest:30,rounds:5})}));}
+ async function start(){if(lock.current||disabled)return;lock.current=true;setBusy(true);setMessage("");let next=null;try{const phases=intervalPhases(draft),other=readWorkoutTimer();if(other&&other.workoutId!==workoutId&&!intervalState(other,Date.now())?.done)throw Error("Stop your other workout timer first.");if(other){await cancelWorkoutIntervals(other.workoutId)}
+ let useAlerts=alerts&&android();if(useAlerts){let permission=await LocalNotifications.checkPermissions();if(permission.display!=="granted")permission=await LocalNotifications.requestPermissions();if(permission.display!=="granted"){useAlerts=false;setMessage("Notifications denied. Keep the timer visible for phone cues.");}else{await LocalNotifications.createChannel({id:"ft-workout-timer-alerts",name:"Workout timer alerts",importance:4,vibration:true});const exact=await LocalNotifications.checkExactNotificationSetting?.();if(exact&&exact.exact_alarm!=="granted"){useAlerts=false;setMessage("Exact alarms not enabled. Timer will use on-screen cues only.");}}}
+ const startMs=Date.now()+4000;next={workoutId,startMs,phases,alertIds:[],mode:draft.mode};if(useAlerts){const notifications=timerNotifications(next,1800000000+Math.floor(Math.random()*10000000));next.alertIds=notifications.map(x=>x.id);writeWorkoutTimer(next);try{await LocalNotifications.schedule({notifications});setMessage("Phone alerts scheduled. Enable FriendshipTree notifications in your Fitbit app; watch timing may vary.");}catch(e){await LocalNotifications.cancel({notifications:next.alertIds.map(id=>({id}))}).catch(()=>{});next.alertIds=[];setMessage("Could not schedule alerts. Keep the screen open and use the timer on the phone.");}}writeWorkoutTimer(next);previous.current=null;setNow(Date.now());setRun(next);
+ }catch(e){setMessage(e.message||"Timer unavailable.");}finally{lock.current=false;setBusy(false)}}
+ async function stop(){if(lock.current)return;lock.current=true;setBusy(true);try{await cancelWorkoutIntervals(workoutId);setRun(null);setMessage("Timer stopped. No exercise sets recorded.")}catch(e){setMessage("Unable to cancel timer alerts: "+e.message)}finally{lock.current=false;setBusy(false)}}
+ const valid=(()=>{try{return intervalPhases(draft)}catch{return null}})();
+ return <details className="ft-fitness-toolkit ft-workout-intervals" open={active||undefined}><summary><Timer size={16}/> Workout timers{active?" · "+status.label+" "+fmt(status.remaining):""}</summary>
+ {status&&<div className={"ft-interval-clock "+status.kind} role="timer"><small>{status.label}{status.round?" · round "+status.round:""}</small><strong>{fmt(status.remaining)}</strong>{status.done&&<small>Finished · confirm actual exercise sets separately.</small>}</div>}
+ {!active&&<><label>Timer<select value={draft.mode} onChange={e=>mode(e.target.value)}>{INTERVAL_MODES.map(([id,l])=><option key={id} value={id}>{l}</option>)}</select></label><div className="ft-fitness-two"><label>Work / hold (s)<input type="number" min="1" max="3600" value={draft.work} onChange={e=>field("work",e.target.value)}/></label>{draft.mode!=="hold"&&<label>Rest / transition (s)<input type="number" min="0" max="600" value={draft.rest} onChange={e=>field("rest",e.target.value)}/></label>}</div>
+ {draft.mode!=="hold"&&<label>Rounds<input type="number" min="1" max="12" value={draft.rounds} onChange={e=>field("rounds",e.target.value)}/></label>}
+ {["superset","circuit"].includes(draft.mode)&&<><label>Stations (one exercise per line)<textarea rows={3} value={draft.stations} onChange={e=>field("stations",e.target.value)}/></label><label>Rest between rounds (s)<input type="number" min="0" max="600" value={draft.roundRest} onChange={e=>field("roundRest",e.target.value)}/></label></>}
+ {android()&&<label><input type="checkbox" checked={alerts} onChange={e=>setAlerts(e.target.checked)}/> Phone / Fitbit notification alerts</label>}<small>{valid?fmt(valid.at(-1).end)+" total · "+valid.length+" phases":"Check timer inputs."} · Watch alerts may be late or suppressed by Android power saving, Bluetooth or quiet mode. Keep the screen visible for short intervals.</small><button type="button" disabled={disabled||busy||!valid} onClick={start}><Play size={16}/> Start timer</button></>}
+ {run&&<button type="button" disabled={busy} onClick={stop}><Square size={15}/> {status?.done?"Clear":"Stop timer"}</button>}{message&&<small role="status">{message}</small>}
+ <small>Timer only. Log the actual hold/reps in the exercise table; no set is assumed completed.</small></details>;
+}
