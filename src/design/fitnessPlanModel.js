@@ -1,6 +1,7 @@
-import {MUSCLE_EXERCISES,muscleProfile,muscleNameKey} from "./muscleTrainingModel.js";
+import {MUSCLE_EXERCISES,MUSCLE_GROUPS,muscleProfile,muscleNameKey} from "./muscleTrainingModel.js";
 import {isTimedHold,validHoldSeconds} from "./calisthenicsModel.js";
 import {isPracticeSet} from "./setEffortModel.js";
+import {isOlympicExercise} from "./olympicWeightlifting.js";
 export const FITNESS_PLAN_KEY="ft_fitness_plan_v1";
 export const GOAL_TYPES=[["strength","Strength"],["muscle","Muscle growth"],["skill","Calisthenics / skill"],["endurance","Endurance"],["power","Power"],["general","General fitness"]];
 export const PROGRESSION_PATHS=[
@@ -19,6 +20,46 @@ const key=s=>muscleNameKey(muscleProfile(s)?.name||s);
 const int=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 const str=(s,n)=>typeof s==="string"?s.trim().slice(0,n):"";
 const dayName=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+
+export const MUSCLE_TARGETS=MUSCLE_GROUPS.flatMap(([id,label,heads])=>[{id,label,group:id,head:false},...heads.map(([h,l])=>({id:h,label:l,group:id,head:true}))]);
+const targetIndex=new Map(MUSCLE_TARGETS.map(t=>[t.id,t]));
+export function normalizeMuscleTargets(raw){
+ if(raw===undefined)return [];
+ if(!Array.isArray(raw)||raw.length>MUSCLE_TARGETS.length)return null;
+ const seen=new Set(),out=[];
+ for(const t of raw){if(!t||!targetIndex.has(t.id)||seen.has(t.id)||!["grow","maintain"].includes(t.mode)||!int(t.priority,1,5))return null;seen.add(t.id);out.push({id:t.id,mode:t.mode,priority:t.priority});}
+ return out;
+}
+function normalizeSizeTarget(raw){
+ if(raw===undefined||raw===null)return null;
+ const label=str(raw.label,80),num=v=>v===""||v==null?null:Number(v),baseline=num(raw.baseline),target=num(raw.target);
+ if([baseline,target].some(v=>v!==null&&(!Number.isFinite(v)||v<=0||v>300)))return false;
+ if(!label&&(baseline!==null||target!==null))return false;
+ return label?{label,baseline,target}:null;
+}
+const targetRole=(e,id)=>{const target=targetIndex.get(id);return target?(target.head?e?.detail?.[id]:e?.roles?.[id])||0:0;};
+const targetSets=(e,id)=>{const role=targetRole(e,id);return role>=4?1:role>=2?.5:0;};
+export function targetExposure(sessions,targets){return targets.map(t=>({...t,label:targetIndex.get(t.id)?.label||t.id,sets:sessions.reduce((sum,s)=>sum+s.exercises.reduce((n,e)=>n+(e.measurement==="time"?0:e.sets*targetSets(muscleProfile(e.name),t.id)),0),0)}));}
+// Priorities and coverage weights are transparent planning heuristics, not
+// experimentally calibrated muscle growth or maintenance dose targets.
+export function targetedMuscleExercises(g,p,prior=[]){
+ const targets=g.muscleTargets||[],limit=p.minutes<35?2:3,chosen=[],patterns=new Set();
+ const seenCoverage=new Map(targetExposure(prior,targets).map(t=>[t.id,t.sets]));
+ const all=MUSCLE_EXERCISES.filter(e=>(!p.equipment.length||p.equipment.includes(e.equipment))&&!isTimedHold(e.name)&&!isOlympicExercise(e.name)&&!["Jump Squat","Explosive Push-up"].includes(e.name));
+ const priority=t=>t.mode==="maintain"?.6*t.priority:t.priority;
+ const rank=e=>{const groups=new Map();for(const t of targets){const role=targetRole(e,t.id),group=targetIndex.get(t.id)?.group;if(role<2)continue;const v=priority(t)*(role>=4?role/5:.35)/(1+(seenCoverage.get(t.id)||0)*.35);groups.set(group,Math.max(groups.get(group)||0,v));}
+ return [...groups.values()].reduce((a,b)=>a+b,0)-(patterns.has(e.pattern)?.18:0);};
+ for(let i=0;i<limit;i++){
+ const ranked=all.filter(e=>!chosen.some(x=>x.name===e.name)).map(e=>({e,score:rank(e)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.e.name.localeCompare(b.e.name));
+ if(!ranked.length)break;
+ const e=ranked[0].e,high=targets.some(t=>t.mode==="grow"&&t.priority>=4&&targetRole(e,t.id)>=4);
+ const sets=p.experience==="new"?1:high&&p.minutes>=45&&p.experience==="experienced"?3:2;
+ chosen.push({name:e.name,sets,measurement:"reps",target:"6–12 controlled reps; adjust load and effort",rest:120});
+ patterns.add(e.pattern);for(const t of targets)seenCoverage.set(t.id,(seenCoverage.get(t.id)||0)+sets*targetSets(e,t.id));
+ }
+ return chosen;
+}
+
 export function normalizeFitnessPlan(raw){
  if(!raw||!Array.isArray(raw.goals)||raw.goals.length<1||raw.goals.length>8||!Array.isArray(raw.days)||!raw.days.length||raw.days.some(d=>!int(d,0,6))||!int(raw.minutes,15,180)||!["new","regular","experienced"].includes(raw.experience))return null;
  const seen=new Set(),goals=[];
@@ -26,12 +67,13 @@ export function normalizeFitnessPlan(raw){
  const exercise=str(g.exercise,100),metric=g.metric||"",target=g.target===""||g.target==null?null:Number(g.target),baseline=g.baseline===""||g.baseline==null?null:Number(g.baseline),load=g.load===""||g.load==null?null:Number(g.load),reps=Number(g.reps||1);
  const path=PROGRESSION_PATHS.find(p=>p.id===g.path),stage=path?.steps.includes(g.stage)?g.stage:path?.steps[0]||"";
  if(metric&&!["kg","reps","seconds"].includes(metric)||metric&&(!exercise||!names.has(exercise)||!Number.isFinite(target)||target<=0||target>(metric==="seconds"?3600:metric==="reps"?500:1000))||metric&&metric!=="kg"&&!Number.isInteger(target)||baseline!==null&&(!Number.isFinite(baseline)||baseline<0)||load!==null&&(!Number.isFinite(load)||load<0||load>1000)||metric==="kg"&&!int(reps,1,500))return null;
- goals.push({id:g.id,type:g.type,label:str(g.label,80)||GOAL_TYPES.find(([id])=>id===g.type)[1],priority:g.priority,frequency:g.frequency,exercise,metric,target,baseline,load,reps,path:path?.id||"",stage,activity:str(g.activity,60)||"Walking / running",deadline:/^\d{4}-\d{2}-\d{2}$/.test(g.deadline||"")?g.deadline:""});}
+ const muscleTargets=normalizeMuscleTargets(g.muscleTargets),sizeTarget=normalizeSizeTarget(g.sizeTarget);if(muscleTargets===null||sizeTarget===false)return null;
+ goals.push({muscleTargets,sizeTarget,id:g.id,type:g.type,label:str(g.label,80)||GOAL_TYPES.find(([id])=>id===g.type)[1],priority:g.priority,frequency:g.frequency,exercise,metric,target,baseline,load,reps,path:path?.id||"",stage,activity:str(g.activity,60)||"Walking / running",deadline:/^\d{4}-\d{2}-\d{2}$/.test(g.deadline||"")?g.deadline:""});}
  return {goals,days:[...new Set(raw.days)].sort((a,b)=>a-b),minutes:raw.minutes,experience:raw.experience,limitations:str(raw.limitations,500),equipment:Array.isArray(raw.equipment)?[...new Set(raw.equipment.filter(x=>typeof x==="string"&&MUSCLE_EXERCISES.some(e=>e.equipment===x)))]:[]};
 }
 export function readFitnessPlan(storage=globalThis.localStorage){try{return normalizeFitnessPlan(JSON.parse(storage?.getItem(FITNESS_PLAN_KEY)||"null"))}catch{return null}}
 export function saveFitnessPlan(raw,storage=globalThis.localStorage){const p=normalizeFitnessPlan(raw);if(!p)throw Error("Check training days, goal targets and priorities.");storage.setItem(FITNESS_PLAN_KEY,JSON.stringify(p));return p}
-export const defaultFitnessGoal=id=>({id,type:"strength",label:"",priority:3,frequency:2,exercise:"",metric:"",target:"",baseline:"",load:"",reps:1,path:"",stage:"",activity:"Walking / running",deadline:""});
+export const defaultFitnessGoal=id=>({id,type:"strength",label:"",muscleTargets:[],sizeTarget:null,priority:3,frequency:2,exercise:"",metric:"",target:"",baseline:"",load:"",reps:1,path:"",stage:"",activity:"Walking / running",deadline:""});
 export function comparableGoalProgress(rows,g,day="9999-12-31"){
  if(!g.metric||!g.exercise)return null;
  const matching=rows.filter(r=>r?.type==="strength"&&r.day<=day&&key(r.name)===key(g.exercise)&&!isPracticeSet(r)&&Number.isFinite(Date.parse(r.createdAt))&&Date.parse(r.createdAt)<=Date.now()&&
@@ -43,21 +85,22 @@ export function comparableGoalProgress(rows,g,day="9999-12-31"){
 export function stageHistory(rows,path,day="9999-12-31"){return path.steps.map(name=>{const samples=rows.filter(r=>r?.type==="strength"&&r.day<=day&&key(r.name)===key(name)&&!isPracticeSet(r)&&Number.isFinite(Date.parse(r.createdAt))&&Date.parse(r.createdAt)<=Date.now());const timed=isTimedHold(name);const comparable=samples.filter(r=>r.loadType==="bodyweight"&&(timed?validHoldSeconds(r.holdSeconds):Number.isInteger(r.reps)&&r.reps>0));return {name,unit:timed?"s":"reps",logged:samples.length,best:comparable.length?Math.max(...comparable.map(r=>timed?r.holdSeconds:r.reps)):null};});}
 const examples={strength:["Squat (Barbell)","Bench Press (Barbell)","Seated Cable Row"],muscle:["Goblet Squat","Bench Press (Dumbbell)","One-arm Dumbbell Row"],power:["Jump Squat","Explosive Push-up"],general:["Bodyweight Squat","Push-up","Glute Bridge"],skill:["Scapular Pull-up","Plank"]};
 const supported=(name,equipment)=>{const p=muscleProfile(name);return !!p&&(!equipment.length||equipment.includes(p.equipment));};
-function sessionFor(g,p,day){
+function sessionFor(g,p,day,prior=[]){
  if(g.type==="endurance")return {day,label:dayName[day],goalId:g.id,goal:g.label,activity:g.activity,minutes:p.minutes,exercises:[],guidance:"Choose a comfortable, sustainable pace; adapt intensity and duration to your current ability."};
+ if(g.type==="muscle"&&g.muscleTargets?.length){const exercises=targetedMuscleExercises(g,p,prior);return {day,label:dayName[day],goalId:g.id,goal:g.label,minutes:p.minutes,activity:"Targeted resistance training",exercises,guidance:exercises.length?"Exercises ranked by selected muscles, priority, equipment and prior planned coverage. Start conservatively and adjust to recovery.":"No mapped resistance exercise matches the selected muscles and equipment."};}
  const main=g.stage||g.exercise;
  const selected=[...new Set([...(main?[main]:[]),...(examples[g.type]||examples.general)])].filter(n=>supported(n,p.equipment)).slice(0,p.minutes<35?2:3);
  const sets=p.experience==="new"?1:2;
  return {day,label:dayName[day],goalId:g.id,goal:g.label,minutes:p.minutes,activity:"Resistance / skill practice",exercises:selected.map(name=>({name,sets,measurement:isTimedHold(name)?"time":"reps",target:isTimedHold(name)?"Comfortable controlled holds":g.type==="power"?"Short, controlled explosive sets":g.type==="strength"?"3–6 reps if experienced; otherwise comfortable technique reps":"6–12 comfortable reps",rest:g.type==="strength"||g.type==="power"||g.type==="skill"?120:90})),guidance:main&&!supported(main,p.equipment)?"Goal exercise needs equipment not selected. Review alternatives.":g.type==="skill"?"Practise the current stage while fresh; no automatic promotion.": "Warm up first. Choose manageable load; leave repetitions in reserve and adjust to recovery."};
 }
-export function buildFitnessWeek(raw){const p=normalizeFitnessPlan(raw);if(!p)return null;const counts=Object.fromEntries(p.goals.map(g=>[g.id,0])),sessions=[];for(const day of p.days){const candidates=p.goals.filter(g=>counts[g.id]<g.frequency).sort((a,b)=>b.priority*(1-counts[b.id]/b.frequency)-a.priority*(1-counts[a.id]/a.frequency)||a.id.localeCompare(b.id));const g=candidates[0];if(!g)continue;counts[g.id]++;sessions.push(sessionFor(g,p,day));}
+export function buildFitnessWeek(raw){const p=normalizeFitnessPlan(raw);if(!p)return null;const counts=Object.fromEntries(p.goals.map(g=>[g.id,0])),sessions=[];for(const day of p.days){const candidates=p.goals.filter(g=>counts[g.id]<g.frequency).sort((a,b)=>b.priority*(1-counts[b.id]/b.frequency)-a.priority*(1-counts[a.id]/a.frequency)||a.id.localeCompare(b.id));const g=candidates[0];if(!g)continue;counts[g.id]++;sessions.push(sessionFor(g,p,day,sessions));}
  const scores=p.goals.map(g=>({id:g.id,label:g.label,assigned:counts[g.id],desired:g.frequency,score:Math.round(5*counts[g.id]/g.frequency)}));
  const tradeoffs=[];if(p.goals.some(g=>g.type==="endurance")&&p.goals.some(g=>["strength","power","skill"].includes(g.type)))tradeoffs.push("Endurance and strength/power can coexist; avoid demanding endurance immediately before key strength or skill work. Separate hard sessions when practical.");
  if(p.goals.some(g=>g.type==="muscle")&&p.goals.some(g=>g.type==="skill"))tradeoffs.push("Muscle growth and skill practice may support each other, but fatigue can reduce skill quality. Practise skills first or separately.");
  if(p.goals.reduce((n,g)=>n+g.frequency,0)>p.days.length)tradeoffs.push("Requested goal sessions exceed available days. Scores reflect allocated goal-specific sessions, not expected gains.");
  if(p.limitations)tradeoffs.push("Personal limitations are recorded for manual review; the planner does not medically assess them.");
  const arranged=arrangeFitnessSessions(sessions,p.goals);
- return {sessions:arranged,scores,tradeoffs,unused:p.days.length-sessions.length,volume:plannedMuscleVolume(arranged)};}
+ return {sessions:arranged,scores,tradeoffs,unused:p.days.length-sessions.length,volume:plannedMuscleVolume(arranged),muscleGoals:p.goals.filter(g=>g.type==="muscle"&&g.muscleTargets.length).map(g=>({id:g.id,label:g.label,targets:targetExposure(arranged,g.muscleTargets)}))};}
 
 // Evidence-backed principles are distinct from app heuristics; no score predicts gains.
 export const PLAN_EVIDENCE=[
