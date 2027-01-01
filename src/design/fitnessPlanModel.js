@@ -95,6 +95,6 @@ export function goalProgressionReview(rows,g,day="9999-12-31"){
 }
 export function plannedMuscleVolume(sessions){
  const totals=new Map();
- for(const s of sessions)for(const e of s.exercises||[]){if(e.measurement==="time")continue;for(const [id,role] of Object.entries(muscleProfile(e.name)?.roles||{})){if(role>=4)totals.set(id,(totals.get(id)||0)+e.sets);else if(role>0)totals.set(id,(totals.get(id)||0)+e.sets*.5);}}
+ for(const s of sessions)for(const e of s.exercises||[]){if(e.measurement==="time")continue;for(const [id,role] of Object.entries(muscleProfile(e.name)?.roles||{})){if(role>=4)totals.set(id,(totals.get(id)||0)+e.sets);else if(role>=2)totals.set(id,(totals.get(id)||0)+e.sets*.5);}}
  return [...totals].map(([id,sets])=>({id,sets})).sort((a,b)=>b.sets-a.sets||a.id.localeCompare(b.id));
 }
