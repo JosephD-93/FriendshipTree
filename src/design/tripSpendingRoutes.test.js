@@ -17,3 +17,24 @@ import {monzoNotificationDraft,receiptTextDraft} from "./tripExpenses.js";
 test("Monzo notification review uses captured date, receipt draft only extracts labelled currency",()=>{const r=monzoNotificationDraft({id:"abc",day:"2026-12-30",time:"12:12",merchant:"Grab",pence:245,currency:"GBP"});assert.equal(r.amount,2.45);assert.equal(r.source,"monzo-notification");assert.equal(r.time,"12:12");const d=receiptTextDraft("Shop: Cafe\nTotal: 45,000 VND","2026-12-30");assert.equal(d.amount,45000);assert.equal(d.currency,"VND");assert.equal(receiptTextDraft("Phone: 1234567","2026-12-30").amount,"")});
 
 test("OCR receipt labels on separate lines and Vietnam timestamps are extracted without inferring ride times",()=>{const [r]=extractGrabText("Mã đặt xe\nABC-123\nDịch vụ\nGrabBike\nTrạng thái: Đã hoàn thành\nThời gian thanh toán\n31/12/2026 17:45\nTổng cộng\n25.000 ₫");assert.equal(r.bookingId,"ABC-123");assert.equal(r.status,"completed");assert.equal(r.amount,25000);assert.equal(r.paidAt,"2026-12-31T17:45:00");assert.equal(r.start,undefined);assert.equal(r.end,undefined);assert.equal(extractGrabText("Booking ID: X\nService: GrabBike\nPayment time: 31/02/2026 10:00")[0].paidAt,undefined);});
+
+import {spendingCurrency,spendingSymbol,readDailyCurrencies,saveDailyCurrency,clearDailyCurrency} from "./dailySpendingCurrency.js";
+test("spending uses viewed date, persists observed and manual currency, and never applies today's device zone to history",()=>{
+ const data=new Map(),storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)};
+ const vn="2026-12-30",uk="2027-01-10";
+ assert.equal(spendingCurrency({day:vn,today:vn,deviceZone:"Asia/Ho_Chi_Minh"}).code,"VND");
+ saveDailyCurrency(vn,"VND","observed",storage);
+ const book=readDailyCurrencies(storage);
+ assert.equal(spendingCurrency({day:vn,today:uk,deviceZone:"Europe/London",book}).code,"VND");
+ assert.equal(spendingCurrency({day:uk,today:uk,deviceZone:"Europe/London",book}).code,"GBP");
+ assert.equal(spendingCurrency({day:"2026-12-01",today:uk,deviceZone:"Asia/Ho_Chi_Minh",book}).code,"GBP");
+ assert.equal(spendingSymbol("VND"),"₫");assert.equal(spendingSymbol("GBP"),"£");
+ saveDailyCurrency(vn,"THB","manual",storage);saveDailyCurrency(vn,"VND","observed",storage);
+ assert.equal(spendingCurrency({day:vn,today:uk,zone:"Asia/Ho_Chi_Minh",book:readDailyCurrencies(storage)}).code,"THB");
+ clearDailyCurrency(vn,storage);assert.equal(spendingCurrency({day:vn,today:uk,zone:"Asia/Ho_Chi_Minh",book:readDailyCurrencies(storage)}).code,"VND");
+});
+test("historical merchant currency is not overwritten by today's card billing currency",()=>{
+ const day="2026-12-30",rows=[{day,kind:"purchase",currency:"GBP",originalCurrency:"VND",method:"card"}];
+ assert.equal(spendingCurrency({day,today:"2027-01-10",deviceZone:"Europe/London",rows}).code,"VND");
+ assert.equal(spendingCurrency({day,today:"2027-01-10",deviceZone:"Europe/London",rows,grab:[{day,currency:"THB",status:"completed"}]}).source,"fallback");
+});
