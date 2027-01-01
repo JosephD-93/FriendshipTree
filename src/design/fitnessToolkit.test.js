@@ -28,3 +28,15 @@ test("progression review requires distinct comparable days and does not count re
  assert.match(goalProgressionReview([row,{...row,id:"2",day:"2026-12-30",createdAt:"2026-12-30T10:00:00Z"}],g).message,/Target reached/);
  assert.equal(plannedMuscleVolume([{exercises:[{name:"Dead Hang",measurement:"time",sets:3}]}]).length,0);
 });
+
+import {normalizeFitnessPlan,normalizeMuscleTargets,targetedMuscleExercises,targetExposure} from "./fitnessPlanModel.js";
+test("muscle growth goals retain individual heads, equipment and circumference targets",()=>{
+ const g={...goal("growth","muscle"),muscleTargets:[{id:"deltSide",mode:"grow",priority:5},{id:"quads",mode:"maintain",priority:1}],sizeTarget:{label:"Upper arm",baseline:32,target:35}};
+ const p={...plan,goals:[g],equipment:["Dumbbell"]};const normalized=normalizeFitnessPlan(p);
+ assert.equal(normalized.goals[0].sizeTarget.target,35);assert.equal(normalized.goals[0].muscleTargets[0].id,"deltSide");
+ const r=buildFitnessWeek(p);assert.ok(r.sessions.length);assert.ok(r.sessions.flatMap(s=>s.exercises).every(e=>muscleProfile(e.name).equipment==="Dumbbell"));
+ assert.ok(r.sessions[0].exercises.some(e=>muscleProfile(e.name).detail.deltSide>=4));assert.ok(r.muscleGoals[0].targets[0].sets>0);
+ assert.equal(normalizeMuscleTargets([{id:"invalid",mode:"grow",priority:5}]),null);
+ assert.equal(normalizeMuscleTargets([g.muscleTargets[0],g.muscleTargets[0]]),null);
+ assert.deepEqual(normalizeMuscleTargets(undefined),[]);
+});
