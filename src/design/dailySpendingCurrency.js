@@ -22,6 +22,7 @@ export function spendingCurrency({day,today,zone,deviceZone,book={},rows=[],grab
  // Today's observed device location is not a fallback for any other date.
  const active=day===today?currencyForZone(deviceZone):null;
  if(active)return {code:active,source:"observed"};
+ if(stored?.source==="observed"&&validCode(stored.code))return stored;
  const historical=currencyForZone(zone);
  if(historical)return {code:historical,source:"history"};
  if(stored&&validCode(stored.code))return stored;
