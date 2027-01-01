@@ -13,3 +13,18 @@ import {sessionMuscleDemand} from "./sessionDemandModel.js";
 test("Tabata uses eight work and rest rounds; clock is deadline based",()=>{const phases=intervalPhases({mode:"tabata",work:20,rest:10,roundRest:0,rounds:8});assert.equal(phases.length,16);assert.equal(phases.at(-1).end,240);const run={startMs:10000,phases};assert.equal(intervalState(run,9000).label,"Get ready");assert.equal(intervalState(run,30000).kind,"rest");assert.equal(intervalState(run,40000).round,2);assert.equal(intervalState(run,250000).done,true);assert.equal(timerNotifications(run,10).at(-1).schedule.at.getTime(),250000)});
 test("superset and circuit distinguish station rests from round rests and never invent sets",()=>{const r=intervalPhases({mode:"superset",stations:"Press-up\nRow",work:30,rest:0,roundRest:90,rounds:2});assert.deepEqual(r.map(x=>x.label),["Press-up","Row","Rest","Press-up","Row"]);assert.equal(r.at(-1).end,210);assert.throws(()=>intervalPhases({mode:"superset",stations:"Only one",work:30,rest:0,roundRest:90,rounds:2}));});
 test("session demand separates hold seconds from weighted reps and ignores duplicates",()=>{const r={id:"s",type:"strength",name:"Bent-over Row (Barbell)",reps:8,effort:"hard"},h={id:"h",type:"strength",name:"Front Lever",holdSeconds:30,effort:"hard"};const d=sessionMuscleDemand([r,r,h]);const back=d.find(g=>g.id==="back");assert.equal(back.sets,1);assert.equal(back.seconds,30);assert.ok(back.level>0);assert.ok(d.find(g=>g.id==="hamstrings").sets<back.sets);assert.equal(sessionMuscleDemand([]).every(g=>g.level===0),true)});
+
+import {arrangeFitnessSessions,goalProgressionReview,plannedMuscleVolume,PLAN_EVIDENCE} from "./fitnessPlanModel.js";
+test("evidence links and allocation rationale remain local; ordering preserves available days and goal counts",()=>{
+ const p=buildFitnessWeek({...plan,days:[0,1,2]});assert.deepEqual(p.sessions.map(s=>s.day),[0,1,2]);assert.equal(p.sessions.filter(s=>s.goalId==="a").length,2);assert.ok(p.volume.length);assert.ok(PLAN_EVIDENCE.every(r=>r[3].startsWith("https://pubmed.ncbi.nlm.nih.gov/")));
+});
+test("adjacent power and endurance order can improve without changing availability",()=>{
+ const sessions=[{day:0,goalId:"a",exercises:[]},{day:1,goalId:"b",exercises:[{name:"Jump Squat",sets:2}]}];
+ const result=arrangeFitnessSessions(sessions,[{id:"a",type:"endurance"},{id:"b",type:"power"}]);assert.equal(result[0].goalId,"b");assert.deepEqual(result.map(s=>s.day),[0,1]);assert.deepEqual(sessions.map(s=>s.goalId),["a","b"]);
+});
+test("progression review requires distinct comparable days and does not count repeated ids or differing loads",()=>{
+ const g={exercise:"Dead Hang",metric:"seconds",target:30,baseline:null,load:null};const row={id:"1",type:"strength",name:"Dead Hang",day:"2026-12-29",createdAt:"2026-12-29T10:00:00Z",loadType:"bodyweight",holdSeconds:30};
+ assert.match(goalProgressionReview([row,row,{...row,id:"2",loadType:"external",kg:5}],g).message,/More comparable/);
+ assert.match(goalProgressionReview([row,{...row,id:"2",day:"2026-12-30",createdAt:"2026-12-30T10:00:00Z"}],g).message,/Target reached/);
+ assert.equal(plannedMuscleVolume([{exercises:[{name:"Dead Hang",measurement:"time",sets:3}]}]).length,0);
+});
