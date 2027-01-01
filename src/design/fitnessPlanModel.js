@@ -56,4 +56,45 @@ export function buildFitnessWeek(raw){const p=normalizeFitnessPlan(raw);if(!p)re
  if(p.goals.some(g=>g.type==="muscle")&&p.goals.some(g=>g.type==="skill"))tradeoffs.push("Muscle growth and skill practice may support each other, but fatigue can reduce skill quality. Practise skills first or separately.");
  if(p.goals.reduce((n,g)=>n+g.frequency,0)>p.days.length)tradeoffs.push("Requested goal sessions exceed available days. Scores reflect allocated goal-specific sessions, not expected gains.");
  if(p.limitations)tradeoffs.push("Personal limitations are recorded for manual review; the planner does not medically assess them.");
- return {sessions,scores,tradeoffs,unused:p.days.length-sessions.length};}
+ const arranged=arrangeFitnessSessions(sessions,p.goals);
+ return {sessions:arranged,scores,tradeoffs,unused:p.days.length-sessions.length,volume:plannedMuscleVolume(arranged)};}
+
+// Evidence-backed principles are distinct from app heuristics; no score predicts gains.
+export const PLAN_EVIDENCE=[
+ ["Specificity / strength","Prioritise the target movement early; heavier resistance improves maximal strength when appropriate.","ACSM 2026","https://pubmed.ncbi.nlm.nih.gov/41843416/"],
+ ["Volume / hypertrophy","More weekly working sets can help, with diminishing returns. Direct and indirect work both count; individual tolerance varies.","Pelland et al., 2026","https://pubmed.ncbi.nlm.nih.gov/41343037/"],
+ ["Power","Practise fast, technically controlled concentric actions while fresh; avoid fatigue-driven loss of speed.","ACSM 2026","https://pubmed.ncbi.nlm.nih.gov/41843416/"],
+ ["Effort","Training closer to failure may favour hypertrophy; failure is not required, and the exact optimal reserve is uncertain.","Robinson et al., 2024","https://pubmed.ncbi.nlm.nih.gov/38970765/"],
+ ["Concurrent training","Strength and endurance can coexist; explosive strength may benefit from separating demanding aerobic and resistance sessions.","Schumann et al., 2022","https://pubmed.ncbi.nlm.nih.gov/34757594/"],
+ ["Progression","Gradually progress resistance or difficulty as technique and capacity permit. Stage choices and review thresholds are app heuristics.","ACSM 2026","https://pubmed.ncbi.nlm.nih.gov/41843416/"]
+];
+const isResistance=s=>s&&s.exercises.length>0;
+const sharedMuscles=(a,b)=>{if(!isResistance(a)||!isResistance(b))return 0;const groups=s=>new Set(s.exercises.flatMap(e=>Object.entries(muscleProfile(e.name)?.roles||{}).filter(([,v])=>v>=4).map(([k])=>k)));const x=groups(a),y=groups(b);return [...x].filter(k=>y.has(k)).length;};
+// Preserve goal allocation and available days; prefer spreading adjacent shared-muscle
+// sessions and avoiding endurance immediately before power. These are soft scheduling heuristics.
+export function arrangeFitnessSessions(sessions,goals){
+ const days=sessions.map(s=>s.day),type=new Map(goals.map(g=>[g.id,g.type]));
+ const penalty=ss=>ss.reduce((sum,s,i)=>{const prev=ss[i-1];if(!prev||days[i]-days[i-1]!==1)return sum;return sum+sharedMuscles(prev,s)+(type.get(prev.goalId)==="endurance"&&type.get(s.goalId)==="power"?2:0);},0)+(ss.length>1&&days[0]+7-days.at(-1)===1?sharedMuscles(ss.at(-1),ss[0])+(type.get(ss.at(-1).goalId)==="endurance"&&type.get(ss[0].goalId)==="power"?2:0):0);
+ let best=sessions.slice(),cost=penalty(best);
+ // At most seven sessions: evaluate pair swaps until none improves the schedule.
+ for(let pass=0;pass<7;pass++){let improved=false;for(let i=0;i<best.length;i++)for(let j=i+1;j<best.length;j++){const trial=best.slice();[trial[i],trial[j]]=[trial[j],trial[i]];const next=penalty(trial);if(next<cost){best=trial;cost=next;improved=true;}}if(!improved)break;}
+ return best.map((s,i)=>({...s,day:days[i],label:dayName[days[i]]}));
+}
+// Compare only the same metric and load/rep conditions; use actual logged sets, not
+// a target or estimated fatigue. Review suggestions are never automatic increases.
+export function goalProgressionReview(rows,g,day="9999-12-31"){
+ if(!g.metric||!g.exercise)return null;
+ const byDay=new Map(),seen=new Set();
+ for(const r of rows||[]){if(!r?.id||seen.has(r.id))continue;seen.add(r.id);const result=comparableGoalProgress([r],g,day);if(!result?.record)continue;const old=byDay.get(r.day);if(old===undefined||result.current>old)byDay.set(r.day,result.current);}
+ const history=[...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-3);
+ if(history.length<2)return {history,message:"More comparable logged sessions are needed before suggesting progression."};
+ const recent=history.at(-1)[1],previous=history.at(-2)[1];
+ let message=recent<previous?"Latest comparable performance fell. Review recovery, technique and load before increasing difficulty.":recent>previous?"Comparable performance improved. Repeat with good technique; consider a small progression only if recovery and effort allow.":"Comparable performance is stable. Review technique, effort and recovery before changing the programme.";
+ if(recent>=g.target&&previous>=g.target)message="Target reached in two comparable sessions. If technique and recovery are good, review a small next target or progression stage.";
+ return {history,message};
+}
+export function plannedMuscleVolume(sessions){
+ const totals=new Map();
+ for(const s of sessions)for(const e of s.exercises||[]){if(e.measurement==="time")continue;for(const [id,role] of Object.entries(muscleProfile(e.name)?.roles||{})){if(role>=4)totals.set(id,(totals.get(id)||0)+e.sets);else if(role>=2)totals.set(id,(totals.get(id)||0)+e.sets*.5);}}
+ return [...totals].map(([id,sets])=>({id,sets})).sort((a,b)=>b.sets-a.sets||a.id.localeCompare(b.id));
+}
