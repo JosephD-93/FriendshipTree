@@ -44,7 +44,6 @@ const headIndex=new Map(MUSCLE_GROUPS.flatMap(([group,,heads])=>heads.map(([id,l
 
 const anatomyLayers=[["simple","Simple"],["split","Split"],["outer","Outer"],["deep","Deep"],["rendered","Rendered"]];
 function AnatomyLayerIcon({layer}){
- const body="M12 3a2 2 0 1 0 0 .01M9 8h6l3 4-2 2-1-2v5l2 5h-3l-2-5-2 5H7l2-5v-5l-1 2-2-2z";
  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{layer==="rendered"?<><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z M4 7.5l8 4.5 8-4.5M12 12v9"/><path d="m8 5.3 8 4.5" strokeDasharray="2 2"/></>:<><circle cx="12" cy="4" r="2"/><path d="M9 8h6l3 4-2 2-1-2v5l2 5h-3l-2-5-2 5H7l2-5v-5l-1 2-2-2z"/>{layer==="split"&&<path d="M12 8v9M13 9l2 2M13 12l2 2M13 15l2 2" strokeDasharray="1 1"/>}{layer==="outer"&&<path d="M9 9l2 2-2 3m6-5-2 2 2 3M10 15l2-2 2 2"/>}{layer==="deep"&&<path d="M12 8v9m-2-7 2 1 2-1m-4 3 2 1 2-1m-3 4-1 4m3-4 1 4"/>}</>}</svg>;
 }
 
@@ -87,7 +86,7 @@ function AnatomyMap({side,layer,headBand,head,selected,onSelect,attachments,view
  {skeleton&&<SkeletonUnderlay side={side} uid={uid}/>} {halves.map(([depth,mirror],half)=><g key={depth+String(mirror)} transform={mirror?"translate(150 0) scale(-1 1)":undefined}>
  {tendons&&ANATOMY_TENDONS[side].map((d,i)=><path key={"t"+i} d={d} fill="#c3cbd0" opacity=".65" pointerEvents="none"/>)}
  {MUSCLE_LAYERS[side][depth].map(([id,path],i)=>{const info=headIndex.get(id);if(!info)return null;const active=head===id&&selected===info.group,choose=()=>onSelect(info.group,id),fibres=ANATOMY_FIBRES[id]||ANATOMY_ATTACHMENTS[id]?.fibres||[];return <g key={id+"-"+i} className="ft-muscle-hit" role="button" tabIndex="0" aria-label={info.label} aria-pressed={active} onClick={choose} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose()}}}>
- <path className="ft-muscle-contour" d={path} {...muscleMaterial(headBand(id),(colours[headBand(id)]||colours[0])))}/>
+ <path className="ft-muscle-contour" d={path} {...muscleMaterial(headBand(id),(colours[headBand(id)]||colours[0]))}/>
  <path d={path} fill={"url(#"+uid+"relief)"} opacity={headBand(id)>0?1:.2} pointerEvents="none"/>
  <g clipPath={"url(#"+uid+"clip"+half+"-"+i+")"} pointerEvents="none">{fibres.map((d,j)=><path key={j} d={d} fill="none" stroke="#e2e8ee" strokeWidth=".65" opacity={headBand(id)>0?.35:.19} strokeLinecap="round"/>)}</g>
  <path className="ft-muscle-focus-contour" d={path} fill="none" stroke="transparent" strokeWidth="1.7" strokeLinejoin="round" pointerEvents="none"/><title>{info.label}</title></g>})}
