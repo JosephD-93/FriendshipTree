@@ -1,6 +1,6 @@
 import DailyScrapbook from "./DailyScrapbook.jsx";
-import GrabReceiptImport from "./GrabReceiptImport.jsx";
-import TripExpenses from "./TripExpenses.jsx";
+import DailySpending,{SpendingButton,useDailySpendingCurrency} from "./DailySpending.jsx";
+import {designVariables as spendingTheme} from "./appearance.js";
 import DailyToolkit from "./DailyToolkit.jsx";
 import {journalSubject,journalSubjects,linkedEntries,eventJournalSubject} from "./linkedJournal.js";
 import "./WritingSurface.css";
@@ -242,6 +242,12 @@ export default function DailyActivityGrid({day,palette:p,now,events:dayEvents=[]
  const changeDensity=v=>{setDensity(flightDensity(v));try{localStorage.setItem(FLIGHT_DENSITY_KEY,flightDensity(v))}catch{}};
  const historical=useMemo(()=>historicalTravelDay(travelRows,day),[travelRows,day]);
  const axis=historical&&!historical.fallback?historical:null;
+ const spendingZone=day===now.date?Intl.DateTimeFormat().resolvedOptions().timeZone:axis?.stampAt(Math.max(0,Math.min(axis.length-1,720)))?.zone;
+ const spendingCurrency=useDailySpendingCurrency({day,today:now.date,zone:day===now.date?undefined:spendingZone,deviceZone:day===now.date?spendingZone:undefined});
+ const [spendingWindow,setSpendingWindow]=useState(null);
+ const openSpending=tab=>setSpendingWindow({day,tab});
+ const spendingTab=spendingWindow?.day===day?spendingWindow.tab:null;
+
  const travelGrid=historical||{flights:[],changes:[],active:false};
  const flightCards=travelGrid.flights.map(c=>({...c,color:p.surface}));
  const itineraryCards=(travelGrid.itinerary||[]).map(c=>({...c,color:p.surface}));
@@ -435,7 +441,7 @@ export default function DailyActivityGrid({day,palette:p,now,events:dayEvents=[]
  const removeSelectedTask=scope=>{if(!selectedTask||!setLocationTasks)return;if(scope!=="one"&&!window.confirm("Remove the selected task occurrences? Location history and unrelated tasks will be kept."))return;if(scope!=="one"){saveTemplates(localStorage,suppressLocationTaskOccurrences(readTemplates(localStorage),selectedTask,scope));window.dispatchEvent(new Event(TEMPLATE_EVENT));}setLocationTasks(prev=>removeLocationTaskOccurrences(prev,selectedTask,scope));setSelected(null)};
  const canTick=c=>!moveMode&&c.event&&!c.event.schoolDay&&editable(c.event)&&c.event.plannerStatus!=="completed"&&(c.event.locationDetected||day<now.date||day===now.date&&c.end<=now.minute);
  const confirmTick=(e,c)=>{e.stopPropagation();onChange(c.event.id,v=>changeEvent(v,"confirm"));};
- return <section className="ft-daily-page-content" style={{...panel(p),background:p.background,border:0,borderRadius:0,padding:0,overflow:activity&&wide?"visible":"hidden",minWidth:0}}><DailyToolkit palette={p} actions={[{id:"journal",label:scrapbook?"Return to Daily":"Journal scrapbook",run:setJournalNotes?()=>{setScrapbook(v=>!v);setMoveMode(false)}:undefined},{id:"activity",label:"Add activity",run:onCreate?()=>onCreate("","",{}):undefined},{id:"move",label:"Move planned activities",run:()=>{setMoveMode(v=>!v);setMoveSelected([]);setMoveMinutes(0);setMoveDays(0);setMoveNotice("");setScrapbook(false)}},{id:"journeys",label:"Journeys and places",run:locationBlocks.length||dailyJourneys.length?()=>setJourneySelection((locationBlocks[0]||dailyJourneys[0]).id):undefined},{id:"spending",label:"Shopping & spending",run:()=>{const el=document.getElementById("ft-spending-"+day);const details=el?.querySelector("details");if(details)details.open=true;el?.scrollIntoView({block:"center",behavior:"smooth"})}},{id:"health",label:"Health",run:onOpenHealth}]}/><header className="ft-daily-inline-date">
+ return <section className="ft-daily-page-content" style={{...panel(p),background:p.background,border:0,borderRadius:0,padding:0,overflow:activity&&wide?"visible":"hidden",minWidth:0}}><DailyToolkit palette={p} actions={[{id:"journal",label:scrapbook?"Return to Daily":"Journal scrapbook",run:setJournalNotes?()=>{setScrapbook(v=>!v);setMoveMode(false)}:undefined},{id:"activity",label:"Add activity",run:onCreate?()=>onCreate("","",{}):undefined},{id:"move",label:"Move planned activities",run:()=>{setMoveMode(v=>!v);setMoveSelected([]);setMoveMinutes(0);setMoveDays(0);setMoveNotice("");setScrapbook(false)}},{id:"journeys",label:"Journeys and places",run:locationBlocks.length||dailyJourneys.length?()=>setJourneySelection((locationBlocks[0]||dailyJourneys[0]).id):undefined},{id:"spending",label:"Spending",run:()=>openSpending("spending")},{id:"grab",label:"Grab rides",run:()=>openSpending("grab")},{id:"health",label:"Health",run:onOpenHealth}]}/><header className="ft-daily-inline-date">
  <PrivacyLockButton day={day} palette={p}/>
  <button type="button" aria-label="Previous day" onClick={()=>onDateStep?.(-1)}><ChevronLeft size={20}/></button>
  <strong>{new Date(day+"T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</strong>{setJournalNotes&&<button type="button" aria-label={scrapbook?"Return to Daily":"Open journal scrapbook"} aria-pressed={scrapbook} title="Journal scrapbook" style={{...btn(p),color:scrapbook?p.accent:p.muted}} onClick={()=>{setScrapbook(v=>!v);setMoveMode(false)}}><ScrapbookIcon size={20}/></button>}
@@ -443,11 +449,11 @@ export default function DailyActivityGrid({day,palette:p,now,events:dayEvents=[]
  {day!==(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-")})()&&<button type="button" className="ft-daily-inline-today" onClick={onToday}>Today</button>}
  </header>
  
- <div className="ft-travel-mini-row" style={{display:"flex",flexWrap:"wrap",alignItems:"stretch",gap:6,margin:"0 10px 8px"}}>
+ <div className="ft-travel-mini-row" style={{...spendingTheme(p),display:"flex",flexWrap:"wrap",alignItems:"stretch",gap:6,margin:"0 10px 8px"}}><SpendingButton currency={spendingCurrency.code} active={!!spendingTab} onClick={()=>openSpending("spending")}/>
  <CurrencyCalculator palette={p} zone={day===now.date?Intl.DateTimeFormat().resolvedOptions().timeZone:axis?.stampAt(Math.min(axis.length-1,720))?.zone}/>
  <TravelDataWidget palette={p} day={day}/>
  </div>
- <GrabReceiptImport day={day} compact/><div id={"ft-spending-"+day}><TripExpenses start={day} zone={day===now.date?Intl.DateTimeFormat().resolvedOptions().timeZone:axis?.stampAt(Math.min(axis.length-1,720))?.zone}/></div>
+ {spendingTab&&<DailySpending key={day} day={day} palette={p} currency={spendingCurrency} zone={spendingZone} tab={spendingTab} onTab={openSpending} onClose={()=>setSpendingWindow(null)}/>}
  {travelRows.length>0&&now.date===day&&<DeviceZoneSuggestion rows={travelRows} palette={p}/>}
  {travelError&&<small role="alert">Travel records could not be read: {travelError}</small>}
  {evidenceOpen&&evidenceAvailable&&<TravelEvidenceDialog key={day} palette={p} axis={axis} recorded={recordedTravel} inferred={inferredTravel} gps={gpsTravel} onClose={()=>setEvidenceOpen(false)}/>}
