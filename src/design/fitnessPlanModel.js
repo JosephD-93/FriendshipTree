@@ -1,6 +1,7 @@
 import {MUSCLE_EXERCISES,MUSCLE_GROUPS,muscleProfile,muscleNameKey} from "./muscleTrainingModel.js";
 import {isTimedHold,validHoldSeconds} from "./calisthenicsModel.js";
 import {isPracticeSet} from "./setEffortModel.js";
+import {SKILL_BY_ID,skillAncestors,skillTargetLabel} from "./skillProgressionModel.js";
 import {isOlympicExercise} from "./olympicWeightlifting.js";
 export const FITNESS_PLAN_KEY="ft_fitness_plan_v1";
 export const GOAL_TYPES=[["strength","Strength"],["muscle","Muscle growth"],["skill","Calisthenics / skill"],["endurance","Endurance"],["power","Power"],["general","General fitness"]];
@@ -68,12 +69,13 @@ export function normalizeFitnessPlan(raw){
  const path=PROGRESSION_PATHS.find(p=>p.id===g.path),stage=path?.steps.includes(g.stage)?g.stage:path?.steps[0]||"";
  if(metric&&!["kg","reps","seconds"].includes(metric)||metric&&(!exercise||!names.has(exercise)||!Number.isFinite(target)||target<=0||target>(metric==="seconds"?3600:metric==="reps"?500:1000))||metric&&metric!=="kg"&&!Number.isInteger(target)||baseline!==null&&(!Number.isFinite(baseline)||baseline<0)||load!==null&&(!Number.isFinite(load)||load<0||load>1000)||metric==="kg"&&!int(reps,1,500))return null;
  const muscleTargets=normalizeMuscleTargets(g.muscleTargets),sizeTarget=normalizeSizeTarget(g.sizeTarget);if(muscleTargets===null||sizeTarget===false)return null;
- goals.push({muscleTargets,sizeTarget,id:g.id,type:g.type,label:str(g.label,80)||GOAL_TYPES.find(([id])=>id===g.type)[1],priority:g.priority,frequency:g.frequency,exercise,metric,target,baseline,load,reps,path:path?.id||"",stage,activity:str(g.activity,60)||"Walking / running",deadline:/^\d{4}-\d{2}-\d{2}$/.test(g.deadline||"")?g.deadline:""});}
+ const skillTarget=g.type==="skill"&&SKILL_BY_ID.has(g.skillTarget)?g.skillTarget:"",skillPractice=skillTarget&&[skillTarget,...skillAncestors(skillTarget)].includes(g.skillPractice)?g.skillPractice:skillTarget;
+ goals.push({skillTarget,skillPractice,muscleTargets,sizeTarget,id:g.id,type:g.type,label:str(g.label,80)||GOAL_TYPES.find(([id])=>id===g.type)[1],priority:g.priority,frequency:g.frequency,exercise,metric,target,baseline,load,reps,path:path?.id||"",stage,activity:str(g.activity,60)||"Walking / running",deadline:/^\d{4}-\d{2}-\d{2}$/.test(g.deadline||"")?g.deadline:""});}
  return {goals,days:[...new Set(raw.days)].sort((a,b)=>a-b),minutes:raw.minutes,experience:raw.experience,limitations:str(raw.limitations,500),equipment:Array.isArray(raw.equipment)?[...new Set(raw.equipment.filter(x=>typeof x==="string"&&MUSCLE_EXERCISES.some(e=>e.equipment===x)))]:[]};
 }
 export function readFitnessPlan(storage=globalThis.localStorage){try{return normalizeFitnessPlan(JSON.parse(storage?.getItem(FITNESS_PLAN_KEY)||"null"))}catch{return null}}
 export function saveFitnessPlan(raw,storage=globalThis.localStorage){const p=normalizeFitnessPlan(raw);if(!p)throw Error("Check training days, goal targets and priorities.");storage.setItem(FITNESS_PLAN_KEY,JSON.stringify(p));return p}
-export const defaultFitnessGoal=id=>({id,type:"strength",label:"",muscleTargets:[],sizeTarget:null,priority:3,frequency:2,exercise:"",metric:"",target:"",baseline:"",load:"",reps:1,path:"",stage:"",activity:"Walking / running",deadline:""});
+export const defaultFitnessGoal=id=>({id,type:"strength",label:"",skillTarget:"",skillPractice:"",muscleTargets:[],sizeTarget:null,priority:3,frequency:2,exercise:"",metric:"",target:"",baseline:"",load:"",reps:1,path:"",stage:"",activity:"Walking / running",deadline:""});
 export function comparableGoalProgress(rows,g,day="9999-12-31"){
  if(!g.metric||!g.exercise)return null;
  const matching=rows.filter(r=>r?.type==="strength"&&r.day<=day&&key(r.name)===key(g.exercise)&&!isPracticeSet(r)&&Number.isFinite(Date.parse(r.createdAt))&&Date.parse(r.createdAt)<=Date.now()&&
@@ -88,6 +90,12 @@ const supported=(name,equipment)=>{const p=muscleProfile(name);return !!p&&(!equ
 function sessionFor(g,p,day,prior=[]){
  if(g.type==="endurance")return {day,label:dayName[day],goalId:g.id,goal:g.label,activity:g.activity,minutes:p.minutes,exercises:[],guidance:"Choose a comfortable, sustainable pace; adapt intensity and duration to your current ability."};
  if(g.type==="muscle"&&g.muscleTargets?.length){const exercises=targetedMuscleExercises(g,p,prior);return {day,label:dayName[day],goalId:g.id,goal:g.label,minutes:p.minutes,activity:"Targeted resistance training",exercises,guidance:exercises.length?"Exercises ranked by selected muscles, priority, equipment and prior planned coverage. Start conservatively and adjust to recovery.":"No mapped resistance exercise matches the selected muscles and equipment."};}
+ if(g.type==="skill"&&g.skillTarget){
+ const target=SKILL_BY_ID.get(g.skillTarget),practice=SKILL_BY_ID.get(g.skillPractice)||target;
+ if(!practice.exercise)return {day,label:dayName[day],goalId:g.id,goal:g.label,minutes:p.minutes,activity:practice.name,exercises:[],guidance:practice.guidance||"Practise within current ability and review your route grade; do not assume readiness for the target."};
+ const exercises=[practice.exercise].filter(name=>supported(name,p.equipment)).map(name=>({name,sets:p.experience==="new"?1:2,measurement:practice.metric==="seconds"?"time":"reps",target:practice.metric==="technique"?"Light, controlled technique practice; choose load with appropriate guidance":skillTargetLabel(practice)+" (milestone, not a required set)",rest:120}));
+ return {day,label:dayName[day],goalId:g.id,goal:g.label,minutes:p.minutes,activity:"Skill practice · "+practice.name,exercises,guidance:exercises.length?"Chosen practice stage for "+target.name+". Review technique, actual equipment and recovery; no automatic progression.":"Selected practice needs equipment not selected. Choose another stage."};
+ }
  const main=g.stage||g.exercise;
  const selected=[...new Set([...(main?[main]:[]),...(examples[g.type]||examples.general)])].filter(n=>supported(n,p.equipment)).slice(0,p.minutes<35?2:3);
  const sets=p.experience==="new"?1:2;
